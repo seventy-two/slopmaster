@@ -375,7 +375,9 @@ func CanSlot(w *Weapon, powerUp string) (bool, string) {
 
 // Guns are the weapon types (cosmetic for now).
 var Guns = []string{"Shotgun", "Minigun", "Flak Cannon", "Rocket Launcher", "Sniper Rifle",
-	"Lightning Gun", "Plasma Rifle", "Grenade Launcher", "Assault Rifle", "Railgun"}
+	"Lightning Gun", "Plasma Rifle", "Grenade Launcher", "Assault Rifle", "Railgun",
+	// Added 9 Dec 2026 with the user's redrawn gun sheet.
+	"Ion Cannon", "Pulse Rifle", "Heavy Repeater", "Coil Pistol", "Bio Gun", "Bullpup"}
 
 // cursedChance is each rarity's chance that a weapon is cursed.
 var cursedChance = []float64{0.5, 0.15, 0.15, 0.10, 0.08, 0.05, 0, 0, 0, 0}
