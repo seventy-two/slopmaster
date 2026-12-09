@@ -110,8 +110,9 @@ func loadRoster(path string) error {
 	return game.SetRoster(r)
 }
 
-// bossSprites finds the boss pictures in dir: <id>.png, and <id>-mecha.png
-// for the Mecha variant. Other variants are the same picture, restyled on the page.
+// bossSprites finds the boss pictures in dir: <id>.png, and <id>-<variant>.png
+// for a variant's own art (mega, mecha, nuclear, void). A variant without
+// its own picture shows the normal one, restyled on the page.
 func bossSprites(dir string) func(string, game.Variant) string {
 	have := map[string]bool{}
 	entries, _ := os.ReadDir(dir)
@@ -119,8 +120,8 @@ func bossSprites(dir string) func(string, game.Variant) string {
 		have[e.Name()] = true
 	}
 	return func(id string, v game.Variant) string {
-		if v == game.Mecha && have[id+"-mecha.png"] {
-			return "/bosses/" + id + "-mecha.png"
+		if v != game.Normal && have[id+"-"+string(v)+".png"] {
+			return "/bosses/" + id + "-" + string(v) + ".png"
 		}
 		if have[id+".png"] {
 			return "/bosses/" + id + ".png"

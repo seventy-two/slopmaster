@@ -85,7 +85,21 @@ SETS = {
 }
 
 
-def graph(prompt, seed, size=1024, steps=24, cfg=6.5, lora=1.0, prefix="slopmaster/item"):
+def graph(prompt, seed, size=1024, steps=24, cfg=6.5, lora=1.0, prefix="slopmaster/item", init=None, denoise=1.0):
+    """The API graph. With init (an image already uploaded to ComfyUI's
+    input folder), it redraws that picture instead of starting from noise,
+    keeping 1 - denoise of it."""
+    g = graph_t2i(prompt, seed, size, steps, cfg, lora, prefix)
+    if init:
+        g["9"] = {"class_type": "LoadImage", "inputs": {"image": init}}
+        g["10"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["9", 0], "vae": ["1", 2]}}
+        g["6"]["inputs"]["latent_image"] = ["10", 0]
+        g["6"]["inputs"]["denoise"] = denoise
+        del g["5"]
+    return g
+
+
+def graph_t2i(prompt, seed, size, steps, cfg, lora, prefix):
     return {
         "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "sd_xl_base_1.0.safetensors"}},
         "2": {"class_type": "LoraLoader", "inputs": {"model": ["1", 0], "clip": ["1", 1],
@@ -117,6 +131,29 @@ def http(url, data=None):
                               capture_output=True, check=True).stdout
 
 
+def upload(url, path):
+    """Put an image in ComfyUI's input folder (as slopmaster-<name>) and
+    return the name to load it by."""
+    name = "slopmaster-" + os.path.basename(path)
+    boundary = "----slopmaster"
+    with open(path, "rb") as f:
+        data = f.read()
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\ntrue\r\n"
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"{name}\"\r\n"
+            f"Content-Type: image/png\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    try:
+        req = urllib.request.Request(f"{url}/upload/image", data=body,
+                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read())["name"]
+    except OSError:
+        win = subprocess.run(["wslpath", "-w", path], capture_output=True, text=True, check=True).stdout.strip()
+        out = subprocess.run(["/mnt/c/Windows/System32/curl.exe", "-s", "-m", "60", "-F", "overwrite=true",
+                              "-F", f"image=@{win};filename={name}", f"{url}/upload/image"],
+                             capture_output=True, check=True).stdout
+        return json.loads(out)["name"]
+
+
 def run(url, prompt, seed, out_path, **kw):
     resp = json.loads(http(f"{url}/prompt", {"prompt": graph(prompt, seed, **kw)}))
     pid = resp["prompt_id"]
@@ -144,6 +181,8 @@ def main():
     ap.add_argument("--seeds", default="1,3,4", help="comma-separated seeds")
     ap.add_argument("--only", default="", help="comma-separated names")
     ap.add_argument("--url", default="http://127.0.0.1:8188")
+    ap.add_argument("--init-dir", help="redraw <dir>/<name>.png instead of starting from noise")
+    ap.add_argument("--denoise", type=float, default=0.65, help="with --init-dir: how much to redraw (0..1)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     only = set(filter(None, a.only.split(",")))
@@ -163,7 +202,10 @@ def main():
             if os.path.exists(path):
                 continue
             t = time.time()
-            run(a.url, style.format(subject=subject), seed, path, prefix=f"slopmaster/{a.set}-{name}")
+            kw = {}
+            if a.init_dir:
+                kw = {"init": upload(a.url, os.path.join(a.init_dir, name + ".png")), "denoise": a.denoise}
+            run(a.url, style.format(subject=subject), seed, path, prefix=f"slopmaster/{a.set}-{name}", **kw)
             print(f"{path} {time.time() - t:.1f}s", flush=True)
 
 

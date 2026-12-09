@@ -58,11 +58,13 @@ function drawBoss(card, b) {
         const art = b.sprite
             ? `<img class="boss-art" src="${b.sprite}" alt="" width="128" height="128">`
             : `<div class="boss-art">${bossSVG(b.idx)}</div>`;
-        sprite.innerHTML = art + (b.variant === 'mega' ? CROWN : '');
+        // A variant with its own picture needs no restyling; one without gets
+        // the normal picture with a crown, metal, green or purple treatment.
+        const ownArt = !!b.variant && (b.sprite || '').endsWith(`-${b.variant}.png`);
+        sprite.innerHTML = art + (b.variant === 'mega' && !ownArt ? CROWN : '');
         sprite.dataset.boss = key;
-        sprite.className = `sprite${b.variant ? ` v-${b.variant}` : ''}${b.sprite ? ' drawn' : ''}`;
-        // Mecha without its own picture: the normal one, made metal.
-        if (b.variant === 'mecha' && !/-mecha\.png$/.test(b.sprite || '')) sprite.classList.add('v-mecha-tint');
+        sprite.className = `sprite${b.variant ? ` v-${b.variant}` : ''}${ownArt ? ' own-art' : ''}`;
+        if (b.variant === 'mecha' && !ownArt) sprite.classList.add('v-mecha-tint');
         if (prevBoss.get(card) && prevBoss.get(card) !== b.name) sprite.classList.add('arrive');
         prevBoss.set(card, b.name);
     }
