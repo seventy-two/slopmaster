@@ -12,11 +12,17 @@
     --boss-dark: #4a4752;
     --boss-eye: #f4f0ff;
     --crit: #c77a00;
-    --r0: #6b6775;  /* common */
-    --r1: #2f8a3b;  /* uncommon */
-    --r2: #2a6fd1;  /* rare */
-    --r3: #8a3fd1;  /* epic */
-    --r4: #d26a00;  /* legendary */
+    /* Rarities: Wikidle's tiers, darkened to read on a light background. */
+    --r0: #6b7079;  /* Junk */
+    --r1: #4f6390;  /* Common */
+    --r2: #23924c;  /* Superior */
+    --r3: #2a64d6;  /* Heroic */
+    --r4: #9a3fd6;  /* Fabled */
+    --r5: #b07a10;  /* Eternal */
+    --r6: #c43b3b;  /* Mythic */
+    --r7: #1f8f8f;  /* Ancient */
+    --r8: #d0631a;  /* Legendary */
+    --r9: #a68700;  /* Ultimate */
     color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -34,11 +40,17 @@
         --boss-dark: #5d5a68;
         --boss-eye: #fff6c8;
         --crit: #ffb43a;
-        --r0: #a19dad;
-        --r1: #5fcf6c;
-        --r2: #64a6ff;
-        --r3: #c08bff;
-        --r4: #ffa23f;
+        /* Wikidle's own colours. */
+        --r0: #8a8f98;
+        --r1: #d8e4ff;
+        --r2: #48c774;
+        --r3: #4c8dff;
+        --r4: #c66cff;
+        --r5: #f5b642;
+        --r6: #e65a5a;
+        --r7: #46c7c7;
+        --r8: #ff8c42;
+        --r9: #ffdf4d;
         color-scheme: dark;
     }
 }
@@ -149,6 +161,13 @@ h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600;
 .item .lines div::before { content: "• "; }
 .item.new { box-shadow: 0 0 0 2px var(--rc); }
 .r0 { --rc: var(--r0); } .r1 { --rc: var(--r1); } .r2 { --rc: var(--r2); } .r3 { --rc: var(--r3); } .r4 { --rc: var(--r4); }
+.r5 { --rc: var(--r5); } .r6 { --rc: var(--r6); } .r7 { --rc: var(--r7); } .r8 { --rc: var(--r8); } .r9 { --rc: var(--r9); }
+/* Mythic and better glow, as Wikidle's high rarities do. */
+.item.r6, .item.r7, .item.r8, .item.r9 {
+    border-color: var(--rc);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 16%, transparent), transparent 70%);
+}
+.drop-name { color: var(--rc); font-weight: 700; }
 .bag-head { margin-top: 16px; }
 .bag { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
 .bag .source { font-size: 12px; color: var(--muted); }

@@ -13,11 +13,16 @@ import (
 const rngSalt = 0x5105_3a57e2
 
 // Drop is one item a kill gave someone, for the kill feed and Evelyn's post.
+// The rarity's name and colour, and whether it's rare enough to announce,
+// are filled in when kills are read.
 type Drop struct {
-	Name   string      `json:"name"`
-	Item   string      `json:"item"`
-	Rarity game.Rarity `json:"rarity"`
-	Slot   game.Slot   `json:"slot"`
+	Name       string      `json:"name"`
+	Item       string      `json:"item"`
+	Rarity     game.Rarity `json:"rarity"`
+	Slot       game.Slot   `json:"slot"`
+	RarityName string      `json:"rarity_name,omitempty"`
+	Color      string      `json:"color,omitempty"`
+	Notable    bool        `json:"notable,omitempty"`
 }
 
 // TopHit is one player's damage on a boss.
@@ -159,7 +164,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 			if _, err := addItem(tx, h.id, it, boss.Name, at); err != nil {
 				return err
 			}
-			drops = append(drops, Drop{h.name, it.Name, it.Rarity, it.Slot})
+			drops = append(drops, Drop{Name: h.name, Item: it.Name, Rarity: it.Rarity, Slot: it.Slot})
 		}
 	}
 	if _, err := tx.Exec(`UPDATE raids SET dmg = ?, ended = ? WHERE idx = ?`, boss.HP, at.Unix(), idx); err != nil {
@@ -171,17 +176,17 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	return addKill(tx, "raid", idx, boss.Name, "", top, drops, true, at)
 }
 
-// killLadder moves a player past ladder boss n with its loot. Every fifth
-// boss, and any Epic or better drop, is announced in Discord.
+// killLadder moves a player past ladder boss n with its loot. Only a very
+// rare drop (game.Announce or better) is announced in Discord.
 func killLadder(tx *sql.Tx, user, name string, n int, boss game.Boss, rng *rand.Rand, at time.Time) error {
 	var drops []Drop
-	announce := (n+1)%5 == 0
+	announce := false
 	for _, it := range game.LadderLoot(rng, n) {
 		if _, err := addItem(tx, user, it, boss.Name, at); err != nil {
 			return err
 		}
-		drops = append(drops, Drop{name, it.Name, it.Rarity, it.Slot})
-		if it.Rarity >= game.Epic {
+		drops = append(drops, Drop{Name: name, Item: it.Name, Rarity: it.Rarity, Slot: it.Slot})
+		if it.Rarity.Notable() {
 			announce = true
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -229,7 +230,7 @@ func TestApplyIsDeterministic(t *testing.T) {
 func TestGearChangesDamage(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.TouchUser("a", "Name a"))
-	id, err := addItem(s.db, "a", game.Item{Slot: game.Weapon, Rarity: game.Rare, Name: "Rare weapon",
+	id, err := addItem(s.db, "a", game.Item{Slot: game.Weapon, Rarity: game.Heroic, Name: "Heroic weapon",
 		Affixes: []game.Affix{{Kind: game.AffixPower, Value: 100}}}, "test", t0)
 	require.NoError(t, err)
 	require.NoError(t, s.Equip("a", id))
@@ -466,4 +467,35 @@ func TestIngestCountsHits(t *testing.T) {
 	n, err = ingest(s, in, mu)
 	require.NoError(t, err)
 	assert.Equal(t, 2, n)
+}
+
+func TestOnlyVeryRareLadderDropsAreAnnounced(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.TouchUser("a", "Ann"))
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	for seed := uint64(1); seed <= 3000; seed++ {
+		require.NoError(t, killLadder(tx, "a", "Ann", 5, game.Ladder(5), rand.New(rand.NewPCG(seed, 1)), t0))
+	}
+	require.NoError(t, tx.Commit())
+
+	all, err := s.kills(`ORDER BY k.id`)
+	require.NoError(t, err)
+	ann, err := s.kills(`WHERE k.announce = 1 ORDER BY k.id`) // Announcements pages by 20
+	require.NoError(t, err)
+	announced := map[int64]bool{}
+	for _, k := range ann {
+		announced[k.ID] = true
+	}
+	for _, k := range all {
+		var notable bool
+		for _, d := range k.Drops {
+			notable = notable || d.Notable
+			assert.NotEmpty(t, d.RarityName)
+			assert.Regexp(t, `^#[0-9a-f]{6}$`, d.Color)
+		}
+		assert.Equal(t, notable, announced[k.ID], "kill %d: %+v", k.ID, k.Drops)
+	}
+	// Mythic or better is 1.5%, 2.1% with this boss's luck: ~64 of 3,000.
+	assert.InDelta(t, 64, len(ann), 25)
 }

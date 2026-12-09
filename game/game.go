@@ -183,24 +183,63 @@ func roundHP(hp float64) int64 {
 	return int64(math.Round(hp/mag) * mag)
 }
 
-// Rarity of an item, Common to Legendary.
+// Rarity of an item: Wikidle's ten tiers, Junk to Ultimate, with its
+// colours and its shape (each tier rarer than the last, the top 1.5% split
+// four ways).
 type Rarity int
 
 const (
-	Common Rarity = iota
-	Uncommon
-	Rare
-	Epic
+	Junk Rarity = iota
+	Common
+	Superior
+	Heroic
+	Fabled
+	Eternal
+	Mythic
+	Ancient
 	Legendary
+	Ultimate
 )
 
-var rarityNames = []string{"Common", "Uncommon", "Rare", "Epic", "Legendary"}
+// Tier is a rarity's name and colour (Wikidle's, for dark backgrounds).
+type Tier struct {
+	Name  string
+	Color string
+}
+
+// Tiers are the rarities in order.
+var Tiers = []Tier{
+	{"Junk", "#8a8f98"},
+	{"Common", "#d8e4ff"},
+	{"Superior", "#48c774"},
+	{"Heroic", "#4c8dff"},
+	{"Fabled", "#c66cff"},
+	{"Eternal", "#f5b642"},
+	{"Mythic", "#e65a5a"},
+	{"Ancient", "#46c7c7"},
+	{"Legendary", "#ff8c42"},
+	{"Ultimate", "#ffdf4d"},
+}
+
+// Announce is the rarity from which a drop is posted in Discord.
+const Announce = Mythic
+
+// Notable says whether a drop is rare enough to announce.
+func (r Rarity) Notable() bool { return r >= Announce }
 
 func (r Rarity) String() string {
-	if r < Common || r > Legendary {
+	if r < Junk || r > Ultimate {
 		return "Unknown"
 	}
-	return rarityNames[r]
+	return Tiers[r].Name
+}
+
+// Color is the rarity's colour as #rrggbb.
+func (r Rarity) Color() string {
+	if r < Junk || r > Ultimate {
+		return "#8a8f98"
+	}
+	return Tiers[r].Color
 }
 
 // Slot is where an item is worn.
@@ -253,7 +292,7 @@ func (a Affix) Describe() string {
 	return string(a.Kind)
 }
 
-// affixRanges is each kind's value range at Common; higher rarities
+// affixRanges is each kind's value range at Junk; higher rarities
 // multiply it by (rarity + 1).
 var affixRanges = []struct {
 	kind     AffixKind
@@ -268,7 +307,7 @@ var affixRanges = []struct {
 }
 
 // affixCount is how many affixes an item of each rarity has.
-var affixCount = []int{1, 1, 2, 2, 3}
+var affixCount = []int{1, 1, 1, 2, 2, 2, 3, 3, 3, 4}
 
 // Item is a piece of loot. ID is set by the store.
 type Item struct {
@@ -279,22 +318,36 @@ type Item struct {
 	Affixes []Affix `json:"affixes"`
 }
 
-// RollRarity picks a rarity. luck (0..1) makes rarer ones likelier: at 0,
-// Legendary is 1 in 100 and Rare or better 15 in 100; at 1, 2.5 and 37.5.
+// rarityOdds is the chance of each rarity or better, rarest first, at no
+// luck: Ultimate 0.1%, Legendary 0.2%, Ancient 0.4%, Mythic 0.8%, Eternal
+// 1.5%, Fabled 4%, Heroic 8%, Superior 15%, Common 25%, the rest Junk (45%),
+// as Wikidle's bands.
+var rarityOdds = []struct {
+	r    Rarity
+	odds float64
+}{
+	{Ultimate, 0.001},
+	{Legendary, 0.003},
+	{Ancient, 0.007},
+	{Mythic, 0.015},
+	{Eternal, 0.03},
+	{Fabled, 0.07},
+	{Heroic, 0.15},
+	{Superior, 0.30},
+	{Common, 0.55},
+}
+
+// RollRarity picks a rarity. luck (0..1) makes rarer ones likelier: at 1,
+// every rarity's odds are 2.5 times better (Mythic or better 3.75%).
 func RollRarity(r RNG, luck float64) Rarity {
 	luck = math.Max(0, math.Min(1, luck))
 	u := r.Float64() * (1 - 0.6*luck)
-	switch {
-	case u < 0.01:
-		return Legendary
-	case u < 0.05:
-		return Epic
-	case u < 0.15:
-		return Rare
-	case u < 0.40:
-		return Uncommon
+	for _, o := range rarityOdds {
+		if u < o.odds {
+			return o.r
+		}
 	}
-	return Common
+	return Junk
 }
 
 // RollItem makes a weapon, armour or trinket of the given rarity, with
@@ -325,7 +378,7 @@ func RollPet(r RNG, chance float64) (Item, bool) {
 	return Item{Slot: Pet, Rarity: rarity, Name: placeholderName(rarity, Pet)}, true
 }
 
-// placeholderName is e.g. "Rare weapon" until items have real names.
+// placeholderName is e.g. "Mythic weapon" until items have real names.
 func placeholderName(r Rarity, s Slot) string {
 	return r.String() + " " + strings.ToLower(string(s))
 }

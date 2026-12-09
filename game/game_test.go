@@ -107,24 +107,35 @@ func TestRollRarityDistribution(t *testing.T) {
 	count := func(luck float64) map[Rarity]int {
 		r := rand.New(rand.NewPCG(1, 2))
 		got := map[Rarity]int{}
-		for i := 0; i < 100000; i++ {
+		for i := 0; i < 1000000; i++ {
 			got[RollRarity(r, luck)]++
 		}
 		return got
 	}
 	plain := count(0)
-	assert.InDelta(t, 1000, plain[Legendary], 150)
-	assert.InDelta(t, 60000, plain[Common], 800)
-
+	want := map[Rarity]float64{Junk: 450000, Common: 250000, Superior: 150000, Heroic: 80000, Fabled: 40000,
+		Eternal: 15000, Mythic: 8000, Ancient: 4000, Legendary: 2000, Ultimate: 1000}
+	for r, n := range want {
+		assert.InEpsilon(t, n, plain[r], 0.1, r.String())
+	}
 	lucky := count(1)
-	assert.InDelta(t, 2500, lucky[Legendary], 250)
-	assert.Greater(t, lucky[Rare]+lucky[Epic]+lucky[Legendary], 35000)
-	assert.Less(t, lucky[Common], plain[Common])
+	assert.InEpsilon(t, 2500, lucky[Ultimate], 0.1)
+	assert.Less(t, lucky[Junk], plain[Junk])
+}
+
+func TestTiers(t *testing.T) {
+	assert.Len(t, Tiers, int(Ultimate)+1)
+	assert.Len(t, affixCount, len(Tiers))
+	assert.Equal(t, "#e65a5a", Mythic.Color())
+	assert.False(t, Eternal.Notable())
+	assert.True(t, Mythic.Notable())
+	assert.True(t, Ultimate.Notable())
+	assert.Equal(t, "Unknown", Rarity(99).String())
 }
 
 func TestRollItem(t *testing.T) {
 	r := rand.New(rand.NewPCG(3, 4))
-	for rarity := Common; rarity <= Legendary; rarity++ {
+	for rarity := Junk; rarity <= Ultimate; rarity++ {
 		for i := 0; i < 200; i++ {
 			it := RollItem(r, rarity)
 			require.Len(t, it.Affixes, affixCount[rarity])
@@ -165,4 +176,5 @@ func TestDescribe(t *testing.T) {
 	assert.Equal(t, "Weak to replies", WeakReplies.Describe())
 	assert.Empty(t, WeakNone.Describe())
 	assert.Equal(t, "Legendary", Legendary.String())
+	assert.Equal(t, "Ultimate", Ultimate.String())
 }

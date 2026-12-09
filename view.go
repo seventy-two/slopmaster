@@ -190,6 +190,10 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 		if err := json.Unmarshal([]byte(drops), &k.Drops); err != nil {
 			return nil, err
 		}
+		for i := range k.Drops {
+			d := &k.Drops[i]
+			d.RarityName, d.Color, d.Notable = d.Rarity.String(), d.Rarity.Color(), d.Rarity.Notable()
+		}
 		out = append(out, k)
 	}
 	return out, rows.Err()

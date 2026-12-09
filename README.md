@@ -17,6 +17,11 @@ gained in Old School RuneScape is the only way to fight.
 - **Crits**: 5% chance for double damage, before gear.
 - **Weaknesses**: some bosses take double damage from replies, from short
   messages (under 60 characters) or from long ones (200+).
+- **Rarities** are [Wikidle](https://github.com/seventy-two/wikidle)'s ten
+  tiers and colours: Junk 45%, Common 25%, Superior 15%, Heroic 8%, Fabled 4%,
+  Eternal 1.5%, Mythic 0.8%, Ancient 0.4%, Legendary 0.2%, Ultimate 0.1%
+  (luckier for bigger raid shares and further up the ladder). A Mythic or
+  better drop is announced in the channel.
 - **Raid**: one boss for everyone. When it dies, everyone who hit it gets a
   drop, with better odds for a bigger share of the damage. Each raid boss has
   40% more HP than the last.

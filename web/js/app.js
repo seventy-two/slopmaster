@@ -119,9 +119,14 @@ function drawFeed(st) {
         const li = el('li');
         const who = k.kind === 'raid' ? `${k.boss} defeated` : `${k.user} beat ${k.boss}`;
         li.append(el('div', '', `${who} · ${ago(k.at)}`));
-        const notable = k.drops.filter((d) => d.rarity >= 2 || d.slot === 'pet');
+        const notable = k.drops.filter((d) => d.notable);
         if (notable.length) {
-            li.append(el('div', 'drops', notable.map((d) => `${d.name}: ${d.item}`).join(' · ')));
+            const drops = el('div', 'drops');
+            notable.forEach((d, i) => {
+                if (i) drops.append(' · ');
+                drops.append(`${d.name}: `, el('span', `drop-name r${d.rarity}`, d.item));
+            });
+            li.append(drops);
         }
         kills.append(li);
     }
