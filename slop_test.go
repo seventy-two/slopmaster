@@ -626,6 +626,21 @@ func TestRaidKillRemembersTheNextBoss(t *testing.T) {
 	assert.NotEmpty(t, rec.Header().Get("X-Slop-DB"))
 }
 
+func TestJoinedOnlyAfterLogin(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 10), hit(2, "b", 10)}, Cursor{}))
+	srv := NewServer(&Server{Store: s, LinkKey: []byte("k"), Now: func() time.Time { return t0 }})
+	tok := SignLink([]byte("k"), LinkClaims{User: "a", Name: "Name a", Expires: t0.Add(time.Minute).Unix()})
+	srv.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/login?t="+tok, nil))
+	st, err := s.State("", t0)
+	require.NoError(t, err)
+	joined := map[string]bool{}
+	for _, p := range st.Players {
+		joined[p.ID] = p.Joined
+	}
+	assert.Equal(t, map[string]bool{"a": true, "b": false}, joined)
+}
+
 func TestLoadRoster(t *testing.T) {
 	defer game.SetRoster(game.DefaultRoster)
 	path := filepath.Join(t.TempDir(), "roster.json")

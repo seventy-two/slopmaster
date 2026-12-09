@@ -165,7 +165,9 @@ function drawPlayers(players, meId) {
             g.append(named(p.pet));
         }
         li.append(g);
-        li.append(el('div', 'pgear', `On ${p.boss}${p.boosted ? ` · ${p.boosted}× damage` : ''}`));
+        // Which boss they're on only once they've opened their page.
+        const status = [p.joined ? `On ${p.boss}` : '', p.boosted ? `${p.boosted}× damage` : ''].filter(Boolean).join(' · ');
+        if (status) li.append(el('div', 'pgear', status));
         if (p.weapon?.powerups?.length) li.append(chips(p.weapon.powerups, 0));
         ol.append(li);
     }
@@ -299,17 +301,35 @@ function drawFeed(st) {
         }
         kills.append(li);
     }
+    // Recent hits, one row per player: their total and what happened,
+    // the most recently active first.
     const hits = $('#hits');
     hits.replaceChildren();
-    if (!st.hits.length) hits.append(el('li', 'empty', `No hits yet. Say something in ${st.channel}.`));
-    for (const h of st.hits.slice(0, 12)) {
+    if (!st.hits.length) {
+        hits.append(el('li', 'empty', `No hits yet. Say something in ${st.channel}.`));
+        return;
+    }
+    const byUser = new Map();
+    for (const h of st.hits) { // newest first
+        let g = byUser.get(h.user);
+        if (!g) byUser.set(h.user, g = { name: h.name, raid: 0, msgs: 0, crits: 0, poison: 0, vorpal: 0, found: [], at: h.at });
+        g.raid += h.raid;
+        if (h.kind === 'poison') g.poison++; else g.msgs++;
+        if (h.crit) g.crits++;
+        if (h.vorpal) g.vorpal++;
+        if (h.found) g.found.push(h.found);
+    }
+    for (const g of [...byUser.values()].slice(0, 12)) {
         const li = el('li');
-        const name = el('span', '', h.name);
-        if (h.kind === 'poison') name.append(' ', el('span', 'poison-tag', 'poison'));
-        if (h.crit) name.append(' ', el('span', 'crit-tag', 'crit'));
-        if (h.vorpal) name.append(' ', el('span', 'vorpal-tag', 'vorpal'));
-        if (h.found) name.append(el('span', 'found', `found ${h.found}`));
-        li.append(name, el('span', 'n', `${fmt(h.raid)} raid · ${ago(h.at)}`));
+        const who = el('span', '', g.name);
+        const bits = [];
+        if (g.msgs) bits.push(`${g.msgs} message${g.msgs === 1 ? '' : 's'}`);
+        who.append(' ', el('span', 'sub', bits.join('')));
+        if (g.crits) who.append(' ', el('span', 'crit-tag', `${g.crits} crit${g.crits === 1 ? '' : 's'}`));
+        if (g.poison) who.append(' ', el('span', 'poison-tag', `${g.poison} poison`));
+        if (g.vorpal) who.append(' ', el('span', 'vorpal-tag', 'vorpal'));
+        if (g.found.length) who.append(el('span', 'found', `found ${g.found.join(', ')}`));
+        li.append(who, el('span', 'n', `${fmt(g.raid)} raid · ${ago(g.at)}`));
         hits.append(li);
     }
 }

@@ -97,8 +97,9 @@ func itemView(it StoredItem) ItemView {
 type PlayerView struct {
 	ID      string    `json:"id"`
 	Name    string    `json:"name"`
-	Dealt   int64     `json:"dealt"` // all their damage to raid bosses
-	Boss    string    `json:"boss"`  // their ladder boss now
+	Dealt   int64     `json:"dealt"`  // all their damage to raid bosses
+	Boss    string    `json:"boss"`   // their ladder boss now
+	Joined  bool      `json:"joined"` // has opened their page (the side bar shows their boss only then)
 	Weapon  *ItemView `json:"weapon"`
 	Pet     *ItemView `json:"pet"`
 	Boosted int       `json:"boosted,omitempty"` // an artifact's multiplier, while it runs
@@ -188,7 +189,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 		return nil, err
 	}
 
-	rows, err = s.db.Query(`SELECT id, user, name, kind, raid, ladder, crit, vorpal, found, at FROM hits ORDER BY id DESC LIMIT 30`)
+	rows, err = s.db.Query(`SELECT id, user, name, kind, raid, ladder, crit, vorpal, found, at FROM hits ORDER BY id DESC LIMIT 100`)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +216,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 
 // players is everyone who has chatted, most damage first, with their gear.
 func (s *Store) players(now time.Time) ([]PlayerView, error) {
-	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, ladder_variant, boost, boost_until FROM users
+	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, ladder_variant, boost, boost_until, joined FROM users
 		WHERE messages > 0 ORDER BY raid_dealt DESC, name`)
 	if err != nil {
 		return nil, err
@@ -226,7 +227,7 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		var ladder, boost int
 		var until int64
 		var v game.Variant
-		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &v, &boost, &until); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &v, &boost, &until, &p.Joined); err != nil {
 			rows.Close()
 			return nil, err
 		}

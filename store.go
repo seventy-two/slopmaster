@@ -207,6 +207,9 @@ var migrations = []string{
 	// 3: a raid kill remembers the boss that came next, for its one post.
 	`ALTER TABLE kills ADD COLUMN next_idx INTEGER NOT NULL DEFAULT -1;
 	 ALTER TABLE kills ADD COLUMN next_variant TEXT NOT NULL DEFAULT '';`,
+	// 4: whether a player has opened their page (logged in) yet.
+	`ALTER TABLE users ADD COLUMN joined INTEGER NOT NULL DEFAULT 0;
+	 UPDATE users SET joined = 1 WHERE id IN (SELECT user FROM sessions);`,
 }
 
 func migrate(db *sql.DB) error {
@@ -324,6 +327,15 @@ func deleteItem(q querier, id int64) error {
 
 // ErrNotYours is returned for an item that isn't the player's.
 var ErrNotYours = errors.New("no such item")
+
+// Join marks a player as having opened their page (with a link from /slop).
+func (s *Store) Join(id, name string) error {
+	if err := touchUser(s.db, id, name); err != nil {
+		return err
+	}
+	_, err := s.db.Exec(`UPDATE users SET joined = 1 WHERE id = ?`, id)
+	return err
+}
 
 // SessionLife is how long a login lasts.
 const SessionLife = 90 * 24 * time.Hour

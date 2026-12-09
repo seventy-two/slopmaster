@@ -78,7 +78,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Mu.Lock()
-	err = s.Store.TouchUser(c.User, c.Name)
+	err = s.Store.Join(c.User, c.Name)
 	s.Mu.Unlock()
 	if err != nil {
 		serverError(w, err)
