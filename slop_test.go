@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
@@ -128,7 +129,7 @@ func TestApplyDamagesRaidAndLadder(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 100), hit(2, "b", 50)}, Cursor{Offset: 10, LastID: 2}))
 
-	st, err := s.State("a")
+	st, err := s.State("a", t0)
 	require.NoError(t, err)
 	// Raid boss 1 has no weakness to these; crits may double a hit.
 	assert.GreaterOrEqual(t, st.Raid.Dmg, int64(150))
@@ -153,14 +154,16 @@ func TestLadderKillDropsLootAndCarriesOver(t *testing.T) {
 	// Boss 1 has 300 HP, Boss 2 550 (weak to short): 1,000 characters kills
 	// Boss 1 and Boss 2 and goes into Boss 3, whatever the crit.
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 1000)}, Cursor{}))
-	st, err := s.State("a")
+	st, err := s.State("a", t0)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, st.Me.Boss.Idx, 2)
 	assert.Positive(t, st.Me.Boss.Dmg)
 	assert.GreaterOrEqual(t, len(st.Me.Items), st.Me.Boss.Idx, "an item per kill")
 	for _, it := range st.Me.Items {
 		assert.False(t, it.Equipped)
-		assert.NotEmpty(t, it.RarityName)
+		if it.Kind == game.KindWeapon {
+			assert.NotEmpty(t, it.RarityName)
+		}
 		assert.Contains(t, []string{"Boss 1", "Boss 2", "Boss 3", "Boss 4"}, it.Source)
 	}
 	var ladderKills int
@@ -179,7 +182,7 @@ func TestRaidKillSharesLoot(t *testing.T) {
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000), hit(2, "b", 2000)}, Cursor{}))
 	require.NoError(t, s.TouchUser("c", "Name c"))
 
-	st, err := s.State("")
+	st, err := s.State("", t0)
 	require.NoError(t, err)
 	assert.Equal(t, 1, st.Raid.Idx, "the next raid boss is up")
 	assert.Equal(t, "Raid boss 2", st.Raid.Name)
@@ -203,7 +206,7 @@ func TestRaidKillSharesLoot(t *testing.T) {
 	}
 	assert.Equal(t, map[string]bool{"Name a": true, "Name b": true}, names)
 
-	c, err := s.State("c")
+	c, err := s.State("c", t0)
 	require.NoError(t, err)
 	assert.Empty(t, c.Me.Items)
 
@@ -218,7 +221,7 @@ func TestApplyIsDeterministic(t *testing.T) {
 		for i := 1; i <= 40; i++ {
 			require.NoError(t, s.Apply([]Hit{hit(uint64(i), "a", 150)}, Cursor{}))
 		}
-		st, err := s.State("a")
+		st, err := s.State("a", t0)
 		require.NoError(t, err)
 		return st
 	}
@@ -227,40 +230,280 @@ func TestApplyIsDeterministic(t *testing.T) {
 	assert.Equal(t, a.Raid, b.Raid)
 }
 
-func TestGearChangesDamage(t *testing.T) {
-	s := openTestStore(t)
-	require.NoError(t, s.TouchUser("a", "Name a"))
-	id, err := addItem(s.db, "a", game.Item{Slot: game.Weapon, Rarity: game.Heroic, Name: "Heroic weapon",
-		Affixes: []game.Affix{{Kind: game.AffixPower, Value: 100}}}, "test", t0)
+// give adds an item to a player's bag and returns its ID.
+func give(t *testing.T, s *Store, user string, it game.Item) int64 {
+	t.Helper()
+	require.NoError(t, s.TouchUser(user, "Name "+user))
+	id, err := addItem(s.db, user, it, "test", t0)
 	require.NoError(t, err)
-	require.NoError(t, s.Equip("a", id))
-	assert.ErrorIs(t, s.Equip("b", id), ErrNotYours)
+	return id
+}
+
+func weapon(level int, power bool, powerUps ...string) game.Item {
+	w := &game.Weapon{Gun: "Minigun", Level: level, Power: power, PowerUps: powerUps}
+	if power {
+		w.Slots = 5 + level
+	}
+	return game.Item{Kind: game.KindWeapon, Rarity: game.Heroic, Weapon: w}
+}
+
+func thing(id string) game.Item { return game.Item{Kind: game.Things[id].Kind, Thing: id} }
+
+func mine(t *testing.T, s *Store, user string) *MeView {
+	t.Helper()
+	st, err := s.State(user, t0)
+	require.NoError(t, err)
+	require.NotNil(t, st.Me)
+	return st.Me
+}
+
+func find(me *MeView, id int64) ItemView {
+	for _, it := range me.Items {
+		if it.ID == id {
+			return it
+		}
+	}
+	return ItemView{}
+}
+
+func refused(t *testing.T, err error, want string) {
+	t.Helper()
+	why, ok := isRefused(err)
+	require.True(t, ok, "want a refusal, got %v", err)
+	assert.Contains(t, why, want)
+}
+
+func TestWeaponChangesDamage(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(10, false))
+	msg, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	assert.Equal(t, "The Heroic Minigun is a Minigun +10.", msg, "wearing identifies it")
+	_, err = s.Use("b", id, t0)
+	assert.ErrorIs(t, err, ErrNotYours)
 
 	// Message 3's crit roll doesn't crit (checked), so 100 chars at +100% is 200.
 	require.NoError(t, s.Apply([]Hit{hit(3, "a", 100)}, Cursor{}))
-	st, err := s.State("a")
+	st, err := s.State("a", t0)
 	require.NoError(t, err)
 	require.False(t, st.Hits[0].Crit)
 	assert.Equal(t, int64(200), st.Hits[0].Raid)
-	assert.True(t, st.Me.Items[0].Equipped)
+	me := find(st.Me, id)
+	assert.True(t, me.Equipped)
+	assert.Equal(t, "Take off", me.Action)
 
-	require.NoError(t, s.Unequip("a", game.Weapon))
-	st, err = s.State("a")
+	// The side bar shows it.
+	require.Len(t, st.Players, 1)
+	require.NotNil(t, st.Players[0].Weapon)
+	assert.Equal(t, "Minigun +10", st.Players[0].Weapon.Name)
+	assert.Equal(t, int64(200), st.Players[0].Dealt)
+
+	_, err = s.Unequip("a", "weapon")
 	require.NoError(t, err)
-	assert.False(t, st.Me.Items[0].Equipped)
+	assert.False(t, find(mine(t, s, "a"), id).Equipped)
 }
 
-func TestEquipReplacesSlot(t *testing.T) {
+func TestCursedWeaponSticks(t *testing.T) {
 	s := openTestStore(t)
-	require.NoError(t, s.TouchUser("a", "Name a"))
-	one, _ := addItem(s.db, "a", game.Item{Slot: game.Weapon, Name: "one"}, "test", t0)
-	two, _ := addItem(s.db, "a", game.Item{Slot: game.Weapon, Name: "two"}, "test", t0)
-	require.NoError(t, s.Equip("a", one))
-	require.NoError(t, s.Equip("a", two))
-	worn, err := gear(s.db, "a")
+	cursed := give(t, s, "a", weapon(-2, false))
+	other := give(t, s, "a", weapon(3, false))
+	msg, err := s.Use("a", cursed, t0)
 	require.NoError(t, err)
-	require.Len(t, worn, 1)
-	assert.Equal(t, "two", worn[0].Name)
+	assert.Contains(t, msg, "It's cursed!")
+	assert.Equal(t, "Your weapon is cursed", find(mine(t, s, "a"), other).Why)
+
+	_, err = s.Use("a", other, t0)
+	refused(t, err, "cursed")
+	_, err = s.Unequip("a", "weapon")
+	refused(t, err, "cursed")
+
+	// -2 is -20%: message 3 doesn't crit, 100 chars do 80.
+	require.NoError(t, s.Apply([]Hit{hit(3, "a", 100)}, Cursor{}))
+	st, _ := s.State("a", t0)
+	assert.Equal(t, int64(80), st.Hits[0].Raid)
+
+	repair := give(t, s, "a", thing("repair"))
+	msg, err = s.Use("a", repair, t0)
+	require.NoError(t, err)
+	assert.Equal(t, "The curse lifts: your Minigun -2 is now a Minigun +0.", msg)
+	_, err = s.Use("a", other, t0)
+	require.NoError(t, err)
+	assert.Empty(t, find(mine(t, s, "a"), repair).Name, "the kit is used up")
+}
+
+func TestPowerUpsAndKits(t *testing.T) {
+	s := openTestStore(t)
+	plain := give(t, s, "a", weapon(1, false))
+	dmg := give(t, s, "a", thing("damage5"))
+	_, err := s.Use("a", dmg, t0)
+	refused(t, err, "Weapon of Power")
+
+	_, err = s.Use("a", plain, t0)
+	require.NoError(t, err)
+	assert.Equal(t, "Only a Weapon of Power has power-up slots.", find(mine(t, s, "a"), dmg).Why)
+
+	gold := give(t, s, "a", thing("gold"))
+	msg, err := s.Use("a", gold, t0)
+	require.NoError(t, err)
+	assert.Equal(t, "Your Minigun +1 is now a Minigun of Power +1 with 6 power-up slots.", msg)
+
+	msg, err = s.Use("a", dmg, t0)
+	require.NoError(t, err)
+	assert.Equal(t, "Damage 5 slotted into your Minigun of Power +1 (1 of 6 slots).", msg)
+	second := give(t, s, "a", thing("damage5"))
+	_, err = s.Use("a", second, t0)
+	refused(t, err, "as many Damage 5")
+
+	up := give(t, s, "a", thing("upgrade"))
+	msg, err = s.Use("a", up, t0)
+	require.NoError(t, err)
+	assert.Equal(t, "Your Minigun of Power +1 now has 7 power-up slots.", msg)
+
+	w := find(mine(t, s, "a"), plain)
+	require.Len(t, w.PowerUps, 1)
+	assert.Equal(t, "Damage 5", w.PowerUps[0].Name)
+	// +10% from the level and +50% from Damage 5: message 3 does 160.
+	require.NoError(t, s.Apply([]Hit{hit(3, "a", 100)}, Cursor{}))
+	st, _ := s.State("a", t0)
+	assert.Equal(t, int64(160), st.Hits[0].Raid)
+}
+
+func TestChests(t *testing.T) {
+	s := openTestStore(t)
+	chest := give(t, s, "a", thing("pupchest"))
+	assert.Equal(t, "Needs a Orange Key", find(mine(t, s, "a"), chest).Why)
+	_, err := s.Use("a", chest, t0)
+	refused(t, err, "You need a Orange Key")
+
+	key := give(t, s, "a", thing("orangekey"))
+	_, err = s.Use("a", key, t0)
+	refused(t, err, "chest")
+	msg, err := s.Use("a", chest, t0)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "The Power-up Chest held: ")
+	me := mine(t, s, "a")
+	require.Len(t, me.Items, 3, "three power-ups; the chest and key are gone")
+	for _, it := range me.Items {
+		assert.Equal(t, game.KindPowerUp, it.Kind)
+		assert.Equal(t, "a Power-up Chest", it.Source)
+	}
+}
+
+func TestArtifacts(t *testing.T) {
+	s := openTestStore(t)
+	dd := give(t, s, "a", thing("dd"))
+	_, err := s.Use("a", dd, t0)
+	refused(t, err, "needs 50 adrenaline; you have 0")
+
+	// 750 characters is 50 adrenaline.
+	require.NoError(t, s.Apply([]Hit{hit(3, "a", 750)}, Cursor{}))
+	assert.InDelta(t, 50, mine(t, s, "a").Adrenaline, 1e-9)
+	msg, err := s.Use("a", dd, t0)
+	require.NoError(t, err)
+	assert.Equal(t, "Double Damage! Your messages do 2× damage for the next 10 minutes.", msg)
+	me := mine(t, s, "a")
+	assert.Equal(t, 2, me.Boost)
+	assert.Equal(t, int64(600), me.BoostLeft)
+	assert.Zero(t, me.Adrenaline)
+
+	h := hit(3, "a", 100)
+	h.MsgID = 1003 // doesn't crit (checked)
+	h.At = t0.Add(time.Minute)
+	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
+	st, _ := s.State("a", t0)
+	require.False(t, st.Hits[0].Crit)
+	assert.Equal(t, int64(200), st.Hits[0].Raid)
+	assert.Equal(t, 2, st.Players[0].Boosted)
+
+	h.MsgID, h.At = 1005, t0.Add(11*time.Minute)
+	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
+	st, _ = s.State("a", t0.Add(11*time.Minute))
+	require.False(t, st.Hits[0].Crit)
+	assert.Equal(t, int64(100), st.Hits[0].Raid, "worn off")
+	assert.Equal(t, 1, st.Me.Boost)
+}
+
+func TestPoisonTicks(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "poison5", "poison", "poison", "poison", "poison", "poison"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	// 100% poison: 100 more damage over 4 ticks.
+	require.NoError(t, s.Apply([]Hit{hit(3, "a", 100)}, Cursor{}))
+	n, err := s.ApplyPoison(t0)
+	require.NoError(t, err)
+	assert.Zero(t, n, "nothing due yet")
+	n, err = s.ApplyPoison(t0.Add(61 * time.Second))
+	require.NoError(t, err)
+	assert.Equal(t, 2, n)
+	n, err = s.ApplyPoison(t0.Add(5 * time.Minute))
+	require.NoError(t, err)
+	assert.Equal(t, 2, n)
+	st, _ := s.State("a", t0)
+	var poison int64
+	for _, h := range st.Hits {
+		if h.Kind == "poison" {
+			poison += h.Raid
+		}
+	}
+	assert.Equal(t, int64(100), poison)
+	assert.Equal(t, int64(200), st.Raid.Dmg)
+}
+
+func TestLuckyFinds(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "superlucky", "lucky", "lucky", "lucky"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	var hits []Hit
+	for i := 1; i <= 400; i++ {
+		hits = append(hits, hit(uint64(100+i), "a", 5))
+	}
+	require.NoError(t, s.Apply(hits, Cursor{}))
+	its, err := items(s.db, "a", `AND source = 'a lucky find'`)
+	require.NoError(t, err)
+	// 6% a message: about 24 of 400.
+	assert.InDelta(t, 24, len(its), 14)
+}
+
+func TestVorpal(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "vorpal"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	var hits []Hit
+	for i := 1; i <= 2000; i++ {
+		hits = append(hits, hit(uint64(i), "a", 1))
+	}
+	require.NoError(t, s.Apply(hits, Cursor{}))
+	st, _ := s.State("a", t0)
+	// 2,000 one-character messages could never kill Boss 1 (300 HP) without
+	// Vorpal; at 1 in 200 it kills about 10 bosses.
+	assert.Greater(t, st.Me.Boss.Idx, 2)
+}
+
+func TestMigrationFromTheFirstSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", "file:"+path)
+	require.NoError(t, err)
+	// The first schema had no poison table.
+	a, b := strings.Index(schema, "CREATE TABLE IF NOT EXISTS poison"), strings.Index(schema, "CREATE TABLE IF NOT EXISTS sessions")
+	old := schema[:a] + schema[b:]
+	_, err = db.Exec(old)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO users (id, name, ladder, messages) VALUES ('dk', 'dk', 2, 11);
+		INSERT INTO raid_dmg (raid, user, dmg) VALUES (0, 'dk', 400);
+		INSERT INTO items (user, slot, rarity, name, affixes, source, at) VALUES ('dk', 'armour', 1, 'Common armour', '[]', 'Boss 1', 1)`)
+	require.NoError(t, err)
+	db.Close()
+
+	s, err := OpenStore(path)
+	require.NoError(t, err)
+	defer s.Close()
+	me := mine(t, s, "dk")
+	assert.Empty(t, me.Items, "old armour is gone")
+	assert.Equal(t, 2, me.Boss.Idx)
+	assert.Equal(t, int64(400), me.Dealt)
 }
 
 func TestLinks(t *testing.T) {
@@ -361,8 +604,8 @@ func TestWebLoginAndEquip(t *testing.T) {
 	require.NotNil(t, st.Me)
 	assert.Equal(t, "Ann", st.Me.Name)
 
-	id, _ := addItem(s.db, "a", game.Item{Slot: game.Trinket, Name: "t"}, "test", t0)
-	post := func(path, body, origin string, withCookie bool) int {
+	id := give(t, s, "a", weapon(2, false))
+	post := func(path, body, origin string, withCookie bool) (int, string) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest("POST", path, strings.NewReader(body))
 		req.Host = "slop.example"
@@ -373,26 +616,47 @@ func TestWebLoginAndEquip(t *testing.T) {
 			req.AddCookie(cookies[0])
 		}
 		srv.ServeHTTP(rec, req)
-		return rec.Code
+		return rec.Code, rec.Body.String()
 	}
-	assert.Equal(t, http.StatusForbidden, post("/api/equip", fmt.Sprintf(`{"id":%d}`, id), "https://evil.example", true))
-	assert.Equal(t, http.StatusUnauthorized, post("/api/equip", fmt.Sprintf(`{"id":%d}`, id), "https://slop.example", false))
-	assert.Equal(t, http.StatusNotFound, post("/api/equip", `{"id":9999}`, "https://slop.example", true))
-	assert.Equal(t, http.StatusOK, post("/api/equip", fmt.Sprintf(`{"id":%d}`, id), "https://slop.example", true))
+	use := fmt.Sprintf(`{"id":%d}`, id)
+	code, _ := post("/api/use", use, "https://evil.example", true)
+	assert.Equal(t, http.StatusForbidden, code)
+	code, _ = post("/api/use", use, "https://slop.example", false)
+	assert.Equal(t, http.StatusUnauthorized, code)
+	code, _ = post("/api/use", `{"id":9999}`, "https://slop.example", true)
+	assert.Equal(t, http.StatusNotFound, code)
+	code, body := post("/api/use", use, "https://slop.example", true)
+	assert.Equal(t, http.StatusOK, code)
+	assert.Contains(t, body, `"message":"The Heroic Minigun is a Minigun +2."`)
 	assert.True(t, get().Me.Items[0].Equipped)
-	assert.Equal(t, http.StatusOK, post("/api/unequip", `{"slot":"trinket"}`, "https://slop.example", true))
+	code, body = post("/api/unequip", `{"slot":"weapon"}`, "https://slop.example", true)
+	assert.Equal(t, http.StatusOK, code)
 	assert.False(t, get().Me.Items[0].Equipped)
+	code, body = post("/api/unequip", `{"slot":"weapon"}`, "https://slop.example", true)
+	assert.Equal(t, http.StatusConflict, code)
+	assert.Contains(t, body, "You aren't wearing anything there.")
 
-	assert.Equal(t, http.StatusNoContent, post("/api/logout", ``, "https://slop.example", true))
+	code, _ = post("/api/logout", ``, "https://slop.example", true)
+	assert.Equal(t, http.StatusNoContent, code)
 	assert.Nil(t, get().Me)
 }
-
 func TestStaticPage(t *testing.T) {
 	srv := NewServer(&Server{Store: openTestStore(t)})
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
 	assert.Equal(t, 200, rec.Code)
 	assert.Contains(t, rec.Body.String(), "Slopmaster")
+}
+
+func TestEffectLibrariesAreServed(t *testing.T) {
+	// embed skips files starting with "_" unless told not to; effects import
+	// their category's _lib.js.
+	srv := NewServer(&Server{Store: openTestStore(t)})
+	for _, path := range []string{"/pixelfx/fx/impacts/_lib.js", "/pixelfx/fx/impacts/crit-hit.js", "/pixelfx/core/index.js"} {
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		assert.Equal(t, 200, rec.Code, path)
+	}
 }
 
 func TestInternal(t *testing.T) {
@@ -474,8 +738,9 @@ func TestOnlyVeryRareLadderDropsAreAnnounced(t *testing.T) {
 	require.NoError(t, s.TouchUser("a", "Ann"))
 	tx, err := s.db.Begin()
 	require.NoError(t, err)
+	p := player{id: "a", name: "Ann", ladder: 5}
 	for seed := uint64(1); seed <= 3000; seed++ {
-		require.NoError(t, killLadder(tx, "a", "Ann", 5, game.Ladder(5), rand.New(rand.NewPCG(seed, 1)), t0))
+		require.NoError(t, killLadder(tx, p, game.Ladder(5), rand.New(rand.NewPCG(seed, 1)), t0))
 	}
 	require.NoError(t, tx.Commit())
 

@@ -67,7 +67,7 @@ a { color: var(--accent); }
 
 .top {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    max-width: 880px; margin: 0 auto; padding: 14px 16px 4px;
+    max-width: 1180px; margin: 0 auto; padding: 14px 16px 4px;
 }
 h1 { margin: 0; font-size: 22px; letter-spacing: 0.01em; }
 .who { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; min-width: 0; }
@@ -79,15 +79,23 @@ button {
 button:hover { border-color: var(--accent); }
 
 .notice {
-    max-width: 848px; margin: 8px auto 0; padding: 10px 14px;
+    max-width: 1148px; margin: 8px auto 0; padding: 10px 14px;
     border: 1px solid var(--line); border-left: 4px solid var(--accent);
     background: var(--card); border-radius: 8px;
 }
-@media (max-width: 880px) { .notice { margin: 8px 16px 0; } }
+@media (max-width: 1180px) { .notice { margin: 8px 16px 0; } }
 
-main {
-    max-width: 880px; margin: 0 auto; padding: 12px 16px;
-    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+/* The players bar down the left, the game beside it. On narrow screens the
+   players come after the game. */
+.layout {
+    max-width: 1180px; margin: 0 auto; padding: 12px 16px;
+    display: grid; grid-template-columns: 270px 1fr; gap: 12px; align-items: start;
+}
+.players { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; }
+@media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    .players { position: static; max-height: none; order: 2; }
 }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
 .card {
@@ -147,9 +155,9 @@ h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600;
 .top-list li.me span:first-of-type { font-weight: 700; }
 .empty { color: var(--muted); font-size: 14px; }
 
-/* Gear: four slots, then the bag. */
-.slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-@media (max-width: 520px) { .slots { grid-template-columns: 1fr 1fr; } }
+/* Gear: the weapon and the pet, then the bag. */
+.slots { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+@media (max-width: 520px) { .slots { grid-template-columns: 1fr; } }
 .item {
     text-align: left; width: 100%; border: 1px solid var(--line); border-left: 4px solid var(--rc, var(--line));
     border-radius: 8px; padding: 8px 10px; background: transparent; display: block;
@@ -169,18 +177,66 @@ h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600;
 }
 .drop-name { color: var(--rc); font-weight: 700; }
 .bag-head { margin-top: 16px; }
-.bag { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
-.bag .source { font-size: 12px; color: var(--muted); }
+.bag { list-style: none; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.item .source { font-size: 12px; color: var(--muted); }
+.item .count { color: var(--muted); font-weight: 600; }
+.item-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.item-actions button { padding: 2px 10px; font-size: 13px; }
+.item-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+.item-actions .why { font-size: 12px; color: var(--muted); }
+.item.cursed { border-color: var(--hp); }
+.item.cursed .item-name::after { content: " (cursed)"; color: var(--hp); font-weight: 600; }
+/* Power-ups slotted into a weapon, in their own colours. */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.chip {
+    font-size: 11px; padding: 1px 6px; border-radius: 999px;
+    border: 1px solid var(--pc, var(--line)); color: var(--pc, var(--muted));
+    background: color-mix(in srgb, var(--pc, transparent) 12%, transparent);
+}
+.chip.empty { --pc: var(--line); color: var(--muted); border-style: dashed; }
+.powerup .item-name { color: var(--pc); }
+.powerup { border-left-color: var(--pc); }
+
+/* The players bar. */
+.player-list { list-style: none; margin: 0; padding: 0; }
+.player-list li { padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.player-list li:last-child { border-bottom: 0; }
+.player-list .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.player-list .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-list li.me .pname::after { content: " (you)"; color: var(--muted); font-weight: 400; }
+.player-list .dealt { font-variant-numeric: tabular-nums; font-weight: 700; }
+.player-list .pgear { font-size: 13px; color: var(--muted); }
+.player-list .pgear span[class^="r"] { color: var(--rc); font-weight: 600; }
+.player-list .chips { margin-top: 3px; }
+
+/* Adrenaline and artifacts. */
+.bar.adrenaline span { background: #e8b931; }
+.boost {
+    margin-left: 6px; padding: 1px 8px; border-radius: 999px; text-transform: none; letter-spacing: 0;
+    background: #e8b931; color: #1d1b22; font-weight: 700;
+}
+
+.toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20;
+    max-width: min(520px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px;
+    background: var(--ink); color: var(--bg); box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
+}
+.toast.bad { background: var(--hp); color: #fff; }
 
 .feed { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .feed li { padding: 4px 0; border-bottom: 1px dashed var(--line); display: flex; gap: 8px; justify-content: space-between; }
 .feed li:last-child { border-bottom: 0; }
 .feed .n { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 .feed .crit-tag { color: var(--crit); font-weight: 700; }
+.feed .poison-tag { color: #3f9f2a; font-weight: 700; }
+.feed .vorpal-tag { color: var(--hp); font-weight: 800; text-transform: uppercase; }
+.feed .found { display: block; font-size: 13px; color: var(--muted); }
+.dmg.poison { color: #4caf35; font-size: 15px; }
+.dmg.vorpal { color: var(--hp); font-size: 26px; }
 .kills li { display: block; }
 .kills { margin-bottom: 8px; }
 .kills .drops { color: var(--muted); font-size: 13px; }
 
-footer { max-width: 880px; margin: 0 auto; padding: 8px 16px 32px; color: var(--muted); font-size: 13px; }
+footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(--muted); font-size: 13px; }
 
 .pfx { position: fixed; pointer-events: none; image-rendering: pixelated; z-index: 10; }

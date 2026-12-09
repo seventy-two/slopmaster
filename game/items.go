@@ -1,0 +1,439 @@
+package game
+
+import (
+	"fmt"
+	"math"
+	"strings"
+)
+
+// The loot is modelled on the Monster Madness UT2004 RPG server's "Weapons
+// of Power": magic weapons with a +/- level (negative ones are cursed and
+// stick to your hand until repaired), Weapons of Power with slots for
+// power-ups, adrenaline artifacts, and keys that open chests.
+
+// Kind is what sort of thing an item is.
+type Kind string
+
+const (
+	KindWeapon   Kind = "weapon"
+	KindPet      Kind = "pet"
+	KindPowerUp  Kind = "powerup"
+	KindKit      Kind = "kit"
+	KindKey      Kind = "key"
+	KindChest    Kind = "chest"
+	KindArtifact Kind = "artifact"
+)
+
+// Attr is a magic weapon's attribute: what its level applies to.
+type Attr string
+
+const (
+	AttrNone   Attr = ""       // the level is damage: +10% a level
+	AttrEnergy Attr = "energy" // +20% adrenaline a level
+	AttrLucky  Attr = "lucky"  // +0.5% chance a message to find something, a level
+	AttrPoison Attr = "poison" // 5% of each hit again as poison, a level
+)
+
+// Weapon is a magic weapon. Its level and attribute are hidden until it's
+// identified (first worn).
+type Weapon struct {
+	Gun        string   `json:"gun"`
+	Level      int      `json:"level"`
+	Attr       Attr     `json:"attr,omitempty"`
+	Power      bool     `json:"power,omitempty"` // a Weapon of Power
+	Slots      int      `json:"slots,omitempty"` // power-up slots (Weapons of Power)
+	PowerUps   []string `json:"powerups,omitempty"`
+	Identified bool     `json:"identified,omitempty"`
+}
+
+// Cursed says whether the weapon is cursed: a negative level. A cursed
+// weapon can't be taken off until it's repaired.
+func (w *Weapon) Cursed() bool { return w != nil && w.Level < 0 }
+
+// Count is how many of a power-up are slotted in.
+func (w *Weapon) Count(id string) int {
+	n := 0
+	for _, p := range w.PowerUps {
+		if p == id {
+			n++
+		}
+	}
+	return n
+}
+
+// Item is anything in a player's bag. ID is set by the store. Thing names a
+// catalogue entry (Things) for everything but weapons.
+type Item struct {
+	ID     int64   `json:"id"`
+	Kind   Kind    `json:"kind"`
+	Rarity Rarity  `json:"rarity"`
+	Thing  string  `json:"thing,omitempty"`
+	Weapon *Weapon `json:"weapon,omitempty"`
+}
+
+// Slot is where an item is worn: "weapon", "pet" or "" for neither.
+func (it Item) Slot() string {
+	switch it.Kind {
+	case KindWeapon:
+		return "weapon"
+	case KindPet:
+		return "pet"
+	}
+	return ""
+}
+
+// Name is how the item is shown: "Fabled Minigun" before a weapon is
+// identified, then "Lucky Minigun +3", "Flak Cannon -2" or
+// "Minigun of Power +7".
+func (it Item) Name() string {
+	switch it.Kind {
+	case KindWeapon:
+		w := it.Weapon
+		if w == nil {
+			return "Weapon"
+		}
+		if !w.Identified {
+			return it.Rarity.String() + " " + w.Gun
+		}
+		var b strings.Builder
+		if a := attrNames[w.Attr]; a != "" {
+			b.WriteString(a + " ")
+		}
+		b.WriteString(w.Gun)
+		if w.Power {
+			b.WriteString(" of Power")
+		}
+		fmt.Fprintf(&b, " %+d", w.Level)
+		return b.String()
+	case KindPet:
+		return it.Rarity.String() + " pet"
+	}
+	if t, ok := Things[it.Thing]; ok {
+		return t.Name
+	}
+	return it.Thing
+}
+
+// Notable says whether the item is rare enough to announce: weapons and pets
+// of Mythic or better.
+func (it Item) Notable() bool {
+	return (it.Kind == KindWeapon || it.Kind == KindPet) && it.Rarity.Notable()
+}
+
+var attrNames = map[Attr]string{AttrEnergy: "Energy", AttrLucky: "Lucky", AttrPoison: "Poison"}
+
+// Lines describe an item for the page.
+func (it Item) Lines() []string {
+	switch it.Kind {
+	case KindWeapon:
+		w := it.Weapon
+		if w == nil {
+			return nil
+		}
+		if !w.Identified {
+			return []string{"Unidentified: wear it to find out what it does. It might be cursed."}
+		}
+		var out []string
+		switch w.Attr {
+		case AttrEnergy:
+			out = append(out, fmt.Sprintf("%+d%% adrenaline", 20*w.Level))
+		case AttrLucky:
+			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something", 0.5*float64(w.Level)))
+		case AttrPoison:
+			out = append(out, fmt.Sprintf("%d%% of each hit again as poison", 5*w.Level))
+		default:
+			out = append(out, fmt.Sprintf("%+d%% damage", 10*w.Level))
+		}
+		if w.Cursed() {
+			out = append(out, "Cursed: stuck in your hand until you use a Repair Kit")
+		}
+		if w.Power {
+			out = append(out, fmt.Sprintf("Power-up slots: %d of %d used", len(w.PowerUps), w.Slots))
+		}
+		return out
+	case KindPet:
+		return []string{"Cosmetic"}
+	}
+	if t, ok := Things[it.Thing]; ok {
+		return []string{t.Desc}
+	}
+	return nil
+}
+
+// Thing is a catalogue entry: a power-up, kit, key, chest or artifact.
+type Thing struct {
+	Kind  Kind
+	Name  string
+	Desc  string
+	Color string // the power-up colours from the server where it had them
+	Cap   int    // power-ups: most per weapon
+	// Artifacts: adrenaline cost and damage multiplier for ArtifactTime.
+	Cost, Boost int
+	// Chests: the key that opens it.
+	Key string
+}
+
+// Things are every power-up, kit, key, chest and artifact.
+var Things = map[string]Thing{
+	// Power-ups: slotted into a Weapon of Power, one slot each, for good.
+	"damage":     {Kind: KindPowerUp, Name: "Damage", Desc: "+10% damage. Up to 10 on a weapon.", Color: "#b03ad8", Cap: 10},
+	"damage5":    {Kind: KindPowerUp, Name: "Damage 5", Desc: "+50% damage. One per weapon.", Color: "#d83a6a", Cap: 1},
+	"poison":     {Kind: KindPowerUp, Name: "Poison", Desc: "10% of each hit again as poison over 2 minutes. Up to 5.", Color: "#5fbf3a", Cap: 5},
+	"poison5":    {Kind: KindPowerUp, Name: "Poison 5", Desc: "50% of each hit again as poison over 2 minutes. One per weapon.", Color: "#3a9f2a", Cap: 1},
+	"vorpal":     {Kind: KindPowerUp, Name: "Vorpal", Desc: "1 message in 200 kills your boss outright and takes 10% off the raid boss. One per weapon.", Color: "#9aa3b5", Cap: 1},
+	"lucky":      {Kind: KindPowerUp, Name: "Lucky", Desc: "+1% chance a message to find something. Up to 3.", Color: "#f08a24", Cap: 3},
+	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message to find something, chests included. One per weapon.", Color: "#ffb347", Cap: 1},
+	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "+20% adrenaline. Up to 5.", Color: "#c0c6d0", Cap: 5},
+	"trophy":     {Kind: KindPowerUp, Name: "Trophy", Desc: "Better odds on boss drops. One per weapon.", Color: "#e8c547", Cap: 1},
+
+	// Kits: used on the weapon you're wearing.
+	"repair":  {Kind: KindKit, Name: "Repair Kit", Desc: "Lifts the curse from the weapon you're wearing (it becomes +0)."},
+	"upgrade": {Kind: KindKit, Name: "Upgrade Kit", Desc: "+1 power-up slot on the Weapon of Power you're wearing."},
+	"gold":    {Kind: KindKit, Name: "Gold Upgrade Kit", Desc: "Turns the weapon you're wearing (+0 or better) into a Weapon of Power."},
+
+	// Keys open chests.
+	"redkey":    {Kind: KindKey, Name: "Red Key", Desc: "Opens an Artifact Chest."},
+	"orangekey": {Kind: KindKey, Name: "Orange Key", Desc: "Opens a Power-up Chest."},
+	"crowbar":   {Kind: KindKey, Name: "Crowbar", Desc: "Opens a Weapons Crate."},
+
+	"artchest": {Kind: KindChest, Name: "Artifact Chest", Desc: "An artifact. Needs a Red Key.", Key: "redkey"},
+	"pupchest": {Kind: KindChest, Name: "Power-up Chest", Desc: "Three power-ups. Needs an Orange Key.", Key: "orangekey"},
+	"crate":    {Kind: KindChest, Name: "Weapons Crate", Desc: "A good weapon, never cursed. Needs a Crowbar.", Key: "crowbar"},
+
+	// Artifacts: spend adrenaline for a boost.
+	"dd": {Kind: KindArtifact, Name: "Double Damage", Desc: "Spend 50 adrenaline: double damage for 10 minutes.", Cost: 50, Boost: 2},
+	"td": {Kind: KindArtifact, Name: "Triple Damage", Desc: "Spend 100 adrenaline: triple damage for 10 minutes.", Cost: 100, Boost: 3},
+}
+
+// ArtifactTimeSeconds is how long an artifact lasts.
+const ArtifactTimeSeconds = 600
+
+// MaxAdrenaline is the most adrenaline a player can hold.
+const MaxAdrenaline = 100
+
+// CharsPerAdrenaline is how many characters of chat make one adrenaline.
+const CharsPerAdrenaline = 15
+
+// Loadout is what a player's weapon adds up to.
+type Loadout struct {
+	DamagePct  int     // +% damage
+	PoisonPct  int     // % of each hit again as poison
+	Vorpal     int     // vorpal power-ups
+	FindPct    float64 // % chance a message finds something
+	SuperLucky bool    // finds can be chests
+	EnergyPct  int     // +% adrenaline
+	Trophy     float64 // extra luck on boss drops
+}
+
+// LoadoutOf adds up a weapon's level, attribute and power-ups. No weapon is
+// all zeroes.
+func LoadoutOf(w *Weapon) Loadout {
+	var lo Loadout
+	if w == nil {
+		return lo
+	}
+	switch w.Attr {
+	case AttrEnergy:
+		lo.EnergyPct += 20 * w.Level
+	case AttrLucky:
+		lo.FindPct += 0.5 * float64(w.Level)
+	case AttrPoison:
+		lo.PoisonPct += 5 * w.Level
+	default:
+		lo.DamagePct += 10 * w.Level
+	}
+	for _, p := range w.PowerUps {
+		switch p {
+		case "damage":
+			lo.DamagePct += 10
+		case "damage5":
+			lo.DamagePct += 50
+		case "poison":
+			lo.PoisonPct += 10
+		case "poison5":
+			lo.PoisonPct += 50
+		case "vorpal":
+			lo.Vorpal++
+		case "lucky":
+			lo.FindPct++
+		case "superlucky":
+			lo.FindPct += 3
+			lo.SuperLucky = true
+		case "energy":
+			lo.EnergyPct += 20
+		case "trophy":
+			lo.Trophy += 0.25
+		}
+	}
+	return lo
+}
+
+// VorpalChance is each Vorpal power-up's chance a message.
+const VorpalChance = 0.005
+
+// Adrenaline is how much adrenaline a message of chars characters gives.
+func Adrenaline(chars int, lo Loadout) float64 {
+	return math.Max(0, float64(chars)/CharsPerAdrenaline*(1+float64(lo.EnergyPct)/100))
+}
+
+// CanSlot says whether a power-up fits the weapon, and if not, why not.
+func CanSlot(w *Weapon, powerUp string) (bool, string) {
+	t, ok := Things[powerUp]
+	switch {
+	case !ok || t.Kind != KindPowerUp:
+		return false, "That isn't a power-up."
+	case w == nil:
+		return false, "Wear a Weapon of Power to slot power-ups in."
+	case !w.Power:
+		return false, "Only a Weapon of Power has power-up slots."
+	case len(w.PowerUps) >= w.Slots:
+		return false, "Your weapon's slots are all full."
+	case w.Count(powerUp) >= t.Cap:
+		return false, fmt.Sprintf("Your weapon already has as many %s as it can take.", t.Name)
+	}
+	return true, ""
+}
+
+// Guns are the weapon types (cosmetic for now).
+var Guns = []string{"Shotgun", "Minigun", "Flak Cannon", "Rocket Launcher", "Sniper Rifle",
+	"Lightning Gun", "Plasma Rifle", "Grenade Launcher", "Assault Rifle", "Railgun"}
+
+// cursedChance is each rarity's chance that a weapon is cursed.
+var cursedChance = []float64{0.5, 0.25, 0.15, 0.10, 0.08, 0.05, 0, 0, 0, 0}
+
+// levels is each rarity's level range when not cursed.
+var levels = [][2]int{{0, 0}, {0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, {6, 7}, {8, 9}, {10, 10}}
+
+// WeaponOptions change a weapon roll.
+type WeaponOptions struct {
+	NoCurse    bool // weapons crates never hold cursed weapons
+	Identified bool
+}
+
+// RollWeapon makes a weapon of the given rarity. Mythic and better are
+// always Weapons of Power, with 5 slots plus one a level.
+func RollWeapon(r RNG, rarity Rarity, o WeaponOptions) Item {
+	w := &Weapon{Gun: Guns[r.IntN(len(Guns))], Identified: o.Identified}
+	if !o.NoCurse && r.Float64() < cursedChance[rarity] {
+		w.Level = -1 - r.IntN(3)
+	} else {
+		lv := levels[rarity]
+		w.Level = lv[0] + r.IntN(lv[1]-lv[0]+1)
+		if w.Level > 0 {
+			switch u := r.Float64(); {
+			case u < 0.15:
+				w.Attr = AttrEnergy
+			case u < 0.30:
+				w.Attr = AttrLucky
+			case u < 0.45:
+				w.Attr = AttrPoison
+			}
+		}
+	}
+	if rarity >= Mythic {
+		w.Power = true
+		w.Slots = 5 + w.Level
+	}
+	return Item{Kind: KindWeapon, Rarity: rarity, Weapon: w}
+}
+
+type weighted struct {
+	id string
+	w  int
+}
+
+func pick(r RNG, table []weighted) string {
+	total := 0
+	for _, t := range table {
+		total += t.w
+	}
+	n := r.IntN(total)
+	for _, t := range table {
+		if n < t.w {
+			return t.id
+		}
+		n -= t.w
+	}
+	return table[len(table)-1].id
+}
+
+var powerUpTable = []weighted{
+	{"damage", 30}, {"poison", 15}, {"lucky", 15}, {"energy", 15},
+	{"trophy", 6}, {"vorpal", 6}, {"damage5", 5}, {"poison5", 4}, {"superlucky", 4},
+}
+
+// extraTable is a boss's extra drop, and a lucky find: power-ups mostly,
+// then kits, keys and chests.
+var extraTable = []weighted{
+	{"powerup", 55},
+	{"repair", 6}, {"upgrade", 5}, {"gold", 4},
+	{"redkey", 5}, {"orangekey", 6}, {"crowbar", 4},
+	{"artchest", 5}, {"pupchest", 6}, {"crate", 4},
+}
+
+func thing(id string) Item {
+	return Item{Kind: Things[id].Kind, Thing: id}
+}
+
+// RollPowerUp gives a random power-up.
+func RollPowerUp(r RNG) Item { return thing(pick(r, powerUpTable)) }
+
+// RollExtra gives a power-up, kit, key or chest. Without chests (a lucky find
+// without Super Lucky), a chest roll becomes a power-up.
+func RollExtra(r RNG, chests bool) Item {
+	id := pick(r, extraTable)
+	if id == "powerup" || (!chests && Things[id].Kind == KindChest) {
+		return RollPowerUp(r)
+	}
+	return thing(id)
+}
+
+// RollPet gives a pet with the given chance (0..1). Pets are cosmetic.
+func RollPet(r RNG, chance float64) (Item, bool) {
+	if r.Float64() >= chance {
+		return Item{}, false
+	}
+	return Item{Kind: KindPet, Rarity: RollRarity(r, 0.5)}, true
+}
+
+// LadderLoot is what killing ladder boss n drops: a weapon, rarer further up
+// the ladder (and with Trophy), often an extra, and sometimes a pet.
+func LadderLoot(r RNG, n int, trophy float64) []Item {
+	drops := []Item{RollWeapon(r, RollRarity(r, float64(n)/10+trophy), WeaponOptions{})}
+	if r.Float64() < 0.35 {
+		drops = append(drops, RollExtra(r, true))
+	}
+	if pet, ok := RollPet(r, 0.02); ok {
+		drops = append(drops, pet)
+	}
+	return drops
+}
+
+// RaidLoot is one player's drops from a raid kill, where share (0..1) is
+// their part of the boss's damage: a bigger share, better luck.
+func RaidLoot(r RNG, share, trophy float64) []Item {
+	drops := []Item{RollWeapon(r, RollRarity(r, share+trophy), WeaponOptions{})}
+	if r.Float64() < 0.4+0.4*share {
+		drops = append(drops, RollExtra(r, true))
+	}
+	if pet, ok := RollPet(r, 0.01+0.04*share); ok {
+		drops = append(drops, pet)
+	}
+	return drops
+}
+
+// OpenChest rolls what a chest holds.
+func OpenChest(r RNG, chest string) []Item {
+	switch chest {
+	case "artchest":
+		if r.Float64() < 0.7 {
+			return []Item{thing("dd")}
+		}
+		return []Item{thing("td")}
+	case "pupchest":
+		return []Item{RollPowerUp(r), RollPowerUp(r), RollPowerUp(r)}
+	case "crate":
+		return []Item{RollWeapon(r, RollRarity(r, 1), WeaponOptions{NoCurse: true, Identified: true})}
+	}
+	return nil
+}

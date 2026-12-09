@@ -1,0 +1,240 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"strings"
+	"time"
+
+	"github.com/seventy-two/slopmaster/game"
+)
+
+// ErrRefused is an action the rules don't allow; its message says why.
+type ErrRefused struct{ Why string }
+
+func (e ErrRefused) Error() string { return e.Why }
+
+func refuse(format string, args ...any) error { return ErrRefused{fmt.Sprintf(format, args...)} }
+
+// Use does the obvious thing with an item and says what happened: wears a
+// weapon or pet, slots a power-up into the worn weapon, uses a kit on it,
+// opens a chest with its key, or activates an artifact.
+func (s *Store) Use(user string, itemID int64, now time.Time) (string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	it, err := item(tx, user, itemID)
+	if err != nil {
+		return "", err
+	}
+	msg, err := use(tx, user, it, now)
+	if err != nil {
+		return "", err
+	}
+	return msg, tx.Commit()
+}
+
+func use(tx querier, user string, it StoredItem, now time.Time) (string, error) {
+	switch it.Kind {
+	case game.KindWeapon, game.KindPet:
+		return wear(tx, user, it)
+	case game.KindPowerUp:
+		return slotIn(tx, user, it)
+	case game.KindKit:
+		return useKit(tx, user, it)
+	case game.KindKey:
+		return "", refuse("Keys are used by opening the chest they fit.")
+	case game.KindChest:
+		return openChest(tx, user, it, now)
+	case game.KindArtifact:
+		return activate(tx, user, it, now)
+	}
+	return "", refuse("Nothing happens.")
+}
+
+// wear puts on a weapon (identifying it) or a pet. A cursed weapon in hand
+// can't be swapped.
+func wear(tx querier, user string, it StoredItem) (string, error) {
+	slot := it.Slot()
+	if it.Equipped {
+		return "", refuse("You're already wearing that.")
+	}
+	cur, err := worn(tx, user, slot)
+	if err != nil {
+		return "", err
+	}
+	if cur != nil && cur.Weapon.Cursed() {
+		return "", refuse("Your %s is cursed: you can't let go of it until you use a Repair Kit.", cur.Name())
+	}
+	if _, err := tx.Exec(`UPDATE items SET equipped = 0 WHERE user = ? AND slot = ?`, user, slot); err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(`UPDATE items SET equipped = 1 WHERE id = ?`, it.ID); err != nil {
+		return "", err
+	}
+	if it.Kind != game.KindWeapon {
+		return fmt.Sprintf("You take the %s along.", it.Name()), nil
+	}
+	was := it.Name()
+	identified := !it.Weapon.Identified
+	it.Weapon.Identified = true
+	if err := saveItem(tx, it.Item); err != nil {
+		return "", err
+	}
+	switch {
+	case it.Weapon.Cursed():
+		return fmt.Sprintf("The %s is a %s. It's cursed! It's stuck in your hand until you use a Repair Kit.", was, it.Name()), nil
+	case identified:
+		return fmt.Sprintf("The %s is a %s.", was, it.Name()), nil
+	}
+	return fmt.Sprintf("You wield the %s.", it.Name()), nil
+}
+
+// Unequip takes off whatever is worn in a slot, unless it's cursed.
+func (s *Store) Unequip(user, slot string) (string, error) {
+	cur, err := worn(s.db, user, slot)
+	if err != nil {
+		return "", err
+	}
+	if cur == nil {
+		return "", refuse("You aren't wearing anything there.")
+	}
+	if cur.Weapon.Cursed() {
+		return "", refuse("Your %s is cursed: you can't let go of it until you use a Repair Kit.", cur.Name())
+	}
+	if _, err := s.db.Exec(`UPDATE items SET equipped = 0 WHERE id = ?`, cur.ID); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("You put the %s away.", cur.Name()), nil
+}
+
+// slotIn puts a power-up into the worn Weapon of Power, for good.
+func slotIn(tx querier, user string, it StoredItem) (string, error) {
+	w, err := worn(tx, user, "weapon")
+	if err != nil {
+		return "", err
+	}
+	var weapon *game.Weapon
+	if w != nil {
+		weapon = w.Weapon
+	}
+	if ok, why := game.CanSlot(weapon, it.Thing); !ok {
+		return "", ErrRefused{why}
+	}
+	w.Weapon.PowerUps = append(w.Weapon.PowerUps, it.Thing)
+	if err := saveItem(tx, w.Item); err != nil {
+		return "", err
+	}
+	if err := deleteItem(tx, it.ID); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s slotted into your %s (%d of %d slots).", it.Name(), w.Name(), len(w.Weapon.PowerUps), w.Weapon.Slots), nil
+}
+
+// useKit uses a kit on the worn weapon.
+func useKit(tx querier, user string, it StoredItem) (string, error) {
+	w, err := worn(tx, user, "weapon")
+	if err != nil {
+		return "", err
+	}
+	if w == nil {
+		return "", refuse("Wear a weapon to use a kit on it.")
+	}
+	was := w.Name()
+	switch it.Thing {
+	case "repair":
+		if !w.Weapon.Cursed() {
+			return "", refuse("Your %s isn't cursed.", was)
+		}
+		w.Weapon.Level = 0
+	case "upgrade":
+		if !w.Weapon.Power {
+			return "", refuse("An Upgrade Kit only works on a Weapon of Power.")
+		}
+		w.Weapon.Slots++
+	case "gold":
+		switch {
+		case w.Weapon.Power:
+			return "", refuse("Your %s is already a Weapon of Power.", was)
+		case w.Weapon.Cursed():
+			return "", refuse("A Gold Upgrade Kit won't work on a cursed weapon. Repair it first.")
+		}
+		w.Weapon.Power = true
+		w.Weapon.Slots = 5 + w.Weapon.Level
+	default:
+		return "", refuse("Nothing happens.")
+	}
+	if err := saveItem(tx, w.Item); err != nil {
+		return "", err
+	}
+	if err := deleteItem(tx, it.ID); err != nil {
+		return "", err
+	}
+	switch it.Thing {
+	case "repair":
+		return fmt.Sprintf("The curse lifts: your %s is now a %s.", was, w.Name()), nil
+	case "upgrade":
+		return fmt.Sprintf("Your %s now has %d power-up slots.", w.Name(), w.Weapon.Slots), nil
+	}
+	return fmt.Sprintf("Your %s is now a %s with %d power-up slots.", was, w.Name(), w.Weapon.Slots), nil
+}
+
+// openChest opens a chest with its key, using both up.
+func openChest(tx querier, user string, it StoredItem, now time.Time) (string, error) {
+	chest := game.Things[it.Thing]
+	keys, err := items(tx, user, `AND kind = ? AND json_extract(data, '$.thing') = ?`, game.KindKey, chest.Key)
+	if err != nil {
+		return "", err
+	}
+	if len(keys) == 0 {
+		return "", refuse("You need a %s to open the %s.", game.Things[chest.Key].Name, chest.Name)
+	}
+	rng := rand.New(rand.NewPCG(uint64(it.ID), rngSalt^0xc4e57))
+	var got []string
+	for _, c := range game.OpenChest(rng, it.Thing) {
+		if _, err := addItem(tx, user, c, "a "+chest.Name, now); err != nil {
+			return "", err
+		}
+		got = append(got, c.Name())
+	}
+	for _, id := range []int64{it.ID, keys[len(keys)-1].ID} {
+		if err := deleteItem(tx, id); err != nil {
+			return "", err
+		}
+	}
+	return fmt.Sprintf("The %s held: %s.", chest.Name, strings.Join(got, ", ")), nil
+}
+
+// activate spends adrenaline on an artifact's boost. A new one replaces
+// any boost still running.
+func activate(tx querier, user string, it StoredItem, now time.Time) (string, error) {
+	art := game.Things[it.Thing]
+	p, err := loadPlayer(tx, user)
+	if err != nil {
+		return "", err
+	}
+	if p.adrenaline < float64(art.Cost) {
+		return "", refuse("%s needs %d adrenaline; you have %d. Keep chatting.", art.Name, art.Cost, int(p.adrenaline))
+	}
+	until := now.Add(game.ArtifactTimeSeconds * time.Second).Unix()
+	if _, err := tx.Exec(`UPDATE users SET adrenaline = adrenaline - ?, boost = ?, boost_until = ? WHERE id = ?`,
+		art.Cost, art.Boost, until, user); err != nil {
+		return "", err
+	}
+	if err := deleteItem(tx, it.ID); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s! Your messages do %d× damage for the next %d minutes.", art.Name, art.Boost, game.ArtifactTimeSeconds/60), nil
+}
+
+// isRefused says whether an error is a rule saying no, and why.
+func isRefused(err error) (string, bool) {
+	var r ErrRefused
+	if errors.As(err, &r) {
+		return r.Why, true
+	}
+	return "", false
+}

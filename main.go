@@ -51,6 +51,11 @@ func main() {
 		var lastSize int64 = -1
 		for range time.Tick(250 * time.Millisecond) {
 			info, err := os.Stat(logPath)
+			if n, err := applyPoison(store, mu); err != nil {
+				log.Printf("poison: %v", err)
+			} else if n > 0 {
+				hub.Notify()
+			}
 			if err != nil || info.Size() == lastSize {
 				continue
 			}
@@ -76,6 +81,13 @@ func main() {
 	srv := NewServer(&Server{Store: store, LinkKey: []byte(linkKey), Mu: mu, Hub: hub})
 	log.Printf("serving on %s, channel %s", addr, channelID)
 	log.Fatal(http.ListenAndServe(addr, srv))
+}
+
+// applyPoison deals the poison ticks that are due.
+func applyPoison(store *Store, mu *sync.Mutex) (int, error) {
+	mu.Lock()
+	defer mu.Unlock()
+	return store.ApplyPoison(time.Now())
 }
 
 // ingest deals the hits written to the log since last time and says how many.

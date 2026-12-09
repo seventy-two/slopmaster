@@ -11,11 +11,11 @@ import (
 const noCrit = 0.99
 
 func TestDamageIsCharacters(t *testing.T) {
-	d, crit := Damage(Msg{Chars: 120}, nil, WeakNone, noCrit)
+	d, crit := Damage(Msg{Chars: 120}, Loadout{}, WeakNone, noCrit, 1)
 	assert.Equal(t, int64(120), d)
 	assert.False(t, crit)
 
-	d, _ = Damage(Msg{Chars: 0}, nil, WeakNone, noCrit)
+	d, _ = Damage(Msg{Chars: 0}, Loadout{}, WeakNone, noCrit, 1)
 	assert.Zero(t, d)
 }
 
@@ -35,45 +35,34 @@ func TestDamageWeakness(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			d, _ := Damage(c.m, nil, c.weak, noCrit)
+			d, _ := Damage(c.m, Loadout{}, c.weak, noCrit, 1)
 			assert.Equal(t, c.want, d)
 		})
 	}
 }
 
-func TestDamageCrit(t *testing.T) {
-	d, crit := Damage(Msg{Chars: 100}, nil, WeakNone, 0.049)
+func TestDamageCritAndBoost(t *testing.T) {
+	d, crit := Damage(Msg{Chars: 100}, Loadout{}, WeakNone, 0.049, 1)
 	assert.True(t, crit)
 	assert.Equal(t, int64(200), d)
-
-	_, crit = Damage(Msg{Chars: 100}, nil, WeakNone, 0.05)
+	_, crit = Damage(Msg{Chars: 100}, Loadout{}, WeakNone, 0.05, 1)
 	assert.False(t, crit)
 
-	gear := []Item{{Affixes: []Affix{{AffixCritChance, 10}, {AffixCritDamage, 50}}}}
-	d, crit = Damage(Msg{Chars: 100}, gear, WeakNone, 0.14)
-	assert.True(t, crit)
-	assert.Equal(t, int64(250), d)
+	d, _ = Damage(Msg{Chars: 100}, Loadout{}, WeakNone, noCrit, 3)
+	assert.Equal(t, int64(300), d, "triple damage")
+	d, _ = Damage(Msg{Chars: 100}, Loadout{}, WeakNone, 0.01, 2)
+	assert.Equal(t, int64(400), d, "a crit under double damage")
 }
 
-func TestDamageAffixes(t *testing.T) {
-	gear := []Item{
-		{Affixes: []Affix{{AffixPower, 10}}},
-		{Affixes: []Affix{{AffixReplies, 20}, {AffixShort, 30}}},
-		{Affixes: []Affix{{AffixLong, 40}}},
-	}
-	d, _ := Damage(Msg{Chars: 100}, gear, WeakNone, noCrit)
-	assert.Equal(t, int64(110), d, "power only")
-	d, _ = Damage(Msg{Chars: 100, Reply: true}, gear, WeakNone, noCrit)
-	assert.Equal(t, int64(130), d, "power + replies")
-	d, _ = Damage(Msg{Chars: 10, Reply: true}, gear, WeakNone, noCrit)
-	assert.Equal(t, int64(16), d, "power + replies + short")
-	d, _ = Damage(Msg{Chars: 300}, gear, WeakLong, noCrit)
-	assert.Equal(t, int64(900), d, "power + long, doubled by weakness")
-}
-
-func TestDamageAtLeastOne(t *testing.T) {
-	d, _ := Damage(Msg{Chars: 1}, []Item{{Affixes: []Affix{{AffixPower, -90}}}}, WeakNone, noCrit)
-	assert.Equal(t, int64(1), d)
+func TestDamageLoadout(t *testing.T) {
+	d, _ := Damage(Msg{Chars: 100}, Loadout{DamagePct: 70}, WeakNone, noCrit, 1)
+	assert.Equal(t, int64(170), d)
+	d, _ = Damage(Msg{Chars: 100}, Loadout{DamagePct: -30}, WeakNone, noCrit, 1)
+	assert.Equal(t, int64(70), d, "cursed -3")
+	d, _ = Damage(Msg{Chars: 100}, Loadout{DamagePct: -500}, WeakNone, noCrit, 1)
+	assert.Equal(t, int64(10), d, "never below 10%")
+	d, _ = Damage(Msg{Chars: 1}, Loadout{DamagePct: -500}, WeakNone, noCrit, 1)
+	assert.Equal(t, int64(1), d, "at least 1")
 }
 
 func TestLadderGrows(t *testing.T) {
@@ -125,7 +114,6 @@ func TestRollRarityDistribution(t *testing.T) {
 
 func TestTiers(t *testing.T) {
 	assert.Len(t, Tiers, int(Ultimate)+1)
-	assert.Len(t, affixCount, len(Tiers))
 	assert.Equal(t, "#e65a5a", Mythic.Color())
 	assert.False(t, Eternal.Notable())
 	assert.True(t, Mythic.Notable())
@@ -133,29 +121,176 @@ func TestTiers(t *testing.T) {
 	assert.Equal(t, "Unknown", Rarity(99).String())
 }
 
-func TestRollItem(t *testing.T) {
+func TestLoadoutOf(t *testing.T) {
+	assert.Equal(t, Loadout{}, LoadoutOf(nil))
+	assert.Equal(t, 30, LoadoutOf(&Weapon{Level: 3}).DamagePct)
+	assert.Equal(t, -20, LoadoutOf(&Weapon{Level: -2}).DamagePct)
+	assert.Equal(t, 60, LoadoutOf(&Weapon{Level: 3, Attr: AttrEnergy}).EnergyPct)
+	assert.Zero(t, LoadoutOf(&Weapon{Level: 3, Attr: AttrEnergy}).DamagePct)
+	assert.InDelta(t, 2.0, LoadoutOf(&Weapon{Level: 4, Attr: AttrLucky}).FindPct, 1e-9)
+	assert.Equal(t, 25, LoadoutOf(&Weapon{Level: 5, Attr: AttrPoison}).PoisonPct)
+
+	lo := LoadoutOf(&Weapon{Level: 6, Power: true, Slots: 11, PowerUps: []string{
+		"damage", "damage", "damage5", "poison", "poison5", "vorpal", "lucky", "superlucky", "energy", "trophy"}})
+	assert.Equal(t, 60+10+10+50, lo.DamagePct)
+	assert.Equal(t, 60, lo.PoisonPct)
+	assert.Equal(t, 1, lo.Vorpal)
+	assert.InDelta(t, 4.0, lo.FindPct, 1e-9)
+	assert.True(t, lo.SuperLucky)
+	assert.Equal(t, 20, lo.EnergyPct)
+	assert.InDelta(t, 0.25, lo.Trophy, 1e-9)
+}
+
+func TestAdrenaline(t *testing.T) {
+	assert.InDelta(t, 10, Adrenaline(150, Loadout{}), 1e-9)
+	assert.InDelta(t, 15, Adrenaline(150, Loadout{EnergyPct: 50}), 1e-9)
+}
+
+func TestCanSlot(t *testing.T) {
+	wop := &Weapon{Power: true, Slots: 2, Level: 0}
+	ok, _ := CanSlot(wop, "damage5")
+	assert.True(t, ok)
+	wop.PowerUps = []string{"damage5"}
+	ok, why := CanSlot(wop, "damage5")
+	assert.False(t, ok)
+	assert.Contains(t, why, "as many Damage 5")
+	wop.PowerUps = []string{"damage5", "damage"}
+	ok, why = CanSlot(wop, "damage")
+	assert.False(t, ok)
+	assert.Contains(t, why, "full")
+	ok, why = CanSlot(&Weapon{Level: 3}, "damage")
+	assert.False(t, ok)
+	assert.Contains(t, why, "Weapon of Power")
+	ok, _ = CanSlot(nil, "damage")
+	assert.False(t, ok)
+	ok, _ = CanSlot(wop, "repair")
+	assert.False(t, ok)
+}
+
+func TestRollWeapon(t *testing.T) {
 	r := rand.New(rand.NewPCG(3, 4))
+	cursed := map[Rarity]int{}
 	for rarity := Junk; rarity <= Ultimate; rarity++ {
-		for i := 0; i < 200; i++ {
-			it := RollItem(r, rarity)
-			require.Len(t, it.Affixes, affixCount[rarity])
-			assert.NotEqual(t, Pet, it.Slot)
-			seen := map[AffixKind]bool{}
-			for _, a := range it.Affixes {
-				assert.False(t, seen[a.Kind], "duplicate affix")
-				seen[a.Kind] = true
-				assert.Positive(t, a.Value)
+		for i := 0; i < 2000; i++ {
+			it := RollWeapon(r, rarity, WeaponOptions{})
+			w := it.Weapon
+			require.NotNil(t, w)
+			assert.Equal(t, KindWeapon, it.Kind)
+			assert.False(t, w.Identified)
+			assert.Contains(t, Guns, w.Gun)
+			if w.Cursed() {
+				cursed[rarity]++
+				assert.GreaterOrEqual(t, w.Level, -3)
+				assert.Equal(t, AttrNone, w.Attr, "curses are plain damage")
+			} else {
+				assert.GreaterOrEqual(t, w.Level, levels[rarity][0])
+				assert.LessOrEqual(t, w.Level, levels[rarity][1])
 			}
-			assert.Contains(t, it.Name, rarity.String())
+			if rarity >= Mythic {
+				assert.True(t, w.Power)
+				assert.Equal(t, 5+w.Level, w.Slots)
+			} else {
+				assert.False(t, w.Power)
+			}
+		}
+	}
+	assert.InDelta(t, 1000, cursed[Junk], 100)
+	assert.InDelta(t, 100, cursed[Eternal], 40)
+	assert.Zero(t, cursed[Mythic])
+
+	for i := 0; i < 500; i++ {
+		it := RollWeapon(r, Junk, WeaponOptions{NoCurse: true, Identified: true})
+		assert.False(t, it.Weapon.Cursed())
+		assert.True(t, it.Weapon.Identified)
+	}
+}
+
+func TestNames(t *testing.T) {
+	w := Item{Kind: KindWeapon, Rarity: Fabled, Weapon: &Weapon{Gun: "Minigun", Level: 3, Attr: AttrLucky}}
+	assert.Equal(t, "Fabled Minigun", w.Name())
+	assert.Contains(t, w.Lines()[0], "Unidentified")
+	w.Weapon.Identified = true
+	assert.Equal(t, "Lucky Minigun +3", w.Name())
+	assert.Equal(t, "+1.5% chance a message to find something", w.Lines()[0])
+
+	c := Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Flak Cannon", Level: -2, Identified: true}}
+	assert.Equal(t, "Flak Cannon -2", c.Name())
+	assert.Equal(t, []string{"-20% damage", "Cursed: stuck in your hand until you use a Repair Kit"}, c.Lines())
+
+	p := Item{Kind: KindWeapon, Rarity: Mythic, Weapon: &Weapon{Gun: "Railgun", Level: 5, Power: true, Slots: 10, PowerUps: []string{"damage"}, Identified: true}}
+	assert.Equal(t, "Railgun of Power +5", p.Name())
+	assert.Contains(t, p.Lines(), "Power-up slots: 1 of 10 used")
+	assert.True(t, p.Notable())
+
+	assert.Equal(t, "Red Key", Item{Kind: KindKey, Thing: "redkey"}.Name())
+	assert.Equal(t, "Legendary pet", Item{Kind: KindPet, Rarity: Legendary}.Name())
+	assert.False(t, Item{Kind: KindPowerUp, Thing: "damage5", Rarity: Ultimate}.Notable())
+	assert.Equal(t, "weapon", w.Slot())
+	assert.Equal(t, "", Item{Kind: KindKit}.Slot())
+}
+
+func TestThings(t *testing.T) {
+	for id, th := range Things {
+		assert.NotEmpty(t, th.Name, id)
+		assert.NotEmpty(t, th.Desc, id)
+		switch th.Kind {
+		case KindPowerUp:
+			assert.Positive(t, th.Cap, id)
+		case KindChest:
+			assert.Equal(t, KindKey, Things[th.Key].Kind, id)
+		case KindArtifact:
+			assert.Positive(t, th.Cost, id)
+			assert.LessOrEqual(t, th.Cost, MaxAdrenaline, id)
+			assert.Greater(t, th.Boost, 1, id)
+		}
+	}
+	for _, table := range [][]weighted{powerUpTable, extraTable} {
+		for _, e := range table {
+			if e.id != "powerup" {
+				_, ok := Things[e.id]
+				assert.True(t, ok, e.id)
+			}
 		}
 	}
 }
 
-func TestLootIsDeterministic(t *testing.T) {
-	a := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5)
-	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5)
-	assert.Equal(t, a, b)
-	assert.NotEmpty(t, LadderLoot(rand.New(rand.NewPCG(1, 1)), 3))
+func TestRollExtra(t *testing.T) {
+	r := rand.New(rand.NewPCG(9, 9))
+	kinds := map[Kind]int{}
+	for i := 0; i < 10000; i++ {
+		kinds[RollExtra(r, false).Kind]++
+	}
+	assert.Zero(t, kinds[KindChest], "no chests without Super Lucky")
+	assert.Greater(t, kinds[KindPowerUp], 5000)
+	assert.Positive(t, kinds[KindKit])
+	assert.Positive(t, kinds[KindKey])
+	kinds = map[Kind]int{}
+	for i := 0; i < 10000; i++ {
+		kinds[RollExtra(r, true).Kind]++
+	}
+	assert.InDelta(t, 1500, kinds[KindChest], 200)
+}
+
+func TestOpenChest(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 1))
+	a := OpenChest(r, "artchest")
+	require.Len(t, a, 1)
+	assert.Equal(t, KindArtifact, a[0].Kind)
+	assert.Len(t, OpenChest(r, "pupchest"), 3)
+	c := OpenChest(r, "crate")
+	require.Len(t, c, 1)
+	assert.False(t, c[0].Weapon.Cursed())
+	assert.True(t, c[0].Weapon.Identified)
+	assert.Nil(t, OpenChest(r, "nothing"))
+}
+
+func TestLoot(t *testing.T) {
+	a := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0)
+	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0)
+	assert.Equal(t, a, b, "deterministic")
+	assert.Equal(t, KindWeapon, a[0].Kind)
+	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0)
+	assert.Equal(t, KindWeapon, l[0].Kind)
 }
 
 func TestRollPet(t *testing.T) {
@@ -164,15 +299,13 @@ func TestRollPet(t *testing.T) {
 	for i := 0; i < 10000; i++ {
 		if p, ok := RollPet(r, 0.1); ok {
 			n++
-			assert.Equal(t, Pet, p.Slot)
-			assert.Empty(t, p.Affixes)
+			assert.Equal(t, KindPet, p.Kind)
 		}
 	}
 	assert.InDelta(t, 1000, n, 150)
 }
 
 func TestDescribe(t *testing.T) {
-	assert.Equal(t, "+12% damage with replies", Affix{AffixReplies, 12}.Describe())
 	assert.Equal(t, "Weak to replies", WeakReplies.Describe())
 	assert.Empty(t, WeakNone.Describe())
 	assert.Equal(t, "Legendary", Legendary.String())

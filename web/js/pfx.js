@@ -30,6 +30,18 @@ export function preload(...ids) {
     if (!reduced()) ids.forEach((id) => load(id).catch(() => {}));
 }
 
+/**
+ * A stand-in character with nothing in it, for effects that act on a body
+ * (Vorpal's scythe, the level-up glow): they play over a boss sprite or a
+ * card instead, so only their light and strokes show. From relic.
+ */
+const NO_ACTOR = Object.freeze({
+    mask: { w: 1, h: 1, data: new Uint8Array(1) },
+    pixels: new Uint32Array(1),
+    x: 0, y: -1, w: 1, h: 1, k: 2,
+    head: [0, -40], chest: [0, -26], eyes: [],
+});
+
 /** pointOf is the middle of an element (or `anchor` fractions of its box), or {x, y} as given. */
 function pointOf(at, anchor = [0.5, 0.5]) {
     if (!(at instanceof Element)) return at;
@@ -52,7 +64,7 @@ export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed 
         live++;
         const { meta } = mod;
         const [W, H] = meta.size, [OX, OY] = meta.origin;
-        const fx = core.createFx(mod, { x: OX, y: OY, ...options });
+        const fx = core.createFx(mod, { x: OX, y: OY, ...(meta.actor ? { actor: NO_ACTOR } : {}), ...options });
         const frame = core.createFrame(W, H);
         const canvas = document.createElement('canvas');
         canvas.className = 'pfx';

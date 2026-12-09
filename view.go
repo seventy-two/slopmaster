@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/seventy-two/slopmaster/game"
 )
@@ -22,34 +24,91 @@ func bossView(idx int, b game.Boss, dmg int64) BossView {
 	return BossView{idx, b.Name, b.HP, dmg, b.Weak, b.Weak.Describe()}
 }
 
-// ItemView is an item with its affixes in words.
+// PowerUpView is a power-up slotted into a weapon.
+type PowerUpView struct {
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+// ItemView is an item as the page shows it, with what tapping it does.
 type ItemView struct {
-	game.Item
-	RarityName string   `json:"rarity_name"`
-	Lines      []string `json:"lines"`
-	Equipped   bool     `json:"equipped"`
-	Source     string   `json:"source"`
+	ID         int64         `json:"id"`
+	Kind       game.Kind     `json:"kind"`
+	Thing      string        `json:"thing,omitempty"`
+	Rarity     game.Rarity   `json:"rarity"`
+	RarityName string        `json:"rarity_name,omitempty"`
+	Name       string        `json:"name"`
+	Color      string        `json:"color,omitempty"` // power-ups: their own colour
+	Lines      []string      `json:"lines"`
+	Equipped   bool          `json:"equipped"`
+	Source     string        `json:"source,omitempty"`
+	Cursed     bool          `json:"cursed,omitempty"`
+	PowerUps   []PowerUpView `json:"powerups,omitempty"`
+	// Action is the button: Wear, Take off, Slot in, Use, Open, Activate.
+	Action string `json:"action,omitempty"`
+	// Why says why the action can't be done now ("" if it can).
+	Why string `json:"why,omitempty"`
+}
+
+func itemView(it StoredItem) ItemView {
+	v := ItemView{ID: it.ID, Kind: it.Kind, Thing: it.Thing, Rarity: it.Rarity, Name: it.Name(),
+		Lines: it.Lines(), Equipped: it.Equipped, Source: it.Source}
+	if v.Lines == nil {
+		v.Lines = []string{}
+	}
+	if it.Kind == game.KindWeapon || it.Kind == game.KindPet {
+		v.RarityName = it.Rarity.String()
+	}
+	if t, ok := game.Things[it.Thing]; ok {
+		v.Color = t.Color
+	}
+	if w := it.Weapon; w != nil && w.Identified {
+		v.Cursed = w.Cursed()
+		for _, p := range w.PowerUps {
+			t := game.Things[p]
+			v.PowerUps = append(v.PowerUps, PowerUpView{t.Name, t.Color})
+		}
+	}
+	return v
+}
+
+// PlayerView is one player in the side bar: what they wield and their damage.
+type PlayerView struct {
+	ID      string    `json:"id"`
+	Name    string    `json:"name"`
+	Dealt   int64     `json:"dealt"` // all their damage to raid bosses
+	Boss    string    `json:"boss"`  // their ladder boss now
+	Weapon  *ItemView `json:"weapon"`
+	Pet     *ItemView `json:"pet"`
+	Boosted int       `json:"boosted,omitempty"` // an artifact's multiplier, while it runs
 }
 
 // MeView is the logged-in player.
 type MeView struct {
-	ID       string     `json:"id"`
-	Name     string     `json:"name"`
-	Boss     BossView   `json:"boss"`
-	Dealt    int64      `json:"dealt"`
-	Messages int64      `json:"messages"`
-	Crits    int64      `json:"crits"`
-	Items    []ItemView `json:"items"`
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Boss       BossView   `json:"boss"`
+	Dealt      int64      `json:"dealt"`
+	Messages   int64      `json:"messages"`
+	Crits      int64      `json:"crits"`
+	Adrenaline float64    `json:"adrenaline"`
+	Boost      int        `json:"boost"`      // 1 when no artifact is running
+	BoostLeft  int64      `json:"boost_left"` // seconds
+	Items      []ItemView `json:"items"`
 }
 
-// HitView is one message's damage, for the feed and the hit effects.
+// HitView is one message's damage (or a poison tick), for the feed and
+// the hit effects.
 type HitView struct {
 	ID     int64  `json:"id"`
 	User   string `json:"user"`
 	Name   string `json:"name"`
+	Kind   string `json:"kind"` // hit or poison
 	Raid   int64  `json:"raid"`
 	Ladder int64  `json:"ladder"`
 	Crit   bool   `json:"crit"`
+	Vorpal bool   `json:"vorpal"`
+	Found  string `json:"found,omitempty"`
 	At     int64  `json:"at"`
 }
 
@@ -67,15 +126,16 @@ type KillView struct {
 
 // State is everything the page shows.
 type State struct {
-	Raid    BossView   `json:"raid"`
-	RaidTop []TopHit   `json:"raid_top"`
-	Me      *MeView    `json:"me"`
-	Hits    []HitView  `json:"hits"`
-	Kills   []KillView `json:"kills"`
+	Raid    BossView     `json:"raid"`
+	RaidTop []TopHit     `json:"raid_top"`
+	Players []PlayerView `json:"players"`
+	Me      *MeView      `json:"me"`
+	Hits    []HitView    `json:"hits"`
+	Kills   []KillView   `json:"kills"`
 }
 
 // State reads the game for the page; user is the logged-in player or "".
-func (s *Store) State(user string) (*State, error) {
+func (s *Store) State(user string, now time.Time) (*State, error) {
 	st := &State{RaidTop: []TopHit{}, Hits: []HitView{}, Kills: []KillView{}}
 	idx, dmg, err := currentRaid(s.db)
 	if err != nil {
@@ -98,13 +158,17 @@ func (s *Store) State(user string) (*State, error) {
 	}
 	rows.Close()
 
-	rows, err = s.db.Query(`SELECT id, user, name, raid, ladder, crit, at FROM hits ORDER BY id DESC LIMIT 30`)
+	if st.Players, err = s.players(now); err != nil {
+		return nil, err
+	}
+
+	rows, err = s.db.Query(`SELECT id, user, name, kind, raid, ladder, crit, vorpal, found, at FROM hits ORDER BY id DESC LIMIT 30`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var h HitView
-		if err := rows.Scan(&h.ID, &h.User, &h.Name, &h.Raid, &h.Ladder, &h.Crit, &h.At); err != nil {
+		if err := rows.Scan(&h.ID, &h.User, &h.Name, &h.Kind, &h.Raid, &h.Ladder, &h.Crit, &h.Vorpal, &h.Found, &h.At); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -116,19 +180,66 @@ func (s *Store) State(user string) (*State, error) {
 		return nil, err
 	}
 	if user != "" {
-		if st.Me, err = s.me(user); err != nil {
+		if st.Me, err = s.me(user, now); err != nil {
 			return nil, err
 		}
 	}
 	return st, nil
 }
 
-func (s *Store) me(user string) (*MeView, error) {
+// players is everyone who has chatted, most damage first, with their gear.
+func (s *Store) players(now time.Time) ([]PlayerView, error) {
+	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, boost, boost_until FROM users
+		WHERE messages > 0 ORDER BY raid_dealt DESC, name`)
+	if err != nil {
+		return nil, err
+	}
+	out := []PlayerView{}
+	for rows.Next() {
+		var p PlayerView
+		var ladder, boost int
+		var until int64
+		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &boost, &until); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		p.Boss = game.Ladder(ladder).Name
+		if now.Unix() < until && boost > 1 {
+			p.Boosted = boost
+		}
+		out = append(out, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		for _, slot := range []string{"weapon", "pet"} {
+			it, err := worn(s.db, out[i].ID, slot)
+			if err != nil {
+				return nil, err
+			}
+			if it == nil {
+				continue
+			}
+			v := itemView(*it)
+			v.Source = ""
+			if slot == "weapon" {
+				out[i].Weapon = &v
+			} else {
+				out[i].Pet = &v
+			}
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	m := &MeView{ID: user, Items: []ItemView{}}
 	var ladder int
-	var ladderDmg int64
-	err := s.db.QueryRow(`SELECT name, ladder, ladder_dmg, dealt, messages, crits FROM users WHERE id = ?`, user).
-		Scan(&m.Name, &ladder, &ladderDmg, &m.Dealt, &m.Messages, &m.Crits)
+	var ladderDmg, until int64
+	err := s.db.QueryRow(`SELECT name, ladder, ladder_dmg, raid_dealt, messages, crits, adrenaline, boost, boost_until FROM users WHERE id = ?`, user).
+		Scan(&m.Name, &ladder, &ladderDmg, &m.Dealt, &m.Messages, &m.Crits, &m.Adrenaline, &m.Boost, &until)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -136,33 +247,81 @@ func (s *Store) me(user string) (*MeView, error) {
 		return nil, err
 	}
 	m.Boss = bossView(ladder, game.Ladder(ladder), ladderDmg)
+	if left := until - now.Unix(); left > 0 && m.Boost > 1 {
+		m.BoostLeft = left
+	} else {
+		m.Boost = 1
+	}
 
-	rows, err := s.db.Query(`SELECT id, slot, rarity, name, affixes, equipped, source FROM items
-		WHERE user = ? ORDER BY equipped DESC, id DESC LIMIT 200`, user)
+	its, err := items(s.db, user, ``)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var it ItemView
-		var affixes string
-		if err := rows.Scan(&it.ID, &it.Slot, &it.Rarity, &it.Name, &affixes, &it.Equipped, &it.Source); err != nil {
-			return nil, err
+	var weapon *game.Weapon
+	keys := map[string]int{}
+	for _, it := range its {
+		if it.Equipped && it.Kind == game.KindWeapon {
+			weapon = it.Weapon
 		}
-		if err := json.Unmarshal([]byte(affixes), &it.Affixes); err != nil {
-			return nil, err
+		if it.Kind == game.KindKey {
+			keys[it.Thing]++
 		}
-		it.RarityName = it.Rarity.String()
-		it.Lines = []string{}
-		for _, a := range it.Affixes {
-			it.Lines = append(it.Lines, a.Describe())
-		}
-		if it.Slot == game.Pet {
-			it.Lines = append(it.Lines, "Cosmetic")
-		}
-		m.Items = append(m.Items, it)
 	}
-	return m, rows.Err()
+	for _, it := range its {
+		v := itemView(it)
+		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline)
+		m.Items = append(m.Items, v)
+	}
+	return m, nil
+}
+
+// action is what tapping an item does, and why it can't now ("" if it can).
+func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline float64) (string, string) {
+	switch it.Kind {
+	case game.KindWeapon, game.KindPet:
+		if it.Equipped {
+			if it.Weapon.Cursed() {
+				return "Take off", "Cursed: use a Repair Kit"
+			}
+			return "Take off", ""
+		}
+		if it.Kind == game.KindWeapon && weapon.Cursed() {
+			return "Wear", "Your weapon is cursed"
+		}
+		return "Wear", ""
+	case game.KindPowerUp:
+		if ok, why := game.CanSlot(weapon, it.Thing); !ok {
+			return "Slot in", why
+		}
+		return "Slot in", ""
+	case game.KindKit:
+		switch {
+		case weapon == nil:
+			return "Use", "Wear a weapon first"
+		case it.Thing == "repair" && !weapon.Cursed():
+			return "Use", "Your weapon isn't cursed"
+		case it.Thing == "upgrade" && !weapon.Power:
+			return "Use", "Needs a Weapon of Power"
+		case it.Thing == "gold" && (weapon.Power || weapon.Cursed()):
+			return "Use", "Needs a plain weapon, +0 or better"
+		}
+		return "Use", ""
+	case game.KindKey:
+		return "", "Open the chest it fits"
+	case game.KindChest:
+		key := game.Things[it.Thing].Key
+		if keys[key] == 0 {
+			return "Open", "Needs a " + game.Things[key].Name
+		}
+		return "Open", ""
+	case game.KindArtifact:
+		cost := game.Things[it.Thing].Cost
+		if adrenaline < float64(cost) {
+			return "Activate", fmt.Sprintf("Needs %d adrenaline", cost)
+		}
+		return "Activate", ""
+	}
+	return "", ""
 }
 
 // Announcements are the kills Evelyn should post, after kill id `after`.
@@ -192,7 +351,9 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 		}
 		for i := range k.Drops {
 			d := &k.Drops[i]
-			d.RarityName, d.Color, d.Notable = d.Rarity.String(), d.Rarity.Color(), d.Rarity.Notable()
+			d.RarityName, d.Color = d.Rarity.String(), d.Rarity.Color()
+			// Kills from before item kinds count by rarity alone.
+			d.Notable = d.Rarity.Notable() && (d.Kind == "" || d.Kind == game.KindWeapon || d.Kind == game.KindPet)
 		}
 		out = append(out, k)
 	}

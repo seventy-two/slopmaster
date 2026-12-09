@@ -11,11 +11,9 @@ import (
 	"strconv"
 	"sync"
 	"time"
-
-	"github.com/seventy-two/slopmaster/game"
 )
 
-//go:embed web
+//go:embed all:web
 var webFiles embed.FS
 
 const cookieName = "slop_sid"
@@ -51,7 +49,7 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("POST /api/logout", s.logout)
 	s.mux.HandleFunc("GET /api/state", s.state)
 	s.mux.Handle("GET /api/events", s.Hub)
-	s.mux.HandleFunc("POST /api/equip", s.equip)
+	s.mux.HandleFunc("POST /api/use", s.use)
 	s.mux.HandleFunc("POST /api/unequip", s.unequip)
 	return s
 }
@@ -123,25 +121,31 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	st, err := s.Store.State(user)
+	s.writeState(w, user, "")
+}
+
+// writeState sends the game, with a message about the action just taken.
+func (s *Server) writeState(w http.ResponseWriter, user, message string) {
+	st, err := s.Store.State(user, s.Now())
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	writeJSON(w, st)
+	writeJSON(w, struct {
+		*State
+		Message string `json:"message,omitempty"`
+	}{st, message})
 }
 
-func (s *Server) equip(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ID int64 `json:"id"`
-	}
-	user, ok := s.player(w, r, &body)
-	if !ok {
+// actionResult answers an action: the game and what happened, a 409 with
+// the reason when the rules say no, or a 404 for someone else's item.
+func (s *Server) actionResult(w http.ResponseWriter, user, msg string, err error) {
+	if why, ok := isRefused(err); ok {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		json.NewEncoder(w).Encode(map[string]string{"message": why})
 		return
 	}
-	s.Mu.Lock()
-	err := s.Store.Equip(user, body.ID)
-	s.Mu.Unlock()
 	if errors.Is(err, ErrNotYours) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
@@ -150,25 +154,36 @@ func (s *Server) equip(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	s.state(w, r)
+	s.Hub.Notify() // gear shows in everyone's side bar
+	s.writeState(w, user, msg)
 }
 
-func (s *Server) unequip(w http.ResponseWriter, r *http.Request) {
+func (s *Server) use(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Slot game.Slot `json:"slot"`
+		ID int64 `json:"id"`
 	}
 	user, ok := s.player(w, r, &body)
 	if !ok {
 		return
 	}
 	s.Mu.Lock()
-	err := s.Store.Unequip(user, body.Slot)
+	msg, err := s.Store.Use(user, body.ID, s.Now())
 	s.Mu.Unlock()
-	if err != nil {
-		serverError(w, err)
+	s.actionResult(w, user, msg, err)
+}
+
+func (s *Server) unequip(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Slot string `json:"slot"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
 		return
 	}
-	s.state(w, r)
+	s.Mu.Lock()
+	msg, err := s.Store.Unequip(user, body.Slot)
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
 }
 
 // player checks a game action: same origin, logged in, a JSON body.

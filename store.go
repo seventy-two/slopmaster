@@ -71,6 +71,14 @@ CREATE TABLE IF NOT EXISTS hits (
 	crit INTEGER NOT NULL,
 	at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS poison (
+	id INTEGER PRIMARY KEY,
+	user TEXT NOT NULL,
+	raid INTEGER NOT NULL,   -- damage this tick does to the raid boss
+	ladder INTEGER NOT NULL, -- ...and to the player's own boss
+	due INTEGER NOT NULL     -- unix seconds
+);
+CREATE INDEX IF NOT EXISTS poison_due ON poison(due);
 CREATE TABLE IF NOT EXISTS sessions (
 	hash TEXT PRIMARY KEY,
 	user TEXT NOT NULL,
@@ -96,6 +104,10 @@ func OpenStore(path string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("creating schema: %w", err)
+	}
+	if err := migrate(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrating: %w", err)
 	}
 	if _, err := db.Exec(`INSERT OR IGNORE INTO raids (idx, started) VALUES (0, ?)`, time.Now().Unix()); err != nil {
 		db.Close()
@@ -173,78 +185,139 @@ func touchUser(q querier, id, name string) error {
 	return err
 }
 
-// gear is a player's equipped items.
-func gear(q querier, user string) ([]game.Item, error) {
-	return items(q, `WHERE user = ? AND equipped = 1`, user)
+// migrations add columns to databases made before them. Each runs once,
+// in order; "version" in meta counts how many have.
+var migrations = []string{
+	// 1: the Weapons of Power loot (9 Dec 2026). Items get a kind and their
+	// details as JSON; the old armour and trinkets with made-up bonuses go.
+	`ALTER TABLE items ADD COLUMN kind TEXT NOT NULL DEFAULT 'old';
+	 ALTER TABLE items ADD COLUMN data TEXT NOT NULL DEFAULT '{}';
+	 DELETE FROM items WHERE kind = 'old';
+	 ALTER TABLE users ADD COLUMN adrenaline REAL NOT NULL DEFAULT 0;
+	 ALTER TABLE users ADD COLUMN boost INTEGER NOT NULL DEFAULT 1;
+	 ALTER TABLE users ADD COLUMN boost_until INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE users ADD COLUMN raid_dealt INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE hits ADD COLUMN kind TEXT NOT NULL DEFAULT 'hit';
+	 ALTER TABLE hits ADD COLUMN vorpal INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE hits ADD COLUMN found TEXT NOT NULL DEFAULT '';
+	 UPDATE users SET raid_dealt = COALESCE((SELECT SUM(dmg) FROM raid_dmg WHERE raid_dmg.user = users.id), 0);`,
 }
 
-func items(q querier, where string, args ...any) ([]game.Item, error) {
-	rows, err := q.Query(`SELECT id, slot, rarity, name, affixes FROM items `+where, args...)
+func migrate(db *sql.DB) error {
+	v, _, err := getMeta(db, "version")
+	if err != nil {
+		return err
+	}
+	done, _ := strconv.Atoi(v)
+	for i := done; i < len(migrations); i++ {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(migrations[i]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %d: %w", i+1, err)
+		}
+		if err := setMeta(tx, "version", strconv.Itoa(i+1)); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// StoredItem is an item in a bag, with where it stands.
+type StoredItem struct {
+	game.Item
+	Equipped bool
+	Source   string
+}
+
+// items reads a player's items matching a condition on the items table.
+func items(q querier, user, where string, args ...any) ([]StoredItem, error) {
+	rows, err := q.Query(`SELECT id, data, equipped, source FROM items WHERE user = ? `+where+` ORDER BY id DESC`,
+		append([]any{user}, args...)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []game.Item
+	var out []StoredItem
 	for rows.Next() {
-		var it game.Item
-		var affixes string
-		if err := rows.Scan(&it.ID, &it.Slot, &it.Rarity, &it.Name, &affixes); err != nil {
+		var it StoredItem
+		var id int64
+		var data string
+		if err := rows.Scan(&id, &data, &it.Equipped, &it.Source); err != nil {
 			return nil, err
 		}
-		if err := json.Unmarshal([]byte(affixes), &it.Affixes); err != nil {
+		if err := json.Unmarshal([]byte(data), &it.Item); err != nil {
 			return nil, err
 		}
+		it.ID = id
 		out = append(out, it)
 	}
 	return out, rows.Err()
 }
 
-func addItem(q querier, user string, it game.Item, source string, at time.Time) (int64, error) {
-	affixes := it.Affixes
-	if affixes == nil {
-		affixes = []game.Affix{}
+// item reads one of a player's items, or ErrNotYours.
+func item(q querier, user string, id int64) (StoredItem, error) {
+	its, err := items(q, user, `AND id = ?`, id)
+	if err != nil {
+		return StoredItem{}, err
 	}
-	b, _ := json.Marshal(affixes)
-	res, err := q.Exec(`INSERT INTO items (user, slot, rarity, name, affixes, source, at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		user, it.Slot, it.Rarity, it.Name, string(b), source, at.Unix())
+	if len(its) == 0 {
+		return StoredItem{}, ErrNotYours
+	}
+	return its[0], nil
+}
+
+// worn is the item a player wears in a slot, or nil.
+func worn(q querier, user, slot string) (*StoredItem, error) {
+	its, err := items(q, user, `AND equipped = 1 AND slot = ?`, slot)
+	if err != nil || len(its) == 0 {
+		return nil, err
+	}
+	return &its[0], nil
+}
+
+// wornWeapon is the weapon a player wears, or nil.
+func wornWeapon(q querier, user string) (*game.Weapon, error) {
+	it, err := worn(q, user, "weapon")
+	if err != nil || it == nil {
+		return nil, err
+	}
+	return it.Weapon, nil
+}
+
+func addItem(q querier, user string, it game.Item, source string, at time.Time) (int64, error) {
+	it.ID = 0
+	b, _ := json.Marshal(it)
+	res, err := q.Exec(`INSERT INTO items (user, slot, rarity, name, affixes, kind, data, source, at) VALUES (?, ?, ?, ?, '[]', ?, ?, ?, ?)`,
+		user, it.Slot(), it.Rarity, it.Name(), it.Kind, string(b), source, at.Unix())
 	if err != nil {
 		return 0, err
 	}
 	return res.LastInsertId()
 }
 
-// ErrNotYours is returned for an item that isn't the player's.
-var ErrNotYours = errors.New("no such item")
-
-// Equip puts on one of the player's items, taking off whatever was in its slot.
-func (s *Store) Equip(user string, itemID int64) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var slot string
-	err = tx.QueryRow(`SELECT slot FROM items WHERE id = ? AND user = ?`, itemID, user).Scan(&slot)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrNotYours
-	}
-	if err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`UPDATE items SET equipped = 0 WHERE user = ? AND slot = ?`, user, slot); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`UPDATE items SET equipped = 1 WHERE id = ?`, itemID); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-// Unequip takes off whatever the player wears in a slot.
-func (s *Store) Unequip(user string, slot game.Slot) error {
-	_, err := s.db.Exec(`UPDATE items SET equipped = 0 WHERE user = ? AND slot = ?`, user, slot)
+// saveItem writes back an item's details (after identifying, slotting...).
+func saveItem(q querier, it game.Item) error {
+	id := it.ID
+	it.ID = 0
+	b, _ := json.Marshal(it)
+	_, err := q.Exec(`UPDATE items SET data = ?, name = ? WHERE id = ?`, string(b), it.Name(), id)
 	return err
 }
+
+func deleteItem(q querier, id int64) error {
+	_, err := q.Exec(`DELETE FROM items WHERE id = ?`, id)
+	return err
+}
+
+// ErrNotYours is returned for an item that isn't the player's.
+var ErrNotYours = errors.New("no such item")
 
 // SessionLife is how long a login lasts.
 const SessionLife = 90 * 24 * time.Hour
@@ -288,5 +361,3 @@ func hashToken(t string) string {
 	h := sha256.Sum256([]byte(t))
 	return hex.EncodeToString(h[:])
 }
-
-func itoa(n int64) string { return strconv.FormatInt(n, 10) }

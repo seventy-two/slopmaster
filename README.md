@@ -27,9 +27,25 @@ gained in Old School RuneScape is the only way to fight.
   40% more HP than the last.
 - **Ladder**: your own endless line of bosses, each much tougher than the
   last, with an item per kill (rarer further up) and the odd pet.
-- **Gear**: weapon, armour, trinket and pet slots. Items roll affixes such as
-  +% damage, crit chance, crit damage, or bonuses for replies, short or long
-  messages. Pets are cosmetic.
+- **Loot** follows the Weapons of Power on the old Monster Madness UT2004
+  RPG server:
+  - **Weapons** drop unidentified; wear one to find out its level (each +
+    is +10% damage) and attribute (Energy, Lucky or Poison put the level
+    into adrenaline, finds or poison instead). Lower rarities can be
+    **cursed**: a negative level that sticks to your hand until you use a
+    Repair Kit.
+  - Mythic and better are **Weapons of Power**, with 5 slots plus one a
+    level for **power-ups**, slotted in for good: Damage, Damage 5, Poison,
+    Poison 5, Vorpal (a tiny chance to kill your boss outright), Lucky,
+    Super Lucky, Energy, Trophy.
+  - **Kits**: Repair Kit (lifts a curse), Upgrade Kit (+1 slot), Gold
+    Upgrade Kit (makes a Weapon of Power).
+  - **Adrenaline** fills as you chat; **artifacts** spend it: Double Damage
+    (50) and Triple Damage (100), each for 10 minutes.
+  - **Keys and chests**: Red Key and Artifact Chest, Orange Key and
+    Power-up Chest, Crowbar and Weapons Crate.
+  - Pets are cosmetic.
+- The page's side bar shows everyone's gear and total damage.
 
 Every roll is seeded by the message ID, so the same chat always plays out the
 same way.

@@ -1,22 +1,22 @@
 /**
- * The Slopmaster page: polls /api/state, draws the raid boss, your own boss,
- * your gear and the feed, and plays an effect for each new hit, kill and drop.
+ * The Slopmaster page: draws the raid boss, the players bar, your own boss,
+ * your gear and bag and the feed, and plays an effect for each new hit,
+ * poison tick, Vorpal kill, boss kill and drop. The server pushes a notice
+ * the moment there are new hits (/api/events); polling is only a fallback.
  */
 import { play, preload } from './pfx.js';
 import { bossSVG } from './sprite.js';
 
-// The server pushes a notice the moment there are new hits (/api/events);
-// polling is only the fallback if that connection drops.
 const POLL_MS = 15000;
 const $ = (sel, root = document) => root.querySelector(sel);
-const fmt = (n) => Number(n).toLocaleString('en-GB');
+const fmt = (n) => Math.round(Number(n)).toLocaleString('en-GB');
 
 let state = null;
 let lastHit = null;   // newest hit already shown (null before the first load)
 let knownItems = null; // item IDs already seen, to mark new loot
 let busy = false;
 
-preload('impacts/hit-spark', 'impacts/crit-hit', 'spawn/poof', 'spawn/coin-drop');
+preload('impacts/hit-spark', 'impacts/crit-hit', 'spawn/poof', 'spawn/coin-drop', 'nature/acid-splash');
 
 /** el makes an element with a class and text. */
 function el(tag, cls, text) {
@@ -32,6 +32,16 @@ function ago(unix) {
     if (s < 3600) return `${Math.floor(s / 60)} min ago`;
     if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
     return `${Math.floor(s / 86400)} d ago`;
+}
+
+let toastTimer = 0;
+function toast(text, bad = false) {
+    const t = $('#toast');
+    t.textContent = text;
+    t.classList.toggle('bad', bad);
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 5000);
 }
 
 /** drawBoss fills a boss card's sprite, name, weakness and bar. */
@@ -67,49 +77,154 @@ function drawTop(top, meName) {
     }
 }
 
-const SLOT_NAMES = { weapon: 'Weapon', armour: 'Armour', trinket: 'Trinket', pet: 'Pet' };
+/** named is an item's name in its rarity colour. */
+function named(it) {
+    return el('span', `r${it.rarity}`, it.name);
+}
 
-function itemCard(it, { tag = 'button', fresh = false } = {}) {
-    const b = el(tag, `item r${it.rarity}${fresh ? ' new' : ''}`);
-    b.append(el('div', 'slot-name', SLOT_NAMES[it.slot] || it.slot), el('div', 'item-name', it.name));
+/** chips shows a weapon's power-ups in their colours, then its empty slots. */
+function chips(powerups, slots) {
+    const box = el('div', 'chips');
+    for (const p of powerups || []) {
+        const c = el('span', 'chip', p.name);
+        c.style.setProperty('--pc', p.color);
+        box.append(c);
+    }
+    for (let i = (powerups || []).length; i < (slots || 0); i++) box.append(el('span', 'chip empty', 'empty'));
+    return box;
+}
+
+/** drawPlayers fills the side bar: everyone, their gear and their damage. */
+function drawPlayers(players, meId) {
+    const ol = $('#players');
+    ol.replaceChildren();
+    if (!players.length) {
+        ol.append(el('li', 'empty', 'Nobody has played yet.'));
+        return;
+    }
+    for (const p of players) {
+        const li = el('li', p.id === meId ? 'me' : '');
+        const row = el('div', 'row');
+        row.append(el('span', 'pname', p.name), el('span', 'dealt', fmt(p.dealt)));
+        li.append(row);
+        const g = el('div', 'pgear');
+        if (p.weapon) {
+            g.append(named(p.weapon));
+            if (p.weapon.cursed) g.append(' (cursed)');
+        } else {
+            g.append('No weapon');
+        }
+        if (p.pet) g.append(' · ', named(p.pet));
+        li.append(g);
+        li.append(el('div', 'pgear', `On ${p.boss}${p.boosted ? ` · ${p.boosted}× damage` : ''}`));
+        if (p.weapon?.powerups?.length) li.append(chips(p.weapon.powerups, 0));
+        ol.append(li);
+    }
+}
+
+const KIND_ORDER = [
+    ['weapon', 'Weapons'], ['powerup', 'Power-ups'], ['kit', 'Kits'],
+    ['chest', 'Chests'], ['key', 'Keys'], ['artifact', 'Artifacts'], ['pet', 'Pets'],
+];
+
+/** slotsOf reads a Weapon of Power's slot count from its description. */
+function slotsOf(it) {
+    const m = it.lines.join(' ').match(/slots: \d+ of (\d+) used/);
+    return m ? Number(m[1]) : 0;
+}
+
+/** itemCard draws an item with its button. `count` stacks identical things. */
+function itemCard(it, { count = 1, fresh = false } = {}) {
+    const cls = ['item', it.kind === 'powerup' ? 'powerup' : `r${it.rarity}`];
+    if (it.cursed) cls.push('cursed');
+    if (fresh) cls.push('new');
+    const box = el('div', cls.join(' '));
+    if (it.color) box.style.setProperty('--pc', it.color);
+    const name = el('div', 'item-name', it.name);
+    if (count > 1) name.append(' ', el('span', 'count', `×${count}`));
+    box.append(name);
+    if (it.kind === 'weapon' && it.rarity_name && !it.name.startsWith(it.rarity_name)) {
+        box.append(el('div', 'source', it.rarity_name));
+    }
     const lines = el('div', 'lines');
     for (const l of it.lines) lines.append(el('div', '', l));
-    b.append(lines);
-    return b;
+    box.append(lines);
+    const slots = slotsOf(it);
+    if (slots) box.append(chips(it.powerups, slots));
+    if (it.source && !it.equipped) box.append(el('div', 'source', `From ${it.source}`));
+    if (it.action) {
+        const row = el('div', 'item-actions');
+        const b = el('button', '', it.action);
+        b.disabled = !!it.why;
+        if (it.why) b.title = it.why;
+        b.addEventListener('click', () => {
+            if (it.action === 'Take off') act('/api/unequip', { slot: it.kind });
+            else act('/api/use', { id: it.id });
+        });
+        row.append(b);
+        if (it.why) row.append(el('span', 'why', it.why));
+        box.append(row);
+    }
+    return box;
 }
 
 function drawGear(me) {
     const slots = $('#slots');
     slots.replaceChildren();
-    const worn = Object.fromEntries(me.items.filter((i) => i.equipped).map((i) => [i.slot, i]));
-    for (const slot of Object.keys(SLOT_NAMES)) {
-        const it = worn[slot];
+    for (const [slot, label] of [['weapon', 'Weapon'], ['pet', 'Pet']]) {
+        const it = me.items.find((i) => i.equipped && i.kind === slot);
         if (!it) {
             const empty = el('div', 'item empty-slot');
-            empty.append(el('div', 'slot-name', SLOT_NAMES[slot]), el('div', '', 'Empty'));
+            empty.append(el('div', 'slot-name', label), el('div', '', slot === 'weapon'
+                ? 'Empty: your messages hit at +0. Wear a weapon from your bag.'
+                : 'Empty'));
             slots.append(empty);
             continue;
         }
-        const b = itemCard(it);
-        b.title = 'Take off';
-        b.addEventListener('click', () => act('/api/unequip', { slot }));
-        slots.append(b);
+        const card = itemCard(it);
+        card.prepend(el('div', 'slot-name', label));
+        slots.append(card);
     }
 
     const bag = $('#bag');
     bag.replaceChildren();
     const loose = me.items.filter((i) => !i.equipped);
-    $('#bag-count').textContent = loose.length ? `${loose.length} item${loose.length === 1 ? '' : 's'} · tap to wear` : '';
-    if (!loose.length) bag.append(el('li', 'empty', 'Kill bosses for loot.'));
-    for (const it of loose) {
-        const li = el('li');
-        const b = itemCard(it, { fresh: knownItems && !knownItems.has(it.id) });
-        b.title = 'Wear';
-        b.append(el('div', 'source', `From ${it.source}`));
-        b.addEventListener('click', () => act('/api/equip', { id: it.id }));
-        li.append(b);
-        bag.append(li);
+    $('#bag-count').textContent = loose.length ? `${loose.length} item${loose.length === 1 ? '' : 's'}` : '';
+    if (!loose.length) {
+        bag.append(el('p', 'empty', 'Kill bosses for loot.'));
+        return;
     }
+    for (const [kind, label] of KIND_ORDER) {
+        const these = loose.filter((i) => i.kind === kind);
+        if (!these.length) continue;
+        bag.append(el('h3', '', label));
+        const ul = el('ul', 'bag');
+        // Weapons and pets are each their own; the rest stack by what they are.
+        const groups = new Map();
+        for (const it of these) {
+            const key = kind === 'weapon' || kind === 'pet' ? `#${it.id}` : it.thing;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(it);
+        }
+        for (const group of groups.values()) {
+            const fresh = knownItems && group.some((i) => !knownItems.has(i.id));
+            const li = el('li');
+            li.append(itemCard(group[0], { count: group.length, fresh }));
+            ul.append(li);
+        }
+        bag.append(ul);
+    }
+}
+
+function drawAdrenaline(me) {
+    const a = Math.min(100, me.adrenaline);
+    const bar = $('#adrenaline');
+    bar.setAttribute('aria-valuenow', Math.floor(a));
+    $('span', bar).style.width = `${a}%`;
+    $('#adrenaline-text').textContent = `${Math.floor(a)} / 100 · artifacts spend it`;
+    const boost = $('#boost');
+    boost.hidden = me.boost <= 1;
+    if (me.boost > 1) boost.textContent = `${me.boost}× damage · ${Math.ceil(me.boost_left / 60)} min left`;
 }
 
 function drawFeed(st) {
@@ -136,15 +251,19 @@ function drawFeed(st) {
     for (const h of st.hits.slice(0, 12)) {
         const li = el('li');
         const name = el('span', '', h.name);
+        if (h.kind === 'poison') name.append(' ', el('span', 'poison-tag', 'poison'));
         if (h.crit) name.append(' ', el('span', 'crit-tag', 'crit'));
+        if (h.vorpal) name.append(' ', el('span', 'vorpal-tag', 'vorpal'));
+        if (h.found) name.append(el('span', 'found', `found ${h.found}`));
         li.append(name, el('span', 'n', `${fmt(h.raid)} raid · ${ago(h.at)}`));
         hits.append(li);
     }
 }
 
 /** floatDamage puts a damage number over a sprite. */
-function floatDamage(sprite, n, crit) {
-    const d = el('div', `dmg${crit ? ' crit' : ''}`, `${crit ? 'Crit ' : ''}${fmt(n)}`);
+function floatDamage(sprite, n, kind) {
+    const label = kind === 'crit' ? `Crit ${fmt(n)}` : kind === 'vorpal' ? 'Vorpal!' : fmt(n);
+    const d = el('div', `dmg ${kind}`.trim(), label);
     sprite.append(d);
     d.addEventListener('animationend', () => d.remove());
     setTimeout(() => d.remove(), 2000);
@@ -156,25 +275,27 @@ function shake(sprite) {
     sprite.classList.add('hit');
 }
 
-/** effects plays what changed since the last poll: hits, kills and new loot. */
+/** hitEffect plays one hit (or poison tick) on a boss sprite. */
+function hitEffect(sprite, h, n, delay) {
+    const kind = h.vorpal ? 'vorpal' : h.kind === 'poison' ? 'poison' : h.crit ? 'crit' : '';
+    setTimeout(() => {
+        shake(sprite);
+        floatDamage(sprite, n, kind);
+    }, delay);
+    const fx = { vorpal: 'melee/scythe-reap', poison: 'nature/acid-splash', crit: 'impacts/crit-hit' }[kind] || 'impacts/hit-spark';
+    const poison = kind === 'poison';
+    play(fx, sprite, { delay, anchor: [0.5, poison ? 0.95 : 0.6], px: poison ? 1 : 2, seed: h.id });
+}
+
+/** effects plays what changed since the last update: hits, kills and new loot. */
 function effects(prev, st) {
     const raidSprite = $('#raid [data-sprite]');
     const mineSprite = $('#mine [data-sprite]');
     const fresh = st.hits.filter((h) => h.id > lastHit).reverse().slice(-6);
     fresh.forEach((h, i) => {
         const delay = i * 350;
-        setTimeout(() => {
-            shake(raidSprite);
-            floatDamage(raidSprite, h.raid, h.crit);
-            if (st.me && h.user === st.me.id) {
-                shake(mineSprite);
-                floatDamage(mineSprite, h.ladder, h.crit);
-            }
-        }, delay);
-        play(h.crit ? 'impacts/crit-hit' : 'impacts/hit-spark', raidSprite, { delay, anchor: [0.5, 0.6], seed: h.id });
-        if (st.me && h.user === st.me.id) {
-            play(h.crit ? 'impacts/crit-hit' : 'impacts/hit-spark', mineSprite, { delay, anchor: [0.5, 0.6], seed: h.id + 1 });
-        }
+        hitEffect(raidSprite, h, h.raid, delay);
+        if (st.me && h.user === st.me.id) hitEffect(mineSprite, h, h.ladder, delay);
     });
     if (prev && st.raid.idx > prev.raid.idx) play('spawn/poof', raidSprite, { anchor: [0.5, 0.9] });
     if (prev?.me && st.me && st.me.boss.idx > prev.me.boss.idx) play('spawn/poof', mineSprite, { anchor: [0.5, 0.9] });
@@ -205,11 +326,13 @@ function render(st) {
 
     drawBoss($('#raid'), st.raid);
     drawTop(st.raid_top, me?.name);
+    drawPlayers(st.players, me?.id);
     $('#mine').hidden = !me;
     $('#gear').hidden = !me;
     if (me) {
         drawBoss($('#mine'), me.boss);
         $('#mine [data-stats]').textContent = `${fmt(me.dealt)} dealt · ${fmt(me.messages)} messages`;
+        drawAdrenaline(me);
         drawGear(me);
     }
     drawFeed(st);
@@ -232,13 +355,24 @@ async function poll() {
     }
 }
 
+/** act takes an action on the page and shows what happened. */
 async function act(path, body) {
     const r = await fetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
     });
-    if (r.ok) render(await r.json());
+    const data = await r.json().catch(() => null);
+    if (!r.ok) {
+        toast(data?.message || 'That didn’t work.', true);
+        return;
+    }
+    const msg = data.message || '';
+    toast(msg, /cursed!/i.test(msg));
+    if (/ held: /.test(msg)) play('pickups/chest-open', $('#bag-title'), { anchor: [0.5, 1] });
+    if (/Damage!/.test(msg)) play('ui/level-up', $('#mine [data-sprite]'), { anchor: [0.5, 0.95] });
+    if (/slotted into/.test(msg)) play('spawn/coin-drop', $('#slots'), { anchor: [0.3, 0.5] });
+    render(data);
 }
 
 async function logout() {
