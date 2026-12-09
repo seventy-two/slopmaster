@@ -567,7 +567,9 @@ func TestVariantsSpawnAndAreAnnounced(t *testing.T) {
 	s := openTestStore(t)
 	var hits []Hit
 	for i := 1; i <= 300; i++ {
-		hits = append(hits, hit(uint64(i), fmt.Sprint("p", i%3), 2000))
+		h := hit(uint64(i), fmt.Sprint("p", i%3), 2000)
+		h.At = t0.Add(time.Duration(i) * 4 * time.Hour) // time to heal between
+		hits = append(hits, h)
 	}
 	require.NoError(t, s.Apply(hits, Cursor{}))
 

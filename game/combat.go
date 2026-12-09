@@ -1,0 +1,150 @@
+package game
+
+import (
+	"math"
+)
+
+// Players have levels and hit points. Raid bosses hit back: each time one
+// loses another tenth of its HP it attacks everyone who has hurt it, and a
+// player knocked out (0 HP) can't hit that boss again until it dies or they
+// use a Medkit. Hit points come back on their own (Regen), fast enough to
+// shrug off attacks at the channel's usual pace but not a burst of chat,
+// which brings the thresholds round faster.
+
+// XPPerLevel sets the level curve: level L needs XPPerLevel x (L-1)^2 XP,
+// where XP is all the damage a player has done to raid bosses. The
+// busiest member of #idiots (about 1,400 characters a day) reaches level 10
+// in about two weeks.
+const XPPerLevel = 150
+
+// Level is the level for an amount of XP (1 and up).
+func Level(xp int64) int {
+	if xp <= 0 {
+		return 1
+	}
+	return 1 + int(math.Sqrt(float64(xp)/XPPerLevel))
+}
+
+// LevelXP is the XP a level starts at.
+func LevelXP(level int) int64 {
+	return int64(XPPerLevel * (level - 1) * (level - 1))
+}
+
+// Hit points: BaseHP at level 1, HPPerLevel more each level after.
+const (
+	BaseHP     = 100
+	HPPerLevel = 10
+)
+
+// MaxHP is a level's full hit points.
+func MaxHP(level int) int { return BaseHP + HPPerLevel*(level-1) }
+
+// RegenSeconds is how long a player takes to heal from nothing to full
+// (while not knocked out).
+const RegenSeconds = 3 * 60 * 60
+
+// KnockoutSeconds is how long a knockout lasts if the raid boss doesn't
+// die first: without it, a channel all knocked out could never finish the
+// boss. Players come back at 0 HP and regenerate from there.
+const KnockoutSeconds = 8 * 60 * 60
+
+// StillOut says whether a player knocked out at koAt is still out at now.
+func StillOut(out bool, koAt, now int64) bool {
+	return out && now < koAt+KnockoutSeconds
+}
+
+// HPNow is a player's hit points now: stored (with -1 for "full") plus what
+// they have regenerated since storedAt, capped at max. Knocked-out players
+// don't regenerate until the knockout wears off.
+func HPNow(stored float64, storedAt, now int64, max int, out bool) float64 {
+	if out {
+		if StillOut(out, storedAt, now) {
+			return 0
+		}
+		stored, storedAt = 0, storedAt+KnockoutSeconds
+	}
+	if stored < 0 {
+		return float64(max)
+	}
+	if now > storedAt {
+		stored += float64(max) * float64(now-storedAt) / RegenSeconds
+	}
+	return math.Min(float64(max), stored)
+}
+
+// Raid bosses attack each time they lose another AttackEvery of their HP
+// (at 90%, 80% ... 10%).
+const AttackEvery = 10 // percent
+
+// Step is how many attack thresholds a raid boss with hp hit points has
+// passed with dmg damage on it (0 to 9; dying isn't one).
+func Step(hp, dmg int64) int {
+	if hp <= 0 || dmg <= 0 {
+		return 0
+	}
+	return int(min(dmg*100/AttackEvery/hp, 100/AttackEvery-1))
+}
+
+// StepPct is the HP left (percent) at which a step's attack comes.
+func StepPct(step int) int { return 100 - AttackEvery*step }
+
+// Attack damage: AttackBase on the first raid boss, AttackGrowth times
+// more on each after it, times the square root of a variant's HP multiplier.
+const (
+	AttackBase   = 30
+	AttackGrowth = 1.12
+)
+
+// AttackDamage is what raid boss idx's attack does to each player.
+func AttackDamage(idx int, v Variant) int {
+	d := AttackBase * math.Pow(AttackGrowth, float64(idx))
+	if vi, ok := variantInfo(v); ok {
+		d *= math.Sqrt(vi.HP)
+	}
+	return int(math.Round(d))
+}
+
+// Rage: at a threshold a variant raid boss (never a normal one) may instead
+// pick one player, likelier the more they've hurt it, and hit them hard.
+const (
+	RageChance = 0.10
+	RageMult   = 4
+)
+
+// CanRage says whether a boss can fly into a rage.
+func (b Boss) CanRage() bool { return b.Variant != Normal }
+
+// Lifesteal: a Vampiric weapon heals VampirePerLevel % of each hit on the
+// raid boss a level; each Vampire power-up VampirePowerUp % more.
+const (
+	VampirePerLevel = 3
+	VampirePowerUp  = 5
+)
+
+// Heal is the hit points a hit of dmg on the raid boss heals.
+func Heal(dmg int64, lo Loadout) float64 {
+	return float64(dmg) * float64(max(0, lo.LifestealPct)) / 100
+}
+
+// MedkitPct is how much of a player's HP a Medkit restores. It also brings a
+// knocked-out player back.
+const MedkitPct = 50
+
+// Shop is what slopcoin buys, in the order it's shown.
+var Shop = []struct {
+	Thing string
+	Price int64
+}{
+	{"medkit", 50}, {"repair", 60}, {"upgrade", 120}, {"gold", 300},
+	{"redkey", 50}, {"orangekey", 50}, {"crowbar", 50},
+}
+
+// Price is what the shop charges for a thing, or 0 if it doesn't sell it.
+func Price(thing string) int64 {
+	for _, s := range Shop {
+		if s.Thing == thing {
+			return s.Price
+		}
+	}
+	return 0
+}

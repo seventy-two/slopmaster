@@ -266,7 +266,7 @@ func TestJunkIsAScratchCard(t *testing.T) {
 	assert.InDelta(t, 50000, cursed, 700)
 	assert.InDelta(t, 40000, plain, 700)
 	assert.InDelta(t, 10000, jackpot, 400, "one in ten")
-	assert.InDelta(t, 4500, attr, 300, "jackpots roll attributes like any weapon")
+	assert.InDelta(t, 5700, attr, 300, "jackpots roll attributes like any weapon")
 }
 
 func TestNames(t *testing.T) {
@@ -347,8 +347,8 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		}
 		return float64(n) / 100000
 	}
-	assert.InDelta(t, 15.0/109, share(false), 0.006, "about 14%")
-	assert.InDelta(t, 60.0/154, share(true), 0.008, "about 39% while cursed")
+	assert.InDelta(t, 15.0/117, share(false), 0.006, "about 13%")
+	assert.InDelta(t, 60.0/162, share(true), 0.008, "about 37% while cursed")
 
 	// Per kill of your own boss (35% chance of an extra).
 	kills := func(cursed bool) float64 {

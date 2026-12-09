@@ -214,6 +214,20 @@ var migrations = []string{
 	`ALTER TABLE users ADD COLUMN slopcoin INTEGER NOT NULL DEFAULT 0;`,
 	// 6: which unique effects fired on a hit (comma-separated).
 	`ALTER TABLE hits ADD COLUMN special TEXT NOT NULL DEFAULT '';`,
+	// 7: hit points, and raid bosses hitting back (9 Dec 2026). hp -1 is
+	// full; hp_at is when hp was stored (it regenerates from then); out is
+	// knocked out of the current raid. events are the bosses' attacks, rages
+	// and knockouts, for the page and (post = 1) Evelyn.
+	`ALTER TABLE users ADD COLUMN hp REAL NOT NULL DEFAULT -1;
+	 ALTER TABLE users ADD COLUMN hp_at INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE users ADD COLUMN out INTEGER NOT NULL DEFAULT 0;
+	 CREATE TABLE events (
+		id INTEGER PRIMARY KEY,
+		kind TEXT NOT NULL,  -- attack, rage or knockout
+		text TEXT NOT NULL,
+		post INTEGER NOT NULL,
+		at INTEGER NOT NULL
+	 );`,
 }
 
 func migrate(db *sql.DB) error {

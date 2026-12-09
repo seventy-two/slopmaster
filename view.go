@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -106,6 +107,10 @@ type PlayerView struct {
 	Weapon  *ItemView `json:"weapon"`
 	Pet     *ItemView `json:"pet"`
 	Boosted int       `json:"boosted,omitempty"` // an artifact's multiplier, while it runs
+	Level   int       `json:"level"`
+	HP      int       `json:"hp"`
+	MaxHP   int       `json:"max_hp"`
+	Out     bool      `json:"out,omitempty"` // knocked out of the raid
 }
 
 // MeView is the logged-in player.
@@ -121,6 +126,30 @@ type MeView struct {
 	Boost      int        `json:"boost"`      // 1 when no artifact is running
 	BoostLeft  int64      `json:"boost_left"` // seconds
 	Items      []ItemView `json:"items"`
+	Level      int        `json:"level"`
+	XP         int64      `json:"xp"`       // all damage to raid bosses
+	LevelXP    int64      `json:"level_xp"` // XP this level started at
+	NextXP     int64      `json:"next_xp"`  // XP the next level starts at
+	HP         int        `json:"hp"`
+	MaxHP      int        `json:"max_hp"`
+	Out        bool       `json:"out,omitempty"` // knocked out of the raid
+	FullIn     int64      `json:"full_in"`       // seconds until full HP (0: full, or out)
+	BackIn     int64      `json:"back_in"`       // knocked out: seconds until it wears off
+}
+
+// ShopView is something the shop sells.
+type ShopView struct {
+	Thing string `json:"thing"`
+	Name  string `json:"name"`
+	Desc  string `json:"desc"`
+	Price int64  `json:"price"`
+}
+
+// RaidThreat is how the raid boss hits back: its next attack and how hard.
+type RaidThreat struct {
+	NextPct int  `json:"next_pct"` // attacks when its HP drops to this % (0: no more)
+	Damage  int  `json:"damage"`   // to everyone who has hurt it
+	Rage    bool `json:"rage"`     // a variant: it can fly into a rage
 }
 
 // HitView is one message's damage (or a poison tick), for the feed and
@@ -165,6 +194,9 @@ type State struct {
 	Me      *MeView      `json:"me"`
 	Hits    []HitView    `json:"hits"`
 	Kills   []KillView   `json:"kills"`
+	Threat  RaidThreat   `json:"threat"`
+	Events  []EventView  `json:"events"`
+	Shop    []ShopView   `json:"shop"`
 }
 
 // State reads the game for the page; user is the logged-in player or "".
@@ -175,6 +207,17 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 		return nil, err
 	}
 	st.Raid = bossView(idx, raid, dmg)
+	st.Threat = RaidThreat{Damage: game.AttackDamage(idx, raid.Variant), Rage: raid.CanRage()}
+	if step := game.Step(raid.HP, dmg) + 1; step < 100/game.AttackEvery {
+		st.Threat.NextPct = game.StepPct(step)
+	}
+	if st.Events, err = s.events(`ORDER BY id DESC LIMIT 12`); err != nil {
+		return nil, err
+	}
+	for _, sh := range game.Shop {
+		t := game.Things[sh.Thing]
+		st.Shop = append(st.Shop, ShopView{sh.Thing, t.Name, t.Desc, sh.Price})
+	}
 
 	rows, err := s.db.Query(`SELECT u.name, r.dmg FROM raid_dmg r JOIN users u ON u.id = r.user
 		WHERE r.raid = ? ORDER BY r.dmg DESC, u.name LIMIT 10`, idx)
@@ -226,7 +269,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 
 // players is everyone who has chatted, most damage first, with their gear.
 func (s *Store) players(now time.Time) ([]PlayerView, error) {
-	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, ladder_variant, boost, boost_until, joined FROM users
+	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out FROM users
 		WHERE messages > 0 ORDER BY raid_dealt DESC, name`)
 	if err != nil {
 		return nil, err
@@ -237,10 +280,14 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		var ladder, boost int
 		var until int64
 		var v game.Variant
-		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &v, &boost, &until, &p.Joined); err != nil {
+		var hp float64
+		var hpAt int64
+		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out); err != nil {
 			rows.Close()
 			return nil, err
 		}
+		vit := vitalsOf(p.Dealt, hp, hpAt, p.Out, now)
+		p.Level, p.HP, p.MaxHP, p.Out = vit.level, int(vit.hp), vit.max, vit.out
 		p.Boss = game.Ladder(ladder).With(v).Name
 		if now.Unix() < until && boost > 1 {
 			p.Boosted = boost
@@ -286,6 +333,15 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		return nil, err
 	}
 	m.Boss = bossView(ladder, game.Ladder(ladder).With(v), ladderDmg)
+	vit, err := loadVitals(s.db, user, now)
+	if err != nil {
+		return nil, err
+	}
+	m.Level, m.HP, m.MaxHP, m.Out, m.BackIn = vit.level, int(vit.hp), vit.max, vit.out, vit.backIn
+	m.XP, m.LevelXP, m.NextXP = m.Dealt, game.LevelXP(vit.level), game.LevelXP(vit.level+1)
+	if !vit.out && vit.hp < float64(vit.max) {
+		m.FullIn = int64(math.Ceil((float64(vit.max) - vit.hp) / float64(vit.max) * game.RegenSeconds))
+	}
 	if left := until - now.Unix(); left > 0 && m.Boost > 1 {
 		m.BoostLeft = left
 	} else {
@@ -308,7 +364,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	}
 	for _, it := range its {
 		v := itemView(it)
-		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline)
+		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit)
 		if !it.Equipped {
 			v.Sell = game.SellValue(it.Item)
 		}
@@ -318,7 +374,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 }
 
 // action is what tapping an item does, and why it can't now ("" if it can).
-func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline float64) (string, string) {
+func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline float64, vit vitals) (string, string) {
 	switch it.Kind {
 	case game.KindWeapon, game.KindPet:
 		if it.Equipped {
@@ -338,6 +394,10 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 		return "Slot in", ""
 	case game.KindKit:
 		switch {
+		case it.Thing == "medkit":
+			if !vit.out && vit.hp >= float64(vit.max) {
+				return "Use", "You're at full health"
+			}
 		case weapon == nil:
 			return "Use", "Wear a weapon first"
 		case it.Thing == "repair" && !weapon.Cursed():

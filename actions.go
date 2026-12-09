@@ -44,6 +44,9 @@ func use(tx querier, user string, it StoredItem, now time.Time) (string, error) 
 	case game.KindPowerUp:
 		return slotIn(tx, user, it)
 	case game.KindKit:
+		if it.Thing == "medkit" {
+			return useMedkit(tx, user, it, now)
+		}
 		return useKit(tx, user, it)
 	case game.KindKey:
 		return "", refuse("Keys are used by opening the chest they fit.")

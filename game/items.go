@@ -33,6 +33,8 @@ const (
 	AttrEnergy Attr = "energy" // +20% adrenaline a level
 	AttrLucky  Attr = "lucky"  // +0.5% chance a message to find something, a level
 	AttrPoison Attr = "poison" // 5% of each hit again as poison, a level
+	// Added 9 Dec 2026 with boss attacks: heals 3% of each raid hit, a level.
+	AttrVampire Attr = "vampire"
 )
 
 // Weapon is a magic weapon. Its level and attribute are hidden until it's
@@ -172,7 +174,7 @@ func (it Item) Notable() bool {
 	return it.Kind == KindPet || (it.Kind == KindWeapon && it.Rarity.Notable())
 }
 
-var attrNames = map[Attr]string{AttrEnergy: "Energy", AttrLucky: "Lucky", AttrPoison: "Poison"}
+var attrNames = map[Attr]string{AttrEnergy: "Energy", AttrLucky: "Lucky", AttrPoison: "Poison", AttrVampire: "Vampiric"}
 
 // Lines describe an item for the page.
 func (it Item) Lines() []string {
@@ -193,6 +195,8 @@ func (it Item) Lines() []string {
 			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something", 0.5*float64(w.Level)))
 		case AttrPoison:
 			out = append(out, fmt.Sprintf("%d%% of each hit again as poison", 5*w.Level))
+		case AttrVampire:
+			out = append(out, fmt.Sprintf("Heals %d%% of your damage to the raid boss", VampirePerLevel*w.Level))
 		default:
 			out = append(out, fmt.Sprintf("%+d%% damage", 10*w.Level))
 		}
@@ -246,11 +250,13 @@ var Things = map[string]Thing{
 	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message to find something, chests included. One per weapon.", Color: "#ffb347", Cap: 1},
 	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "+20% adrenaline. Up to 5.", Color: "#c0c6d0", Cap: 5},
 	"trophy":     {Kind: KindPowerUp, Name: "Trophy", Desc: "Better odds on boss drops. One per weapon.", Color: "#e8c547", Cap: 1},
+	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 5% of your damage to the raid boss. Up to 4.", Color: "#c8283c", Cap: 4},
 
 	// Kits: used on the weapon you're wearing.
 	"repair":  {Kind: KindKit, Name: "Repair Kit", Desc: "Lifts the curse from the weapon you're wearing (it becomes +0)."},
 	"upgrade": {Kind: KindKit, Name: "Upgrade Kit", Desc: "+1 power-up slot on the Weapon of Power you're wearing."},
 	"gold":    {Kind: KindKit, Name: "Gold Upgrade Kit", Desc: "Turns the weapon you're wearing (+0 or better) into a Weapon of Power."},
+	"medkit":  {Kind: KindKit, Name: "Medkit", Desc: "Restores half your HP, and gets you back up if a raid boss knocked you out."},
 
 	// Keys open chests.
 	"redkey":    {Kind: KindKey, Name: "Red Key", Desc: "Opens an Artifact Chest."},
@@ -284,6 +290,8 @@ type Loadout struct {
 	SuperLucky bool    // finds can be chests
 	EnergyPct  int     // +% adrenaline
 	Trophy     float64 // extra luck on boss drops
+	// LifestealPct is the % of each raid hit healed back as HP.
+	LifestealPct int
 	// Unique effects (Mythic and better).
 	DoubleTap, Executioner, Weakspot, Thunder, Plunder, Midas bool
 }
@@ -302,6 +310,8 @@ func LoadoutOf(w *Weapon) Loadout {
 		lo.FindPct += 0.5 * float64(w.Level)
 	case AttrPoison:
 		lo.PoisonPct += 5 * w.Level
+	case AttrVampire:
+		lo.LifestealPct += VampirePerLevel * w.Level
 	default:
 		lo.DamagePct += 10 * w.Level
 	}
@@ -342,6 +352,8 @@ func LoadoutOf(w *Weapon) Loadout {
 			lo.EnergyPct += 20
 		case "trophy":
 			lo.Trophy += 0.25
+		case "vampire":
+			lo.LifestealPct += VampirePowerUp
 		}
 	}
 	return lo
@@ -419,6 +431,8 @@ func RollWeapon(r RNG, rarity Rarity, o WeaponOptions) Item {
 				w.Attr = AttrLucky
 			case u < 0.45:
 				w.Attr = AttrPoison
+			case u < 0.57:
+				w.Attr = AttrVampire
 			}
 		}
 	}
@@ -458,13 +472,14 @@ func pick(r RNG, table []weighted) string {
 var powerUpTable = []weighted{
 	{"damage", 30}, {"poison", 15}, {"lucky", 15}, {"energy", 15},
 	{"trophy", 6}, {"vorpal", 6}, {"damage5", 5}, {"poison5", 4}, {"superlucky", 4},
+	{"vampire", 10},
 }
 
 // extraTable is a boss's extra drop, and a lucky find: power-ups mostly,
 // then kits, keys and chests.
 var extraTable = []weighted{
 	{"powerup", 55},
-	{"repair", 15}, {"upgrade", 5}, {"gold", 4},
+	{"repair", 15}, {"upgrade", 5}, {"gold", 4}, {"medkit", 8},
 	{"redkey", 5}, {"orangekey", 6}, {"crowbar", 4},
 	{"artchest", 5}, {"pupchest", 6}, {"crate", 4},
 }
@@ -477,7 +492,7 @@ func thing(id string) Item {
 func RollPowerUp(r RNG) Item { return thing(pick(r, powerUpTable)) }
 
 // CursedRepairBoost multiplies the Repair Kit's weight in extra drops while
-// the player is wearing a cursed weapon: about 14% of extras normally, 39%
+// the player is wearing a cursed weapon: about 13% of extras normally, 37%
 // when cursed.
 const CursedRepairBoost = 4
 
@@ -577,8 +592,8 @@ var rarityCoins = []int64{1, 10, 20, 35, 50, 100, 200, 500, 1000, 5000}
 // thingCoins is what a power-up, kit, key, chest or artifact sells for.
 var thingCoins = map[string]int64{
 	"damage": 15, "poison": 15, "lucky": 15, "energy": 15,
-	"trophy": 40, "damage5": 60, "poison5": 60, "superlucky": 60, "vorpal": 60,
-	"repair": 25, "upgrade": 40, "gold": 100,
+	"trophy": 40, "vampire": 20, "damage5": 60, "poison5": 60, "superlucky": 60, "vorpal": 60,
+	"repair": 25, "upgrade": 40, "gold": 100, "medkit": 20,
 	"redkey": 20, "orangekey": 20, "crowbar": 20,
 	"artchest": 30, "pupchest": 30, "crate": 30,
 	"dd": 50, "td": 100,

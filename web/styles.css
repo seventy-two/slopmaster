@@ -182,7 +182,7 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; a
     background: linear-gradient(90deg, var(--accent), transparent 70%);
     clip-path: polygon(0 14px, 14px 0, 100% 0, 100% 3px, 15.24px 3px, 0 18.24px);
 }
-#gear, #feed { grid-column: 1 / -1; }
+#gear, #shop, #feed { grid-column: 1 / -1; }
 .card-head {
     display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
     margin: -2px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
@@ -460,3 +460,42 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .feed .special-tag { color: #ffdf4d; font-weight: 700; }
 .dmg.double { color: #ffdf4d; font-size: 20px; }
 .dmg.thunder { color: #8fd8ff; font-size: 20px; }
+
+/* Hit points, experience and boss attacks (9 Dec 2026). */
+.bar.life span {
+    background: linear-gradient(180deg, #b8ff9a, #3fbf4a 55%, #1f7a2c);
+    box-shadow: 0 0 8px rgb(63 191 74 / 0.55);
+}
+.bar.life.hurt { animation: hurt 0.45s steps(3) 1; }
+@keyframes hurt { 33% { transform: translateX(-3px); filter: brightness(1.8) hue-rotate(-90deg); } 66% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .bar.life.hurt { animation: none; } }
+.bar.xp { height: 10px; }
+.bar.xp span {
+    background: linear-gradient(180deg, #a8e4ff, #3a8fd8 55%, #1d4f86);
+    box-shadow: 0 0 6px rgb(58 143 216 / 0.5);
+}
+.bar.xp::after { background: none; }
+.ko {
+    margin: 6px 0; padding: 6px 8px; font-size: 13px; color: var(--ink);
+    background: linear-gradient(100deg, color-mix(in srgb, var(--hp) 45%, var(--inset)), var(--inset) 70%);
+    border: 1px solid var(--hp);
+}
+.threat { margin: 6px 0 2px; font-size: 13px; color: var(--muted); }
+.rage-tag, .feed .ev-rage span:first-child { color: var(--hp-hi); font-weight: 700; }
+.rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
+.events { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+.events:empty { display: none; }
+.feed .ev-attack span:first-child { color: var(--muted); }
+.feed .ev-knockout span:first-child { color: var(--hp); font-weight: 700; }
+
+.player-list .plife { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: 2px 0; }
+.player-list .plevel { font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); flex: none; }
+.player-list .php { font-variant-numeric: tabular-nums; flex: none; min-width: 2.5em; }
+.player-list .pko { color: var(--hp); font-weight: 700; }
+.mini { flex: 1; max-width: 120px; height: 6px; background: var(--bar-bg); border: 1px solid var(--bevel-lo); }
+.mini span { display: block; height: 100%; background: #3fbf4a; }
+.mini.low span { background: var(--hp-low); }
+
+.shop { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.shop .item-head .icon { width: 48px; height: 48px; }
+.shop .lines { font-size: 13px; color: var(--muted); }

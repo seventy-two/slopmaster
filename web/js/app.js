@@ -149,6 +149,20 @@ function drawPlayers(players, meId) {
         const row = el('div', 'row');
         row.append(el('span', 'pname', p.name), el('span', 'dealt', fmt(p.dealt)));
         li.append(row);
+        // Level and hit points: a small bar, or knocked out.
+        const life = el('div', 'plife');
+        life.append(el('span', 'plevel', `Lv ${p.level}`));
+        if (p.out) {
+            life.append(el('span', 'pko', 'Knocked out'));
+        } else {
+            const bar = el('span', `mini${p.hp / p.max_hp < 0.25 ? ' low' : ''}`);
+            bar.title = `${p.hp} / ${p.max_hp} HP`;
+            const fill = el('span');
+            fill.style.width = `${(100 * p.hp) / p.max_hp}%`;
+            bar.append(fill);
+            life.append(bar, el('span', 'php', `${p.hp}`));
+        }
+        li.append(life);
         const g = el('div', 'pgear');
         if (p.weapon) {
             const i = icon(p.weapon, 1);
@@ -298,6 +312,79 @@ function drawGear(me) {
     }
 }
 
+/** dur is a number of seconds as "2h 10m" or "35 min". */
+function dur(sec) {
+    const m = Math.ceil(sec / 60);
+    if (m < 60) return `${m} min`;
+    return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+}
+
+/** drawLife shows the player's level, hit points and experience. */
+function drawLife(me, prev) {
+    $('#level').textContent = me.level;
+    const life = $('#life');
+    life.setAttribute('aria-valuemax', me.max_hp);
+    life.setAttribute('aria-valuenow', me.hp);
+    life.classList.toggle('low', me.hp / me.max_hp < 0.25);
+    $('span', life).style.width = `${(100 * me.hp) / me.max_hp}%`;
+    if (prev && me.hp < prev.hp && me.level === prev.level) {
+        life.classList.remove('hurt');
+        void life.offsetWidth; // restart the animation
+        life.classList.add('hurt');
+    }
+    $('#life-text').textContent = me.out
+        ? `0 / ${me.max_hp} HP`
+        : `${fmt(me.hp)} / ${fmt(me.max_hp)} HP${me.full_in ? ` · full in ${dur(me.full_in)}` : ''}`;
+    const ko = $('#ko');
+    ko.hidden = !me.out;
+    if (me.out) {
+        ko.textContent = `Knocked out: your messages don't hit the raid boss until it dies, a Medkit, or ${dur(me.back_in)} from now. Your own boss still takes them.`;
+    }
+    const xp = $('#xp');
+    const span = me.next_xp - me.level_xp;
+    const into = me.xp - me.level_xp;
+    xp.setAttribute('aria-valuemax', span);
+    xp.setAttribute('aria-valuenow', into);
+    $('span', xp).style.width = `${Math.min(100, (100 * into) / span)}%`;
+    $('#xp-text').textContent = `${fmt(into)} / ${fmt(span)} XP to level ${me.level + 1}`;
+}
+
+/** drawThreat says when the raid boss hits back next. */
+function drawThreat(st) {
+    const t = st.threat;
+    const p = $('#threat');
+    p.replaceChildren();
+    p.append(t.next_pct
+        ? `Hits back at ${t.next_pct}%: ${fmt(t.damage)} damage to everyone who has hurt it.`
+        : 'No more attacks: finish it off.');
+    if (t.rage) p.append(' ', el('span', 'rage-tag', 'Can fly into a rage'));
+}
+
+/** drawShop lists what slopcoin buys. */
+function drawShop(st, me) {
+    $('#shop-coins').textContent = `${fmt(me.slopcoin)} slopcoin`;
+    const ul = $('#shop-list');
+    ul.replaceChildren();
+    for (const s of st.shop) {
+        const box = el('div', 'item shop-item');
+        const head = el('div', 'item-head');
+        const i = icon({ kind: 'kit', thing: s.thing });
+        if (i) head.append(i);
+        head.append(el('div', 'item-name', s.name));
+        box.append(head, el('div', 'lines', s.desc));
+        const row = el('div', 'item-actions');
+        const b = el('button', '', `Buy · ${fmt(s.price)}`);
+        b.disabled = me.slopcoin < s.price;
+        if (b.disabled) b.title = `Costs ${fmt(s.price)} slopcoin`;
+        b.addEventListener('click', () => act('/api/buy', { thing: s.thing }));
+        row.append(b);
+        box.append(row);
+        const li = el('li');
+        li.append(box);
+        ul.append(li);
+    }
+}
+
 function drawAdrenaline(me) {
     const a = Math.min(100, me.adrenaline);
     const bar = $('#adrenaline');
@@ -310,6 +397,13 @@ function drawAdrenaline(me) {
 }
 
 function drawFeed(st) {
+    const events = $('#events');
+    events.replaceChildren();
+    for (const e of st.events.slice(0, 6)) {
+        const li = el('li', `ev-${e.kind}`);
+        li.append(el('span', '', e.text), el('span', 'n', ago(e.at)));
+        events.append(li);
+    }
     const kills = $('#kills');
     kills.replaceChildren();
     for (const k of st.kills.slice(0, 5)) {
@@ -444,12 +538,16 @@ function render(st) {
     drawPlayers(st.players, me?.id);
     $('#mine').hidden = !me;
     $('#gear').hidden = !me;
+    $('#shop').hidden = !me;
     if (me) {
         drawBoss($('#mine'), me.boss);
         $('#mine [data-stats]').textContent = `${fmt(me.dealt)} dealt · ${fmt(me.messages)} messages`;
+        drawLife(me, prev?.me);
         drawAdrenaline(me);
         drawGear(me);
+        drawShop(st, me);
     }
+    drawThreat(st);
     drawFeed(st);
 
     if (lastHit !== null) effects(prev, st);
@@ -487,6 +585,7 @@ async function act(path, body) {
     if (/ held: /.test(msg)) play('pickups/chest-open', $('#bag-title'), { anchor: [0.5, 1] });
     if (/Damage!/.test(msg)) play('ui/level-up', $('#mine [data-sprite]'), { anchor: [0.5, 0.95] });
     if (/slotted into/.test(msg)) play('spawn/coin-drop', $('#slots'), { anchor: [0.3, 0.5] });
+    if (/^Bought/.test(msg)) play('spawn/coin-drop', $('#shop-title'), { anchor: [0.5, 1] });
     render(data);
 }
 

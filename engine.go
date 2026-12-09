@@ -123,6 +123,10 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	boost := p.boostAt(h.At)
 	rd, crit := game.Damage(m, lo, raidBoss.Weak, critRoll, boost)
 	ld, _ := game.Damage(m, lo, p.boss().Weak, critRoll, boost)
+	vit, err := loadVitals(tx, h.UserID, h.At)
+	if err != nil {
+		return err
+	}
 
 	// Unique effects (Mythic and better weapons). Their rolls only happen
 	// for weapons that have them, so other players' hits roll as before.
@@ -161,7 +165,15 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		ld = max(ld, p.boss().HP-p.ladderDmg)
 	}
 
+	// Knocked out: the raid boss is out of reach until it dies (or a
+	// Medkit); the player's own boss isn't.
+	if vit.out {
+		rd = 0
+	}
 	if err := dealRaid(tx, h.UserID, rd, rng, h.At); err != nil {
+		return err
+	}
+	if err := heal(tx, h.UserID, game.Heal(rd, lo), h.At); err != nil {
 		return err
 	}
 	if err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
@@ -238,6 +250,11 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 	}
 	for _, t := range ticks {
 		rng := rand.New(rand.NewPCG(uint64(t.id), rngSalt^0xbad))
+		if v, err := loadVitals(tx, t.user, now); err != nil {
+			return 0, err
+		} else if v.out {
+			t.raid = 0
+		}
 		if err := dealRaid(tx, t.user, t.raid, rng, now); err != nil {
 			return 0, err
 		}
@@ -273,11 +290,20 @@ func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) 
 			ON CONFLICT(raid, user) DO UPDATE SET dmg = dmg + excluded.dmg`, raidIdx, user, dealt); err != nil {
 			return err
 		}
+		from := game.Step(boss.HP, raidDmg)
 		raidDmg += dealt
 		left -= dealt
 		if raidDmg < boss.HP {
-			_, err := tx.Exec(`UPDATE raids SET dmg = ? WHERE idx = ?`, raidDmg, raidIdx)
-			return err
+			if _, err := tx.Exec(`UPDATE raids SET dmg = ? WHERE idx = ?`, raidDmg, raidIdx); err != nil {
+				return err
+			}
+			// Each tenth of its HP gone, it hits back.
+			for step := from + 1; step <= game.Step(boss.HP, raidDmg); step++ {
+				if err := bossAttack(tx, raidIdx, boss, game.StepPct(step), rng, at); err != nil {
+					return err
+				}
+			}
+			return nil
 		}
 		next, err := killRaid(tx, raidIdx, boss, rng, at)
 		if err != nil {
@@ -382,6 +408,9 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 		}
 	}
 	if _, err := tx.Exec(`UPDATE raids SET dmg = ?, ended = ? WHERE idx = ?`, boss.HP, at.Unix(), idx); err != nil {
+		return game.Boss{}, err
+	}
+	if err := reviveAll(tx, at); err != nil {
 		return game.Boss{}, err
 	}
 	v := game.RollVariant(rng)

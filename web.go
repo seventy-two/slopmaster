@@ -57,6 +57,7 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("POST /api/use", s.use)
 	s.mux.HandleFunc("POST /api/unequip", s.unequip)
 	s.mux.HandleFunc("POST /api/sell", s.sell)
+	s.mux.HandleFunc("POST /api/buy", s.buy)
 	return s
 }
 
@@ -192,6 +193,20 @@ func (s *Server) sell(w http.ResponseWriter, r *http.Request) {
 	s.actionResult(w, user, msg, err)
 }
 
+func (s *Server) buy(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Thing string `json:"thing"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	msg, err := s.Store.Buy(user, body.Thing, s.Now())
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
+}
+
 func (s *Server) unequip(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Slot string `json:"slot"`
@@ -292,6 +307,21 @@ func (in *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("X-Slop-DB", id)
 		writeJSON(w, ks)
+	case r.Method == http.MethodGet && r.URL.Path == "/news":
+		// Boss rages and knockouts, for Evelyn's one-liners.
+		after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
+		es, err := in.Store.News(after)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		id, err := in.Store.DBID()
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		w.Header().Set("X-Slop-DB", id)
+		writeJSON(w, es)
 	case r.Method == http.MethodPost && r.URL.Path == "/debug/hit" && in.AllowDebug:
 		var body struct {
 			User  string `json:"user"`
