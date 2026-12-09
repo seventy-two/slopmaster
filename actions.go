@@ -230,6 +230,37 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	return fmt.Sprintf("%s! Your messages do %d× damage for the next %d minutes.", art.Name, art.Boost, game.ArtifactTimeSeconds/60), nil
 }
 
+// Sell sells an item from the bag for slopcoin.
+func (s *Store) Sell(user string, itemID int64) (string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	it, err := item(tx, user, itemID)
+	if err != nil {
+		return "", err
+	}
+	if it.Equipped {
+		return "", refuse("Take the %s off before selling it.", it.Name())
+	}
+	coins := game.SellValue(it.Item)
+	if coins <= 0 {
+		return "", refuse("Pets aren't for sale.")
+	}
+	if err := deleteItem(tx, it.ID); err != nil {
+		return "", err
+	}
+	var total int64
+	if err := tx.QueryRow(`UPDATE users SET slopcoin = slopcoin + ? WHERE id = ? RETURNING slopcoin`, coins, user).Scan(&total); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Sold the %s for %d slopcoin (%d in all).", it.Name(), coins, total), nil
+}
+
 // isRefused says whether an error is a rule saying no, and why.
 func isRefused(err error) (string, bool) {
 	var r ErrRefused

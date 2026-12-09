@@ -63,6 +63,8 @@ type ItemView struct {
 	Action string `json:"action,omitempty"`
 	// Why says why the action can't be done now ("" if it can).
 	Why string `json:"why,omitempty"`
+	// Sell is what it sells for in slopcoin (0: it can't be sold now).
+	Sell int64 `json:"sell,omitempty"`
 }
 
 func itemView(it StoredItem) ItemView {
@@ -114,6 +116,7 @@ type MeView struct {
 	Messages   int64      `json:"messages"`
 	Crits      int64      `json:"crits"`
 	Adrenaline float64    `json:"adrenaline"`
+	Slopcoin   int64      `json:"slopcoin"`
 	Boost      int        `json:"boost"`      // 1 when no artifact is running
 	BoostLeft  int64      `json:"boost_left"` // seconds
 	Items      []ItemView `json:"items"`
@@ -267,8 +270,8 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	var ladder int
 	var ladderDmg, until int64
 	var v game.Variant
-	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_dmg, raid_dealt, messages, crits, adrenaline, boost, boost_until FROM users WHERE id = ?`, user).
-		Scan(&m.Name, &ladder, &v, &ladderDmg, &m.Dealt, &m.Messages, &m.Crits, &m.Adrenaline, &m.Boost, &until)
+	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_dmg, raid_dealt, messages, crits, adrenaline, slopcoin, boost, boost_until FROM users WHERE id = ?`, user).
+		Scan(&m.Name, &ladder, &v, &ladderDmg, &m.Dealt, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -299,6 +302,9 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	for _, it := range its {
 		v := itemView(it)
 		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline)
+		if !it.Equipped {
+			v.Sell = game.SellValue(it.Item)
+		}
 		m.Items = append(m.Items, v)
 	}
 	return m, nil

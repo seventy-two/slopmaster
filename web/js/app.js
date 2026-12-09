@@ -217,10 +217,36 @@ function itemCard(it, { count = 1, fresh = false } = {}) {
             else act('/api/use', { id: it.id });
         });
         row.append(b);
+        if (it.sell) row.append(sellButton(it));
         if (it.why) row.append(el('span', 'why', it.why));
+        box.append(row);
+    } else if (it.sell) {
+        const row = el('div', 'item-actions');
+        row.append(sellButton(it));
         box.append(row);
     }
     return box;
+}
+
+/** sellButton sells an item for slopcoin: the first tap asks, the second sells. */
+function sellButton(it) {
+    const b = el('button', 'sell', 'Sell');
+    let armed = 0;
+    b.addEventListener('click', () => {
+        if (armed) {
+            clearTimeout(armed);
+            act('/api/sell', { id: it.id });
+            return;
+        }
+        b.textContent = `Sell for ${fmt(it.sell)}?`;
+        b.classList.add('armed');
+        armed = setTimeout(() => {
+            armed = 0;
+            b.textContent = 'Sell';
+            b.classList.remove('armed');
+        }, 4000);
+    });
+    return b;
 }
 
 function drawGear(me) {
@@ -388,7 +414,7 @@ function render(st) {
     if (me) {
         const out = el('button', '', 'Log out');
         out.addEventListener('click', logout);
-        who.append(el('strong', '', me.name), out);
+        who.append(el('strong', '', me.name), el('span', 'coins', `${fmt(me.slopcoin)} slopcoin`), out);
     }
 
     const notice = $('#notice');

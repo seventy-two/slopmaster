@@ -479,3 +479,39 @@ func OpenChest(r RNG, chest string) []Item {
 	}
 	return nil
 }
+
+// rarityCoins is what a weapon of each rarity sells for: Wikidle's coins
+// per tier.
+var rarityCoins = []int64{1, 10, 20, 35, 50, 100, 200, 500, 1000, 5000}
+
+// thingCoins is what a power-up, kit, key, chest or artifact sells for.
+var thingCoins = map[string]int64{
+	"damage": 15, "poison": 15, "lucky": 15, "energy": 15,
+	"trophy": 40, "damage5": 60, "poison5": 60, "superlucky": 60, "vorpal": 60,
+	"repair": 25, "upgrade": 40, "gold": 100,
+	"redkey": 20, "orangekey": 20, "crowbar": 20,
+	"artchest": 30, "pupchest": 30, "crate": 30,
+	"dd": 50, "td": 100,
+}
+
+// PowerUpCoins is what each power-up slotted into a weapon adds to its price.
+const PowerUpCoins = 10
+
+// SellValue is what an item sells for in slopcoin, or 0 if it can't be sold
+// (pets are keepsakes).
+func SellValue(it Item) int64 {
+	switch it.Kind {
+	case KindWeapon:
+		if it.Rarity < Junk || it.Rarity > Ultimate {
+			return 1
+		}
+		v := rarityCoins[it.Rarity]
+		if it.Weapon != nil {
+			v += PowerUpCoins * int64(len(it.Weapon.PowerUps))
+		}
+		return v
+	case KindPet:
+		return 0
+	}
+	return thingCoins[it.Thing]
+}

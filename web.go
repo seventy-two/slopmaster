@@ -56,6 +56,7 @@ func NewServer(s *Server) *Server {
 	s.mux.Handle("GET /api/events", s.Hub)
 	s.mux.HandleFunc("POST /api/use", s.use)
 	s.mux.HandleFunc("POST /api/unequip", s.unequip)
+	s.mux.HandleFunc("POST /api/sell", s.sell)
 	return s
 }
 
@@ -173,6 +174,20 @@ func (s *Server) use(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Mu.Lock()
 	msg, err := s.Store.Use(user, body.ID, s.Now())
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
+}
+
+func (s *Server) sell(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID int64 `json:"id"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	msg, err := s.Store.Sell(user, body.ID)
 	s.Mu.Unlock()
 	s.actionResult(w, user, msg, err)
 }

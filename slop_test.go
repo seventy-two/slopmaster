@@ -406,6 +406,39 @@ func TestPowerUpsAndKits(t *testing.T) {
 	assert.Equal(t, int64(160), st.Hits[0].Raid)
 }
 
+func TestSell(t *testing.T) {
+	s := openTestStore(t)
+	mythic := weapon(5, true, "damage", "lucky")
+	mythic.Rarity = game.Mythic
+	w := give(t, s, "a", mythic)
+	pet := give(t, s, "a", game.PetOf(&game.PetDef{ID: "pet-x", Name: "X's Pet"}))
+	key := give(t, s, "a", thing("redkey"))
+	assert.Equal(t, int64(220), find(mine(t, s, "a"), w).Sell)
+	assert.Zero(t, find(mine(t, s, "a"), pet).Sell)
+
+	msg, err := s.Sell("a", key)
+	require.NoError(t, err)
+	assert.Equal(t, "Sold the Red Key for 20 slopcoin (20 in all).", msg)
+	_, err = s.Sell("a", pet)
+	refused(t, err, "Pets aren't for sale")
+	_, err = s.Sell("b", w)
+	assert.ErrorIs(t, err, ErrNotYours)
+
+	_, err = s.Use("a", w, t0)
+	require.NoError(t, err)
+	assert.Zero(t, find(mine(t, s, "a"), w).Sell, "worn: not for sale")
+	_, err = s.Sell("a", w)
+	refused(t, err, "Take the")
+	_, err = s.Unequip("a", "weapon")
+	require.NoError(t, err)
+	msg, err = s.Sell("a", w)
+	require.NoError(t, err)
+	assert.Equal(t, "Sold the Minigun of Power +5 for 220 slopcoin (240 in all).", msg)
+	me := mine(t, s, "a")
+	assert.Equal(t, int64(240), me.Slopcoin)
+	assert.Len(t, me.Items, 1, "only the pet is left")
+}
+
 func TestChests(t *testing.T) {
 	s := openTestStore(t)
 	chest := give(t, s, "a", thing("pupchest"))

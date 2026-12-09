@@ -210,6 +210,8 @@ var migrations = []string{
 	// 4: whether a player has opened their page (logged in) yet.
 	`ALTER TABLE users ADD COLUMN joined INTEGER NOT NULL DEFAULT 0;
 	 UPDATE users SET joined = 1 WHERE id IN (SELECT user FROM sessions);`,
+	// 5: slopcoin, from selling loot.
+	`ALTER TABLE users ADD COLUMN slopcoin INTEGER NOT NULL DEFAULT 0;`,
 }
 
 func migrate(db *sql.DB) error {

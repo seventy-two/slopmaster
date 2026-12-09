@@ -48,6 +48,9 @@ gained in Old School RuneScape is the only way to fight.
   - **Keys and chests**: Red Key and Artifact Chest, Orange Key and
     Power-up Chest, Crowbar and Weapons Crate.
   - Pets are cosmetic.
+  - Anything in the bag but pets can be **sold for slopcoin**: weapons by
+    rarity (Wikidle's coins per tier, 1 to 5,000, plus 10 a slotted
+    power-up), the rest at set prices. Nothing to spend it on yet.
 - The page's side bar shows everyone's gear and total damage.
 - **Bosses** come from a roster (`SLOPMASTER_ROSTER`, a JSON file; this
   repository only has placeholders) with sprites in `SLOPMASTER_BOSS_DIR`
