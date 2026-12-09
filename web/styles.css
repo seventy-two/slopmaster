@@ -18,6 +18,7 @@
     --accent-2: #0077a3;    /* cyan */
     --glow: rgb(194 94 0 / 0);
     --logo-glow: rgb(0 0 0 / 0.15);
+    --logo-edge: rgb(10 14 20 / 0.85);
     --bar-bg: #2a3038;
     --hp: #d6453d;
     --hp-hi: #ff8a4c;
@@ -56,6 +57,7 @@
         --accent-2: #3fd0ff;
         --glow: rgb(255 154 31 / 0.35);
         --logo-glow: rgb(63 208 255 / 0.35);
+        --logo-edge: rgb(120 220 235 / 0.45);
         --bar-bg: #090b0e;
         --hp: #e5432f;
         --hp-hi: #ff9a3c;
@@ -116,7 +118,12 @@ h1 { margin: 0; min-width: 0; max-width: 100%; }
     font-family: "Courier New", Courier, "DejaVu Sans Mono", monospace;
     font-size: clamp(4px, calc((100vw - 40px) / 65), 9px); line-height: 1.17;
     color: var(--ink);
-    filter: drop-shadow(0 0 6px var(--logo-glow));
+    /* A 1px outline round every lit cell (so the greys don't melt into the
+       page), then the glow. */
+    filter:
+        drop-shadow(1px 0 0 var(--logo-edge)) drop-shadow(-1px 0 0 var(--logo-edge))
+        drop-shadow(0 1px 0 var(--logo-edge)) drop-shadow(0 -1px 0 var(--logo-edge))
+        drop-shadow(0 0 6px var(--logo-glow));
     user-select: none;
 }
 .logo .ac { color: #00aaaa; } .logo .aC { color: #55ffff; }
