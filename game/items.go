@@ -310,10 +310,18 @@ var Guns = []string{"Shotgun", "Minigun", "Flak Cannon", "Rocket Launcher", "Sni
 	"Lightning Gun", "Plasma Rifle", "Grenade Launcher", "Assault Rifle", "Railgun"}
 
 // cursedChance is each rarity's chance that a weapon is cursed.
-var cursedChance = []float64{0.5, 0.25, 0.15, 0.10, 0.08, 0.05, 0, 0, 0, 0}
+var cursedChance = []float64{0.5, 0.15, 0.15, 0.10, 0.08, 0.05, 0, 0, 0, 0}
 
 // levels is each rarity's level range when not cursed.
-var levels = [][2]int{{0, 0}, {0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, {6, 7}, {8, 9}, {10, 10}}
+var levels = [][2]int{{0, 0}, {0, 2}, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, {6, 7}, {8, 9}, {10, 10}}
+
+// Junk is a scratch card: half are cursed, but of the rest one in five is a
+// hidden +2 to +4 (10% of all Junk), the others a plain +0.
+const (
+	JunkJackpot = 0.2
+	JunkJackMin = 2
+	JunkJackMax = 4
+)
 
 // WeaponOptions change a weapon roll.
 type WeaponOptions struct {
@@ -329,6 +337,9 @@ func RollWeapon(r RNG, rarity Rarity, o WeaponOptions) Item {
 		w.Level = -1 - r.IntN(3)
 	} else {
 		lv := levels[rarity]
+		if rarity == Junk && r.Float64() < JunkJackpot {
+			lv = [2]int{JunkJackMin, JunkJackMax}
+		}
 		w.Level = lv[0] + r.IntN(lv[1]-lv[0]+1)
 		if w.Level > 0 {
 			switch u := r.Float64(); {

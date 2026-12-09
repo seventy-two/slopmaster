@@ -220,6 +220,8 @@ func TestRollWeapon(t *testing.T) {
 				cursed[rarity]++
 				assert.GreaterOrEqual(t, w.Level, -3)
 				assert.Equal(t, AttrNone, w.Attr, "curses are plain damage")
+			} else if rarity == Junk {
+				assert.True(t, w.Level == 0 || (w.Level >= JunkJackMin && w.Level <= JunkJackMax), "junk: +0 or a jackpot")
 			} else {
 				assert.GreaterOrEqual(t, w.Level, levels[rarity][0])
 				assert.LessOrEqual(t, w.Level, levels[rarity][1])
@@ -233,6 +235,7 @@ func TestRollWeapon(t *testing.T) {
 		}
 	}
 	assert.InDelta(t, 1000, cursed[Junk], 100)
+	assert.InDelta(t, 300, cursed[Common], 60)
 	assert.InDelta(t, 100, cursed[Eternal], 40)
 	assert.Zero(t, cursed[Mythic])
 
@@ -241,6 +244,29 @@ func TestRollWeapon(t *testing.T) {
 		assert.False(t, it.Weapon.Cursed())
 		assert.True(t, it.Weapon.Identified)
 	}
+}
+
+func TestJunkIsAScratchCard(t *testing.T) {
+	r := rand.New(rand.NewPCG(11, 12))
+	var cursed, plain, jackpot, attr int
+	for i := 0; i < 100000; i++ {
+		w := RollWeapon(r, Junk, WeaponOptions{}).Weapon
+		switch {
+		case w.Cursed():
+			cursed++
+		case w.Level == 0:
+			plain++
+		default:
+			jackpot++
+			if w.Attr != AttrNone {
+				attr++
+			}
+		}
+	}
+	assert.InDelta(t, 50000, cursed, 700)
+	assert.InDelta(t, 40000, plain, 700)
+	assert.InDelta(t, 10000, jackpot, 400, "one in ten")
+	assert.InDelta(t, 4500, attr, 300, "jackpots roll attributes like any weapon")
 }
 
 func TestNames(t *testing.T) {

@@ -35,7 +35,8 @@ gained in Old School RuneScape is the only way to fight.
     is +10% damage) and attribute (Energy, Lucky or Poison put the level
     into adrenaline, finds or poison instead). Lower rarities can be
     **cursed**: a negative level that sticks to your hand until you use a
-    Repair Kit. Repair Kits drop about once in 21 kills of your own boss,
+    Repair Kit. Junk is a scratch card: half are cursed, most of the rest
+    +0, but one in ten is a hidden +2 to +4. Repair Kits drop about once in 21 kills of your own boss,
     and about once in 7 while you're stuck with a cursed weapon.
   - Mythic and better are **Weapons of Power**, with 5 slots plus one a
     level for **power-ups**, slotted in for good: Damage, Damage 5, Poison,
