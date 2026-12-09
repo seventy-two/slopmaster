@@ -1,0 +1,266 @@
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"net/http"
+	"net/url"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/seventy-two/slopmaster/game"
+)
+
+//go:embed web
+var webFiles embed.FS
+
+const cookieName = "slop_sid"
+
+// Server is the public site: the page, its API and the login link.
+type Server struct {
+	Store   *Store
+	LinkKey []byte
+	Now     func() time.Time // time.Now if nil (tests pin it)
+	// Mu serialises game writes (ingest, equip) with each other.
+	Mu *sync.Mutex
+
+	mux *http.ServeMux
+}
+
+// NewServer wires up the public routes.
+func NewServer(s *Server) *Server {
+	if s.Now == nil {
+		s.Now = time.Now
+	}
+	if s.Mu == nil {
+		s.Mu = &sync.Mutex{}
+	}
+	static, _ := fs.Sub(webFiles, "web")
+	s.mux = http.NewServeMux()
+	s.mux.Handle("GET /", noCache(http.FileServerFS(static)))
+	s.mux.HandleFunc("GET /login", s.login)
+	s.mux.HandleFunc("POST /api/logout", s.logout)
+	s.mux.HandleFunc("GET /api/state", s.state)
+	s.mux.HandleFunc("POST /api/equip", s.equip)
+	s.mux.HandleFunc("POST /api/unequip", s.unequip)
+	return s
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
+
+// noCache makes browsers check for a new page or script each time (the files
+// are tiny), so a deploy shows up without a hard refresh.
+func noCache(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		h.ServeHTTP(w, r)
+	})
+}
+
+// login swaps a link from Evelyn's /slop for a session cookie.
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	c, err := VerifyLink(s.LinkKey, r.URL.Query().Get("t"), s.Now())
+	if err != nil {
+		http.Redirect(w, r, "/?login="+url.QueryEscape("expired"), http.StatusSeeOther)
+		return
+	}
+	s.Mu.Lock()
+	err = s.Store.TouchUser(c.User, c.Name)
+	s.Mu.Unlock()
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	token, err := s.Store.NewSession(c.User, s.Now())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: cookieName, Value: token, Path: "/",
+		MaxAge: int(SessionLife.Seconds()), HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) {
+		http.Error(w, "bad origin", http.StatusForbidden)
+		return
+	}
+	if c, err := r.Cookie(cookieName); err == nil {
+		if err := s.Store.EndSession(c.Value); err != nil {
+			serverError(w, err)
+			return
+		}
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) user(r *http.Request) (string, error) {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return "", nil
+	}
+	return s.Store.SessionUser(c.Value, s.Now())
+}
+
+func (s *Server) state(w http.ResponseWriter, r *http.Request) {
+	user, err := s.user(r)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	st, err := s.Store.State(user)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, st)
+}
+
+func (s *Server) equip(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID int64 `json:"id"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	err := s.Store.Equip(user, body.ID)
+	s.Mu.Unlock()
+	if errors.Is(err, ErrNotYours) {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	s.state(w, r)
+}
+
+func (s *Server) unequip(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Slot game.Slot `json:"slot"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	err := s.Store.Unequip(user, body.Slot)
+	s.Mu.Unlock()
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	s.state(w, r)
+}
+
+// player checks a game action: same origin, logged in, a JSON body.
+func (s *Server) player(w http.ResponseWriter, r *http.Request, body any) (string, bool) {
+	if !sameOrigin(r) {
+		http.Error(w, "bad origin", http.StatusForbidden)
+		return "", false
+	}
+	user, err := s.user(r)
+	if err != nil {
+		serverError(w, err)
+		return "", false
+	}
+	if user == "" {
+		http.Error(w, "not logged in", http.StatusUnauthorized)
+		return "", false
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(body); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return "", false
+	}
+	return user, true
+}
+
+// sameOrigin refuses writes from other sites (the cookie is SameSite=Lax as well).
+func sameOrigin(r *http.Request) bool {
+	o := r.Header.Get("Origin")
+	if o == "" {
+		return r.Header.Get("Sec-Fetch-Site") != "cross-site"
+	}
+	u, err := url.Parse(o)
+	return err == nil && u.Host == r.Host
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(v)
+}
+
+func serverError(w http.ResponseWriter, err error) {
+	log.Printf("error: %v", err)
+	http.Error(w, "server error", http.StatusInternalServerError)
+}
+
+// Internal is the localhost-only API for Evelyn and for tests: the kills to
+// announce, and a way to deal a made-up hit.
+type Internal struct {
+	Store *Store
+	Mu    *sync.Mutex
+	Now   func() time.Time
+	// AllowDebug turns on POST /debug/hit.
+	AllowDebug bool
+}
+
+func (in *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/kills":
+		after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
+		ks, err := in.Store.Announcements(after)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		id, err := in.Store.DBID()
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		w.Header().Set("X-Slop-DB", id)
+		writeJSON(w, ks)
+	case r.Method == http.MethodPost && r.URL.Path == "/debug/hit" && in.AllowDebug:
+		var body struct {
+			User  string `json:"user"`
+			Name  string `json:"name"`
+			Chars int    `json:"chars"`
+			Reply bool   `json:"reply"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.User == "" || body.Chars <= 0 {
+			http.Error(w, "need user, name, chars", http.StatusBadRequest)
+			return
+		}
+		in.Mu.Lock()
+		defer in.Mu.Unlock()
+		cur, ok, err := in.Store.Cursor()
+		if err != nil || !ok {
+			serverError(w, errors.Join(err, errors.New("no cursor yet")))
+			return
+		}
+		now := in.Now()
+		// A made-up message ID that stays clear of real ones' rolls.
+		h := Hit{MsgID: uint64(now.UnixNano()), UserID: body.User, Name: body.Name, Chars: body.Chars, Reply: body.Reply, At: now}
+		if err := in.Store.Apply([]Hit{h}, cur); err != nil {
+			serverError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		http.NotFound(w, r)
+	}
+}

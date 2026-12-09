@@ -1,0 +1,159 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+// Discord message types that are chat: ordinary messages and replies.
+const (
+	messageTypeDefault = 0
+	messageTypeReply   = 19
+)
+
+// MaxChars caps one message's damage at Discord's own message limit.
+const MaxChars = 2000
+
+// logRecord is a line of evelyn's JSON message log.
+type logRecord struct {
+	ID         string    `json:"id"`
+	GuildID    string    `json:"guild_id"`
+	ChannelID  string    `json:"channel_id"`
+	AuthorID   string    `json:"author_id"`
+	AuthorName string    `json:"author_name"`
+	Bot        bool      `json:"bot"`
+	Type       int       `json:"type"`
+	Timestamp  time.Time `json:"timestamp"`
+	Content    string    `json:"content"`
+	ReplyTo    string    `json:"reply_to"`
+}
+
+// Hit is a counted chat message.
+type Hit struct {
+	MsgID  uint64
+	UserID string
+	Name   string
+	Chars  int
+	Reply  bool
+	At     time.Time
+}
+
+var (
+	urlRE     = regexp.MustCompile(`https?://\S+`)
+	discordRE = regexp.MustCompile(`<(?:a?:\w+:\d+|@[!&]?\d+|#\d+|t:\d+(?::\w)?)>`)
+	spaceRE   = regexp.MustCompile(`\s+`)
+)
+
+// CountChars is how many characters of a message count as damage: links,
+// custom emoji, mentions and timestamps don't count, and runs of spaces or
+// newlines count as one.
+func CountChars(content string) int {
+	s := urlRE.ReplaceAllString(content, " ")
+	s = discordRE.ReplaceAllString(s, " ")
+	s = strings.TrimSpace(spaceRE.ReplaceAllString(s, " "))
+	return min(utf8.RuneCountInString(s), MaxChars)
+}
+
+// Ingester reads new lines from evelyn's message log, keeping human chat in
+// the game's channel. It remembers its place in the file and the newest
+// message it has passed on, so a replaced or truncated log never counts a
+// message twice.
+type Ingester struct {
+	Path      string
+	GuildID   string
+	ChannelID string
+}
+
+// Cursor is where the ingester has read up to.
+type Cursor struct {
+	Offset int64  // bytes into the log
+	LastID uint64 // newest message ID passed on
+}
+
+// Read returns the hits after cur and the cursor to save with them. On a
+// first run (a zero cursor) it starts at the end of the log, so chat from
+// before the game began doesn't count.
+func (in *Ingester) Read(cur Cursor, first bool) ([]Hit, Cursor, error) {
+	f, err := os.Open(in.Path)
+	if os.IsNotExist(err) {
+		return nil, cur, nil
+	}
+	if err != nil {
+		return nil, cur, err
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil {
+		return nil, cur, err
+	}
+	if first {
+		return nil, Cursor{Offset: info.Size(), LastID: cur.LastID}, nil
+	}
+	if cur.Offset > info.Size() {
+		cur.Offset = 0 // replaced or truncated; LastID stops repeats
+	}
+	if _, err := f.Seek(cur.Offset, io.SeekStart); err != nil {
+		return nil, cur, err
+	}
+
+	var hits []Hit
+	r := bufio.NewReaderSize(f, 1<<20)
+	for {
+		line, err := r.ReadBytes('\n')
+		if err == io.EOF {
+			break // a line without a newline is still being written
+		}
+		if err != nil {
+			return nil, cur, err
+		}
+		cur.Offset += int64(len(line))
+		h, ok := in.parse(bytes.TrimSpace(line))
+		if !ok || h.MsgID <= cur.LastID {
+			continue
+		}
+		cur.LastID = h.MsgID
+		hits = append(hits, h)
+	}
+	return hits, cur, nil
+}
+
+func (in *Ingester) parse(line []byte) (Hit, bool) {
+	var r logRecord
+	if len(line) == 0 || json.Unmarshal(line, &r) != nil {
+		return Hit{}, false
+	}
+	if r.GuildID != in.GuildID || r.ChannelID != in.ChannelID || r.Bot {
+		return Hit{}, false
+	}
+	if r.Type != messageTypeDefault && r.Type != messageTypeReply {
+		return Hit{}, false
+	}
+	if strings.HasPrefix(r.Content, "!") || strings.HasPrefix(r.Content, "/") {
+		return Hit{}, false // bot commands
+	}
+	id, err := strconv.ParseUint(r.ID, 10, 64)
+	if err != nil {
+		return Hit{}, false
+	}
+	chars := CountChars(r.Content)
+	if chars == 0 {
+		return Hit{}, false
+	}
+	return Hit{
+		MsgID:  id,
+		UserID: r.AuthorID,
+		Name:   r.AuthorName,
+		Chars:  chars,
+		Reply:  r.ReplyTo != "" || r.Type == messageTypeReply,
+		At:     r.Timestamp,
+	}, true
+}

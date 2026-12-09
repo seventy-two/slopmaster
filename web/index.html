@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slopmaster</title>
+<meta name="description" content="An idle boss game powered by Discord chat.">
+<link rel="stylesheet" href="/fonts/petrov-sans.css">
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1>Slopmaster</h1>
+  <div id="who" class="who"></div>
+</header>
+
+<p id="notice" class="notice" hidden></p>
+
+<main>
+  <section class="card boss-card" id="raid" aria-labelledby="raid-title">
+    <div class="card-head">
+      <h2 id="raid-title">Raid</h2>
+      <span class="tag">Everyone in #bot-garbage</span>
+    </div>
+    <div class="boss">
+      <div class="sprite" data-sprite></div>
+      <div class="boss-info">
+        <div class="boss-name" data-name></div>
+        <div class="weak" data-weak></div>
+        <div class="bar" role="meter" aria-valuemin="0" data-bar><span data-fill></span></div>
+        <div class="hp" data-hp></div>
+      </div>
+    </div>
+    <h3>Top damage</h3>
+    <ol id="raid-top" class="top-list"></ol>
+  </section>
+
+  <section class="card boss-card" id="mine" aria-labelledby="mine-title" hidden>
+    <div class="card-head">
+      <h2 id="mine-title">Your boss</h2>
+      <span class="tag" data-stats></span>
+    </div>
+    <div class="boss">
+      <div class="sprite" data-sprite></div>
+      <div class="boss-info">
+        <div class="boss-name" data-name></div>
+        <div class="weak" data-weak></div>
+        <div class="bar" role="meter" aria-valuemin="0" data-bar><span data-fill></span></div>
+        <div class="hp" data-hp></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="gear" aria-labelledby="gear-title" hidden>
+    <div class="card-head">
+      <h2 id="gear-title">Gear</h2>
+      <span class="tag">Tap to take off</span>
+    </div>
+    <div id="slots" class="slots"></div>
+    <div class="card-head bag-head">
+      <h2 id="bag-title">Bag</h2>
+      <span class="tag" id="bag-count"></span>
+    </div>
+    <ul id="bag" class="bag" aria-labelledby="bag-title"></ul>
+  </section>
+
+  <section class="card" id="feed" aria-labelledby="feed-title">
+    <div class="card-head">
+      <h2 id="feed-title">Recent</h2>
+    </div>
+    <ul id="kills" class="feed kills"></ul>
+    <ul id="hits" class="feed"></ul>
+  </section>
+</main>
+
+<footer>
+  Every message in #bot-garbage hits the raid boss and your own boss for its length in characters.
+  Effects by <a href="https://github.com/patch-gg/pixelfx">pixelfx</a> (MIT).
+</footer>
+</body>
+</html>

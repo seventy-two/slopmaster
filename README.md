@@ -1,0 +1,73 @@
+# Slopmaster
+
+An idle boss game powered by Discord chat. Every message in the game's channel
+hits two bosses for its length in characters: the server's shared **raid
+boss** and the sender's own **boss ladder**. Bosses drop loot that changes how
+hard your messages hit. It's a proof of concept: the bosses and items are
+placeholders for now.
+
+Inspired by [Idle Bosses](https://github.com/joshsomers/idle-bosses), where XP
+gained in Old School RuneScape is the only way to fight.
+
+## How it plays
+
+- **Damage** is the message's length. Links, custom emoji, mentions and
+  timestamps don't count, runs of spaces count as one, and one message counts
+  at most 2,000. Bots and `!` commands are ignored.
+- **Crits**: 5% chance for double damage, before gear.
+- **Weaknesses**: some bosses take double damage from replies, from short
+  messages (under 60 characters) or from long ones (200+).
+- **Raid**: one boss for everyone. When it dies, everyone who hit it gets a
+  drop, with better odds for a bigger share of the damage. Each raid boss has
+  40% more HP than the last.
+- **Ladder**: your own endless line of bosses, each much tougher than the
+  last, with an item per kill (rarer further up) and the odd pet.
+- **Gear**: weapon, armour, trinket and pet slots. Items roll affixes such as
+  +% damage, crit chance, crit damage, or bonuses for replies, short or long
+  messages. Pets are cosmetic.
+
+Every roll is seeded by the message ID, so the same chat always plays out the
+same way.
+
+## How it fits together
+
+```
+Discord ──▶ evelyn (bot) ──▶ evelyn.messages.jsonl ──▶ slopmaster ──▶ slop page
+                 ▲  /slop: signed login link                │
+                 └──────── kill posts (internal API) ◀──────┘
+```
+
+- slopmaster follows the bot's JSON message log (one message per line, see
+  `ingest.go`), remembering its place in the file and the newest message ID.
+- `/slop` in Discord answers privately with a login link: an HMAC-signed
+  token (`auth.go`) that the page swaps for a session cookie.
+- A localhost-only API lists the kills worth announcing (`GET /kills?after=N`,
+  with the database's ID in `X-Slop-DB`), and the bot posts them.
+
+## Running it
+
+```
+go build -o slopmaster .
+SLOPMASTER_LINK_KEY=<random secret> ./slopmaster
+```
+
+| Variable | Default | |
+|---|---|---|
+| `SLOPMASTER_LINK_KEY` | (required) | Signs login links; the bot needs the same key |
+| `SLOPMASTER_LOG` | `/root/evelyn.messages.jsonl` | The bot's message log |
+| `SLOPMASTER_GUILD`, `SLOPMASTER_CHANNEL` | | The server and channel that count |
+| `SLOPMASTER_DB` | `slopmaster.db` | SQLite database |
+| `SLOPMASTER_ADDR` | `127.0.0.1:6230` | The page (put it behind HTTPS) |
+| `SLOPMASTER_INTERNAL_ADDR` | `127.0.0.1:6231` | Kills API for the bot; never expose it |
+| `SLOPMASTER_DEBUG` | | `1` adds `POST /debug/hit` to the internal API |
+
+On its first run it starts at the end of the log, so old chat doesn't count.
+
+## Tests
+
+`go test ./...`
+
+## Credits
+
+Effects are from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT; licence
+and notices in `web/pixelfx/`).

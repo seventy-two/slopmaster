@@ -1,0 +1,6 @@
+CLAUDE.md
+/slopmaster
+*.db
+*.db-*
+*.jsonl
+*.log
