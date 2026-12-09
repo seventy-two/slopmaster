@@ -597,11 +597,13 @@ func TestBossSprites(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "blair.png"), []byte("png"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "bush-void.png"), []byte("png"), 0o644))
 	f := bossSprites(dir)
-	assert.Equal(t, "/bosses/bush.png", f("bush", game.Normal))
-	assert.Equal(t, "/bosses/bush-mecha.png", f("bush", game.Mecha))
-	assert.Equal(t, "/bosses/bush-void.png", f("bush", game.Void))
-	assert.Equal(t, "/bosses/bush.png", f("bush", game.Nuclear), "no Nuclear picture: the normal one")
-	assert.Equal(t, "/bosses/blair.png", f("blair", game.Mecha), "no Mecha picture: the normal one")
+	path := func(u string) string { return strings.SplitN(u, "?v=", 2)[0] }
+	assert.Equal(t, "/bosses/bush.png", path(f("bush", game.Normal)))
+	assert.Contains(t, f("bush", game.Normal), "?v=", "versioned, so a redraw isn't cached")
+	assert.Equal(t, "/bosses/bush-mecha.png", path(f("bush", game.Mecha)))
+	assert.Equal(t, "/bosses/bush-void.png", path(f("bush", game.Void)))
+	assert.Equal(t, "/bosses/bush.png", path(f("bush", game.Nuclear)), "no Nuclear picture: the normal one")
+	assert.Equal(t, "/bosses/blair.png", path(f("blair", game.Mecha)), "no Mecha picture: the normal one")
 	assert.Equal(t, "", f("nobody", game.Normal))
 
 	srv := NewServer(&Server{Store: openTestStore(t), BossDir: dir})

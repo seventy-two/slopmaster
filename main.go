@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 
@@ -121,19 +122,20 @@ func loadRoster(path string) error {
 // for a variant's own art (mega, mecha, nuclear, void). A variant without
 // its own picture shows the normal one, restyled on the page.
 func bossSprites(dir string) func(string, game.Variant) string {
-	have := map[string]bool{}
+	// Each file's URL carries its modification time, so a redrawn sprite
+	// isn't hidden behind a browser's cached copy.
+	have := map[string]string{}
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
-		have[e.Name()] = true
+		if info, err := e.Info(); err == nil {
+			have[e.Name()] = "/bosses/" + e.Name() + "?v=" + strconv.FormatInt(info.ModTime().Unix(), 36)
+		}
 	}
 	return func(id string, v game.Variant) string {
-		if v != game.Normal && have[id+"-"+string(v)+".png"] {
-			return "/bosses/" + id + "-" + string(v) + ".png"
+		if u, ok := have[id+"-"+string(v)+".png"]; ok && v != game.Normal {
+			return u
 		}
-		if have[id+".png"] {
-			return "/bosses/" + id + ".png"
-		}
-		return ""
+		return have[id+".png"]
 	}
 }
 
