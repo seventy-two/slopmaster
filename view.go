@@ -135,18 +135,23 @@ type HitView struct {
 
 // KillView is a boss kill and what it dropped.
 type KillView struct {
-	ID      int64    `json:"id"`
-	Kind    string   `json:"kind"`
-	BossIdx int      `json:"boss_idx"`
-	Boss    string   `json:"boss"`
-	User    string   `json:"user,omitempty"`
-	Top     []TopHit `json:"top"`
-	Drops   []Drop   `json:"drops"`
-	At      int64    `json:"at"`
+	ID      int64     `json:"id"`
+	Kind    string    `json:"kind"`
+	BossIdx int       `json:"boss_idx"`
+	Boss    string    `json:"boss"`
+	User    string    `json:"user,omitempty"`
+	Top     []TopHit  `json:"top"`
+	Drops   []Drop    `json:"drops"`
+	Next    *BossView `json:"next,omitempty"` // raid kills: the boss that came next
+	At      int64     `json:"at"`
 }
+
+// ChannelName is the game's Discord channel as the page shows it (main sets it).
+var ChannelName = "#bot-garbage"
 
 // State is everything the page shows.
 type State struct {
+	Channel string       `json:"channel"`
 	Raid    BossView     `json:"raid"`
 	RaidTop []TopHit     `json:"raid_top"`
 	Players []PlayerView `json:"players"`
@@ -157,7 +162,7 @@ type State struct {
 
 // State reads the game for the page; user is the logged-in player or "".
 func (s *Store) State(user string, now time.Time) (*State, error) {
-	st := &State{RaidTop: []TopHit{}, Hits: []HitView{}, Kills: []KillView{}}
+	st := &State{Channel: ChannelName, RaidTop: []TopHit{}, Hits: []HitView{}, Kills: []KillView{}}
 	idx, dmg, raid, err := currentRaid(s.db)
 	if err != nil {
 		return nil, err
@@ -347,13 +352,23 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 	return "", ""
 }
 
+// RaidNow is the raid boss up now, for Evelyn's intro post.
+func (s *Store) RaidNow() (BossView, error) {
+	idx, dmg, b, err := currentRaid(s.db)
+	if err != nil {
+		return BossView{}, err
+	}
+	return bossView(idx, b, dmg), nil
+}
+
 // Announcements are the kills Evelyn should post, after kill id `after`.
 func (s *Store) Announcements(after int64) ([]KillView, error) {
 	return s.kills(`WHERE k.announce = 1 AND k.id > ? ORDER BY k.id LIMIT 20`, after)
 }
 
 func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
-	rows, err := s.db.Query(`SELECT k.id, k.kind, k.boss_idx, k.boss, COALESCE(u.name, ''), k.top, k.drops, k.at
+	rows, err := s.db.Query(`SELECT k.id, k.kind, k.boss_idx, k.boss, COALESCE(u.name, ''), k.top, k.drops,
+		k.next_idx, k.next_variant, k.at
 		FROM kills k LEFT JOIN users u ON u.id = k.user `+tail, args...)
 	if err != nil {
 		return nil, err
@@ -363,8 +378,14 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 	for rows.Next() {
 		var k KillView
 		var top, drops string
-		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &k.At); err != nil {
+		var nextIdx int
+		var nextVariant game.Variant
+		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &k.At); err != nil {
 			return nil, err
+		}
+		if nextIdx >= 0 {
+			next := bossView(nextIdx, game.Raid(nextIdx).With(nextVariant), 0)
+			k.Next = &next
 		}
 		if err := json.Unmarshal([]byte(top), &k.Top); err != nil {
 			return nil, err

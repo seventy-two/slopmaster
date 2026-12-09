@@ -28,6 +28,7 @@ func main() {
 		logPath      = env("SLOPMASTER_LOG", "/root/evelyn.messages.jsonl")
 		guildID      = env("SLOPMASTER_GUILD", "237647756049514498")
 		channelID    = env("SLOPMASTER_CHANNEL", "848603390408654878") // #bot-garbage
+		channelName  = env("SLOPMASTER_CHANNEL_NAME", "#bot-garbage")
 		addr         = env("SLOPMASTER_ADDR", "127.0.0.1:6230")
 		internalAddr = env("SLOPMASTER_INTERNAL_ADDR", "127.0.0.1:6231")
 		linkKey      = os.Getenv("SLOPMASTER_LINK_KEY")
@@ -35,6 +36,11 @@ func main() {
 		rosterPath   = os.Getenv("SLOPMASTER_ROSTER")   // JSON game.Roster; placeholders if unset
 		bossDir      = os.Getenv("SLOPMASTER_BOSS_DIR") // <id>.png and <id>-mecha.png sprites
 	)
+	ChannelName = channelName
+	if len(os.Args) > 1 && os.Args[1] == "seed" {
+		seedMain(dbPath, &Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID}, os.Args[2:])
+		return
+	}
 	if linkKey == "" {
 		log.Fatal("SLOPMASTER_LINK_KEY must be set")
 	}

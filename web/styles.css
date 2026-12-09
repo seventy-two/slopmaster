@@ -1,45 +1,68 @@
+/* Slopmaster: a 2004 game HUD. Gunmetal panels with bevelled, notched
+   corners, orange and cyan highlights, faint scanlines, segmented bars, and
+   a pixel font (Silkscreen) for headings, labels and numbers; body text stays
+   in Petrov Sans. Dark by default; a brushed-steel light version for light
+   mode. */
 :root {
-    --bg: #f3f1ec;
-    --card: #ffffff;
-    --ink: #1d1b22;
-    --muted: #6b6775;
-    --line: #e2ded6;
-    --accent: #5b4bd6;
-    --bar-bg: #ebe7df;
+    --bg: #c9ced6;
+    --bg-grid: rgb(0 0 0 / 0.05);
+    --panel: linear-gradient(180deg, #e9ecf0, #d5dae1);
+    --panel-solid: #dfe3e8;
+    --inset: #c3c9d1;
+    --ink: #14181d;
+    --muted: #4c5562;
+    --line: #9aa3ae;
+    --bevel-hi: #ffffff;
+    --bevel-lo: #7d8692;
+    --accent: #c25e00;      /* orange */
+    --accent-2: #0077a3;    /* cyan */
+    --glow: rgb(194 94 0 / 0);
+    --bar-bg: #2a3038;
     --hp: #d6453d;
+    --hp-hi: #ff8a4c;
     --hp-low: #a32a24;
     --boss: #6f6b78;
     --boss-dark: #4a4752;
     --boss-eye: #f4f0ff;
-    --crit: #c77a00;
-    /* Rarities: Wikidle's tiers, darkened to read on a light background. */
-    --r0: #6b7079;  /* Junk */
-    --r1: #4f6390;  /* Common */
-    --r2: #23924c;  /* Superior */
-    --r3: #2a64d6;  /* Heroic */
-    --r4: #9a3fd6;  /* Fabled */
-    --r5: #b07a10;  /* Eternal */
-    --r6: #c43b3b;  /* Mythic */
-    --r7: #1f8f8f;  /* Ancient */
-    --r8: #d0631a;  /* Legendary */
-    --r9: #a68700;  /* Ultimate */
+    --crit: #b86a00;
+    --scan: rgb(0 0 0 / 0.025);
+    /* Rarities: Wikidle's tiers, darkened to read on light steel. */
+    --r0: #5b6069;  /* Junk */
+    --r1: #3f5380;  /* Common */
+    --r2: #1d7f41;  /* Superior */
+    --r3: #2458c0;  /* Heroic */
+    --r4: #8a35c2;  /* Fabled */
+    --r5: #9a6a0c;  /* Eternal */
+    --r6: #b53434;  /* Mythic */
+    --r7: #187a7a;  /* Ancient */
+    --r8: #c0570f;  /* Legendary */
+    --r9: #8f7400;  /* Ultimate */
     color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #131218;
-        --card: #1c1b23;
-        --ink: #ece9f3;
-        --muted: #9b97a8;
-        --line: #2c2a35;
-        --accent: #9d90ff;
-        --bar-bg: #2a2833;
-        --hp: #e5564d;
-        --hp-low: #ff7a70;
+        --bg: #0b0d10;
+        --bg-grid: rgb(255 255 255 / 0.025);
+        --panel: linear-gradient(180deg, #262b33, #1a1e24);
+        --panel-solid: #1f242b;
+        --inset: #12151a;
+        --ink: #e4e8ee;
+        --muted: #8d97a5;
+        --line: #353c47;
+        --bevel-hi: #4a525e;
+        --bevel-lo: #07090b;
+        --accent: #ff9a1f;
+        --accent-2: #3fd0ff;
+        --glow: rgb(255 154 31 / 0.35);
+        --bar-bg: #090b0e;
+        --hp: #e5432f;
+        --hp-hi: #ff9a3c;
+        --hp-low: #ff5a4a;
         --boss: #8d8999;
         --boss-dark: #5d5a68;
         --boss-eye: #fff6c8;
-        --crit: #ffb43a;
+        --crit: #ffc23a;
+        --scan: rgb(0 0 0 / 0.22);
         /* Wikidle's own colours. */
         --r0: #8a8f98;
         --r1: #d8e4ff;
@@ -59,29 +82,64 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
     margin: 0;
-    background: var(--bg);
     color: var(--ink);
     font: 15px/1.45 "Petrov Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+        linear-gradient(var(--bg-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+        linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+        radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
+        var(--bg);
+    background-attachment: fixed;
 }
-a { color: var(--accent); }
+/* Scanlines over everything; they never take a click. */
+body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 30;
+    background: repeating-linear-gradient(0deg, var(--scan) 0 1px, transparent 1px 3px);
+}
+a { color: var(--accent-2); }
+.px, h2, h3, .tag, .hp, .slot-name, button, .boost, .dealt, .top-list .n, .feed .n, .dmg, .count, .chip {
+    font-family: "Silkscreen", "Petrov Sans", monospace;
+}
 
+/* The header: the logo in block characters, scaled to fit any width. */
 .top {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    max-width: 1180px; margin: 0 auto; padding: 14px 16px 4px;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    max-width: 1180px; margin: 0 auto; padding: 16px 16px 6px;
 }
-h1 { margin: 0; font-size: 22px; letter-spacing: 0.01em; }
+h1 { margin: 0; min-width: 0; max-width: 100%; }
+/* The logo: ANSI block art in its own palette on a black plate, 108
+   columns scaled to the window so it fits a phone. */
+.logo {
+    margin: 0; padding: 8px; overflow: hidden; white-space: pre;
+    font-family: "Courier New", Courier, "DejaVu Sans Mono", monospace;
+    font-size: clamp(4px, calc((100vw - 56px) / 65), 9px); line-height: 1.17;
+    background: #000; color: #fff;
+    border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+    box-shadow: 0 0 18px rgb(63 208 255 / 0.18);
+    user-select: none;
+}
+.logo .ac { color: #00aaaa; } .logo .aC { color: #55ffff; }
+.logo .aw { color: #aaaaaa; } .logo .ak { color: #555555; }
+.logo .acc, .logo .aCc, .logo .akc { background: #00aaaa; }
+.logo .acc { color: #00aaaa; } .logo .aCc { color: #55ffff; } .logo .akc { color: #555555; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .who { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; min-width: 0; }
 .who strong { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Bevelled metal buttons. */
 button {
-    font: inherit; color: inherit; background: none; border: 1px solid var(--line);
-    border-radius: 8px; padding: 4px 10px; cursor: pointer;
+    color: var(--ink); background: var(--panel); cursor: pointer;
+    border: 1px solid; border-color: var(--bevel-hi) var(--bevel-lo) var(--bevel-lo) var(--bevel-hi);
+    padding: 4px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
 }
-button:hover { border-color: var(--accent); }
+button:hover:not(:disabled) { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+button:active:not(:disabled) { border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo); }
 
 .notice {
     max-width: 1148px; margin: 8px auto 0; padding: 10px 14px;
-    border: 1px solid var(--line); border-left: 4px solid var(--accent);
-    background: var(--card); border-radius: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
 }
 @media (max-width: 1180px) { .notice { margin: 8px 16px 0; } }
 
@@ -98,19 +156,36 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; }
     .players { position: static; max-height: none; order: 2; }
 }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
+
+/* HUD panels: bevelled gunmetal with notched corners and an orange strip
+   along the top. */
 .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-    padding: 14px; min-width: 0;
+    position: relative; min-width: 0; padding: 14px;
+    background: var(--panel);
+    border: 1px solid; border-color: var(--bevel-hi) var(--bevel-lo) var(--bevel-lo) var(--bevel-hi);
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+.card::before {
+    content: ""; position: absolute; left: 14px; right: 0; top: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), transparent 70%);
 }
 #gear, #feed { grid-column: 1 / -1; }
-.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-h2 { margin: 0; font-size: 17px; }
-h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
-.tag { color: var(--muted); font-size: 13px; text-align: right; }
+.card-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    margin: -2px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+}
+h2 { margin: 0; font-size: 15px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); text-shadow: 0 0 8px var(--glow); }
+h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-2); text-transform: uppercase; letter-spacing: 0.08em; }
+.tag { color: var(--muted); font-size: 10px; text-align: right; text-transform: uppercase; letter-spacing: 0.04em; }
 
-/* A boss: its placeholder sprite, then its name, weakness and hit points. */
+/* A boss: its sprite on a dark inset, then its name, weakness and hit points. */
 .boss { display: flex; gap: 14px; align-items: center; }
-.sprite { width: 128px; height: 128px; flex: none; position: relative; }
+.sprite {
+    width: 128px; height: 128px; flex: none; position: relative;
+    background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 65%), var(--inset);
+    border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+}
 .sprite .boss-art { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .sprite svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
 @media (max-width: 520px) { .sprite { width: 96px; height: 96px; } }
@@ -133,10 +208,10 @@ h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600;
 .own-art.v-mecha .boss-art { filter: drop-shadow(0 0 6px #7fd3ff); }
 .own-art.v-nuclear .boss-art { filter: drop-shadow(0 0 8px #7cff3a); }
 .own-art.v-void .boss-art { filter: drop-shadow(0 0 10px #a64dff); }
-.vn-mega { color: #d9a400; }
-.vn-mecha { color: #3a9fd6; }
-.vn-nuclear { color: #3fae2a; }
-.vn-void { color: #8a3fd6; }
+.vn-mega { color: #d9a400 !important; }
+.vn-mecha { color: #3a9fd6 !important; }
+.vn-nuclear { color: #3fae2a !important; }
+.vn-void { color: #a05cf0 !important; }
 .sprite .body { fill: var(--boss); }
 .sprite .shade { fill: var(--boss-dark); }
 .sprite .eye { fill: var(--boss-eye); }
@@ -153,113 +228,145 @@ h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600;
 @media (prefers-reduced-motion: reduce) { .sprite.hit, .sprite.dead, .sprite.arrive { animation: none; } }
 
 .boss-info { flex: 1; min-width: 0; }
-.boss-name { font-weight: 700; font-size: 18px; }
-.weak { color: var(--muted); font-size: 13px; min-height: 1.45em; }
-.bar { height: 12px; border-radius: 6px; background: var(--bar-bg); overflow: hidden; margin: 6px 0 4px; }
-.bar span { display: block; height: 100%; width: 100%; background: var(--hp); transition: width 0.6s ease-out; }
-.bar.low span { background: var(--hp-low); }
-.hp { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.boss-name {
+    font-family: "Silkscreen", "Petrov Sans", monospace; font-size: 18px; line-height: 1.2;
+    text-transform: uppercase; color: var(--ink);
+}
+.weak { color: var(--muted); font-size: 13px; min-height: 1.45em; margin-top: 2px; }
+
+/* Segmented bars, like an old HUD's health readout. */
+.bar {
+    position: relative; height: 16px; margin: 8px 0 4px; background: var(--bar-bg);
+    border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+    padding: 2px;
+}
+.bar span {
+    display: block; height: 100%; width: 100%; transition: width 0.6s steps(12, end);
+    background: linear-gradient(180deg, var(--hp-hi), var(--hp) 55%, color-mix(in srgb, var(--hp) 70%, black));
+    box-shadow: 0 0 8px color-mix(in srgb, var(--hp) 60%, transparent);
+}
+.bar::after {
+    /* the segment gaps, over the fill */
+    content: ""; position: absolute; inset: 2px; pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0 9px, var(--bar-bg) 9px 11px);
+}
+.bar.low span { background: linear-gradient(180deg, #ffb0a0, var(--hp-low)); animation: lowhp 0.8s steps(1) infinite; }
+@keyframes lowhp { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .bar.low span { animation: none; } }
+.hp { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.03em; }
 
 /* Damage numbers float up off a boss. */
 .dmg {
     position: absolute; left: 50%; top: 20%; transform: translateX(-50%);
-    font-weight: 800; font-size: 18px; color: var(--hp); pointer-events: none;
-    text-shadow: 0 1px 0 var(--card), 0 -1px 0 var(--card), 1px 0 0 var(--card), -1px 0 0 var(--card);
+    font-size: 16px; color: #fff; pointer-events: none;
+    text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 8px var(--hp);
     animation: float 1.1s ease-out forwards; white-space: nowrap; z-index: 2;
 }
-.dmg.crit { color: var(--crit); font-size: 24px; }
+.dmg.crit { color: var(--crit); font-size: 20px; }
 @keyframes float { to { transform: translate(-50%, -48px); opacity: 0; } }
 
 .top-list { margin: 0; padding: 0; list-style: none; counter-reset: n; }
 .top-list li {
-    display: flex; justify-content: space-between; gap: 8px; padding: 3px 0;
-    border-bottom: 1px dashed var(--line); font-variant-numeric: tabular-nums; counter-increment: n;
+    display: flex; justify-content: space-between; gap: 8px; padding: 4px 0;
+    border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; counter-increment: n;
 }
-.top-list li::before { content: counter(n) "."; color: var(--muted); width: 1.6em; flex: none; }
+.top-list li::before {
+    content: counter(n); color: var(--accent); width: 1.8em; flex: none;
+    font-family: "Silkscreen", monospace; font-size: 12px; line-height: 1.8;
+}
 .top-list li span:first-of-type { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-list li.me span:first-of-type { font-weight: 700; }
+.top-list li span.n { font-size: 14px; color: var(--ink); }
+.top-list li.me span:first-of-type { color: var(--accent-2); font-weight: 700; }
 .empty { color: var(--muted); font-size: 14px; }
 
-/* Gear: the weapon and the pet, then the bag. */
+/* Gear: the weapon and the pet, then the bag. Items are inset slots. */
 .slots { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
 @media (max-width: 520px) { .slots { grid-template-columns: 1fr; } }
 .item {
-    text-align: left; width: 100%; border: 1px solid var(--line); border-left: 4px solid var(--rc, var(--line));
-    border-radius: 8px; padding: 8px 10px; background: transparent; display: block;
+    text-align: left; width: 100%; padding: 8px 10px; display: block;
+    background: var(--inset);
+    border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+    border-left: 4px solid var(--rc, var(--line));
 }
-.item.empty-slot { border: 1px dashed var(--line); color: var(--muted); cursor: default; padding-left: 13px; }
-.item .slot-name { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.item.empty-slot { border: 1px dashed var(--line); color: var(--muted); cursor: default; padding-left: 13px; background: transparent; }
+.item .slot-name { font-size: 10px; color: var(--accent-2); text-transform: uppercase; letter-spacing: 0.06em; }
 .item .item-name { font-weight: 700; color: var(--rc, var(--ink)); }
 .item .lines { font-size: 13px; color: var(--muted); }
-.item .lines div::before { content: "• "; }
-.item.new { box-shadow: 0 0 0 2px var(--rc); }
+.item .lines div::before { content: "› "; color: var(--accent); }
+.item.new { box-shadow: 0 0 0 2px var(--rc), 0 0 12px var(--rc); }
 .r0 { --rc: var(--r0); } .r1 { --rc: var(--r1); } .r2 { --rc: var(--r2); } .r3 { --rc: var(--r3); } .r4 { --rc: var(--r4); }
 .r5 { --rc: var(--r5); } .r6 { --rc: var(--r6); } .r7 { --rc: var(--r7); } .r8 { --rc: var(--r8); } .r9 { --rc: var(--r9); }
 /* Mythic and better glow, as Wikidle's high rarities do. */
 .item.r6, .item.r7, .item.r8, .item.r9 {
     border-color: var(--rc);
-    background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 16%, transparent), transparent 70%);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 18%, var(--inset)), var(--inset) 70%);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--rc) 35%, transparent);
 }
 .drop-name { color: var(--rc); font-weight: 700; }
 .bag-head { margin-top: 16px; }
 .bag { list-style: none; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
 .item .source { font-size: 12px; color: var(--muted); }
-.item .count { color: var(--muted); font-weight: 600; }
+.item .count { color: var(--accent); font-size: 12px; }
 .item-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
-.item-actions button { padding: 2px 10px; font-size: 13px; }
-.item-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+.item-actions button { padding: 3px 10px; font-size: 11px; }
+.item-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
 .item-actions .why { font-size: 12px; color: var(--muted); }
-.item.cursed { border-color: var(--hp); }
+.item.cursed { border-color: var(--hp); box-shadow: 0 0 10px color-mix(in srgb, var(--hp) 40%, transparent); }
 .item.cursed .item-name::after { content: " (cursed)"; color: var(--hp); font-weight: 600; }
 /* Power-ups slotted into a weapon, in their own colours. */
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .chip {
-    font-size: 11px; padding: 1px 6px; border-radius: 999px;
+    font-size: 9px; padding: 2px 5px; text-transform: uppercase;
     border: 1px solid var(--pc, var(--line)); color: var(--pc, var(--muted));
-    background: color-mix(in srgb, var(--pc, transparent) 12%, transparent);
+    background: color-mix(in srgb, var(--pc, transparent) 14%, transparent);
 }
 .chip.empty { --pc: var(--line); color: var(--muted); border-style: dashed; }
 .powerup .item-name { color: var(--pc); }
 .powerup { border-left-color: var(--pc); }
 
-/* The players bar. */
+/* The players bar: a scoreboard. */
 .player-list { list-style: none; margin: 0; padding: 0; }
-.player-list li { padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.player-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .player-list li:last-child { border-bottom: 0; }
 .player-list .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .player-list .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-list li.me .pname { color: var(--accent-2); }
 .player-list li.me .pname::after { content: " (you)"; color: var(--muted); font-weight: 400; }
-.player-list .dealt { font-variant-numeric: tabular-nums; font-weight: 700; }
+.player-list .dealt { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--accent); }
 .player-list .pgear { font-size: 13px; color: var(--muted); }
 .player-list .pgear span[class^="r"] { color: var(--rc); font-weight: 600; }
 .player-list .chips { margin-top: 3px; }
 
 /* Adrenaline and artifacts. */
-.bar.adrenaline span { background: #e8b931; }
+.bar.adrenaline span {
+    background: linear-gradient(180deg, #fff1a8, #e8b931 55%, #a87f12);
+    box-shadow: 0 0 8px rgb(232 185 49 / 0.6);
+}
 .boost {
-    margin-left: 6px; padding: 1px 8px; border-radius: 999px; text-transform: none; letter-spacing: 0;
-    background: #e8b931; color: #1d1b22; font-weight: 700;
+    margin-left: 6px; padding: 1px 8px; text-transform: uppercase; letter-spacing: 0.03em; font-size: 10px;
+    background: #e8b931; color: #1d1b22;
 }
 
 .toast {
-    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20;
-    max-width: min(520px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px;
-    background: var(--ink); color: var(--bg); box-shadow: 0 8px 30px rgb(0 0 0 / 0.25);
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 40;
+    max-width: min(520px, calc(100vw - 32px)); padding: 10px 16px;
+    background: #10141a; color: #e4e8ee; border: 1px solid var(--accent); border-left-width: 4px;
+    box-shadow: 0 0 20px rgb(0 0 0 / 0.5), 0 0 12px var(--glow);
 }
-.toast.bad { background: var(--hp); color: #fff; }
+.toast.bad { border-color: var(--hp); }
 
 .feed { list-style: none; margin: 0; padding: 0; font-size: 14px; }
-.feed li { padding: 4px 0; border-bottom: 1px dashed var(--line); display: flex; gap: 8px; justify-content: space-between; }
+.feed li { padding: 5px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; justify-content: space-between; }
 .feed li:last-child { border-bottom: 0; }
-.feed .n { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.feed .n { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; font-size: 11px; }
 .feed .crit-tag { color: var(--crit); font-weight: 700; }
 .feed .poison-tag { color: #3f9f2a; font-weight: 700; }
 .feed .vorpal-tag { color: var(--hp); font-weight: 800; text-transform: uppercase; }
 .feed .found { display: block; font-size: 13px; color: var(--muted); }
-.dmg.poison { color: #4caf35; font-size: 15px; }
-.dmg.vorpal { color: var(--hp); font-size: 26px; }
+.dmg.poison { color: #7cff5a; font-size: 13px; }
+.dmg.vorpal { color: var(--hp-hi); font-size: 22px; }
 .kills li { display: block; }
-.kills { margin-bottom: 8px; }
+.kills { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
 .kills .drops { color: var(--muted); font-size: 13px; }
 
 footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(--muted); font-size: 13px; }

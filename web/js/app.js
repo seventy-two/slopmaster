@@ -301,7 +301,7 @@ function drawFeed(st) {
     }
     const hits = $('#hits');
     hits.replaceChildren();
-    if (!st.hits.length) hits.append(el('li', 'empty', 'No hits yet. Say something in #bot-garbage.'));
+    if (!st.hits.length) hits.append(el('li', 'empty', `No hits yet. Say something in ${st.channel}.`));
     for (const h of st.hits.slice(0, 12)) {
         const li = el('li');
         const name = el('span', '', h.name);
@@ -378,6 +378,8 @@ function render(st) {
         ? 'That link has expired. Ask Evelyn for a new one with /slop.'
         : 'Type /slop in Discord to get your own link: your boss, your loot and your gear.';
 
+    $('#everyone').textContent = `Everyone in ${st.channel}`;
+    document.querySelectorAll('[data-channel]').forEach((e) => { e.textContent = st.channel; });
     drawBoss($('#raid'), st.raid);
     drawTop(st.raid_top, me?.name);
     drawPlayers(st.players, me?.id);

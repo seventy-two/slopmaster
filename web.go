@@ -247,6 +247,22 @@ type Internal struct {
 
 func (in *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/raid":
+		b, err := in.Store.RaidNow()
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		id, err := in.Store.DBID()
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		w.Header().Set("X-Slop-DB", id)
+		writeJSON(w, struct {
+			BossView
+			Channel string `json:"channel"`
+		}{b, ChannelName})
 	case r.Method == http.MethodGet && r.URL.Path == "/kills":
 		after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
 		ks, err := in.Store.Announcements(after)

@@ -350,7 +350,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant) VALUES (?, ?, ?)`, idx+1, at.Unix(), v); err != nil {
 		return game.Boss{}, err
 	}
-	return game.Raid(idx + 1).With(v), addKill(tx, "raid", idx, boss.Name, "", top, drops, true, at)
+	return game.Raid(idx + 1).With(v), addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, true, idx + 1, v}, at)
 }
 
 // killLadder moves a player past their ladder boss with its loot. A variant
@@ -369,24 +369,38 @@ func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Ti
 		drops = append(drops, dropOf(p.name, it))
 		announce = announce || it.Notable()
 	}
-	return addKill(tx, "ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, announce, at)
+	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, announce, -1, ""}, at)
 }
 
-func addKill(tx *sql.Tx, kind string, idx int, boss, user string, top []TopHit, drops []Drop, announce bool, at time.Time) error {
-	if top == nil {
-		top = []TopHit{}
+// kill is a boss kill to record. Next is the raid boss that came after a
+// raid kill (-1 for none).
+type kill struct {
+	kind        string
+	idx         int
+	boss, user  string
+	top         []TopHit
+	drops       []Drop
+	announce    bool
+	nextIdx     int
+	nextVariant game.Variant
+}
+
+func addKill(tx *sql.Tx, k kill, at time.Time) error {
+	if k.top == nil {
+		k.top = []TopHit{}
 	}
-	if drops == nil {
-		drops = []Drop{}
+	if k.drops == nil {
+		k.drops = []Drop{}
 	}
-	t, _ := json.Marshal(top)
-	d, _ := json.Marshal(drops)
+	t, _ := json.Marshal(k.top)
+	d, _ := json.Marshal(k.drops)
 	var u any
-	if user != "" {
-		u = user
+	if k.user != "" {
+		u = k.user
 	}
-	_, err := tx.Exec(`INSERT INTO kills (kind, boss_idx, boss, user, top, drops, announce, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		kind, idx, boss, u, string(t), string(d), boolInt(announce), at.Unix())
+	_, err := tx.Exec(`INSERT INTO kills (kind, boss_idx, boss, user, top, drops, announce, next_idx, next_variant, at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		k.kind, k.idx, k.boss, u, string(t), string(d), boolInt(k.announce), k.nextIdx, k.nextVariant, at.Unix())
 	return err
 }
 

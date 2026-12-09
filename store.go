@@ -204,6 +204,9 @@ var migrations = []string{
 	// 2: boss variants (Mega, Mecha, Nuclear, Void).
 	`ALTER TABLE raids ADD COLUMN variant TEXT NOT NULL DEFAULT '';
 	 ALTER TABLE users ADD COLUMN ladder_variant TEXT NOT NULL DEFAULT '';`,
+	// 3: a raid kill remembers the boss that came next, for its one post.
+	`ALTER TABLE kills ADD COLUMN next_idx INTEGER NOT NULL DEFAULT -1;
+	 ALTER TABLE kills ADD COLUMN next_variant TEXT NOT NULL DEFAULT '';`,
 }
 
 func migrate(db *sql.DB) error {

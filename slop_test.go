@@ -551,6 +551,81 @@ func TestPetItemsShowTheirSprite(t *testing.T) {
 	assert.Equal(t, "Wear", me.Items[0].Action)
 }
 
+func TestSeed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "log.jsonl")
+	in := &Ingester{Path: path, GuildID: guild, ChannelID: channel}
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	rec := func(id int, author string, at time.Time, chars int) string {
+		return line(id, author, strings.Repeat("x", chars), func(r map[string]any) { r["timestamp"] = at })
+	}
+	var lines []string
+	lines = append(lines, rec(1, "old", now.Add(-10*24*time.Hour), 1500)) // too old
+	for i := 0; i < 60; i++ {
+		lines = append(lines, rec(100+i, fmt.Sprint("p", i%3), now.Add(-time.Duration(i)*time.Hour), 1500))
+	}
+	appendLog(t, path, lines...)
+
+	s := openTestStore(t)
+	n, err := Seed(s, in, now, 7*24*time.Hour, false)
+	require.NoError(t, err)
+	assert.Equal(t, 60, n)
+
+	st, err := s.State("", now)
+	require.NoError(t, err)
+	require.Len(t, st.Players, 3, "the too-old message's author never played")
+	for _, p := range st.Players {
+		assert.Equal(t, int64(20*1500), p.Dealt, "their characters count as damage")
+		assert.Nil(t, p.Weapon, "no kills, no loot")
+		assert.Equal(t, "Boss 1", p.Boss)
+	}
+	assert.Equal(t, 0, st.Raid.Idx, "the first raid boss")
+	assert.Zero(t, st.Raid.Dmg, "untouched")
+	assert.Empty(t, st.Kills)
+	assert.Empty(t, st.Hits)
+
+	// The cursor is at the end: the same messages never count twice.
+	hits, _, err := in.Read(mustCursor(t, s), false)
+	require.NoError(t, err)
+	assert.Empty(t, hits)
+
+	_, err = Seed(s, in, now, 7*24*time.Hour, false)
+	assert.ErrorIs(t, err, errAlreadyStarted)
+}
+
+func mustCursor(t *testing.T, s *Store) Cursor {
+	c, ok, err := s.Cursor()
+	require.NoError(t, err)
+	require.True(t, ok)
+	return c
+}
+
+func TestRaidKillRemembersTheNextBoss(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000), hit(2, "b", 2000)}, Cursor{}))
+	ann, err := s.Announcements(0)
+	require.NoError(t, err)
+	var raid *KillView
+	for i := range ann {
+		if ann[i].Kind == "raid" {
+			raid = &ann[i]
+		}
+	}
+	require.NotNil(t, raid)
+	require.NotNil(t, raid.Next)
+	now, err := s.RaidNow()
+	require.NoError(t, err)
+	assert.Equal(t, now.Name, raid.Next.Name)
+	assert.Equal(t, now.HP, raid.Next.HP)
+
+	in := &Internal{Store: s, Mu: &sync.Mutex{}}
+	rec := httptest.NewRecorder()
+	in.ServeHTTP(rec, httptest.NewRequest("GET", "/raid", nil))
+	require.Equal(t, 200, rec.Code)
+	assert.Contains(t, rec.Body.String(), `"name":"`+now.Name+`"`)
+	assert.Contains(t, rec.Body.String(), `"channel":"`)
+	assert.NotEmpty(t, rec.Header().Get("X-Slop-DB"))
+}
+
 func TestLoadRoster(t *testing.T) {
 	defer game.SetRoster(game.DefaultRoster)
 	path := filepath.Join(t.TempDir(), "roster.json")
