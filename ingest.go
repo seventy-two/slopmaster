@@ -53,6 +53,10 @@ type logRecord struct {
 	Timestamp  time.Time `json:"timestamp"`
 	Content    string    `json:"content"`
 	ReplyTo    string    `json:"reply_to"`
+	// Uploads (images, video, files) and stickers, from evelyn's log since
+	// 9 Dec 2026 (older lines don't have them).
+	Attachments int `json:"attachments"`
+	Stickers    int `json:"stickers"`
 }
 
 // Hit is a counted chat message.
@@ -71,9 +75,20 @@ var (
 	spaceRE   = regexp.MustCompile(`\s+`)
 )
 
-// CountChars is how many characters of a message count as damage: links,
-// custom emoji, mentions and timestamps don't count, and runs of spaces or
-// newlines count as one.
+// MediaChars is what each link, upload (image, video, file) or sticker is
+// worth, in characters.
+const MediaChars = 15
+
+// MessageChars is how many characters a message counts as: its text (see
+// CountChars) plus MediaChars for each link, upload and sticker.
+func MessageChars(content string, attachments, stickers int) int {
+	media := len(urlRE.FindAllString(content, -1)) + max(0, attachments) + max(0, stickers)
+	return CountChars(content) + MediaChars*media
+}
+
+// CountChars is how many characters of a message's text count: links,
+// custom emoji, mentions and timestamps don't (links are counted apart, in
+// MessageChars), and runs of spaces or newlines count as one.
 func CountChars(content string) int {
 	s := urlRE.ReplaceAllString(content, " ")
 	s = discordRE.ReplaceAllString(s, " ")
@@ -166,7 +181,7 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 	if err != nil {
 		return Hit{}, false
 	}
-	chars := CountChars(r.Content)
+	chars := MessageChars(r.Content, r.Attachments, r.Stickers)
 	if chars == 0 || chars > MaxMessageChars {
 		return Hit{}, false // nothing to count, or a pasted wall of text
 	}

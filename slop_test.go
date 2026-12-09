@@ -58,6 +58,15 @@ func TestCountChars(t *testing.T) {
 	assert.Equal(t, 0, CountChars("   "))
 }
 
+func TestMessageChars(t *testing.T) {
+	assert.Equal(t, 5, MessageChars("hello", 0, 0))
+	assert.Equal(t, 4+15, MessageChars("look https://example.com/a/very/long/link", 0, 0), "a link is 15")
+	assert.Equal(t, 30, MessageChars("https://a.example https://b.example", 0, 0))
+	assert.Equal(t, 15, MessageChars("", 1, 0), "an image on its own")
+	assert.Equal(t, 2+30+15, MessageChars("hi", 2, 1), "two uploads and a sticker")
+	assert.Equal(t, 2, MessageChars("<:kek:123> hi", 0, 0), "custom emoji still count for nothing")
+}
+
 func TestIngestFilters(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "log.jsonl")
 	in := &Ingester{Path: path, GuildID: guild, ChannelID: channel}
@@ -75,7 +84,7 @@ func TestIngestFilters(t *testing.T) {
 		line(6, "a", "!weather bristol", nil),
 		line(7, "a", "joined", func(r map[string]any) { r["type"] = 7 }),
 		line(8, "b", "a reply", func(r map[string]any) { r["type"] = 19; r["reply_to"] = "2" }),
-		line(9, "a", "https://only.a/link", nil),
+		line(9, "a", "<:only:123> <@456>", nil),
 		"not json\n",
 		`{"id":"10","guild_id":"g1","channel_id":"c1","author_id":"a","type":0,"content":"half a li`,
 	)
@@ -127,11 +136,12 @@ func TestLongMessagesDoNothing(t *testing.T) {
 	require.Len(t, hits, 1)
 	assert.Equal(t, uint64(2), hits[0].MsgID)
 
-	// One huge line is a paste too; links don't count towards the limit.
+	// One huge line is a paste too; a long link is just 15.
 	appendLog(t, path,
 		line(4, "a", strings.Repeat("x", MaxMessageChars), nil),
 		line(5, "a", strings.Repeat("x", MaxMessageChars+1), nil),
 		line(6, "a", "short https://example.com/"+strings.Repeat("y", 400), nil),
+		line(7, "a", "", func(r map[string]any) { r["attachments"] = 1 }),
 	)
 	hits, _, err = in.Read(cur, false)
 	require.NoError(t, err)
@@ -139,7 +149,7 @@ func TestLongMessagesDoNothing(t *testing.T) {
 	for _, h := range hits {
 		ids = append(ids, h.MsgID)
 	}
-	assert.Equal(t, []uint64{4, 6}, ids)
+	assert.Equal(t, []uint64{4, 6, 7}, ids, "an image on its own counts now")
 }
 
 func TestIngestMissingLog(t *testing.T) {
