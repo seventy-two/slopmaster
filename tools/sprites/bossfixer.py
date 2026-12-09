@@ -8,7 +8,9 @@ one this script is in) holding:
     sheets/<name>.png    sprites blown up to fill cells (layout.json: cell,
                          gap, cols) on flat magenta: a boss's five forms
                          (normal, mega, mecha, nuclear, void) at 64 px, or
-                         any list of files at any size ({"files", "size"})
+                         any list of files at any size ({"files", "size"},
+                         with its own Gemini "prompt" if it isn't a clean-up;
+                         fixersheet.py makes these)
     final/<file>.png     the current sprites, for "before"
 
 Each boss gets Copy picture, Copy prompt, and Paste result (or drop, or
@@ -41,7 +43,7 @@ def _entries():
             files = [f"{v}{'' if f == 'normal' else '-' + f}.png" for f in LAYOUT["forms"]]
             out[name] = {"id": v, "files": files, "size": 64}
         else:
-            out[name] = {"id": name[:-4], "files": v["files"], "size": v.get("size", 64)}
+            out[name] = {"id": name[:-4], "files": v["files"], "size": v.get("size", 64), "prompt": v.get("prompt", "")}
     return out
 
 
@@ -216,7 +218,7 @@ function card(b) {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
     say('Picture copied.');
   };
-  q('prompt').onclick = async () => { await navigator.clipboard.writeText(PROMPT); say('Prompt copied.'); };
+  q('prompt').onclick = async () => { await navigator.clipboard.writeText(b.prompt || PROMPT); say('Prompt copied.'); };
   q('paste').onclick = async () => {
     try {
       for (const item of await navigator.clipboard.read()) {
