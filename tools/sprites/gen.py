@@ -6,7 +6,7 @@ Builds an API graph per prompt and queues it on a running ComfyUI
 --out as <name>-<seed>.png. The raw 1024 px images are only the start:
 pixelate.py turns them into real pixel sprites at pixelfx's scale.
 
-    python3 gen.py guns --out raw/guns --seeds 4
+    python3 gen.py guns --out raw/guns --seeds 1,3,4
 
 Models (in ComfyUI's models folders):
   checkpoints/sd_xl_base_1.0.safetensors  (stabilityai, CreativeML Open RAIL++-M)
@@ -21,24 +21,28 @@ import time
 import urllib.parse
 import urllib.request
 
-STYLE = ("pixel art, single game item icon, {subject}, diagonal, barrel pointing to the upper right, centered, "
-         "clean bold shapes, dark outline, limited palette, flat plain white background")
+# The look: chunky early-2000s arena-shooter weapons, our own designs (not
+# any game's actual guns), all in side view so the set lines up.
+STYLE = ("pixel art, single game weapon icon, {subject}, early 2000s sci-fi arena shooter style, "
+         "chunky heavy industrial design, gunmetal grey metal with exposed pipes vents and bolts, "
+         "side view, horizontal, facing right, centered, dark outline, limited palette, flat plain white background")
 NEGATIVE = ("3d render, realistic, photo, blurry, noise, text, letters, watermark, signature, "
-            "frame, border, hands, person, multiple items, shadow on ground, gradient background")
+            "frame, border, hands, person, multiple items, pattern, tiled, shadow on ground, gradient background, "
+            "diagonal, tilted")
 
 # What each set draws: name -> subject. Gun names match game.Guns.
 SETS = {
     "guns": {
-        "shotgun": "a pump-action shotgun",
-        "minigun": "a rotary minigun with six barrels",
-        "flak-cannon": "a chunky sci-fi flak cannon with a wide muzzle",
-        "rocket-launcher": "a shoulder rocket launcher with a rocket in the tube",
-        "sniper-rifle": "a long sniper rifle with a scope",
-        "lightning-gun": "a sci-fi lightning rifle with glowing blue coils",
-        "plasma-rifle": "a sci-fi plasma rifle with a glowing green energy cell",
-        "grenade-launcher": "a drum-fed grenade launcher",
-        "assault-rifle": "an assault rifle with a curved magazine",
-        "railgun": "a futuristic railgun with long parallel rails glowing cyan",
+        "shotgun": "a heavy pump shotgun with a brass receiver and a wooden grip",
+        "minigun": "a minigun with a cluster of six long rotating barrels and an ammo drum, orange warning stripes",
+        "flak-cannon": "a stubby flak cannon with a very wide square muzzle and a red glowing ammo chamber",
+        "rocket-launcher": "a bulky three-tube rocket launcher held at the hip, olive green casing, yellow warning lights",
+        "sniper-rifle": "a long slim sniper rifle with a large scope and a bipod, olive and black",
+        "lightning-gun": "a long rifle with blue electric coils along the barrel",
+        "plasma-rifle": "a compact energy rifle with a glowing green glass power cell",
+        "grenade-launcher": "a grenade launcher with a big revolving cylinder and a short fat barrel, brass accents",
+        "assault-rifle": "an assault rifle with a grenade launcher under the barrel, olive green panels",
+        "railgun": "a long railgun with two parallel rails and a glowing magenta core",
     },
 }
 
@@ -97,7 +101,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("set", choices=SETS)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--seeds", type=int, default=4)
+    ap.add_argument("--seeds", default="1,3,4", help="comma-separated seeds")
     ap.add_argument("--only", default="", help="comma-separated names")
     ap.add_argument("--url", default="http://127.0.0.1:8188")
     a = ap.parse_args()
@@ -106,7 +110,7 @@ def main():
     for name, subject in SETS[a.set].items():
         if only and name not in only:
             continue
-        for seed in range(1, a.seeds + 1):
+        for seed in [int(x) for x in a.seeds.split(",")]:
             path = os.path.join(a.out, f"{name}-{seed}.png")
             if os.path.exists(path):
                 continue
