@@ -17,6 +17,7 @@
     --accent: #c25e00;      /* orange */
     --accent-2: #0077a3;    /* cyan */
     --glow: rgb(194 94 0 / 0);
+    --logo-glow: rgb(0 0 0 / 0.15);
     --bar-bg: #2a3038;
     --hp: #d6453d;
     --hp-hi: #ff8a4c;
@@ -54,6 +55,7 @@
         --accent: #ff9a1f;
         --accent-2: #3fd0ff;
         --glow: rgb(255 154 31 / 0.35);
+        --logo-glow: rgb(63 208 255 / 0.35);
         --bar-bg: #090b0e;
         --hp: #e5432f;
         --hp-hi: #ff9a3c;
@@ -107,15 +109,14 @@ a { color: var(--accent-2); }
     max-width: 1180px; margin: 0 auto; padding: 16px 16px 6px;
 }
 h1 { margin: 0; min-width: 0; max-width: 100%; }
-/* The logo: ANSI block art in its own palette on a black plate, 108
-   columns scaled to the window so it fits a phone. */
+/* The logo: ANSI block art in its own palette, straight on the page's
+   grid, 108 columns scaled to the window so it fits a phone. */
 .logo {
-    margin: 0; padding: 8px; overflow: hidden; white-space: pre;
+    margin: 0; overflow: hidden; white-space: pre;
     font-family: "Courier New", Courier, "DejaVu Sans Mono", monospace;
-    font-size: clamp(4px, calc((100vw - 56px) / 65), 9px); line-height: 1.17;
-    background: #000; color: #fff;
-    border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
-    box-shadow: 0 0 18px rgb(63 208 255 / 0.18);
+    font-size: clamp(4px, calc((100vw - 40px) / 65), 9px); line-height: 1.17;
+    color: var(--ink);
+    filter: drop-shadow(0 0 6px var(--logo-glow));
     user-select: none;
 }
 .logo .ac { color: #00aaaa; } .logo .aC { color: #55ffff; }
