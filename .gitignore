@@ -4,3 +4,4 @@ CLAUDE.md
 *.db-*
 *.jsonl
 *.log
+tools/sprites/raw/
