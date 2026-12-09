@@ -321,7 +321,7 @@ function dur(sec) {
 
 /** drawLife shows the player's level, hit points and experience. */
 function drawLife(me, prev) {
-    $('#level').textContent = me.level;
+    $('#you-level').textContent = `Level ${me.level}`;
     const life = $('#life');
     life.setAttribute('aria-valuemax', me.max_hp);
     life.setAttribute('aria-valuenow', me.hp);
@@ -539,6 +539,7 @@ function render(st) {
     $('#mine').hidden = !me;
     $('#gear').hidden = !me;
     $('#shop').hidden = !me;
+    $('#you').hidden = !me;
     if (me) {
         drawBoss($('#mine'), me.boss);
         $('#mine [data-stats]').textContent = `${fmt(me.dealt)} dealt · ${fmt(me.messages)} messages`;

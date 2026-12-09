@@ -75,15 +75,31 @@
           <div class="hp" data-hp></div>
         </div>
       </div>
-      <h3>Level <span id="level"></span></h3>
-      <div class="bar life" role="meter" aria-label="Your hit points" aria-valuemin="0" id="life"><span></span></div>
-      <div class="hp" id="life-text"></div>
+    </section>
+
+    <section class="card" id="you" aria-labelledby="you-title" hidden>
+      <div class="card-head">
+        <h2 id="you-title">You</h2>
+        <span class="tag" id="you-level"></span>
+      </div>
       <p class="ko" id="ko" hidden></p>
-      <div class="bar xp" role="meter" aria-label="Experience to the next level" aria-valuemin="0" id="xp"><span></span></div>
-      <div class="hp" id="xp-text"></div>
-      <h3>Adrenaline <span id="boost" class="boost" hidden></span></h3>
-      <div class="bar adrenaline" role="meter" aria-label="Adrenaline" aria-valuemin="0" aria-valuemax="100" id="adrenaline"><span></span></div>
-      <div class="hp" id="adrenaline-text"></div>
+      <div class="stats">
+        <div>
+          <h3>Hit points</h3>
+          <div class="bar life" role="meter" aria-label="Your hit points" aria-valuemin="0" id="life"><span></span></div>
+          <div class="hp" id="life-text"></div>
+        </div>
+        <div>
+          <h3>Experience</h3>
+          <div class="bar xp" role="meter" aria-label="Experience to the next level" aria-valuemin="0" id="xp"><span></span></div>
+          <div class="hp" id="xp-text"></div>
+        </div>
+        <div>
+          <h3>Adrenaline <span id="boost" class="boost" hidden></span></h3>
+          <div class="bar adrenaline" role="meter" aria-label="Adrenaline" aria-valuemin="0" aria-valuemax="100" id="adrenaline"><span></span></div>
+          <div class="hp" id="adrenaline-text"></div>
+        </div>
+      </div>
     </section>
 
     <section class="card" id="gear" aria-labelledby="gear-title" hidden>

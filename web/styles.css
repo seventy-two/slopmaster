@@ -182,7 +182,7 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; a
     background: linear-gradient(90deg, var(--accent), transparent 70%);
     clip-path: polygon(0 14px, 14px 0, 100% 0, 100% 3px, 15.24px 3px, 0 18.24px);
 }
-#gear, #shop, #feed { grid-column: 1 / -1; }
+#you, #gear, #shop, #feed { grid-column: 1 / -1; }
 .card-head {
     display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
     margin: -2px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
@@ -499,3 +499,8 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .shop { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .shop .item-head .icon { width: 48px; height: 48px; }
 .shop .lines { font-size: 13px; color: var(--muted); }
+
+/* The You panel: hit points, level and adrenaline side by side. */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.stats h3 { margin-top: 0; }
+@media (max-width: 700px) { .stats { grid-template-columns: 1fr; gap: 4px; } }
