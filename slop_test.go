@@ -122,10 +122,24 @@ func TestLongMessagesDoNothing(t *testing.T) {
 		line(2, "a", "four\nshort\nlines\nhere", nil),
 		line(3, "a", "Great question! Here's a breakdown:\n\n1. First\n2. Second\n3. Third", nil),
 	)
-	hits, _, err := in.Read(cur, false)
+	hits, cur, err := in.Read(cur, false)
 	require.NoError(t, err)
 	require.Len(t, hits, 1)
 	assert.Equal(t, uint64(2), hits[0].MsgID)
+
+	// One huge line is a paste too; links don't count towards the limit.
+	appendLog(t, path,
+		line(4, "a", strings.Repeat("x", MaxMessageChars), nil),
+		line(5, "a", strings.Repeat("x", MaxMessageChars+1), nil),
+		line(6, "a", "short https://example.com/"+strings.Repeat("y", 400), nil),
+	)
+	hits, _, err = in.Read(cur, false)
+	require.NoError(t, err)
+	var ids []uint64
+	for _, h := range hits {
+		ids = append(ids, h.MsgID)
+	}
+	assert.Equal(t, []uint64{4, 6}, ids)
 }
 
 func TestIngestMissingLog(t *testing.T) {
@@ -583,9 +597,9 @@ func TestSeed(t *testing.T) {
 		return line(id, author, strings.Repeat("x", chars), func(r map[string]any) { r["timestamp"] = at })
 	}
 	var lines []string
-	lines = append(lines, rec(1, "old", now.Add(-10*24*time.Hour), 1500)) // too old
+	lines = append(lines, rec(1, "old", now.Add(-10*24*time.Hour), 300)) // too old
 	for i := 0; i < 60; i++ {
-		lines = append(lines, rec(100+i, fmt.Sprint("p", i%3), now.Add(-time.Duration(i)*time.Hour), 1500))
+		lines = append(lines, rec(100+i, fmt.Sprint("p", i%3), now.Add(-time.Duration(i)*time.Hour), 300))
 	}
 	appendLog(t, path, lines...)
 
@@ -598,7 +612,7 @@ func TestSeed(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, st.Players, 3, "the too-old message's author never played")
 	for _, p := range st.Players {
-		assert.Equal(t, int64(20*1500), p.Dealt, "their characters count as damage")
+		assert.Equal(t, int64(20*300), p.Dealt, "their characters count as damage")
 		assert.Nil(t, p.Weapon, "no kills, no loot")
 		assert.Equal(t, "Boss 1", p.Boss)
 	}

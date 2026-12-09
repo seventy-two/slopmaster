@@ -26,6 +26,11 @@ const MaxChars = 2000
 // are almost always pasted walls of AI-written text, so they do nothing.
 const MaxLines = 4
 
+// MaxMessageChars is the most characters (as CountChars counts them) a
+// message can have and still count; a longer one does nothing. In #idiots
+// 99% of messages are under 130 and only 0.3% over 300: pastes.
+const MaxMessageChars = 300
+
 // Lines is how many lines a message has, blank ones between paragraphs
 // included (leading and trailing blank lines aren't).
 func Lines(content string) int {
@@ -162,8 +167,8 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 		return Hit{}, false
 	}
 	chars := CountChars(r.Content)
-	if chars == 0 {
-		return Hit{}, false
+	if chars == 0 || chars > MaxMessageChars {
+		return Hit{}, false // nothing to count, or a pasted wall of text
 	}
 	return Hit{
 		MsgID:  id,

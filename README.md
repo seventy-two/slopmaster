@@ -12,9 +12,9 @@ gained in Old School RuneScape is the only way to fight.
 ## How it plays
 
 - **Damage** is the message's length. Links, custom emoji, mentions and
-  timestamps don't count, runs of spaces count as one, and one message counts
-  at most 2,000. Bots and `!` commands are ignored, and so is any message
-  of more than 4 lines (blank lines included): those are nearly always
+  timestamps don't count, and runs of spaces count as one. Bots and `!`
+  commands are ignored, and so is any message of more than 4 lines (blank
+  lines included) or more than 300 characters: those are nearly always
   pasted walls of AI-written text.
 - **Crits**: 5% chance for double damage, before gear.
 - **Weaknesses**: some bosses take double damage from replies, from short
