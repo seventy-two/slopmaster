@@ -5,11 +5,14 @@
 package main
 
 import (
+	"encoding/json"
 	"log"
 	"net/http"
 	"os"
 	"sync"
 	"time"
+
+	"github.com/seventy-two/slopmaster/game"
 )
 
 func env(key, fallback string) string {
@@ -29,9 +32,20 @@ func main() {
 		internalAddr = env("SLOPMASTER_INTERNAL_ADDR", "127.0.0.1:6231")
 		linkKey      = os.Getenv("SLOPMASTER_LINK_KEY")
 		debug        = os.Getenv("SLOPMASTER_DEBUG") == "1"
+		rosterPath   = os.Getenv("SLOPMASTER_ROSTER")   // JSON game.Roster; placeholders if unset
+		bossDir      = os.Getenv("SLOPMASTER_BOSS_DIR") // <id>.png and <id>-mecha.png sprites
 	)
 	if linkKey == "" {
 		log.Fatal("SLOPMASTER_LINK_KEY must be set")
+	}
+	if rosterPath != "" {
+		if err := loadRoster(rosterPath); err != nil {
+			log.Fatalf("roster %s: %v", rosterPath, err)
+		}
+		log.Printf("roster from %s", rosterPath)
+	}
+	if bossDir != "" {
+		BossSprite = bossSprites(bossDir)
 	}
 	store, err := OpenStore(dbPath)
 	if err != nil {
@@ -78,9 +92,41 @@ func main() {
 		log.Fatal(http.ListenAndServe(internalAddr, internal))
 	}()
 
-	srv := NewServer(&Server{Store: store, LinkKey: []byte(linkKey), Mu: mu, Hub: hub})
+	srv := NewServer(&Server{Store: store, LinkKey: []byte(linkKey), Mu: mu, Hub: hub, BossDir: bossDir})
 	log.Printf("serving on %s, channel %s", addr, channelID)
 	log.Fatal(http.ListenAndServe(addr, srv))
+}
+
+// loadRoster reads who the bosses are from a JSON file.
+func loadRoster(path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var r game.Roster
+	if err := json.Unmarshal(b, &r); err != nil {
+		return err
+	}
+	return game.SetRoster(r)
+}
+
+// bossSprites finds the boss pictures in dir: <id>.png, and <id>-mecha.png
+// for the Mecha variant. Other variants are the same picture, restyled on the page.
+func bossSprites(dir string) func(string, game.Variant) string {
+	have := map[string]bool{}
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		have[e.Name()] = true
+	}
+	return func(id string, v game.Variant) string {
+		if v == game.Mecha && have[id+"-mecha.png"] {
+			return "/bosses/" + id + "-mecha.png"
+		}
+		if have[id+".png"] {
+			return "/bosses/" + id + ".png"
+		}
+		return ""
+	}
 }
 
 // applyPoison deals the poison ticks that are due.

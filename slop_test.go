@@ -482,6 +482,72 @@ func TestVorpal(t *testing.T) {
 	assert.Greater(t, st.Me.Boss.Idx, 2)
 }
 
+func TestVariantsSpawnAndAreAnnounced(t *testing.T) {
+	s := openTestStore(t)
+	var hits []Hit
+	for i := 1; i <= 300; i++ {
+		hits = append(hits, hit(uint64(i), fmt.Sprint("p", i%3), 2000))
+	}
+	require.NoError(t, s.Apply(hits, Cursor{}))
+
+	var raidVariants, ladderVariants int
+	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM raids WHERE variant != ''`).Scan(&raidVariants))
+	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM kills WHERE kind = 'ladder' AND boss LIKE '%-%'`).Scan(&ladderVariants))
+	assert.Positive(t, raidVariants)
+	assert.Positive(t, ladderVariants)
+
+	all, err := s.kills(`WHERE k.announce = 1 ORDER BY k.id`)
+	require.NoError(t, err)
+	for _, k := range all {
+		if k.Kind != "ladder" {
+			continue
+		}
+		var notable bool
+		for _, d := range k.Drops {
+			notable = notable || d.Notable
+		}
+		variant := strings.Contains(k.Boss, "-")
+		assert.True(t, notable || variant, "ladder kill %s announced for nothing", k.Boss)
+	}
+
+	// The raid boss in the state carries its variant and name.
+	st, err := s.State("", t0)
+	require.NoError(t, err)
+	var v string
+	require.NoError(t, s.db.QueryRow(`SELECT variant FROM raids WHERE ended IS NULL`).Scan(&v))
+	assert.Equal(t, game.Variant(v), st.Raid.Variant)
+	assert.Equal(t, game.Raid(st.Raid.Idx).With(game.Variant(v)).HP, st.Raid.HP)
+}
+
+func TestBossSprites(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "bush.png"), []byte("png"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "bush-mecha.png"), []byte("png"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "blair.png"), []byte("png"), 0o644))
+	f := bossSprites(dir)
+	assert.Equal(t, "/bosses/bush.png", f("bush", game.Normal))
+	assert.Equal(t, "/bosses/bush-mecha.png", f("bush", game.Mecha))
+	assert.Equal(t, "/bosses/bush.png", f("bush", game.Void))
+	assert.Equal(t, "/bosses/blair.png", f("blair", game.Mecha), "no Mecha picture: the normal one")
+	assert.Equal(t, "", f("nobody", game.Normal))
+
+	srv := NewServer(&Server{Store: openTestStore(t), BossDir: dir})
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest("GET", "/bosses/bush.png", nil))
+	assert.Equal(t, 200, rec.Code)
+}
+
+func TestLoadRoster(t *testing.T) {
+	defer game.SetRoster(game.DefaultRoster)
+	path := filepath.Join(t.TempDir(), "roster.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{"ladder":[{"id":"a","name":"Alpha","weak":"short"}],"raid":[{"id":"r","name":"Rho"}]}`), 0o644))
+	require.NoError(t, loadRoster(path))
+	assert.Equal(t, "Alpha", game.Ladder(0).Name)
+	assert.Equal(t, "Rho", game.Raid(0).Name)
+	require.NoError(t, os.WriteFile(path, []byte(`{"ladder":[]}`), 0o644))
+	assert.Error(t, loadRoster(path))
+}
+
 func TestMigrationFromTheFirstSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.db")
 	db, err := sql.Open("sqlite", "file:"+path)

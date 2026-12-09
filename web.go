@@ -27,6 +27,8 @@ type Server struct {
 	Mu *sync.Mutex
 	// Hub pushes "changed" to open pages (GET /api/events).
 	Hub *Hub
+	// BossDir holds the roster's boss sprites, served at /bosses/ ("" for none).
+	BossDir string
 
 	mux *http.ServeMux
 }
@@ -45,6 +47,9 @@ func NewServer(s *Server) *Server {
 	static, _ := fs.Sub(webFiles, "web")
 	s.mux = http.NewServeMux()
 	s.mux.Handle("GET /", noCache(http.FileServerFS(static)))
+	if s.BossDir != "" {
+		s.mux.Handle("GET /bosses/", http.StripPrefix("/bosses/", http.FileServer(http.Dir(s.BossDir))))
+	}
 	s.mux.HandleFunc("GET /login", s.login)
 	s.mux.HandleFunc("POST /api/logout", s.logout)
 	s.mux.HandleFunc("GET /api/state", s.state)

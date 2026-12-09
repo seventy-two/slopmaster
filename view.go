@@ -13,15 +13,24 @@ import (
 // BossView is a boss and how hurt it is.
 type BossView struct {
 	Idx      int           `json:"idx"`
+	ID       string        `json:"id"`
 	Name     string        `json:"name"`
 	HP       int64         `json:"hp"`
 	Dmg      int64         `json:"dmg"`
 	Weak     game.Weakness `json:"weak"`
 	WeakText string        `json:"weak_text"`
+	Blurb    string        `json:"blurb,omitempty"`
+	Variant  game.Variant  `json:"variant,omitempty"`
+	Sprite   string        `json:"sprite,omitempty"` // "" for the placeholder
 }
 
+// BossSprite says where a boss's picture is ("" for none); main sets it
+// from the roster's sprite folder.
+var BossSprite = func(id string, v game.Variant) string { return "" }
+
 func bossView(idx int, b game.Boss, dmg int64) BossView {
-	return BossView{idx, b.Name, b.HP, dmg, b.Weak, b.Weak.Describe()}
+	return BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, Weak: b.Weak, WeakText: b.Weak.Describe(),
+		Blurb: b.Blurb, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant)}
 }
 
 // PowerUpView is a power-up slotted into a weapon.
@@ -141,11 +150,11 @@ type State struct {
 // State reads the game for the page; user is the logged-in player or "".
 func (s *Store) State(user string, now time.Time) (*State, error) {
 	st := &State{RaidTop: []TopHit{}, Hits: []HitView{}, Kills: []KillView{}}
-	idx, dmg, err := currentRaid(s.db)
+	idx, dmg, raid, err := currentRaid(s.db)
 	if err != nil {
 		return nil, err
 	}
-	st.Raid = bossView(idx, game.Raid(idx), dmg)
+	st.Raid = bossView(idx, raid, dmg)
 
 	rows, err := s.db.Query(`SELECT u.name, r.dmg FROM raid_dmg r JOIN users u ON u.id = r.user
 		WHERE r.raid = ? ORDER BY r.dmg DESC, u.name LIMIT 10`, idx)
@@ -193,7 +202,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 
 // players is everyone who has chatted, most damage first, with their gear.
 func (s *Store) players(now time.Time) ([]PlayerView, error) {
-	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, boost, boost_until FROM users
+	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, ladder_variant, boost, boost_until FROM users
 		WHERE messages > 0 ORDER BY raid_dealt DESC, name`)
 	if err != nil {
 		return nil, err
@@ -203,11 +212,12 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		var p PlayerView
 		var ladder, boost int
 		var until int64
-		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &boost, &until); err != nil {
+		var v game.Variant
+		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &v, &boost, &until); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		p.Boss = game.Ladder(ladder).Name
+		p.Boss = game.Ladder(ladder).With(v).Name
 		if now.Unix() < until && boost > 1 {
 			p.Boosted = boost
 		}
@@ -242,15 +252,16 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	m := &MeView{ID: user, Items: []ItemView{}}
 	var ladder int
 	var ladderDmg, until int64
-	err := s.db.QueryRow(`SELECT name, ladder, ladder_dmg, raid_dealt, messages, crits, adrenaline, boost, boost_until FROM users WHERE id = ?`, user).
-		Scan(&m.Name, &ladder, &ladderDmg, &m.Dealt, &m.Messages, &m.Crits, &m.Adrenaline, &m.Boost, &until)
+	var v game.Variant
+	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_dmg, raid_dealt, messages, crits, adrenaline, boost, boost_until FROM users WHERE id = ?`, user).
+		Scan(&m.Name, &ladder, &v, &ladderDmg, &m.Dealt, &m.Messages, &m.Crits, &m.Adrenaline, &m.Boost, &until)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	m.Boss = bossView(ladder, game.Ladder(ladder), ladderDmg)
+	m.Boss = bossView(ladder, game.Ladder(ladder).With(v), ladderDmg)
 	if left := until - now.Unix(); left > 0 && m.Boost > 1 {
 		m.BoostLeft = left
 	} else {

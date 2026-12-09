@@ -15,6 +15,7 @@ let state = null;
 let lastHit = null;   // newest hit already shown (null before the first load)
 let knownItems = null; // item IDs already seen, to mark new loot
 let busy = false;
+const prevBoss = new WeakMap(); // card -> boss name shown, to animate a new arrival
 
 preload('impacts/hit-spark', 'impacts/crit-hit', 'spawn/poof', 'spawn/coin-drop', 'nature/acid-splash');
 
@@ -44,15 +45,31 @@ function toast(text, bad = false) {
     toastTimer = setTimeout(() => { t.hidden = true; }, 5000);
 }
 
+/** A pixel crown for Mega bosses (12 x 6). */
+const CROWN = '<svg class="crown" viewBox="0 0 12 6" aria-hidden="true">'
+    + '<path fill="#f5c542" d="M0 2h1v1h1v-1h1v1h1v-2h1v-1h2v1h1v2h1v-1h1v1h1v-1h1v4h-12z"/>'
+    + '<path fill="#e65a5a" d="M5 3h2v1h-2z"/></svg>';
+
 /** drawBoss fills a boss card's sprite, name, weakness and bar. */
 function drawBoss(card, b) {
     const sprite = $('[data-sprite]', card);
-    if (sprite.dataset.boss !== b.name) {
-        sprite.innerHTML = bossSVG(b.idx);
-        sprite.dataset.boss = b.name;
+    const key = `${b.name}|${b.sprite || ''}`;
+    if (sprite.dataset.boss !== key) {
+        const art = b.sprite
+            ? `<img class="boss-art" src="${b.sprite}" alt="" width="128" height="128">`
+            : `<div class="boss-art">${bossSVG(b.idx)}</div>`;
+        sprite.innerHTML = art + (b.variant === 'mega' ? CROWN : '');
+        sprite.dataset.boss = key;
+        sprite.className = `sprite${b.variant ? ` v-${b.variant}` : ''}${b.sprite ? ' drawn' : ''}`;
+        // Mecha without its own picture: the normal one, made metal.
+        if (b.variant === 'mecha' && !/-mecha\.png$/.test(b.sprite || '')) sprite.classList.add('v-mecha-tint');
+        if (prevBoss.get(card) && prevBoss.get(card) !== b.name) sprite.classList.add('arrive');
+        prevBoss.set(card, b.name);
     }
-    $('[data-name]', card).textContent = b.name;
-    $('[data-weak]', card).textContent = b.weak_text || 'No weakness';
+    const name = $('[data-name]', card);
+    name.textContent = b.name;
+    name.className = `boss-name${b.variant ? ` vn-${b.variant}` : ''}`;
+    $('[data-weak]', card).textContent = [b.blurb, b.weak_text || 'No weakness'].filter(Boolean).join(' · ');
     const left = Math.max(0, b.hp - b.dmg);
     const bar = $('[data-bar]', card);
     bar.setAttribute('aria-valuemax', b.hp);

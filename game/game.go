@@ -6,6 +6,7 @@ package game
 import (
 	"fmt"
 	"math"
+	"strings"
 )
 
 // RNG is the randomness the rules need; *math/rand/v2.Rand satisfies it.
@@ -98,56 +99,167 @@ func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg 
 	return dmg, crit
 }
 
-// Boss is one boss: placeholders until there are real designs.
+// Boss is one boss as it stands: who it is, its hit points and weakness,
+// and the variant it spawned as.
 type Boss struct {
-	Name string   `json:"name"`
-	HP   int64    `json:"hp"`
-	Weak Weakness `json:"weak"`
+	ID      string   `json:"id"` // names its sprite
+	Name    string   `json:"name"`
+	HP      int64    `json:"hp"`
+	Weak    Weakness `json:"weak"`
+	Blurb   string   `json:"blurb,omitempty"`
+	Variant Variant  `json:"variant,omitempty"`
+	Luck    float64  `json:"-"` // extra drop luck (variants)
 }
 
-// LadderBosses is each player's own ladder. Bosses past the end of the table
-// carry on the curve (see Ladder). Tuned against #idiots: the server writes
-// about 3,200 characters a day and its busiest member about 1,400, so an
-// active chatter clears the first three in a day and the tenth takes weeks.
-var LadderBosses = []Boss{
-	{"Boss 1", 300, WeakNone},
-	{"Boss 2", 550, WeakShort},
-	{"Boss 3", 1000, WeakReplies},
-	{"Boss 4", 1800, WeakLong},
-	{"Boss 5", 3200, WeakNone},
-	{"Boss 6", 5800, WeakShort},
-	{"Boss 7", 10500, WeakReplies},
-	{"Boss 8", 19000, WeakLong},
-	{"Boss 9", 34000, WeakShort},
-	{"Boss 10", 60000, WeakReplies},
+// BossDef is a roster entry: who a boss is. Hit points come from where it
+// stands on the ladder or in the raids, not from the roster.
+type BossDef struct {
+	ID    string   `json:"id"`
+	Name  string   `json:"name"` // "%d" is replaced with the boss's number
+	Weak  Weakness `json:"weak"`
+	Blurb string   `json:"blurb,omitempty"`
 }
 
-var weakCycle = []Weakness{WeakNone, WeakShort, WeakReplies, WeakLong}
+// Roster is who the bosses are: everyone's own line in order (repeating
+// after the end, harder each time round), and the raid bosses in rotation.
+type Roster struct {
+	Ladder []BossDef `json:"ladder"`
+	Raid   []BossDef `json:"raid"`
+}
 
-// Ladder is ladder boss n (from 0).
+// DefaultRoster is placeholder bosses. A real roster is loaded at start
+// (see SetRoster) and kept out of the repository.
+var DefaultRoster = Roster{
+	Ladder: []BossDef{
+		{"boss", "Boss %d", WeakNone, ""}, {"boss", "Boss %d", WeakShort, ""},
+		{"boss", "Boss %d", WeakReplies, ""}, {"boss", "Boss %d", WeakLong, ""},
+		{"boss", "Boss %d", WeakNone, ""}, {"boss", "Boss %d", WeakShort, ""},
+		{"boss", "Boss %d", WeakReplies, ""}, {"boss", "Boss %d", WeakLong, ""},
+		{"boss", "Boss %d", WeakShort, ""}, {"boss", "Boss %d", WeakReplies, ""},
+	},
+	Raid: []BossDef{
+		{"raid", "Raid boss %d", WeakReplies, ""}, {"raid", "Raid boss %d", WeakLong, ""},
+		{"raid", "Raid boss %d", WeakNone, ""}, {"raid", "Raid boss %d", WeakShort, ""},
+	},
+}
+
+var roster = DefaultRoster
+
+// SetRoster replaces who the bosses are.
+func SetRoster(r Roster) error {
+	if len(r.Ladder) == 0 || len(r.Raid) == 0 {
+		return fmt.Errorf("a roster needs ladder and raid bosses")
+	}
+	for _, d := range append(append([]BossDef{}, r.Ladder...), r.Raid...) {
+		if d.ID == "" || d.Name == "" {
+			return fmt.Errorf("every boss needs an id and a name")
+		}
+		switch d.Weak {
+		case WeakNone, WeakReplies, WeakShort, WeakLong:
+		default:
+			return fmt.Errorf("%s: unknown weakness %q", d.ID, d.Weak)
+		}
+	}
+	roster = r
+	return nil
+}
+
+func named(d BossDef, n, round int) string {
+	if strings.Contains(d.Name, "%d") {
+		return fmt.Sprintf(d.Name, n+1)
+	}
+	if round > 0 {
+		return fmt.Sprintf("%s (round %d)", d.Name, round+1)
+	}
+	return d.Name
+}
+
+// ladderHP is the first ten bosses' hit points. Tuned against #idiots: the
+// server writes about 3,200 characters a day and its busiest member about
+// 1,400, so an active chatter clears the first three in a day and the tenth
+// takes weeks. Past the table, each is 60% tougher.
+var ladderHP = []int64{300, 550, 1000, 1800, 3200, 5800, 10500, 19000, 34000, 60000}
+
+// Ladder is ladder boss n (from 0), before any variant.
 func Ladder(n int) Boss {
-	if n < len(LadderBosses) {
-		return LadderBosses[n]
+	d := roster.Ladder[n%len(roster.Ladder)]
+	hp := ladderHP[min(n, len(ladderHP)-1)]
+	if n >= len(ladderHP) {
+		hp = roundHP(float64(hp) * math.Pow(1.6, float64(n-len(ladderHP)+1)))
 	}
-	last := LadderBosses[len(LadderBosses)-1]
-	extra := n - len(LadderBosses) + 1
-	return Boss{
-		Name: fmt.Sprintf("Boss %d", n+1),
-		HP:   roundHP(float64(last.HP) * math.Pow(1.6, float64(extra))),
-		Weak: weakCycle[n%len(weakCycle)],
-	}
+	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Ladder)), HP: hp, Weak: d.Weak, Blurb: d.Blurb}
 }
 
 // RaidBaseHP is the first raid boss: about a day of the server's chat.
 const RaidBaseHP = 3000
 
-// Raid is raid boss n (from 0), shared by the whole channel.
+// Raid is raid boss n (from 0), shared by the whole channel, before any variant.
 func Raid(n int) Boss {
-	return Boss{
-		Name: fmt.Sprintf("Raid boss %d", n+1),
-		HP:   roundHP(RaidBaseHP * math.Pow(1.4, float64(n))),
-		Weak: weakCycle[(n+2)%len(weakCycle)],
+	d := roster.Raid[n%len(roster.Raid)]
+	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Raid)), Weak: d.Weak, Blurb: d.Blurb,
+		HP: roundHP(RaidBaseHP * math.Pow(1.4, float64(n)))}
+}
+
+// Variant is a tougher form a boss can spawn as, with better drops.
+type Variant string
+
+const (
+	Normal  Variant = ""
+	Mega    Variant = "mega"
+	Mecha   Variant = "mecha"
+	Nuclear Variant = "nuclear"
+	Void    Variant = "void"
+)
+
+// VariantInfo is a variant's odds and what it changes.
+type VariantInfo struct {
+	Variant Variant
+	Prefix  string
+	Chance  float64 // of a spawn
+	HP      float64 // hit points multiplier
+	Luck    float64 // extra drop luck
+}
+
+// Variants, rarest last.
+var Variants = []VariantInfo{
+	{Mega, "Mega", 0.15, 1.5, 0.15},
+	{Mecha, "Mecha", 0.08, 2, 0.3},
+	{Nuclear, "Nuclear", 0.05, 2.5, 0.5},
+	{Void, "Void", 0.02, 3, 0.8},
+}
+
+func variantInfo(v Variant) (VariantInfo, bool) {
+	for _, vi := range Variants {
+		if vi.Variant == v {
+			return vi, true
+		}
 	}
+	return VariantInfo{}, false
+}
+
+// RollVariant picks how a new boss spawns: usually Normal.
+func RollVariant(r RNG) Variant {
+	u := r.Float64()
+	for i := len(Variants) - 1; i >= 0; i-- { // rarest first
+		if u < Variants[i].Chance {
+			return Variants[i].Variant
+		}
+		u -= Variants[i].Chance
+	}
+	return Normal
+}
+
+// With is the boss as a variant: more hit points, better drops, a new name.
+func (b Boss) With(v Variant) Boss {
+	vi, ok := variantInfo(v)
+	if !ok {
+		return b
+	}
+	b.Variant = v
+	b.Name = vi.Prefix + "-" + b.Name
+	b.HP = roundHP(float64(b.HP) * vi.HP)
+	b.Luck = vi.Luck
+	return b
 }
 
 // roundHP keeps two significant figures, so hit points read cleanly.

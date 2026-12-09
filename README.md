@@ -46,6 +46,11 @@ gained in Old School RuneScape is the only way to fight.
     Power-up Chest, Crowbar and Weapons Crate.
   - Pets are cosmetic.
 - The page's side bar shows everyone's gear and total damage.
+- **Bosses** come from a roster (`SLOPMASTER_ROSTER`, a JSON file; this
+  repository only has placeholders) with sprites in `SLOPMASTER_BOSS_DIR`
+  (`<id>.png`, and `<id>-mecha.png` for Mecha). Any boss can spawn as a
+  **variant** with more HP and better drops: Mega (15%, x1.5), Mecha (8%,
+  x2), Nuclear (5%, x2.5) or Void (2%, x3).
 
 Every roll is seeded by the message ID, so the same chat always plays out the
 same way.

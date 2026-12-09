@@ -201,6 +201,9 @@ var migrations = []string{
 	 ALTER TABLE hits ADD COLUMN vorpal INTEGER NOT NULL DEFAULT 0;
 	 ALTER TABLE hits ADD COLUMN found TEXT NOT NULL DEFAULT '';
 	 UPDATE users SET raid_dealt = COALESCE((SELECT SUM(dmg) FROM raid_dmg WHERE raid_dmg.user = users.id), 0);`,
+	// 2: boss variants (Mega, Mecha, Nuclear, Void).
+	`ALTER TABLE raids ADD COLUMN variant TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE users ADD COLUMN ladder_variant TEXT NOT NULL DEFAULT '';`,
 }
 
 func migrate(db *sql.DB) error {

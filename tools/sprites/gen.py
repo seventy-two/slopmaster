@@ -137,7 +137,9 @@ def run(url, prompt, seed, out_path, **kw):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("set", choices=SETS)
+    ap.add_argument("set", help="a set in SETS, or a name for --prompts")
+    ap.add_argument("--prompts", help='a JSON file {"style": "...{subject}...", "subjects": {name: subject}} '
+                    "(for sets kept out of this repo)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--seeds", default="1,3,4", help="comma-separated seeds")
     ap.add_argument("--only", default="", help="comma-separated names")
@@ -145,7 +147,14 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     only = set(filter(None, a.only.split(",")))
-    style, subjects = SETS[a.set]
+    if a.prompts:
+        with open(a.prompts) as f:
+            p = json.load(f)
+        style, subjects = p["style"], p["subjects"]
+        global NEGATIVE
+        NEGATIVE = p.get("negative", NEGATIVE)
+    else:
+        style, subjects = SETS[a.set]
     for name, subject in subjects.items():
         if only and name not in only:
             continue

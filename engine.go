@@ -73,6 +73,7 @@ func pruneHits(tx *sql.Tx) error {
 type player struct {
 	id, name   string
 	ladder     int
+	variant    game.Variant // of the current ladder boss
 	ladderDmg  int64
 	adrenaline float64
 	boost      int
@@ -81,10 +82,13 @@ type player struct {
 
 func loadPlayer(q querier, id string) (player, error) {
 	p := player{id: id}
-	err := q.QueryRow(`SELECT name, ladder, ladder_dmg, adrenaline, boost, boost_until FROM users WHERE id = ?`, id).
-		Scan(&p.name, &p.ladder, &p.ladderDmg, &p.adrenaline, &p.boost, &p.boostUntil)
+	err := q.QueryRow(`SELECT name, ladder, ladder_variant, ladder_dmg, adrenaline, boost, boost_until FROM users WHERE id = ?`, id).
+		Scan(&p.name, &p.ladder, &p.variant, &p.ladderDmg, &p.adrenaline, &p.boost, &p.boostUntil)
 	return p, err
 }
+
+// boss is the player's current ladder boss, as it spawned.
+func (p player) boss() game.Boss { return game.Ladder(p.ladder).With(p.variant) }
 
 // boostAt is the player's artifact multiplier at a time.
 func (p player) boostAt(at time.Time) int {
@@ -107,7 +111,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		return err
 	}
 	lo := game.LoadoutOf(weapon)
-	raidIdx, _, err := currentRaid(tx)
+	_, _, raidBoss, err := currentRaid(tx)
 	if err != nil {
 		return err
 	}
@@ -116,14 +120,14 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	critRoll := rng.Float64()
 	m := game.Msg{Chars: h.Chars, Reply: h.Reply}
 	boost := p.boostAt(h.At)
-	rd, crit := game.Damage(m, lo, game.Raid(raidIdx).Weak, critRoll, boost)
-	ld, _ := game.Damage(m, lo, game.Ladder(p.ladder).Weak, critRoll, boost)
+	rd, crit := game.Damage(m, lo, raidBoss.Weak, critRoll, boost)
+	ld, _ := game.Damage(m, lo, p.boss().Weak, critRoll, boost)
 
 	// Vorpal: the player's own boss dies outright, the raid boss loses 10%.
 	vorpal := lo.Vorpal > 0 && rng.Float64() < game.VorpalChance*float64(lo.Vorpal)
 	if vorpal {
-		rd += game.Raid(raidIdx).HP / 10
-		ld = max(ld, game.Ladder(p.ladder).HP-p.ladderDmg)
+		rd += raidBoss.HP / 10
+		ld = max(ld, p.boss().HP-p.ladderDmg)
 	}
 
 	if err := dealRaid(tx, h.UserID, rd, rng, h.At); err != nil {
@@ -225,7 +229,7 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 
 // dealRaid hits the raid boss; damage past a kill carries on to the next one.
 func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) error {
-	raidIdx, raidDmg, err := currentRaid(tx)
+	raidIdx, raidDmg, boss, err := currentRaid(tx)
 	if err != nil {
 		return err
 	}
@@ -233,7 +237,6 @@ func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) 
 		return err
 	}
 	for left := dmg; left > 0; {
-		boss := game.Raid(raidIdx)
 		dealt := min(left, boss.HP-raidDmg)
 		if _, err := tx.Exec(`INSERT INTO raid_dmg (raid, user, dmg) VALUES (?, ?, ?)
 			ON CONFLICT(raid, user) DO UPDATE SET dmg = dmg + excluded.dmg`, raidIdx, user, dealt); err != nil {
@@ -245,10 +248,11 @@ func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) 
 			_, err := tx.Exec(`UPDATE raids SET dmg = ? WHERE idx = ?`, raidDmg, raidIdx)
 			return err
 		}
-		if err := killRaid(tx, raidIdx, boss, rng, at); err != nil {
+		next, err := killRaid(tx, raidIdx, boss, rng, at)
+		if err != nil {
 			return err
 		}
-		raidIdx, raidDmg = raidIdx+1, 0
+		raidIdx, raidDmg, boss = raidIdx+1, 0, next
 	}
 	return nil
 }
@@ -260,7 +264,7 @@ func dealLadder(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time
 		return err
 	}
 	for left := dmg; left > 0; {
-		boss := game.Ladder(p.ladder)
+		boss := p.boss()
 		dealt := min(left, boss.HP-p.ladderDmg)
 		p.ladderDmg += dealt
 		left -= dealt
@@ -270,18 +274,21 @@ func dealLadder(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time
 		if err := killLadder(tx, p, boss, rng, at); err != nil {
 			return err
 		}
-		p.ladder, p.ladderDmg = p.ladder+1, 0
+		p.ladder, p.ladderDmg, p.variant = p.ladder+1, 0, game.RollVariant(rng)
 	}
-	_, err = tx.Exec(`UPDATE users SET ladder = ?, ladder_dmg = ?, dealt = dealt + ? WHERE id = ?`,
-		p.ladder, p.ladderDmg, dmg, user)
+	_, err = tx.Exec(`UPDATE users SET ladder = ?, ladder_variant = ?, ladder_dmg = ?, dealt = dealt + ? WHERE id = ?`,
+		p.ladder, p.variant, p.ladderDmg, dmg, user)
 	return err
 }
 
-func currentRaid(q querier) (int, int64, error) {
+// currentRaid is the raid boss now: its number, the damage on it, and the
+// boss as it spawned.
+func currentRaid(q querier) (int, int64, game.Boss, error) {
 	var idx int
 	var dmg int64
-	err := q.QueryRow(`SELECT idx, dmg FROM raids WHERE ended IS NULL ORDER BY idx DESC LIMIT 1`).Scan(&idx, &dmg)
-	return idx, dmg, err
+	var v game.Variant
+	err := q.QueryRow(`SELECT idx, dmg, variant FROM raids WHERE ended IS NULL ORDER BY idx DESC LIMIT 1`).Scan(&idx, &dmg, &v)
+	return idx, dmg, game.Raid(idx).With(v), err
 }
 
 // trophy is the extra drop luck from a player's Trophy power-ups.
@@ -294,12 +301,13 @@ func trophy(q querier, user string) (float64, error) {
 }
 
 // killRaid ends raid idx: everyone who hit it rolls loot by their share of
-// the damage, and the next boss arrives.
-func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time) error {
+// the damage (a variant's luck on top), and the next boss arrives, perhaps
+// as a variant. It returns the next boss.
+func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time) (game.Boss, error) {
 	rows, err := tx.Query(`SELECT r.user, u.name, r.dmg FROM raid_dmg r JOIN users u ON u.id = r.user
 		WHERE r.raid = ? ORDER BY r.dmg DESC, r.user`, idx)
 	if err != nil {
-		return err
+		return game.Boss{}, err
 	}
 	type hitter struct {
 		id, name string
@@ -311,7 +319,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 		var h hitter
 		if err := rows.Scan(&h.id, &h.name, &h.dmg); err != nil {
 			rows.Close()
-			return err
+			return game.Boss{}, err
 		}
 		hitters = append(hitters, h)
 		total += h.dmg
@@ -326,34 +334,35 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 		}
 		luck, err := trophy(tx, h.id)
 		if err != nil {
-			return err
+			return game.Boss{}, err
 		}
-		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), luck) {
+		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), luck+boss.Luck) {
 			if _, err := addItem(tx, h.id, it, boss.Name, at); err != nil {
-				return err
+				return game.Boss{}, err
 			}
 			drops = append(drops, dropOf(h.name, it))
 		}
 	}
 	if _, err := tx.Exec(`UPDATE raids SET dmg = ?, ended = ? WHERE idx = ?`, boss.HP, at.Unix(), idx); err != nil {
-		return err
+		return game.Boss{}, err
 	}
-	if _, err := tx.Exec(`INSERT INTO raids (idx, started) VALUES (?, ?)`, idx+1, at.Unix()); err != nil {
-		return err
+	v := game.RollVariant(rng)
+	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant) VALUES (?, ?, ?)`, idx+1, at.Unix(), v); err != nil {
+		return game.Boss{}, err
 	}
-	return addKill(tx, "raid", idx, boss.Name, "", top, drops, true, at)
+	return game.Raid(idx + 1).With(v), addKill(tx, "raid", idx, boss.Name, "", top, drops, true, at)
 }
 
-// killLadder moves a player past their ladder boss with its loot. Only a
-// very rare drop is announced in Discord.
+// killLadder moves a player past their ladder boss with its loot. A variant
+// kill or a very rare drop is announced in Discord.
 func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Time) error {
 	luck, err := trophy(tx, p.id)
 	if err != nil {
 		return err
 	}
 	var drops []Drop
-	announce := false
-	for _, it := range game.LadderLoot(rng, p.ladder, luck) {
+	announce := boss.Variant != game.Normal
+	for _, it := range game.LadderLoot(rng, p.ladder, luck+boss.Luck) {
 		if _, err := addItem(tx, p.id, it, boss.Name, at); err != nil {
 			return err
 		}

@@ -75,6 +75,7 @@ func TestLadderGrows(t *testing.T) {
 	}
 	assert.Equal(t, "Boss 11", Ladder(10).Name)
 	assert.Equal(t, int64(96000), Ladder(10).HP)
+	assert.Equal(t, WeakShort, Ladder(1).Weak)
 }
 
 func TestRaidGrows(t *testing.T) {
@@ -84,6 +85,43 @@ func TestRaidGrows(t *testing.T) {
 	for n := 1; n < 30; n++ {
 		assert.Greater(t, Raid(n).HP, Raid(n-1).HP)
 	}
+}
+
+func TestRoster(t *testing.T) {
+	defer SetRoster(DefaultRoster)
+	assert.Error(t, SetRoster(Roster{}))
+	assert.Error(t, SetRoster(Roster{Ladder: []BossDef{{ID: "a", Name: "A", Weak: "wet"}}, Raid: []BossDef{{ID: "r", Name: "R"}}}))
+	require.NoError(t, SetRoster(Roster{
+		Ladder: []BossDef{{ID: "a", Name: "Alpha", Weak: WeakShort, Blurb: "first"}, {ID: "b", Name: "Beta"}},
+		Raid:   []BossDef{{ID: "x", Name: "Xerxes", Weak: WeakLong}, {ID: "y", Name: "Ymir"}},
+	}))
+	assert.Equal(t, Boss{ID: "a", Name: "Alpha", HP: 300, Weak: WeakShort, Blurb: "first"}, Ladder(0))
+	assert.Equal(t, "Beta", Ladder(1).Name)
+	assert.Equal(t, "Alpha (round 2)", Ladder(2).Name)
+	assert.Equal(t, int64(1000), Ladder(2).HP, "HP follows the place, not the boss")
+	assert.Equal(t, "Ymir", Raid(1).Name)
+	assert.Equal(t, "Xerxes (round 2)", Raid(2).Name)
+	assert.Equal(t, int64(3000), Raid(0).HP)
+}
+
+func TestVariants(t *testing.T) {
+	b := Ladder(3).With(Mecha)
+	assert.Equal(t, "Mecha-Boss 4", b.Name)
+	assert.Equal(t, int64(3600), b.HP)
+	assert.Equal(t, Mecha, b.Variant)
+	assert.InDelta(t, 0.3, b.Luck, 1e-9)
+	assert.Equal(t, Ladder(3), Ladder(3).With(Normal))
+
+	r := rand.New(rand.NewPCG(4, 2))
+	got := map[Variant]int{}
+	for i := 0; i < 100000; i++ {
+		got[RollVariant(r)]++
+	}
+	assert.InDelta(t, 15000, got[Mega], 600)
+	assert.InDelta(t, 8000, got[Mecha], 500)
+	assert.InDelta(t, 5000, got[Nuclear], 400)
+	assert.InDelta(t, 2000, got[Void], 250)
+	assert.InDelta(t, 70000, got[Normal], 800)
 }
 
 func TestRoundHP(t *testing.T) {
