@@ -86,7 +86,11 @@ func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg 
 	pct := max(10, 100+lo.DamagePct) // a cursed weapon never takes it below 10%
 	d := float64(m.Chars) * float64(pct) / 100
 	if weak.Matches(m) {
-		d *= 2
+		if lo.Weakspot {
+			d *= 3
+		} else {
+			d *= 2
+		}
 	}
 	if critRoll*100 < BaseCrit {
 		crit = true

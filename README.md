@@ -38,6 +38,12 @@ gained in Old School RuneScape is the only way to fight.
     Repair Kit. Junk is a scratch card: half are cursed, most of the rest
     +0, but one in ten is a hidden +2 to +4. Repair Kits drop about once in 21 kills of your own boss,
     and about once in 7 while you're stuck with a cursed weapon.
+  - Mythic and better weapons roll a **unique effect** (Ultimate rolls two):
+    Double Tap (10% chance to hit twice), Executioner (+50% to a boss under
+    25% HP), Weakspot (weaknesses triple instead of double), Thunderclap (5%
+    chance to also deal 3% of the raid boss's HP), Plunder (your boss kills
+    drop an extra item) or Midas (your boss kills pay slopcoin). They shine
+    on the page, more the rarer they are.
   - Mythic and better are **Weapons of Power**, with 5 slots plus one a
     level for **power-ups**, slotted in for good: Damage, Damage 5, Poison,
     Poison 5, Vorpal (a tiny chance to kill your boss outright), Lucky,

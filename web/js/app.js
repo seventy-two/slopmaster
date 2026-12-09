@@ -202,7 +202,7 @@ function itemCard(it, { count = 1, fresh = false } = {}) {
         box.append(el('div', 'source', it.rarity_name));
     }
     const lines = el('div', 'lines');
-    for (const l of it.lines) lines.append(el('div', '', l));
+    for (const l of it.lines) lines.append(el('div', l.startsWith('★') ? 'unique' : '', l));
     box.append(lines);
     const slots = slotsOf(it);
     if (slots) box.append(chips(it.powerups, slots));
@@ -338,7 +338,8 @@ function drawFeed(st) {
     const byUser = new Map();
     for (const h of st.hits) { // newest first
         let g = byUser.get(h.user);
-        if (!g) byUser.set(h.user, g = { name: h.name, raid: 0, msgs: 0, crits: 0, poison: 0, vorpal: 0, found: [], at: h.at });
+        if (!g) byUser.set(h.user, g = { name: h.name, raid: 0, msgs: 0, crits: 0, poison: 0, vorpal: 0, special: {}, found: [], at: h.at });
+        for (const sp of h.special || []) g.special[sp] = (g.special[sp] || 0) + 1;
         g.raid += h.raid;
         if (h.kind === 'poison') g.poison++; else g.msgs++;
         if (h.crit) g.crits++;
@@ -354,6 +355,10 @@ function drawFeed(st) {
         if (g.crits) who.append(' ', el('span', 'crit-tag', `${g.crits} crit${g.crits === 1 ? '' : 's'}`));
         if (g.poison) who.append(' ', el('span', 'poison-tag', `${g.poison} poison`));
         if (g.vorpal) who.append(' ', el('span', 'vorpal-tag', 'vorpal'));
+        const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute' };
+        for (const [sp, n] of Object.entries(g.special)) {
+            who.append(' ', el('span', 'special-tag', `${n > 1 ? `${n} × ` : ''}${SPECIAL[sp] || sp}`));
+        }
         if (g.found.length) who.append(el('span', 'found', `found ${g.found.join(', ')}`));
         li.append(who, el('span', 'n', `${fmt(g.raid)} raid · ${ago(g.at)}`));
         hits.append(li);
@@ -362,7 +367,7 @@ function drawFeed(st) {
 
 /** floatDamage puts a damage number over a sprite. */
 function floatDamage(sprite, n, kind) {
-    const label = kind === 'crit' ? `Crit ${fmt(n)}` : kind === 'vorpal' ? 'Vorpal!' : fmt(n);
+    const label = { crit: `Crit ${fmt(n)}`, vorpal: 'Vorpal!', double: `Double ${fmt(n)}`, thunder: `Thunder ${fmt(n)}` }[kind] || fmt(n);
     const d = el('div', `dmg ${kind}`.trim(), label);
     sprite.append(d);
     d.addEventListener('animationend', () => d.remove());
@@ -377,12 +382,15 @@ function shake(sprite) {
 
 /** hitEffect plays one hit (or poison tick) on a boss sprite. */
 function hitEffect(sprite, h, n, delay) {
-    const kind = h.vorpal ? 'vorpal' : h.kind === 'poison' ? 'poison' : h.crit ? 'crit' : '';
+    const sp = h.special || [];
+    const kind = h.vorpal ? 'vorpal' : sp.includes('thunder') ? 'thunder' : sp.includes('double') ? 'double'
+        : h.kind === 'poison' ? 'poison' : h.crit ? 'crit' : '';
     setTimeout(() => {
         shake(sprite);
         floatDamage(sprite, n, kind);
     }, delay);
-    const fx = { vorpal: 'melee/scythe-reap', poison: 'nature/acid-splash', crit: 'impacts/crit-hit' }[kind] || 'impacts/hit-spark';
+    const fx = { vorpal: 'melee/scythe-reap', poison: 'nature/acid-splash', crit: 'impacts/crit-hit',
+        double: 'impacts/crit-hit', thunder: 'lightning/zap-hit' }[kind] || 'impacts/hit-spark';
     const poison = kind === 'poison';
     play(fx, sprite, { delay, anchor: [0.5, poison ? 0.95 : 0.6], px: poison ? 1 : 2, seed: h.id });
 }
@@ -399,8 +407,13 @@ function effects(prev, st) {
     });
     if (prev && st.raid.idx > prev.raid.idx) play('spawn/poof', raidSprite, { anchor: [0.5, 0.9] });
     if (prev?.me && st.me && st.me.boss.idx > prev.me.boss.idx) play('spawn/poof', mineSprite, { anchor: [0.5, 0.9] });
-    if (knownItems && st.me && st.me.items.some((i) => !knownItems.has(i.id))) {
-        play('spawn/coin-drop', $('#bag-title'), { anchor: [0.5, 1], delay: 500 });
+    if (knownItems && st.me) {
+        const fresh = st.me.items.filter((i) => !knownItems.has(i.id));
+        if (fresh.length) play('spawn/coin-drop', $('#bag-title'), { anchor: [0.5, 1], delay: 500 });
+        // Mythic and better, or any pet: confetti.
+        if (fresh.some((i) => i.kind === 'pet' || (i.kind === 'weapon' && i.rarity >= 6))) {
+            play('ui/confetti', $('#bag-title'), { anchor: [0.5, 1], delay: 900, px: 3 });
+        }
     }
 }
 

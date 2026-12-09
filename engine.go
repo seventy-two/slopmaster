@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"math/rand/v2"
+	"strings"
 	"time"
 
 	"github.com/seventy-two/slopmaster/game"
@@ -123,6 +124,36 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	rd, crit := game.Damage(m, lo, raidBoss.Weak, critRoll, boost)
 	ld, _ := game.Damage(m, lo, p.boss().Weak, critRoll, boost)
 
+	// Unique effects (Mythic and better weapons). Their rolls only happen
+	// for weapons that have them, so other players' hits roll as before.
+	var special []string
+	if lo.Executioner {
+		_, raidDmg, _, err := currentRaid(tx)
+		if err != nil {
+			return err
+		}
+		executed := false
+		if float64(raidBoss.HP-raidDmg) < game.ExecuteBelow*float64(raidBoss.HP) {
+			rd += rd * game.ExecutePct / 100
+			executed = true
+		}
+		if float64(p.boss().HP-p.ladderDmg) < game.ExecuteBelow*float64(p.boss().HP) {
+			ld += ld * game.ExecutePct / 100
+			executed = true
+		}
+		if executed {
+			special = append(special, "execute")
+		}
+	}
+	if lo.DoubleTap && rng.Float64() < game.DoubleTapChance {
+		rd, ld = rd*2, ld*2
+		special = append(special, "double")
+	}
+	if lo.Thunder && rng.Float64() < game.ThunderChance {
+		rd += raidBoss.HP * game.ThunderPct / 100
+		special = append(special, "thunder")
+	}
+
 	// Vorpal: the player's own boss dies outright, the raid boss loses 10%.
 	vorpal := lo.Vorpal > 0 && rng.Float64() < game.VorpalChance*float64(lo.Vorpal)
 	if vorpal {
@@ -170,8 +201,8 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		adrenaline, boolInt(crit), h.UserID); err != nil {
 		return err
 	}
-	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, vorpal, found, kind, at) VALUES (?, ?, ?, ?, ?, ?, ?, 'hit', ?)`,
-		h.UserID, h.Name, rd, ld, boolInt(crit), boolInt(vorpal), found, h.At.Unix())
+	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, vorpal, found, special, kind, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'hit', ?)`,
+		h.UserID, h.Name, rd, ld, boolInt(crit), boolInt(vorpal), found, strings.Join(special, ","), h.At.Unix())
 	return err
 }
 
@@ -294,11 +325,17 @@ func currentRaid(q querier) (int, int64, game.Boss, error) {
 // trophy is the extra drop luck from a player's Trophy power-ups, and
 // whether their weapon is cursed (Repair Kits drop more often then).
 func trophy(q querier, user string) (float64, bool, error) {
+	lo, cursed, err := loadout(q, user)
+	return lo.Trophy, cursed, err
+}
+
+// loadout is what a player's worn weapon adds up to, and whether it's cursed.
+func loadout(q querier, user string) (game.Loadout, bool, error) {
 	w, err := wornWeapon(q, user)
 	if err != nil {
-		return 0, false, err
+		return game.Loadout{}, false, err
 	}
-	return game.LoadoutOf(w).Trophy, w.Cursed(), nil
+	return game.LoadoutOf(w), w.Cursed(), nil
 }
 
 // killRaid ends raid idx: everyone who hit it rolls loot by their share of
@@ -357,13 +394,19 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 // killLadder moves a player past their ladder boss with its loot. A variant
 // kill or a very rare drop is announced in Discord.
 func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Time) error {
-	luck, cursed, err := trophy(tx, p.id)
+	lo, cursed, err := loadout(tx, p.id)
 	if err != nil {
 		return err
 	}
+	if lo.Midas {
+		if _, err := tx.Exec(`UPDATE users SET slopcoin = slopcoin + ? WHERE id = ?`,
+			int64(game.MidasCoinsPerBoss*(p.ladder+1)), p.id); err != nil {
+			return err
+		}
+	}
 	var drops []Drop
 	announce := boss.Variant != game.Normal
-	for _, it := range game.LadderLoot(rng, p.ladder, luck, boss, cursed) {
+	for _, it := range game.LadderLoot(rng, p.ladder, lo.Trophy, boss, cursed, lo.Plunder) {
 		if _, err := addItem(tx, p.id, it, boss.Name, at); err != nil {
 			return err
 		}

@@ -723,6 +723,70 @@ func TestLoadRoster(t *testing.T) {
 	assert.Error(t, loadRoster(path))
 }
 
+func TestUniqueEffects(t *testing.T) {
+	s := openTestStore(t)
+	w := weapon(5, true)
+	w.Rarity = game.Ultimate
+	w.Weapon.Uniques = []string{"doubletap", "thunder"}
+	id := give(t, s, "a", w)
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	var hits []Hit
+	for i := 1; i <= keepHits; i++ { // the hits table keeps the newest keepHits
+		hits = append(hits, hit(uint64(i), "a", 1))
+	}
+	require.NoError(t, s.Apply(hits, Cursor{}))
+	var doubles, thunders int
+	rows, err := s.db.Query(`SELECT special FROM hits`)
+	require.NoError(t, err)
+	for rows.Next() {
+		var sp string
+		require.NoError(t, rows.Scan(&sp))
+		doubles += strings.Count(sp, "double")
+		thunders += strings.Count(sp, "thunder")
+	}
+	rows.Close()
+	assert.InDelta(t, 20, doubles, 11, "10% double taps")
+	assert.InDelta(t, 10, thunders, 8, "5% thunderclaps")
+	st, err := s.State("a", t0)
+	require.NoError(t, err)
+	var shown bool
+	for _, h := range st.Hits {
+		shown = shown || len(h.Special) > 0
+	}
+	assert.True(t, shown, "the page sees them")
+}
+
+func TestMidasAndPlunder(t *testing.T) {
+	run := func(uniques ...string) (*Store, int64, []KillView) {
+		s := openTestStore(t)
+		w := weapon(5, true)
+		w.Weapon.Uniques = uniques
+		id := give(t, s, "a", w)
+		_, err := s.Use("a", id, t0)
+		require.NoError(t, err)
+		require.NoError(t, s.Apply([]Hit{hit(1, "a", 290), hit(3, "a", 290)}, Cursor{}))
+		ks, err := s.kills(`WHERE k.kind = 'ladder'`)
+		require.NoError(t, err)
+		require.NotEmpty(t, ks)
+		return s, mine(t, s, "a").Slopcoin, ks
+	}
+	_, coins, _ := run()
+	assert.Zero(t, coins)
+
+	_, coins, ks := run("midas")
+	var want int64
+	for _, k := range ks {
+		want += int64(10 * (k.BossIdx + 1))
+	}
+	assert.Equal(t, want, coins, "Midas: 10 x each boss's number")
+
+	_, _, ks = run("plunder")
+	for _, k := range ks {
+		assert.GreaterOrEqual(t, len(k.Drops), 2, "Plunder: the weapon and an extra, at least (%s)", k.Boss)
+	}
+}
+
 func TestMigrationFromTheFirstSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.db")
 	db, err := sql.Open("sqlite", "file:"+path)

@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -43,8 +44,39 @@ type Weapon struct {
 	Power      bool     `json:"power,omitempty"` // a Weapon of Power
 	Slots      int      `json:"slots,omitempty"` // power-up slots (Weapons of Power)
 	PowerUps   []string `json:"powerups,omitempty"`
+	Uniques    []string `json:"uniques,omitempty"` // Mythic and better: see Uniques
 	Identified bool     `json:"identified,omitempty"`
 }
+
+// Unique is a special effect only Mythic and better weapons roll.
+type Unique struct {
+	Name string
+	Desc string
+}
+
+// Uniques are the special effects. Mythic, Ancient and Legendary weapons
+// roll one, Ultimate weapons two.
+var Uniques = map[string]Unique{
+	"doubletap":   {"Double Tap", "10% chance a message hits twice"},
+	"executioner": {"Executioner", "+50% damage to a boss under 25% HP"},
+	"weakspot":    {"Weakspot", "weaknesses do triple damage instead of double"},
+	"thunder":     {"Thunderclap", "5% chance a message also deals 3% of the raid boss's HP"},
+	"plunder":     {"Plunder", "your own boss kills drop an extra item"},
+	"midas":       {"Midas", "your own boss kills pay slopcoin (10 x the boss's number)"},
+}
+
+// uniqueOrder fixes the order uniques are drawn in, so rolls are repeatable.
+var uniqueOrder = []string{"doubletap", "executioner", "weakspot", "thunder", "plunder", "midas"}
+
+// Unique effects' numbers.
+const (
+	DoubleTapChance   = 0.10
+	ExecuteBelow      = 0.25 // of the boss's HP
+	ExecutePct        = 50
+	ThunderChance     = 0.05
+	ThunderPct        = 3 // of the raid boss's HP
+	MidasCoinsPerBoss = 10
+)
 
 // Cursed says whether the weapon is cursed: a negative level. A cursed
 // weapon can't be taken off until it's repaired.
@@ -154,6 +186,11 @@ func (it Item) Lines() []string {
 		if w.Cursed() {
 			out = append(out, "Cursed: stuck in your hand until you use a Repair Kit")
 		}
+		for _, u := range w.Uniques {
+			if un, ok := Uniques[u]; ok {
+				out = append(out, fmt.Sprintf("★ %s: %s", un.Name, un.Desc))
+			}
+		}
 		if w.Power {
 			out = append(out, fmt.Sprintf("Power-up slots: %d of %d used", len(w.PowerUps), w.Slots))
 		}
@@ -234,6 +271,8 @@ type Loadout struct {
 	SuperLucky bool    // finds can be chests
 	EnergyPct  int     // +% adrenaline
 	Trophy     float64 // extra luck on boss drops
+	// Unique effects (Mythic and better).
+	DoubleTap, Executioner, Weakspot, Thunder, Plunder, Midas bool
 }
 
 // LoadoutOf adds up a weapon's level, attribute and power-ups. No weapon is
@@ -252,6 +291,22 @@ func LoadoutOf(w *Weapon) Loadout {
 		lo.PoisonPct += 5 * w.Level
 	default:
 		lo.DamagePct += 10 * w.Level
+	}
+	for _, u := range w.Uniques {
+		switch u {
+		case "doubletap":
+			lo.DoubleTap = true
+		case "executioner":
+			lo.Executioner = true
+		case "weakspot":
+			lo.Weakspot = true
+		case "thunder":
+			lo.Thunder = true
+		case "plunder":
+			lo.Plunder = true
+		case "midas":
+			lo.Midas = true
+		}
 	}
 	for _, p := range w.PowerUps {
 		switch p {
@@ -355,6 +410,16 @@ func RollWeapon(r RNG, rarity Rarity, o WeaponOptions) Item {
 	if rarity >= Mythic {
 		w.Power = true
 		w.Slots = 5 + w.Level
+		n := 1
+		if rarity == Ultimate {
+			n = 2
+		}
+		for len(w.Uniques) < n {
+			u := uniqueOrder[r.IntN(len(uniqueOrder))]
+			if !slices.Contains(w.Uniques, u) {
+				w.Uniques = append(w.Uniques, u)
+			}
+		}
 	}
 	return Item{Kind: KindWeapon, Rarity: rarity, Weapon: w}
 }
@@ -451,9 +516,12 @@ func rollPet(r RNG, boss Boss, chance float64) (Item, bool) {
 // LadderLoot is what killing ladder boss n drops: a weapon, rarer further up
 // the ladder (and with Trophy or a variant), often an extra, and very rarely
 // the boss's pet.
-func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed bool) []Item {
+func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed, plunder bool) []Item {
 	drops := []Item{RollWeapon(r, RollRarity(r, float64(n)/10+trophy+boss.Luck), WeaponOptions{})}
 	if r.Float64() < 0.35 {
+		drops = append(drops, RollExtra(r, true, cursed))
+	}
+	if plunder {
 		drops = append(drops, RollExtra(r, true, cursed))
 	}
 	if pet, ok := rollPet(r, boss, PetLadderChance); ok {

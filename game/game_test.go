@@ -355,7 +355,7 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		r := rand.New(rand.NewPCG(9, 1))
 		n := 0
 		for i := 0; i < 100000; i++ {
-			for _, it := range LadderLoot(r, 0, 0, Ladder(0), cursed) {
+			for _, it := range LadderLoot(r, 0, 0, Ladder(0), cursed, false) {
 				if it.Thing == "repair" {
 					n++
 				}
@@ -385,7 +385,7 @@ func TestLoot(t *testing.T) {
 	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false)
 	assert.Equal(t, a, b, "deterministic")
 	assert.Equal(t, KindWeapon, a[0].Kind)
-	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3), false)
+	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3), false, false)
 	assert.Equal(t, KindWeapon, l[0].Kind)
 }
 
@@ -394,7 +394,7 @@ func TestPets(t *testing.T) {
 		r := rand.New(rand.NewPCG(5, 6))
 		n := 0
 		for i := 0; i < 200000; i++ {
-			for _, it := range LadderLoot(r, 0, 0, boss, false) {
+			for _, it := range LadderLoot(r, 0, 0, boss, false, false) {
 				if it.Kind == KindPet {
 					n++
 					assert.Equal(t, "Bush's WMD", it.Name())
@@ -432,4 +432,47 @@ func TestSellValue(t *testing.T) {
 	for id := range Things {
 		assert.Positive(t, SellValue(Item{Kind: Things[id].Kind, Thing: id}), id)
 	}
+}
+
+func TestUniques(t *testing.T) {
+	r := rand.New(rand.NewPCG(21, 22))
+	seen := map[string]int{}
+	for rarity := Junk; rarity <= Ultimate; rarity++ {
+		for i := 0; i < 600; i++ {
+			w := RollWeapon(r, rarity, WeaponOptions{}).Weapon
+			switch {
+			case rarity < Mythic:
+				assert.Empty(t, w.Uniques)
+			case rarity == Ultimate:
+				require.Len(t, w.Uniques, 2)
+				assert.NotEqual(t, w.Uniques[0], w.Uniques[1])
+			default:
+				require.Len(t, w.Uniques, 1)
+			}
+			for _, u := range w.Uniques {
+				seen[u]++
+			}
+		}
+	}
+	assert.Len(t, seen, len(Uniques), "every unique turns up")
+	for _, u := range uniqueOrder {
+		_, ok := Uniques[u]
+		assert.True(t, ok, u)
+	}
+
+	lo := LoadoutOf(&Weapon{Uniques: []string{"doubletap", "weakspot", "midas"}})
+	assert.True(t, lo.DoubleTap && lo.Weakspot && lo.Midas)
+	assert.False(t, lo.Thunder || lo.Plunder || lo.Executioner)
+
+	d, _ := Damage(Msg{Chars: 100}, Loadout{Weakspot: true}, WeakLong, noCrit, 1)
+	assert.Equal(t, int64(300), d, "weakspot: triple")
+	d, _ = Damage(Msg{Chars: 50}, Loadout{Weakspot: true}, WeakLong, noCrit, 1)
+	assert.Equal(t, int64(50), d, "not long: no weakness")
+
+	it := Item{Kind: KindWeapon, Rarity: Mythic, Weapon: &Weapon{Gun: "Railgun", Level: 5, Power: true, Slots: 10, Uniques: []string{"thunder"}, Identified: true}}
+	assert.Contains(t, it.Lines(), "★ Thunderclap: 5% chance a message also deals 3% of the raid boss's HP")
+
+	plain := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0), false, false)
+	plundered := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0), false, true)
+	assert.Len(t, plundered, len(plain)+1, "plunder: one more item")
 }

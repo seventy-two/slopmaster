@@ -212,6 +212,8 @@ var migrations = []string{
 	 UPDATE users SET joined = 1 WHERE id IN (SELECT user FROM sessions);`,
 	// 5: slopcoin, from selling loot.
 	`ALTER TABLE users ADD COLUMN slopcoin INTEGER NOT NULL DEFAULT 0;`,
+	// 6: which unique effects fired on a hit (comma-separated).
+	`ALTER TABLE hits ADD COLUMN special TEXT NOT NULL DEFAULT '';`,
 }
 
 func migrate(db *sql.DB) error {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/seventy-two/slopmaster/game"
@@ -134,7 +135,9 @@ type HitView struct {
 	Crit   bool   `json:"crit"`
 	Vorpal bool   `json:"vorpal"`
 	Found  string `json:"found,omitempty"`
-	At     int64  `json:"at"`
+	// Special is the unique effects that fired: double, thunder, execute.
+	Special []string `json:"special,omitempty"`
+	At      int64    `json:"at"`
 }
 
 // KillView is a boss kill and what it dropped.
@@ -192,15 +195,19 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 		return nil, err
 	}
 
-	rows, err = s.db.Query(`SELECT id, user, name, kind, raid, ladder, crit, vorpal, found, at FROM hits ORDER BY id DESC LIMIT 100`)
+	rows, err = s.db.Query(`SELECT id, user, name, kind, raid, ladder, crit, vorpal, found, special, at FROM hits ORDER BY id DESC LIMIT 100`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var h HitView
-		if err := rows.Scan(&h.ID, &h.User, &h.Name, &h.Kind, &h.Raid, &h.Ladder, &h.Crit, &h.Vorpal, &h.Found, &h.At); err != nil {
+		var special string
+		if err := rows.Scan(&h.ID, &h.User, &h.Name, &h.Kind, &h.Raid, &h.Ladder, &h.Crit, &h.Vorpal, &h.Found, &special, &h.At); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if special != "" {
+			h.Special = strings.Split(special, ",")
 		}
 		st.Hits = append(st.Hits, h)
 	}

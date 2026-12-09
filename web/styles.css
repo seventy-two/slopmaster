@@ -404,3 +404,53 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .pgear .icon.pet { animation-name: petbob-small; }
 @keyframes petbob-small { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .icon.pet { animation: none; } }
+
+/* Higher rarities shine. Mythic and up: a light sweeps across the tile.
+   Ancient: its glow breathes. Legendary: sparkles and a flowing name.
+   Ultimate: a rainbow-gold border that turns. Nothing moves with reduced
+   motion. */
+.item.r6, .item.r7, .item.r8, .item.r9 { position: relative; overflow: hidden; }
+.item.r6::after, .item.r7::after, .item.r8::after, .item.r9::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.16) 48%, transparent 60%);
+    background-size: 250% 100%; animation: shimmer 4.5s ease-in-out infinite;
+}
+.item.r7, .item.r8 { animation: breathe 2.8s ease-in-out infinite; }
+.item.r8::before, .item.r9::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+        radial-gradient(circle at 18% 30%, #fff 0 1px, transparent 2px),
+        radial-gradient(circle at 72% 18%, #fff 0 1px, transparent 2px),
+        radial-gradient(circle at 86% 70%, #fff 0 1px, transparent 2px),
+        radial-gradient(circle at 40% 82%, #fff 0 1px, transparent 2px);
+    animation: twinkle 1.6s steps(2) infinite;
+}
+.item.r8 .item-name, .item.r9 .item-name, .pgear .r8, .pgear .r9 {
+    background: linear-gradient(90deg, var(--rc), #fff3c4, var(--rc));
+    background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: flow 3s linear infinite;
+}
+.pgear .r9 { background-image: linear-gradient(90deg, #ff6b6b, #ffd166, #7cff8a, #5fd3ff, #c792ff, #ff6b6b); }
+@property --spin { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.item.r9 {
+    border: 2px solid transparent;
+    background:
+        linear-gradient(135deg, color-mix(in srgb, var(--rc) 38%, var(--inset)), var(--inset) 75%) padding-box,
+        conic-gradient(from var(--spin), #ffdf4d, #ff8c42, #ff5a8a, #c66cff, #5fd3ff, #7cff8a, #ffdf4d) border-box;
+    animation: spin 4s linear infinite;
+    box-shadow: 0 0 16px rgb(255 223 77 / 0.45);
+}
+@keyframes shimmer { 0% { background-position: 150% 0; } 60%, 100% { background-position: -100% 0; } }
+@keyframes breathe { 50% { box-shadow: 0 0 18px color-mix(in srgb, var(--rc) 65%, transparent); } }
+@keyframes twinkle { 50% { opacity: 0.2; } }
+@keyframes flow { to { background-position: -200% 0; } }
+@keyframes spin { to { --spin: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+    .item.r6::after, .item.r7::after, .item.r8::after, .item.r9::after,
+    .item.r7, .item.r8, .item.r8::before, .item.r9::before, .item.r9,
+    .item.r8 .item-name, .item.r9 .item-name, .pgear .r8, .pgear .r9 { animation: none; }
+}
+.item .lines .unique { color: var(--rc); font-weight: 600; }
+.feed .special-tag { color: #ffdf4d; font-weight: 700; }
+.dmg.double { color: #ffdf4d; font-size: 20px; }
+.dmg.thunder { color: #8fd8ff; font-size: 20px; }
