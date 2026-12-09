@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Cut a grid of drawings on flat magenta (e.g. art redrawn in Gemini) into
-game sprites.
+"""Cut a grid of drawings on flat magenta, or any flat background with
+--key flood (e.g. art redrawn in Gemini), into game sprites.
 
     python3 sheetcut.py sheet.webp --grid 3x3 --size 32 --names a,b,c,... --out dir [--sheet preview.png]
 
@@ -20,20 +20,62 @@ def magenta(r, g, b):
     return r > 140 and b > 140 and g < 140 and abs(r - b) < 110 and min(r, b) - g > 60
 
 
-def cell_sprite(cell, size, colours, outline=True):
+def key_flood(rgba, tol):
+    """Clear the background a drawing sits on (any flat colour) by filling
+    in from the cell's edges, stopping where the colour moves more than tol
+    from the edge's own colour."""
+    from collections import deque
+    px = rgba.load()
+    w, h = rgba.size
+    edge = sorted([px[x, 0][:3] for x in range(w)] + [px[x, h - 1][:3] for x in range(w)])
+    bg = edge[len(edge) // 2]
+    near = lambda c: max(abs(c[i] - bg[i]) for i in range(3)) <= tol
+    seen = bytearray(w * h)
+    q = deque([(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)]
+              + [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)])
+    while q:
+        x, y = q.popleft()
+        if not (0 <= x < w and 0 <= y < h) or seen[y * w + x] or not near(px[x, y]):
+            continue
+        seen[y * w + x] = 1
+        px[x, y] = (0, 0, 0, 0)
+        q.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+
+
+def drawing_side(cell, key="magenta", tol=9):
+    """The longer side of a cell's drawing once its background is keyed out."""
+    rgba = cell.convert("RGBA")
+    if key == "flood":
+        key_flood(rgba, tol)
+    else:
+        px = rgba.load()
+        for y in range(rgba.size[1]):
+            for x in range(rgba.size[0]):
+                if magenta(*px[x, y][:3]):
+                    px[x, y] = (0, 0, 0, 0)
+    box = rgba.getbbox()
+    return max(box[2] - box[0], box[3] - box[1]) if box else 0
+
+
+def cell_sprite(cell, size, colours, outline=True, key="magenta", tol=9, fit=None):
+    """fit: scale as if the drawing's longer side were this long (to keep
+    several drawings in proportion); its own size by default."""
     rgba = cell.convert("RGBA")
     px = rgba.load()
     w, h = rgba.size
-    for y in range(h):
-        for x in range(w):
-            r, g, b, _ = px[x, y]
-            if magenta(r, g, b):
-                px[x, y] = (0, 0, 0, 0)
+    if key == "flood":
+        key_flood(rgba, tol)
+    else:
+        for y in range(h):
+            for x in range(w):
+                r, g, b, _ = px[x, y]
+                if magenta(r, g, b):
+                    px[x, y] = (0, 0, 0, 0)
     box = rgba.getbbox()
     if not box:
         return None
     l, t, r, b = box
-    side = max(r - l, b - t)
+    side = max(r - l, b - t) if fit is None else fit
     pad = side / (size - 2) + 1
     cx, cy, half = (l + r) / 2, (t + b) / 2, side / 2 + pad
     sq = rgba.crop((int(cx - half), int(cy - half), int(cx + half), int(cy + half)))
@@ -83,17 +125,25 @@ def main():
     ap.add_argument("--names", required=True, help="comma-separated, row by row")
     ap.add_argument("--out", required=True)
     ap.add_argument("--sheet-out", dest="preview", help="a preview sheet on dark and light, at 4x")
+    ap.add_argument("--key", choices=["magenta", "flood"], default="magenta",
+                    help="magenta: key out #FF00FF; flood: fill in any flat background from the cell edges")
+    ap.add_argument("--tol", type=int, default=9, help="flood: how far from the background colour still counts")
+    ap.add_argument("--same-scale", action="store_true",
+                    help="shrink every drawing by the same amount (the biggest fills the sprite), keeping their sizes in proportion")
     a = ap.parse_args()
     cols, rows = (int(n) for n in a.grid.lower().split("x"))
     names = a.names.split(",")
     img = Image.open(a.sheet).convert("RGB")
     W, H = img.size
     os.makedirs(a.out, exist_ok=True)
-    sprites = []
+    cells = []
     for i, name in enumerate(names):
         c, r = i % cols, i // cols
-        cell = img.crop((c * W // cols, r * H // rows, (c + 1) * W // cols, (r + 1) * H // rows))
-        sp = cell_sprite(cell, a.size, a.colours)
+        cells.append(img.crop((c * W // cols, r * H // rows, (c + 1) * W // cols, (r + 1) * H // rows)))
+    fit = max(drawing_side(c, a.key, a.tol) for c in cells) if a.same_scale else None
+    sprites = []
+    for name, cell in zip(names, cells):
+        sp = cell_sprite(cell, a.size, a.colours, key=a.key, tol=a.tol, fit=fit)
         if sp is None:
             print("empty:", name)
             continue
