@@ -1,14 +1,15 @@
-"""Boss fixer: a localhost page for cleaning the boss sprites by hand in Gemini.
+"""Sprite fixer: a localhost page for cleaning sprites (bosses, power-ups) by hand in Gemini.
 
     python3 bossfixer.py [folder] [port]
 
 Serves http://localhost:6201/ (localhost only) from a folder (default: the
 one this script is in) holding:
 
-    sheets/NN-<id>.png   one sheet per boss: its five forms (normal, mega,
-                         mecha, nuclear, void) at 5x on flat magenta, in a
-                         3 x 2 grid (layout.json)
-    final/<id>[-form].png   the current 64 x 64 sprites, for "before"
+    sheets/<name>.png    sprites blown up to fill cells (layout.json: cell,
+                         gap, cols) on flat magenta: a boss's five forms
+                         (normal, mega, mecha, nuclear, void) at 64 px, or
+                         any list of files at any size ({"files", "size"})
+    final/<file>.png     the current sprites, for "before"
 
 Each boss gets Copy picture, Copy prompt, and Paste result (or drop, or
 choose a file) for Gemini's cleaned sheet, plus Undo. The page cuts the
@@ -30,17 +31,30 @@ PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 6201
 SHEETS, FINAL, FIXED, CUT = HERE / "sheets", HERE / "final", HERE / "fixed", HERE / "cut"
 LAYOUT = json.loads((HERE / "layout.json").read_text())
 
+
+def _entries():
+    """Each sheet's sprites, in grid order, and their size. A sheet is either
+    a boss id (its five forms at 64 px) or {"files": [...], "size": n}."""
+    out = {}
+    for name, v in LAYOUT["sheets"].items():
+        if isinstance(v, str):
+            files = [f"{v}{'' if f == 'normal' else '-' + f}.png" for f in LAYOUT["forms"]]
+            out[name] = {"id": v, "files": files, "size": 64}
+        else:
+            out[name] = {"id": name[:-4], "files": v["files"], "size": v.get("size", 64)}
+    return out
+
+
+ENTRIES = _entries()
+
 PROMPT = ("Clean up this pixel art sprite sheet. Remove stray white, light grey and pale pixels around each "
-          "character's edges and under their feet. Keep every character in exactly the same position, size, "
-          "pose and colours, keep the hard pixel look, and keep the background flat magenta (#FF00FF). "
+          "sprite's edges and under it. Keep every sprite in exactly the same position, size, shape and "
+          "colours, keep the hard pixel look, and keep the background flat magenta (#FF00FF). "
           "Don't add or redraw anything.")
 
 
 def bosses():
-    out = []
-    for name, bid in sorted(LAYOUT["sheets"].items()):
-        out.append({"sheet": name, "id": bid, "fixed": (FIXED / name).exists()})
-    return out
+    return [{"sheet": name, **e, "fixed": (FIXED / name).exists()} for name, e in sorted(ENTRIES.items())]
 
 
 def safe(base, rel):
@@ -94,19 +108,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True})
         if path.startswith("/api/undo/"):
             sheet = Path(unquote(path[len("/api/undo/"):])).name
-            bid = LAYOUT["sheets"].get(sheet)
-            if not bid:
+            e = ENTRIES.get(sheet)
+            if not e:
                 return self.reply(404, {"error": "no such sheet"})
             (FIXED / sheet).unlink(missing_ok=True)
-            for f in LAYOUT["forms"]:
-                (CUT / f"{bid}{'' if f == 'normal' else '-' + f}.png").unlink(missing_ok=True)
+            for f in e["files"]:
+                (CUT / f).unlink(missing_ok=True)
             return self.reply(200, {"ok": True})
         self.reply(404, {"error": "not found"})
 
 
 PAGE = r"""<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Boss fixer</title>
+<title>Sprite fixer</title>
 <style>
 :root { color-scheme: dark; --bg: #0b0d10; --card: #1a1e24; --line: #353c47; --ink: #e4e8ee; --muted: #8d97a5; --accent: #ff9a1f; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
@@ -124,13 +138,13 @@ main { padding: 16px; display: grid; gap: 14px; grid-template-columns: repeat(au
 button { font: inherit; color: var(--ink); background: #262b33; border: 1px solid var(--line); padding: 4px 12px; cursor: pointer; }
 button.primary { border-color: var(--accent); color: var(--accent); }
 button:hover { border-color: var(--accent); }
-.row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.row { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
 .row span { width: 52px; color: var(--muted); font-size: 12px; }
 .row img, .row canvas { width: 96px; height: 96px; image-rendering: pixelated; background: var(--bg); border: 1px solid var(--line); }
 .drop { outline: 2px dashed var(--accent); }
 #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #10141a; border: 1px solid var(--accent); padding: 8px 14px; display: none; }
 </style></head><body>
-<header><h1>Boss fixer</h1>
+<header><h1>Sprite fixer</h1>
 <p class="help"><b>Copy picture</b> and <b>Copy prompt</b> into Gemini, then copy its result and press <b>Paste result</b>
 (or drop it on the card, or choose the file). The page cuts it back into the five 64 px sprites and shows them before and
 after on the game's dark background. <b>Undo</b> forgets a result. Results stay on this laptop until they're sent to the site from the PC.</p></header>
@@ -139,30 +153,30 @@ after on the game's dark background. <b>Undo</b> forgets a result. Results stay 
 <script>
 const PROMPT = __PROMPT__;
 const L = __LAYOUT__;
-const FORMS = L.forms;
-const file = (id, f) => `${id}${f === 'normal' ? '' : '-' + f}.png`;
+
 const say = (t) => { const e = document.getElementById('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(say.t); say.t = setTimeout(() => { e.style.display = 'none'; }, 3000); };
 
 async function loadImage(src) {
   const img = new Image(); img.src = src; await img.decode(); return img;
 }
 
-// Cut a cleaned sheet back into 64 x 64 sprites: fit it to the sheet's
-// size, then for each cell take the middle pixel of every 5 x 5 block,
-// magenta becoming transparent.
-async function cut(blob) {
+// Cut a cleaned sheet back into its sprites: fit it to the sheet's size,
+// then for each cell take the middle pixel of every block (5 x 5 for a
+// 64 px sprite), magenta becoming transparent.
+async function cut(blob, b) {
   const img = await createImageBitmap(blob);
-  const W = 3 * L.cell + 4 * L.gap, H = 2 * L.cell + 3 * L.gap, k = L.cell / 64;
+  const n = b.files.length, rows = Math.ceil(n / L.cols), N = b.size, k = L.cell / N;
+  const W = L.cols * L.cell + (L.cols + 1) * L.gap, H = rows * L.cell + (rows + 1) * L.gap;
   const c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true });
   x.imageSmoothingEnabled = false;
   x.drawImage(img, 0, 0, W, H);
   const out = [];
-  for (let i = 0; i < FORMS.length; i++) {
+  for (let i = 0; i < n; i++) {
     const cx = L.gap + (i % L.cols) * (L.cell + L.gap), cy = L.gap + Math.floor(i / L.cols) * (L.cell + L.gap);
     const src = x.getImageData(cx, cy, L.cell, L.cell).data;
-    const s = new OffscreenCanvas(64, 64), sx = s.getContext('2d'), d = sx.createImageData(64, 64);
-    for (let y = 0; y < 64; y++) for (let xx = 0; xx < 64; xx++) {
-      const px = Math.floor(xx * k + k / 2), py = Math.floor(y * k + k / 2), o = (py * L.cell + px) * 4, t = (y * 64 + xx) * 4;
+    const s = new OffscreenCanvas(N, N), sx = s.getContext('2d'), d = sx.createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) {
+      const px = Math.floor(xx * k + k / 2), py = Math.floor(y * k + k / 2), o = (py * L.cell + px) * 4, t = (y * N + xx) * 4;
       const r = src[o], g = src[o + 1], b = src[o + 2];
       const magenta = r > 170 && b > 170 && g < 110 && Math.abs(r - b) < 90;
       d.data[t] = r; d.data[t + 1] = g; d.data[t + 2] = b; d.data[t + 3] = magenta ? 0 : 255;
@@ -175,8 +189,8 @@ async function cut(blob) {
 
 async function save(b, blob) {
   await fetch('/api/fixed/' + b.sheet, { method: 'POST', body: blob });
-  const sprites = await cut(blob);
-  for (let i = 0; i < FORMS.length; i++) await fetch('/api/cut/' + file(b.id, FORMS[i]), { method: 'POST', body: sprites[i] });
+  const sprites = await cut(blob, b);
+  for (let i = 0; i < b.files.length; i++) await fetch('/api/cut/' + b.files[i], { method: 'POST', body: sprites[i] });
   b.fixed = true;
   say(`Saved ${b.id}.`);
   render();
@@ -194,8 +208,8 @@ function card(b) {
       <label><button data-a="choose">Choose file</button><input type="file" accept="image/*" hidden></label>
       ${b.fixed ? '<button data-a="undo">Undo</button>' : ''}
     </div>
-    <div class="row"><span>before</span>${FORMS.map((f) => `<img src="/final/${file(b.id, f)}" alt="" title="${f}">`).join('')}</div>
-    ${b.fixed ? `<div class="row"><span>after</span>${FORMS.map((f) => `<img src="/cut/${file(b.id, f)}?v=${v}" alt="" title="${f}">`).join('')}</div>` : ''}`;
+    <div class="row"><span>before</span>${b.files.map((f) => `<img src="/final/${f}" alt="" title="${f}">`).join('')}</div>
+    ${b.fixed ? `<div class="row"><span>after</span>${b.files.map((f) => `<img src="/cut/${f}?v=${v}" alt="" title="${f}">`).join('')}</div>` : ''}`;
   const q = (a) => div.querySelector(`[data-a=${a}]`);
   q('copy').onclick = async () => {
     const png = await (await fetch('/sheets/' + b.sheet)).blob();
