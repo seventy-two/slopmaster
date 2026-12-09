@@ -33,6 +33,11 @@ NEGATIVE = ("3d render, realistic, photo, blurry, noise, text, letters, watermar
             "frame, border, hands, person, multiple items, pattern, tiled, shadow on ground, gradient background, "
             "diagonal, tilted")
 
+# Power-ups as glowing pickup orbs, each with one bold symbol (labels on a
+# canister didn't read at 32px).
+ORB_STYLE = ("pixel art, single game power-up pickup icon, {subject}, round glowing orb, floating, "
+             "bold simple symbol, centered, dark outline, limited palette, flat plain white background")
+
 # What each set draws: (style, {name: subject}). Gun names match game.Guns
 # (lower case, hyphens); item names match game.Things IDs.
 SETS = {
@@ -54,6 +59,17 @@ SETS = {
                            "poking out of the front end, pistol grip and trigger underneath, yellow stripes",
         "minigun": "a heavy gatling gun, a long bundle of six thin barrels in front, a carry handle on top, "
                    "a box of ammo belt underneath, orange stripes",
+    }),
+    "powerups": (ORB_STYLE, {
+        "damage": "a glowing purple orb with a bold white sword inside",
+        "damage5": "a large glowing crimson orb with two bold crossed white swords inside",
+        "poison": "a glowing green orb with a bold white skull inside",
+        "poison5": "a large glowing dark green orb with a bold white skull inside, dripping green ooze",
+        "vorpal": "a glowing pale silver orb with a bold black scythe blade inside",
+        "lucky": "a glowing orange orb with a bold bright green four-leaf clover inside",
+        "superlucky": "a large glowing gold orb with a bold bright green four-leaf clover and white stars inside",
+        "energy": "a glowing white and pale blue orb with a bold yellow lightning bolt inside",
+        "trophy": "a glowing gold orb with a bold white trophy cup inside",
     }),
     # A second go at the Repair Kit (the first ones read badly at 32px).
     "repair-retry": (ITEM_STYLE, {
