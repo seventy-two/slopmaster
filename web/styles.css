@@ -167,9 +167,12 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; }
     clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
     box-shadow: inset 0 0 0 1px var(--line);
 }
+/* The orange strip follows the notched corner: 3px thick along the top and
+   down the 45-degree cut (3 x root 2 = 4.24px across, measured flat). */
 .card::before {
-    content: ""; position: absolute; left: 14px; right: 0; top: 0; height: 3px;
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 19px; pointer-events: none;
     background: linear-gradient(90deg, var(--accent), transparent 70%);
+    clip-path: polygon(0 14px, 14px 0, 100% 0, 100% 3px, 15.24px 3px, 0 18.24px);
 }
 #gear, #feed { grid-column: 1 / -1; }
 .card-head {
