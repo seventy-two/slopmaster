@@ -297,7 +297,7 @@ func TestRollExtra(t *testing.T) {
 	r := rand.New(rand.NewPCG(9, 9))
 	kinds := map[Kind]int{}
 	for i := 0; i < 10000; i++ {
-		kinds[RollExtra(r, false).Kind]++
+		kinds[RollExtra(r, false, false).Kind]++
 	}
 	assert.Zero(t, kinds[KindChest], "no chests without Super Lucky")
 	assert.Greater(t, kinds[KindPowerUp], 5000)
@@ -305,9 +305,40 @@ func TestRollExtra(t *testing.T) {
 	assert.Positive(t, kinds[KindKey])
 	kinds = map[Kind]int{}
 	for i := 0; i < 10000; i++ {
-		kinds[RollExtra(r, true).Kind]++
+		kinds[RollExtra(r, true, false).Kind]++
 	}
-	assert.InDelta(t, 1500, kinds[KindChest], 200)
+	assert.InDelta(t, 1380, kinds[KindChest], 200)
+}
+
+func TestRepairKitsWhenCursed(t *testing.T) {
+	share := func(cursed bool) float64 {
+		r := rand.New(rand.NewPCG(2, 3))
+		n := 0
+		for i := 0; i < 100000; i++ {
+			if RollExtra(r, true, cursed).Thing == "repair" {
+				n++
+			}
+		}
+		return float64(n) / 100000
+	}
+	assert.InDelta(t, 15.0/109, share(false), 0.006, "about 14%")
+	assert.InDelta(t, 60.0/154, share(true), 0.008, "about 39% while cursed")
+
+	// Per kill of your own boss (35% chance of an extra).
+	kills := func(cursed bool) float64 {
+		r := rand.New(rand.NewPCG(9, 1))
+		n := 0
+		for i := 0; i < 100000; i++ {
+			for _, it := range LadderLoot(r, 0, 0, Ladder(0), cursed) {
+				if it.Thing == "repair" {
+					n++
+				}
+			}
+		}
+		return float64(n) / 100000
+	}
+	assert.InDelta(t, 0.048, kills(false), 0.004, "about 1 in 21")
+	assert.InDelta(t, 0.136, kills(true), 0.006, "about 1 in 7 while cursed")
 }
 
 func TestOpenChest(t *testing.T) {
@@ -324,11 +355,11 @@ func TestOpenChest(t *testing.T) {
 }
 
 func TestLoot(t *testing.T) {
-	a := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0))
-	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0))
+	a := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false)
+	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false)
 	assert.Equal(t, a, b, "deterministic")
 	assert.Equal(t, KindWeapon, a[0].Kind)
-	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3))
+	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3), false)
 	assert.Equal(t, KindWeapon, l[0].Kind)
 }
 
@@ -337,7 +368,7 @@ func TestPets(t *testing.T) {
 		r := rand.New(rand.NewPCG(5, 6))
 		n := 0
 		for i := 0; i < 200000; i++ {
-			for _, it := range LadderLoot(r, 0, 0, boss) {
+			for _, it := range LadderLoot(r, 0, 0, boss, false) {
 				if it.Kind == KindPet {
 					n++
 					assert.Equal(t, "Bush's WMD", it.Name())

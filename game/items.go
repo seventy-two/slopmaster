@@ -377,7 +377,7 @@ var powerUpTable = []weighted{
 // then kits, keys and chests.
 var extraTable = []weighted{
 	{"powerup", 55},
-	{"repair", 6}, {"upgrade", 5}, {"gold", 4},
+	{"repair", 15}, {"upgrade", 5}, {"gold", 4},
 	{"redkey", 5}, {"orangekey", 6}, {"crowbar", 4},
 	{"artchest", 5}, {"pupchest", 6}, {"crate", 4},
 }
@@ -389,10 +389,26 @@ func thing(id string) Item {
 // RollPowerUp gives a random power-up.
 func RollPowerUp(r RNG) Item { return thing(pick(r, powerUpTable)) }
 
+// CursedRepairBoost multiplies the Repair Kit's weight in extra drops while
+// the player is wearing a cursed weapon: about 14% of extras normally, 39%
+// when cursed.
+const CursedRepairBoost = 4
+
 // RollExtra gives a power-up, kit, key or chest. Without chests (a lucky find
-// without Super Lucky), a chest roll becomes a power-up.
-func RollExtra(r RNG, chests bool) Item {
-	id := pick(r, extraTable)
+// without Super Lucky), a chest roll becomes a power-up. A player stuck with
+// a cursed weapon is likelier to get a Repair Kit.
+func RollExtra(r RNG, chests, cursed bool) Item {
+	table := extraTable
+	if cursed {
+		table = make([]weighted, len(extraTable))
+		copy(table, extraTable)
+		for i := range table {
+			if table[i].id == "repair" {
+				table[i].w *= CursedRepairBoost
+			}
+		}
+	}
+	id := pick(r, table)
 	if id == "powerup" || (!chests && Things[id].Kind == KindChest) {
 		return RollPowerUp(r)
 	}
@@ -424,10 +440,10 @@ func rollPet(r RNG, boss Boss, chance float64) (Item, bool) {
 // LadderLoot is what killing ladder boss n drops: a weapon, rarer further up
 // the ladder (and with Trophy or a variant), often an extra, and very rarely
 // the boss's pet.
-func LadderLoot(r RNG, n int, trophy float64, boss Boss) []Item {
+func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed bool) []Item {
 	drops := []Item{RollWeapon(r, RollRarity(r, float64(n)/10+trophy+boss.Luck), WeaponOptions{})}
 	if r.Float64() < 0.35 {
-		drops = append(drops, RollExtra(r, true))
+		drops = append(drops, RollExtra(r, true, cursed))
 	}
 	if pet, ok := rollPet(r, boss, PetLadderChance); ok {
 		drops = append(drops, pet)
@@ -437,10 +453,10 @@ func LadderLoot(r RNG, n int, trophy float64, boss Boss) []Item {
 
 // RaidLoot is one player's drops from a raid kill, where share (0..1) is
 // their part of the boss's damage: a bigger share, better luck.
-func RaidLoot(r RNG, share, trophy float64, boss Boss) []Item {
+func RaidLoot(r RNG, share, trophy float64, boss Boss, cursed bool) []Item {
 	drops := []Item{RollWeapon(r, RollRarity(r, share+trophy+boss.Luck), WeaponOptions{})}
 	if r.Float64() < 0.4+0.4*share {
-		drops = append(drops, RollExtra(r, true))
+		drops = append(drops, RollExtra(r, true, cursed))
 	}
 	if pet, ok := rollPet(r, boss, PetRaidChance+PetRaidShare*share); ok {
 		drops = append(drops, pet)

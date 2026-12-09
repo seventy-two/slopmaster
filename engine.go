@@ -158,7 +158,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	// A lucky find.
 	found := ""
 	if lo.FindPct > 0 && rng.Float64()*100 < lo.FindPct {
-		it := game.RollExtra(rng, lo.SuperLucky)
+		it := game.RollExtra(rng, lo.SuperLucky, weapon.Cursed())
 		if _, err := addItem(tx, h.UserID, it, "a lucky find", h.At); err != nil {
 			return err
 		}
@@ -291,13 +291,14 @@ func currentRaid(q querier) (int, int64, game.Boss, error) {
 	return idx, dmg, game.Raid(idx).With(v), err
 }
 
-// trophy is the extra drop luck from a player's Trophy power-ups.
-func trophy(q querier, user string) (float64, error) {
+// trophy is the extra drop luck from a player's Trophy power-ups, and
+// whether their weapon is cursed (Repair Kits drop more often then).
+func trophy(q querier, user string) (float64, bool, error) {
 	w, err := wornWeapon(q, user)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	return game.LoadoutOf(w).Trophy, nil
+	return game.LoadoutOf(w).Trophy, w.Cursed(), nil
 }
 
 // killRaid ends raid idx: everyone who hit it rolls loot by their share of
@@ -332,11 +333,11 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 		if i < 3 {
 			top = append(top, TopHit{h.name, h.dmg})
 		}
-		luck, err := trophy(tx, h.id)
+		luck, cursed, err := trophy(tx, h.id)
 		if err != nil {
 			return game.Boss{}, err
 		}
-		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), luck, boss) {
+		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), luck, boss, cursed) {
 			if _, err := addItem(tx, h.id, it, boss.Name, at); err != nil {
 				return game.Boss{}, err
 			}
@@ -356,13 +357,13 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 // killLadder moves a player past their ladder boss with its loot. A variant
 // kill or a very rare drop is announced in Discord.
 func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Time) error {
-	luck, err := trophy(tx, p.id)
+	luck, cursed, err := trophy(tx, p.id)
 	if err != nil {
 		return err
 	}
 	var drops []Drop
 	announce := boss.Variant != game.Normal
-	for _, it := range game.LadderLoot(rng, p.ladder, luck, boss) {
+	for _, it := range game.LadderLoot(rng, p.ladder, luck, boss, cursed) {
 		if _, err := addItem(tx, p.id, it, boss.Name, at); err != nil {
 			return err
 		}
