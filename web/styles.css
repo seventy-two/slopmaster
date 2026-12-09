@@ -138,7 +138,8 @@ button:active:not(:disabled) { border-color: var(--bevel-lo) var(--bevel-hi) var
 
 .notice {
     max-width: 1148px; margin: 8px auto 0; padding: 10px 14px;
-    background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 22%, var(--panel-solid)), var(--panel-solid) 55%);
+    border: 1px solid var(--line);
     clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
 }
 @media (max-width: 1180px) { .notice { margin: 8px 16px 0; } }
@@ -282,13 +283,14 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 /* Gear: the weapon and the pet, then the bag. Items are inset slots. */
 .slots { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
 @media (max-width: 520px) { .slots { grid-template-columns: 1fr; } }
+/* A tile's colour (its rarity, or a power-up's own) is a gradient that
+   fades into the inset from the top left. */
 .item {
     text-align: left; width: 100%; padding: 8px 10px; display: block;
-    background: var(--inset);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--rc, transparent) 24%, var(--inset)), var(--inset) 60%);
     border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
-    border-left: 4px solid var(--rc, var(--line));
 }
-.item.empty-slot { border: 1px dashed var(--line); color: var(--muted); cursor: default; padding-left: 13px; background: transparent; }
+.item.empty-slot { border: 1px dashed var(--line); color: var(--muted); cursor: default; background: transparent; }
 .item .slot-name { font-size: 10px; color: var(--accent-2); text-transform: uppercase; letter-spacing: 0.06em; }
 .item .item-name { font-weight: 700; color: var(--rc, var(--ink)); }
 .item .lines { font-size: 13px; color: var(--muted); }
@@ -299,7 +301,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 /* Mythic and better glow, as Wikidle's high rarities do. */
 .item.r6, .item.r7, .item.r8, .item.r9 {
     border-color: var(--rc);
-    background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 18%, var(--inset)), var(--inset) 70%);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 38%, var(--inset)), var(--inset) 75%);
     box-shadow: 0 0 10px color-mix(in srgb, var(--rc) 35%, transparent);
 }
 .drop-name { color: var(--rc); font-weight: 700; }
@@ -311,7 +313,10 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .item-actions button { padding: 3px 10px; font-size: 11px; }
 .item-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
 .item-actions .why { font-size: 12px; color: var(--muted); }
-.item.cursed { border-color: var(--hp); box-shadow: 0 0 10px color-mix(in srgb, var(--hp) 40%, transparent); }
+.item.cursed {
+    border-color: var(--hp); box-shadow: 0 0 10px color-mix(in srgb, var(--hp) 40%, transparent);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--hp) 30%, var(--inset)), var(--inset) 60%);
+}
 .item.cursed .item-name::after { content: " (cursed)"; color: var(--hp); font-weight: 600; }
 /* Power-ups slotted into a weapon, in their own colours. */
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
@@ -321,8 +326,8 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     background: color-mix(in srgb, var(--pc, transparent) 14%, transparent);
 }
 .chip.empty { --pc: var(--line); color: var(--muted); border-style: dashed; }
+.powerup { --rc: var(--pc); }
 .powerup .item-name { color: var(--pc); }
-.powerup { border-left-color: var(--pc); }
 
 /* The players bar: a scoreboard. */
 .player-list { list-style: none; margin: 0; padding: 0; }
@@ -350,10 +355,10 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .toast {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 40;
     max-width: min(520px, calc(100vw - 32px)); padding: 10px 16px;
-    background: #10141a; color: #e4e8ee; border: 1px solid var(--accent); border-left-width: 4px;
+    background: linear-gradient(100deg, #2a1d0c, #10141a 50%); color: #e4e8ee; border: 1px solid var(--accent);
     box-shadow: 0 0 20px rgb(0 0 0 / 0.5), 0 0 12px var(--glow);
 }
-.toast.bad { border-color: var(--hp); }
+.toast.bad { border-color: var(--hp); background: linear-gradient(100deg, #3a1210, #10141a 50%); }
 
 .feed { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .feed li { padding: 5px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; justify-content: space-between; }
