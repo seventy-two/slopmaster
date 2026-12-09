@@ -22,6 +22,20 @@ const (
 // MaxChars caps one message's damage at Discord's own message limit.
 const MaxChars = 2000
 
+// MaxLines is the most lines a message can have and still count. Longer ones
+// are almost always pasted walls of AI-written text, so they do nothing.
+const MaxLines = 4
+
+// Lines is how many lines a message has, blank ones between paragraphs
+// included (leading and trailing blank lines aren't).
+func Lines(content string) int {
+	t := strings.Trim(content, "\r\n \t")
+	if t == "" {
+		return 0
+	}
+	return strings.Count(t, "\n") + 1
+}
+
 // logRecord is a line of evelyn's JSON message log.
 type logRecord struct {
 	ID         string    `json:"id"`
@@ -139,6 +153,9 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 	}
 	if strings.HasPrefix(r.Content, "!") || strings.HasPrefix(r.Content, "/") {
 		return Hit{}, false // bot commands
+	}
+	if Lines(r.Content) > MaxLines {
+		return Hit{}, false // a pasted wall of text
 	}
 	id, err := strconv.ParseUint(r.ID, 10, 64)
 	if err != nil {

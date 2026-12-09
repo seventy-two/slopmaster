@@ -104,6 +104,30 @@ func TestIngestFilters(t *testing.T) {
 	assert.Equal(t, uint64(11), hits[0].MsgID)
 }
 
+func TestLines(t *testing.T) {
+	assert.Equal(t, 0, Lines("  \n "))
+	assert.Equal(t, 1, Lines("one line"))
+	assert.Equal(t, 1, Lines("\n\none line\n\n"))
+	assert.Equal(t, 4, Lines("a\nb\nc\nd"))
+	assert.Equal(t, 5, Lines("para one\n\npara two\n\npara three"), "blank lines between paragraphs count")
+	assert.Equal(t, 3, Lines("a\r\nb\r\nc"))
+}
+
+func TestLongMessagesDoNothing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "log.jsonl")
+	in := &Ingester{Path: path, GuildID: guild, ChannelID: channel}
+	_, cur, err := in.Read(Cursor{}, true)
+	require.NoError(t, err)
+	appendLog(t, path,
+		line(2, "a", "four\nshort\nlines\nhere", nil),
+		line(3, "a", "Great question! Here's a breakdown:\n\n1. First\n2. Second\n3. Third", nil),
+	)
+	hits, _, err := in.Read(cur, false)
+	require.NoError(t, err)
+	require.Len(t, hits, 1)
+	assert.Equal(t, uint64(2), hits[0].MsgID)
+}
+
 func TestIngestMissingLog(t *testing.T) {
 	in := &Ingester{Path: filepath.Join(t.TempDir(), "none.jsonl")}
 	hits, cur, err := in.Read(Cursor{Offset: 5}, false)
