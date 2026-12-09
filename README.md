@@ -18,7 +18,7 @@ gained in Old School RuneScape is the only way to fight.
   pasted walls of AI-written text.
 - **Crits**: 5% chance for double damage, before gear.
 - **Weaknesses**: some bosses take double damage from replies, from short
-  messages (under 60 characters) or from long ones (200+).
+  messages (under 10 characters) or from long ones (80+).
 - **Rarities** are [Wikidle](https://github.com/seventy-two/wikidle)'s ten
   tiers and colours: Junk 45%, Common 25%, Superior 15%, Heroic 8%, Fabled 4%,
   Eternal 1.5%, Mythic 0.8%, Ancient 0.4%, Legendary 0.2%, Ultimate 0.1%

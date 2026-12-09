@@ -28,10 +28,10 @@ func TestDamageWeakness(t *testing.T) {
 	}{
 		{"reply vs replies", Msg{Chars: 100, Reply: true}, WeakReplies, 200},
 		{"plain vs replies", Msg{Chars: 100}, WeakReplies, 100},
-		{"short vs short", Msg{Chars: 59}, WeakShort, 118},
-		{"60 is not short", Msg{Chars: 60}, WeakShort, 60},
-		{"long vs long", Msg{Chars: 200}, WeakLong, 400},
-		{"199 is not long", Msg{Chars: 199}, WeakLong, 199},
+		{"short vs short", Msg{Chars: 9}, WeakShort, 18},
+		{"10 is not short", Msg{Chars: 10}, WeakShort, 10},
+		{"long vs long", Msg{Chars: 80}, WeakLong, 160},
+		{"79 is not long", Msg{Chars: 79}, WeakLong, 79},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

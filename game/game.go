@@ -22,9 +22,10 @@ type Msg struct {
 }
 
 // Message lengths for the Short and Long bonuses and weaknesses.
+// In #idiots about a fifth of messages are short and one in 25 long.
 const (
-	ShortMax = 60  // a message under this many characters is short
-	LongMin  = 200 // a message of at least this many characters is long
+	ShortMax = 10 // a message under this many characters is short
+	LongMin  = 80 // a message of at least this many characters is long
 )
 
 // IsShort says whether the message counts as short.
