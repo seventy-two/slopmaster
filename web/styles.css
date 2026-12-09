@@ -393,11 +393,15 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 
 .pfx { position: fixed; pointer-events: none; image-rendering: pixelated; z-index: 10; }
 
-/* Item sprites: 32 x 32 pixel art shown at whole multiples, never smoothed. */
+/* Item sprites: 32 x 32 (guns 64 x 64) pixel art shown at whole multiples, never smoothed. */
 .icon { image-rendering: pixelated; image-rendering: crisp-edges; flex: none; }
 .item-head { display: flex; align-items: center; gap: 10px; }
 .item-head .item-name { min-width: 0; }
-.item.worn .icon { width: 96px; height: 96px; } /* the worn weapon at 3x */
+.item.worn .icon { width: 96px; height: 96px; } /* the worn pet at 3x */
+/* The worn gun at 3x. Guns are wide and flat, so crop the empty rows above
+   and below rather than make the tile taller. */
+.item.worn .icon.gun { width: 192px; height: 112px; object-fit: cover; }
+@media (max-width: 520px) { .item.worn .icon.gun { width: 128px; height: 76px; } }
 .pgear .icon { width: 32px; height: 32px; vertical-align: middle; margin-right: 4px; }
 
 /* Pets bob about: two whole-pixel steps, so they move like a sprite. */

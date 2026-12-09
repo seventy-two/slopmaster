@@ -111,7 +111,7 @@ function spriteOf(it) {
 function icon(it, scale = 2) {
     const src = spriteOf(it);
     if (!src) return null;
-    const img = el('img', `icon${it.kind === 'pet' ? ' pet' : ''}`);
+    const img = el('img', `icon${it.kind === 'pet' ? ' pet' : ''}${it.kind === 'weapon' ? ' gun' : ''}`);
     img.src = src;
     img.alt = '';
     img.width = img.height = 32 * scale;
