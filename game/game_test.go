@@ -440,14 +440,11 @@ func TestUniques(t *testing.T) {
 	for rarity := Junk; rarity <= Ultimate; rarity++ {
 		for i := 0; i < 600; i++ {
 			w := RollWeapon(r, rarity, WeaponOptions{}).Weapon
-			switch {
-			case rarity < Mythic:
-				assert.Empty(t, w.Uniques)
-			case rarity == Ultimate:
-				require.Len(t, w.Uniques, 2)
-				assert.NotEqual(t, w.Uniques[0], w.Uniques[1])
-			default:
-				require.Len(t, w.Uniques, 1)
+			require.Len(t, w.Uniques, UniqueCount(rarity), rarity.String())
+			seenHere := map[string]bool{}
+			for _, u := range w.Uniques {
+				assert.False(t, seenHere[u], "no unique twice")
+				seenHere[u] = true
 			}
 			for _, u := range w.Uniques {
 				seen[u]++
@@ -455,6 +452,7 @@ func TestUniques(t *testing.T) {
 		}
 	}
 	assert.Len(t, seen, len(Uniques), "every unique turns up")
+	assert.Equal(t, []int{0, 1, 1, 2, 3}, []int{UniqueCount(Eternal), UniqueCount(Mythic), UniqueCount(Ancient), UniqueCount(Legendary), UniqueCount(Ultimate)})
 	for _, u := range uniqueOrder {
 		_, ok := Uniques[u]
 		assert.True(t, ok, u)

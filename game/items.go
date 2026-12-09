@@ -54,8 +54,8 @@ type Unique struct {
 	Desc string
 }
 
-// Uniques are the special effects. Mythic, Ancient and Legendary weapons
-// roll one, Ultimate weapons two.
+// Uniques are the special effects: Mythic and Ancient weapons roll one,
+// Legendary two, Ultimate three (UniqueCount).
 var Uniques = map[string]Unique{
 	"doubletap":   {"Double Tap", "10% chance a message hits twice"},
 	"executioner": {"Executioner", "+50% damage to a boss under 25% HP"},
@@ -63,6 +63,19 @@ var Uniques = map[string]Unique{
 	"thunder":     {"Thunderclap", "5% chance a message also deals 3% of the raid boss's HP"},
 	"plunder":     {"Plunder", "your own boss kills drop an extra item"},
 	"midas":       {"Midas", "your own boss kills pay slopcoin (10 x the boss's number)"},
+}
+
+// UniqueCount is how many unique effects a weapon of a rarity rolls.
+func UniqueCount(r Rarity) int {
+	switch {
+	case r == Ultimate:
+		return 3
+	case r == Legendary:
+		return 2
+	case r >= Mythic:
+		return 1
+	}
+	return 0
 }
 
 // uniqueOrder fixes the order uniques are drawn in, so rolls are repeatable.
@@ -410,11 +423,7 @@ func RollWeapon(r RNG, rarity Rarity, o WeaponOptions) Item {
 	if rarity >= Mythic {
 		w.Power = true
 		w.Slots = 5 + w.Level
-		n := 1
-		if rarity == Ultimate {
-			n = 2
-		}
-		for len(w.Uniques) < n {
+		for n := UniqueCount(rarity); len(w.Uniques) < n; {
 			u := uniqueOrder[r.IntN(len(uniqueOrder))]
 			if !slices.Contains(w.Uniques, u) {
 				w.Uniques = append(w.Uniques, u)
