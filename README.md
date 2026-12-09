@@ -99,7 +99,7 @@ SLOPMASTER_LINK_KEY=<random secret> ./slopmaster
 |---|---|---|
 | `SLOPMASTER_LINK_KEY` | (required) | Signs login links; the bot needs the same key |
 | `SLOPMASTER_LOG` | `/root/evelyn.messages.jsonl` | The bot's message log |
-| `SLOPMASTER_GUILD`, `SLOPMASTER_CHANNEL` | | The server and channel that count |
+| `SLOPMASTER_GUILD`, `SLOPMASTER_CHANNEL` | | The server and channel that count (`all` for every channel) |
 | `SLOPMASTER_DB` | `slopmaster.db` | SQLite database |
 | `SLOPMASTER_ADDR` | `127.0.0.1:6230` | The page (put it behind HTTPS) |
 | `SLOPMASTER_INTERNAL_ADDR` | `127.0.0.1:6231` | Kills API for the bot; never expose it |

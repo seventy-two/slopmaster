@@ -28,7 +28,7 @@ func main() {
 		dbPath       = env("SLOPMASTER_DB", "slopmaster.db")
 		logPath      = env("SLOPMASTER_LOG", "/root/evelyn.messages.jsonl")
 		guildID      = env("SLOPMASTER_GUILD", "237647756049514498")
-		channelID    = env("SLOPMASTER_CHANNEL", "848603390408654878") // #bot-garbage
+		channelID    = env("SLOPMASTER_CHANNEL", "848603390408654878") // #bot-garbage; "all" for every channel
 		channelName  = env("SLOPMASTER_CHANNEL_NAME", "#bot-garbage")
 		addr         = env("SLOPMASTER_ADDR", "127.0.0.1:6230")
 		internalAddr = env("SLOPMASTER_INTERNAL_ADDR", "127.0.0.1:6231")
@@ -38,6 +38,9 @@ func main() {
 		bossDir      = os.Getenv("SLOPMASTER_BOSS_DIR") // <id>.png and <id>-mecha.png sprites
 	)
 	ChannelName = channelName
+	if channelID == "all" { // the whole server (9 Dec 2026, the user's ask)
+		channelID = ""
+	}
 	if len(os.Args) > 1 && os.Args[1] == "seed" {
 		seedMain(dbPath, &Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID}, os.Args[2:])
 		return

@@ -101,8 +101,9 @@ func CountChars(content string) int {
 // message it has passed on, so a replaced or truncated log never counts a
 // message twice.
 type Ingester struct {
-	Path      string
-	GuildID   string
+	Path    string
+	GuildID string
+	// ChannelID limits the game to one channel; "" counts the whole server.
 	ChannelID string
 }
 
@@ -165,7 +166,7 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 	if len(line) == 0 || json.Unmarshal(line, &r) != nil {
 		return Hit{}, false
 	}
-	if r.GuildID != in.GuildID || r.ChannelID != in.ChannelID || r.Bot {
+	if r.GuildID != in.GuildID || (in.ChannelID != "" && r.ChannelID != in.ChannelID) || r.Bot {
 		return Hit{}, false
 	}
 	if r.Type != messageTypeDefault && r.Type != messageTypeReply {

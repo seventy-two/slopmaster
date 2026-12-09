@@ -98,6 +98,16 @@ func TestIngestFilters(t *testing.T) {
 	assert.True(t, hits[1].Reply)
 	assert.Equal(t, uint64(8), cur.LastID)
 
+	// With no channel set, every channel in the guild counts.
+	everywhere := &Ingester{Path: path, GuildID: guild}
+	hits, _, err = everywhere.Read(Cursor{Offset: 0}, false)
+	require.NoError(t, err)
+	var ids []uint64
+	for _, h := range hits {
+		ids = append(ids, h.MsgID)
+	}
+	assert.Equal(t, []uint64{1, 2, 4, 8}, ids)
+
 	// The half-written line is finished later.
 	appendLog(t, path, `ne"}`+"\n")
 	hits, cur, err = in.Read(cur, false)
