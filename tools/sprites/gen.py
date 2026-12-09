@@ -21,18 +21,22 @@ import time
 import urllib.parse
 import urllib.request
 
-# The look: chunky early-2000s arena-shooter weapons, our own designs (not
-# any game's actual guns), all in side view so the set lines up.
-STYLE = ("pixel art, single game weapon icon, {subject}, early 2000s sci-fi arena shooter style, "
-         "chunky heavy industrial design, gunmetal grey metal with exposed pipes vents and bolts, "
-         "side view, horizontal, facing right, centered, dark outline, limited palette, flat plain white background")
+# The look: chunky early-2000s arena-shooter gear, our own designs (not any
+# game's actual items). Guns all face right so the set lines up.
+GUN_STYLE = ("pixel art, single game weapon icon, {subject}, early 2000s sci-fi arena shooter style, "
+             "chunky heavy industrial design, gunmetal grey metal with exposed pipes vents and bolts, "
+             "side view, horizontal, facing right, centered, dark outline, limited palette, flat plain white background")
+ITEM_STYLE = ("pixel art, single game pickup item icon, {subject}, early 2000s sci-fi arena shooter style, "
+              "chunky industrial design, centered, front three-quarter view, dark outline, limited palette, "
+              "flat plain white background")
 NEGATIVE = ("3d render, realistic, photo, blurry, noise, text, letters, watermark, signature, "
             "frame, border, hands, person, multiple items, pattern, tiled, shadow on ground, gradient background, "
             "diagonal, tilted")
 
-# What each set draws: name -> subject. Gun names match game.Guns.
+# What each set draws: (style, {name: subject}). Gun names match game.Guns
+# (lower case, hyphens); item names match game.Things IDs.
 SETS = {
-    "guns": {
+    "guns": (GUN_STYLE, {
         "shotgun": "a heavy pump shotgun with a brass receiver and a wooden grip",
         "minigun": "a minigun with a cluster of six long rotating barrels and an ammo drum, orange warning stripes",
         "flak-cannon": "a stubby flak cannon with a very wide square muzzle and a red glowing ammo chamber",
@@ -43,7 +47,41 @@ SETS = {
         "grenade-launcher": "a grenade launcher with a big revolving cylinder and a short fat barrel, brass accents",
         "assault-rifle": "an assault rifle with a grenade launcher under the barrel, olive green panels",
         "railgun": "a long railgun with two parallel rails and a glowing magenta core",
-    },
+    }),
+    # Second tries for the guns that came out wrong.
+    "guns-retry": (GUN_STYLE, {
+        "rocket-launcher": "a long olive green rocket launcher tube carried on the shoulder, a red-tipped rocket "
+                           "poking out of the front end, pistol grip and trigger underneath, yellow stripes",
+        "minigun": "a heavy gatling gun, a long bundle of six thin barrels in front, a carry handle on top, "
+                   "a box of ammo belt underneath, orange stripes",
+    }),
+    "items": (ITEM_STYLE, {
+        # Power-ups: glowing canisters in each power-up's colour.
+        "damage": "a glowing purple power-up canister with a sword symbol",
+        "damage5": "a large glowing crimson power-up canister with five sword symbols, more ornate",
+        "poison": "a glowing green power-up canister with a skull symbol and dripping green liquid",
+        "poison5": "a large dark green power-up canister with a big skull, bubbling toxic liquid, more ornate",
+        "vorpal": "a pale silver power-up canister with a crescent scythe blade symbol",
+        "lucky": "a glowing orange power-up canister with a four-leaf clover symbol",
+        "superlucky": "a large glowing gold and orange power-up canister with a four-leaf clover and stars",
+        "energy": "a glowing silver white power-up canister with a lightning bolt symbol",
+        "trophy": "a small golden trophy cup power-up with a glowing star",
+        # Kits.
+        "repair": "a repair kit, a blue metal wrench crossed with a screwdriver",
+        "upgrade": "an upgrade kit, a glowing purple wrench with a gear",
+        "gold": "a gold upgrade kit, a shining golden wrench with sparkles",
+        # Keys.
+        "redkey": "an ornate red metal key with a glowing red gem",
+        "orangekey": "an ornate orange metal key with a glowing orange gem",
+        "crowbar": "a steel crowbar with a red handle",
+        # Chests.
+        "artchest": "a heavy metal treasure chest with red trim and a red glowing lock",
+        "pupchest": "a heavy metal supply chest with orange trim and an orange glowing lock",
+        "crate": "a military weapons crate, olive green wooden box with metal corners and stencilled markings",
+        # Artifacts.
+        "dd": "a glowing purple damage amplifier orb artifact with two prongs",
+        "td": "a glowing crimson damage amplifier orb artifact with three prongs, bigger and more ornate",
+    }),
 }
 
 
@@ -107,7 +145,8 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     only = set(filter(None, a.only.split(",")))
-    for name, subject in SETS[a.set].items():
+    style, subjects = SETS[a.set]
+    for name, subject in subjects.items():
         if only and name not in only:
             continue
         for seed in [int(x) for x in a.seeds.split(",")]:
@@ -115,7 +154,7 @@ def main():
             if os.path.exists(path):
                 continue
             t = time.time()
-            run(a.url, STYLE.format(subject=subject), seed, path, prefix=f"slopmaster/{a.set}-{name}")
+            run(a.url, style.format(subject=subject), seed, path, prefix=f"slopmaster/{a.set}-{name}")
             print(f"{path} {time.time() - t:.1f}s", flush=True)
 
 

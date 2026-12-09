@@ -38,6 +38,7 @@ type ItemView struct {
 	Rarity     game.Rarity   `json:"rarity"`
 	RarityName string        `json:"rarity_name,omitempty"`
 	Name       string        `json:"name"`
+	Gun        string        `json:"gun,omitempty"`   // weapons: the gun type, for its sprite
 	Color      string        `json:"color,omitempty"` // power-ups: their own colour
 	Lines      []string      `json:"lines"`
 	Equipped   bool          `json:"equipped"`
@@ -61,6 +62,9 @@ func itemView(it StoredItem) ItemView {
 	}
 	if t, ok := game.Things[it.Thing]; ok {
 		v.Color = t.Color
+	}
+	if it.Weapon != nil {
+		v.Gun = it.Weapon.Gun
 	}
 	if w := it.Weapon; w != nil && w.Identified {
 		v.Cursed = w.Cursed()

@@ -91,6 +91,15 @@ On its first run it starts at the end of the log, so old chat doesn't count.
 
 `go test ./...`
 
+## Sprites
+
+Item sprites are 32 x 32 pixel art, shown at whole multiples like
+pixelfx's effects. They were generated with ComfyUI (SDXL base 1.0 and the
+Pixel Art XL LoRA by nerijs) in an early-2000s arena-shooter style, then
+cut down to real pixels by `tools/sprites/pixelate.py`; `gen.py` holds the
+prompts. The minigun is mirrored and the rocket launcher turned a quarter
+turn from their generated pictures.
+
 ## Credits
 
 Effects are from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT; licence

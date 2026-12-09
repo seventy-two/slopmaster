@@ -240,3 +240,10 @@ h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600;
 footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(--muted); font-size: 13px; }
 
 .pfx { position: fixed; pointer-events: none; image-rendering: pixelated; z-index: 10; }
+
+/* Item sprites: 32 x 32 pixel art shown at whole multiples, never smoothed. */
+.icon { image-rendering: pixelated; image-rendering: crisp-edges; flex: none; }
+.item-head { display: flex; align-items: center; gap: 10px; }
+.item-head .item-name { min-width: 0; }
+.item.worn .icon { width: 96px; height: 96px; } /* the worn weapon at 3x */
+.pgear .icon { width: 32px; height: 32px; vertical-align: middle; margin-right: 4px; }

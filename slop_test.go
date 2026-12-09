@@ -659,6 +659,18 @@ func TestEffectLibrariesAreServed(t *testing.T) {
 	}
 }
 
+func TestEverySpriteExists(t *testing.T) {
+	for _, g := range game.Guns {
+		path := "web/sprites/guns/" + strings.ToLower(strings.ReplaceAll(g, " ", "-")) + ".png"
+		_, err := webFiles.Open(path)
+		assert.NoError(t, err, g)
+	}
+	for id := range game.Things {
+		_, err := webFiles.Open("web/sprites/items/" + id + ".png")
+		assert.NoError(t, err, id)
+	}
+}
+
 func TestInternal(t *testing.T) {
 	s := openTestStore(t)
 	mu := &sync.Mutex{}

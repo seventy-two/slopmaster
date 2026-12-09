@@ -77,6 +77,28 @@ function drawTop(top, meName) {
     }
 }
 
+/**
+ * spriteOf is an item's pixel sprite (32 x 32, drawn at pixelfx's scale):
+ * guns by type, everything else by what it is. Pets have none yet.
+ */
+function spriteOf(it) {
+    if (it.kind === 'weapon' && it.gun) return `/sprites/guns/${it.gun.toLowerCase().replace(/ /g, '-')}.png`;
+    if (it.thing) return `/sprites/items/${it.thing}.png`;
+    return null;
+}
+
+/** icon is an item's sprite at `scale` (2 is pixelfx's), or nothing if it has none yet. */
+function icon(it, scale = 2) {
+    const src = spriteOf(it);
+    if (!src) return null;
+    const img = el('img', 'icon');
+    img.src = src;
+    img.alt = '';
+    img.width = img.height = 32 * scale;
+    img.addEventListener('error', () => img.remove());
+    return img;
+}
+
 /** named is an item's name in its rarity colour. */
 function named(it) {
     return el('span', `r${it.rarity}`, it.name);
@@ -109,6 +131,8 @@ function drawPlayers(players, meId) {
         li.append(row);
         const g = el('div', 'pgear');
         if (p.weapon) {
+            const i = icon(p.weapon, 1);
+            if (i) g.append(i);
             g.append(named(p.weapon));
             if (p.weapon.cursed) g.append(' (cursed)');
         } else {
@@ -142,7 +166,11 @@ function itemCard(it, { count = 1, fresh = false } = {}) {
     if (it.color) box.style.setProperty('--pc', it.color);
     const name = el('div', 'item-name', it.name);
     if (count > 1) name.append(' ', el('span', 'count', `×${count}`));
-    box.append(name);
+    const head = el('div', 'item-head');
+    const i = icon(it);
+    if (i) head.append(i);
+    head.append(name);
+    box.append(head);
     if (it.kind === 'weapon' && it.rarity_name && !it.name.startsWith(it.rarity_name)) {
         box.append(el('div', 'source', it.rarity_name));
     }
@@ -183,6 +211,7 @@ function drawGear(me) {
         }
         const card = itemCard(it);
         card.prepend(el('div', 'slot-name', label));
+        card.classList.add('worn');
         slots.append(card);
     }
 
