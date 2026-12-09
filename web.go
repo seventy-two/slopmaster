@@ -27,6 +27,8 @@ type Server struct {
 	Now     func() time.Time // time.Now if nil (tests pin it)
 	// Mu serialises game writes (ingest, equip) with each other.
 	Mu *sync.Mutex
+	// Hub pushes "changed" to open pages (GET /api/events).
+	Hub *Hub
 
 	mux *http.ServeMux
 }
@@ -39,12 +41,16 @@ func NewServer(s *Server) *Server {
 	if s.Mu == nil {
 		s.Mu = &sync.Mutex{}
 	}
+	if s.Hub == nil {
+		s.Hub = NewHub()
+	}
 	static, _ := fs.Sub(webFiles, "web")
 	s.mux = http.NewServeMux()
 	s.mux.Handle("GET /", noCache(http.FileServerFS(static)))
 	s.mux.HandleFunc("GET /login", s.login)
 	s.mux.HandleFunc("POST /api/logout", s.logout)
 	s.mux.HandleFunc("GET /api/state", s.state)
+	s.mux.Handle("GET /api/events", s.Hub)
 	s.mux.HandleFunc("POST /api/equip", s.equip)
 	s.mux.HandleFunc("POST /api/unequip", s.unequip)
 	return s
@@ -213,6 +219,7 @@ func serverError(w http.ResponseWriter, err error) {
 type Internal struct {
 	Store *Store
 	Mu    *sync.Mutex
+	Hub   *Hub // told about debug hits; may be nil
 	Now   func() time.Time
 	// AllowDebug turns on POST /debug/hit.
 	AllowDebug bool
@@ -258,6 +265,9 @@ func (in *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err := in.Store.Apply([]Hit{h}, cur); err != nil {
 			serverError(w, err)
 			return
+		}
+		if in.Hub != nil {
+			in.Hub.Notify()
 		}
 		w.WriteHeader(http.StatusNoContent)
 	default:

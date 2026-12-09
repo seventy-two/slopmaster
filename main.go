@@ -40,50 +40,62 @@ func main() {
 	defer store.Close()
 
 	mu := &sync.Mutex{}
+	hub := NewHub()
 	in := &Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID}
-	if err := ingest(store, in, mu); err != nil {
+	if _, err := ingest(store, in, mu); err != nil {
 		log.Fatalf("ingesting %s: %v", logPath, err)
 	}
+	// Check the log often (a stat is cheap) so hits reach the page while
+	// people are still chatting; read it only when it has changed size.
 	go func() {
-		for range time.Tick(3 * time.Second) {
-			if err := ingest(store, in, mu); err != nil {
+		var lastSize int64 = -1
+		for range time.Tick(250 * time.Millisecond) {
+			info, err := os.Stat(logPath)
+			if err != nil || info.Size() == lastSize {
+				continue
+			}
+			lastSize = info.Size()
+			n, err := ingest(store, in, mu)
+			if err != nil {
 				log.Printf("ingesting %s: %v", logPath, err)
+				lastSize = -1 // try again
+				continue
+			}
+			if n > 0 {
+				hub.Notify()
 			}
 		}
 	}()
 
 	go func() {
-		internal := &Internal{Store: store, Mu: mu, Now: time.Now, AllowDebug: debug}
+		internal := &Internal{Store: store, Mu: mu, Hub: hub, Now: time.Now, AllowDebug: debug}
 		log.Printf("internal API on %s (debug %v)", internalAddr, debug)
 		log.Fatal(http.ListenAndServe(internalAddr, internal))
 	}()
 
-	srv := NewServer(&Server{Store: store, LinkKey: []byte(linkKey), Mu: mu})
+	srv := NewServer(&Server{Store: store, LinkKey: []byte(linkKey), Mu: mu, Hub: hub})
 	log.Printf("serving on %s, channel %s", addr, channelID)
 	log.Fatal(http.ListenAndServe(addr, srv))
 }
 
-// ingest deals the hits written to the log since last time.
-func ingest(store *Store, in *Ingester, mu *sync.Mutex) error {
+// ingest deals the hits written to the log since last time and says how many.
+func ingest(store *Store, in *Ingester, mu *sync.Mutex) (int, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	cur, ok, err := store.Cursor()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	hits, next, err := in.Read(cur, !ok)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if !ok {
 		log.Printf("first run: starting at byte %d of the log", next.Offset)
-		return store.SetCursor(next)
+		return 0, store.SetCursor(next)
 	}
 	if len(hits) == 0 && next == cur {
-		return nil
+		return 0, nil
 	}
-	if len(hits) > 0 {
-		log.Printf("dealt %d hits", len(hits))
-	}
-	return store.Apply(hits, next)
+	return len(hits), store.Apply(hits, next)
 }

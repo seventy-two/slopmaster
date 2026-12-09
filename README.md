@@ -39,6 +39,9 @@ Discord ──▶ evelyn (bot) ──▶ evelyn.messages.jsonl ──▶ slopmas
 
 - slopmaster follows the bot's JSON message log (one message per line, see
   `ingest.go`), remembering its place in the file and the newest message ID.
+  It checks the file's size four times a second, and open pages hear about
+  new hits at once over server-sent events (`GET /api/events`), so a message
+  shows on the page well under a second after it's sent.
 - `/slop` in Discord answers privately with a login link: an HMAC-signed
   token (`auth.go`) that the page swaps for a session cookie.
 - A localhost-only API lists the kills worth announcing (`GET /kills?after=N`,

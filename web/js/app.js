@@ -5,7 +5,9 @@
 import { play, preload } from './pfx.js';
 import { bossSVG } from './sprite.js';
 
-const POLL_MS = 4000;
+// The server pushes a notice the moment there are new hits (/api/events);
+// polling is only the fallback if that connection drops.
+const POLL_MS = 15000;
 const $ = (sel, root = document) => root.querySelector(sel);
 const fmt = (n) => Number(n).toLocaleString('en-GB');
 
@@ -240,6 +242,24 @@ async function logout() {
     poll();
 }
 
+let again = false;
+
+/** refresh fetches now, or once more after the fetch in flight. */
+async function refresh() {
+    if (busy) {
+        again = true;
+        return;
+    }
+    await poll();
+    if (again) {
+        again = false;
+        refresh();
+    }
+}
+
 poll();
 setInterval(poll, POLL_MS);
 document.addEventListener('visibilitychange', poll);
+if ('EventSource' in window) {
+    new EventSource('/api/events').onmessage = () => refresh();
+}
