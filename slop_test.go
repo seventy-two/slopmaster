@@ -151,9 +151,9 @@ func TestApplyDamagesRaidAndLadder(t *testing.T) {
 
 func TestLadderKillDropsLootAndCarriesOver(t *testing.T) {
 	s := openTestStore(t)
-	// Boss 1 has 300 HP, Boss 2 550 (weak to short): 1,000 characters kills
-	// Boss 1 and Boss 2 and goes into Boss 3, whatever the crit.
-	require.NoError(t, s.Apply([]Hit{hit(1, "a", 1000)}, Cursor{}))
+	// Boss 1 has 300 HP, Boss 2 550 (1,650 even as a Void variant): 2,000
+	// characters kills both and goes on, whatever the crit or variant.
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000)}, Cursor{}))
 	st, err := s.State("a", t0)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, st.Me.Boss.Idx, 2)
@@ -164,7 +164,7 @@ func TestLadderKillDropsLootAndCarriesOver(t *testing.T) {
 		if it.Kind == game.KindWeapon {
 			assert.NotEmpty(t, it.RarityName)
 		}
-		assert.Contains(t, []string{"Boss 1", "Boss 2", "Boss 3", "Boss 4"}, it.Source)
+		assert.Regexp(t, `^((Mega|Mecha|Nuclear|Void)-)?Boss [1-5]$`, it.Source)
 	}
 	var ladderKills int
 	for _, k := range st.Kills {
@@ -185,7 +185,7 @@ func TestRaidKillSharesLoot(t *testing.T) {
 	st, err := s.State("", t0)
 	require.NoError(t, err)
 	assert.Equal(t, 1, st.Raid.Idx, "the next raid boss is up")
-	assert.Equal(t, "Raid boss 2", st.Raid.Name)
+	assert.True(t, strings.HasSuffix(st.Raid.Name, "Raid boss 2"), st.Raid.Name) // perhaps a variant
 	assert.Positive(t, st.Raid.Dmg, "overflow carries on")
 
 	ann, err := s.Announcements(0)
@@ -537,6 +537,18 @@ func TestBossSprites(t *testing.T) {
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, httptest.NewRequest("GET", "/bosses/bush.png", nil))
 	assert.Equal(t, 200, rec.Code)
+}
+
+func TestPetItemsShowTheirSprite(t *testing.T) {
+	defer func() { PetSprite = func(string) string { return "" } }()
+	PetSprite = func(id string) string { return "/bosses/" + id + ".png" }
+	s := openTestStore(t)
+	give(t, s, "a", game.PetOf(&game.PetDef{ID: "pet-bush", Name: "Bush's WMD"}))
+	me := mine(t, s, "a")
+	require.Len(t, me.Items, 1)
+	assert.Equal(t, "Bush's WMD", me.Items[0].Name)
+	assert.Equal(t, "/bosses/pet-bush.png", me.Items[0].Sprite)
+	assert.Equal(t, "Wear", me.Items[0].Action)
 }
 
 func TestLoadRoster(t *testing.T) {

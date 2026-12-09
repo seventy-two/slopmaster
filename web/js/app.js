@@ -101,6 +101,7 @@ function drawTop(top, meName) {
  * guns by type, everything else by what it is. Pets have none yet.
  */
 function spriteOf(it) {
+    if (it.sprite) return it.sprite; // pets: served with the bosses
     if (it.kind === 'weapon' && it.gun) return `/sprites/guns/${it.gun.toLowerCase().replace(/ /g, '-')}.png`;
     if (it.thing) return `/sprites/items/${it.thing}.png`;
     return null;
@@ -110,7 +111,7 @@ function spriteOf(it) {
 function icon(it, scale = 2) {
     const src = spriteOf(it);
     if (!src) return null;
-    const img = el('img', 'icon');
+    const img = el('img', `icon${it.kind === 'pet' ? ' pet' : ''}`);
     img.src = src;
     img.alt = '';
     img.width = img.height = 32 * scale;
@@ -157,7 +158,12 @@ function drawPlayers(players, meId) {
         } else {
             g.append('No weapon');
         }
-        if (p.pet) g.append(' · ', named(p.pet));
+        if (p.pet) {
+            g.append(' · ');
+            const pi = icon(p.pet, 1);
+            if (pi) g.append(pi);
+            g.append(named(p.pet));
+        }
         li.append(g);
         li.append(el('div', 'pgear', `On ${p.boss}${p.boosted ? ` · ${p.boosted}× damage` : ''}`));
         if (p.weapon?.powerups?.length) li.append(chips(p.weapon.powerups, 0));

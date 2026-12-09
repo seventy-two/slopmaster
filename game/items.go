@@ -69,6 +69,10 @@ type Item struct {
 	Rarity Rarity  `json:"rarity"`
 	Thing  string  `json:"thing,omitempty"`
 	Weapon *Weapon `json:"weapon,omitempty"`
+	// Pets: their name and blurb, kept with the item so a roster change
+	// doesn't rename pets already found.
+	Label string `json:"label,omitempty"`
+	Note  string `json:"note,omitempty"`
 }
 
 // Slot is where an item is worn: "weapon", "pet" or "" for neither.
@@ -106,6 +110,9 @@ func (it Item) Name() string {
 		fmt.Fprintf(&b, " %+d", w.Level)
 		return b.String()
 	case KindPet:
+		if it.Label != "" {
+			return it.Label
+		}
 		return it.Rarity.String() + " pet"
 	}
 	if t, ok := Things[it.Thing]; ok {
@@ -114,10 +121,10 @@ func (it Item) Name() string {
 	return it.Thing
 }
 
-// Notable says whether the item is rare enough to announce: weapons and pets
-// of Mythic or better.
+// Notable says whether the item is rare enough to announce: weapons of
+// Mythic or better, and every pet.
 func (it Item) Notable() bool {
-	return (it.Kind == KindWeapon || it.Kind == KindPet) && it.Rarity.Notable()
+	return it.Kind == KindPet || (it.Kind == KindWeapon && it.Rarity.Notable())
 }
 
 var attrNames = map[Attr]string{AttrEnergy: "Energy", AttrLucky: "Lucky", AttrPoison: "Poison"}
@@ -152,7 +159,11 @@ func (it Item) Lines() []string {
 		}
 		return out
 	case KindPet:
-		return []string{"Cosmetic"}
+		var out []string
+		if it.Note != "" {
+			out = append(out, it.Note)
+		}
+		return append(out, "Cosmetic. Only its owner drops it, and hardly ever.")
 	}
 	if t, ok := Things[it.Thing]; ok {
 		return []string{t.Desc}
@@ -388,22 +399,37 @@ func RollExtra(r RNG, chests bool) Item {
 	return thing(id)
 }
 
-// RollPet gives a pet with the given chance (0..1). Pets are cosmetic.
-func RollPet(r RNG, chance float64) (Item, bool) {
-	if r.Float64() >= chance {
+// Pet odds: killing your own boss, about 1 in 400 for its pet; a raid kill,
+// 1 in 1,000 up to 1 in 200 for doing all the damage. A variant boss
+// multiplies them by 1 + 2 x its luck (Void: x2.6).
+const (
+	PetLadderChance = 0.0025
+	PetRaidChance   = 0.001
+	PetRaidShare    = 0.004
+)
+
+// PetOf is the item for a boss's pet.
+func PetOf(d *PetDef) Item {
+	return Item{Kind: KindPet, Rarity: Ultimate, Thing: d.ID, Label: d.Name, Note: d.Blurb}
+}
+
+// rollPet gives the boss's pet with the given chance, boosted by its variant.
+func rollPet(r RNG, boss Boss, chance float64) (Item, bool) {
+	if boss.Pet == nil || r.Float64() >= chance*(1+2*boss.Luck) {
 		return Item{}, false
 	}
-	return Item{Kind: KindPet, Rarity: RollRarity(r, 0.5)}, true
+	return PetOf(boss.Pet), true
 }
 
 // LadderLoot is what killing ladder boss n drops: a weapon, rarer further up
-// the ladder (and with Trophy), often an extra, and sometimes a pet.
-func LadderLoot(r RNG, n int, trophy float64) []Item {
-	drops := []Item{RollWeapon(r, RollRarity(r, float64(n)/10+trophy), WeaponOptions{})}
+// the ladder (and with Trophy or a variant), often an extra, and very rarely
+// the boss's pet.
+func LadderLoot(r RNG, n int, trophy float64, boss Boss) []Item {
+	drops := []Item{RollWeapon(r, RollRarity(r, float64(n)/10+trophy+boss.Luck), WeaponOptions{})}
 	if r.Float64() < 0.35 {
 		drops = append(drops, RollExtra(r, true))
 	}
-	if pet, ok := RollPet(r, 0.02); ok {
+	if pet, ok := rollPet(r, boss, PetLadderChance); ok {
 		drops = append(drops, pet)
 	}
 	return drops
@@ -411,12 +437,12 @@ func LadderLoot(r RNG, n int, trophy float64) []Item {
 
 // RaidLoot is one player's drops from a raid kill, where share (0..1) is
 // their part of the boss's damage: a bigger share, better luck.
-func RaidLoot(r RNG, share, trophy float64) []Item {
-	drops := []Item{RollWeapon(r, RollRarity(r, share+trophy), WeaponOptions{})}
+func RaidLoot(r RNG, share, trophy float64, boss Boss) []Item {
+	drops := []Item{RollWeapon(r, RollRarity(r, share+trophy+boss.Luck), WeaponOptions{})}
 	if r.Float64() < 0.4+0.4*share {
 		drops = append(drops, RollExtra(r, true))
 	}
-	if pet, ok := RollPet(r, 0.01+0.04*share); ok {
+	if pet, ok := rollPet(r, boss, PetRaidChance+PetRaidShare*share); ok {
 		drops = append(drops, pet)
 	}
 	return drops

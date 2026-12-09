@@ -28,6 +28,10 @@ type BossView struct {
 // from the roster's sprite folder.
 var BossSprite = func(id string, v game.Variant) string { return "" }
 
+// PetSprite says where a pet's picture is ("" for none); pets' pictures sit
+// with the bosses' (<pet id>.png).
+var PetSprite = func(id string) string { return "" }
+
 func bossView(idx int, b game.Boss, dmg int64) BossView {
 	return BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, Weak: b.Weak, WeakText: b.Weak.Describe(),
 		Blurb: b.Blurb, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant)}
@@ -47,8 +51,9 @@ type ItemView struct {
 	Rarity     game.Rarity   `json:"rarity"`
 	RarityName string        `json:"rarity_name,omitempty"`
 	Name       string        `json:"name"`
-	Gun        string        `json:"gun,omitempty"`   // weapons: the gun type, for its sprite
-	Color      string        `json:"color,omitempty"` // power-ups: their own colour
+	Gun        string        `json:"gun,omitempty"`    // weapons: the gun type, for its sprite
+	Sprite     string        `json:"sprite,omitempty"` // pets: their picture, if there is one
+	Color      string        `json:"color,omitempty"`  // power-ups: their own colour
 	Lines      []string      `json:"lines"`
 	Equipped   bool          `json:"equipped"`
 	Source     string        `json:"source,omitempty"`
@@ -71,6 +76,9 @@ func itemView(it StoredItem) ItemView {
 	}
 	if t, ok := game.Things[it.Thing]; ok {
 		v.Color = t.Color
+	}
+	if it.Kind == game.KindPet {
+		v.Sprite = PetSprite(it.Thing)
 	}
 	if it.Weapon != nil {
 		v.Gun = it.Weapon.Gun

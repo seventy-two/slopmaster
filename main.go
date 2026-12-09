@@ -46,6 +46,7 @@ func main() {
 	}
 	if bossDir != "" {
 		BossSprite = bossSprites(bossDir)
+		PetSprite = func(id string) string { return BossSprite(id, game.Normal) }
 	}
 	store, err := OpenStore(dbPath)
 	if err != nil {

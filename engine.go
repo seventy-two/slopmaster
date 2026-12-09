@@ -336,7 +336,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 		if err != nil {
 			return game.Boss{}, err
 		}
-		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), luck+boss.Luck) {
+		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), luck, boss) {
 			if _, err := addItem(tx, h.id, it, boss.Name, at); err != nil {
 				return game.Boss{}, err
 			}
@@ -362,7 +362,7 @@ func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Ti
 	}
 	var drops []Drop
 	announce := boss.Variant != game.Normal
-	for _, it := range game.LadderLoot(rng, p.ladder, luck+boss.Luck) {
+	for _, it := range game.LadderLoot(rng, p.ladder, luck, boss) {
 		if _, err := addItem(tx, p.id, it, boss.Name, at); err != nil {
 			return err
 		}

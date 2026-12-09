@@ -272,3 +272,10 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .item-head .item-name { min-width: 0; }
 .item.worn .icon { width: 96px; height: 96px; } /* the worn weapon at 3x */
 .pgear .icon { width: 32px; height: 32px; vertical-align: middle; margin-right: 4px; }
+
+/* Pets bob about: two whole-pixel steps, so they move like a sprite. */
+.icon.pet { animation: petbob 0.9s steps(1) infinite; }
+@keyframes petbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.pgear .icon.pet { animation-name: petbob-small; }
+@keyframes petbob-small { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .icon.pet { animation: none; } }

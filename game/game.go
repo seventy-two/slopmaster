@@ -109,6 +109,14 @@ type Boss struct {
 	Blurb   string   `json:"blurb,omitempty"`
 	Variant Variant  `json:"variant,omitempty"`
 	Luck    float64  `json:"-"` // extra drop luck (variants)
+	Pet     *PetDef  `json:"-"` // the pet only this boss drops, if any
+}
+
+// PetDef is a boss's pet: a cosmetic only that boss drops, very rarely.
+type PetDef struct {
+	ID    string `json:"id"` // names its sprite
+	Name  string `json:"name"`
+	Blurb string `json:"blurb,omitempty"`
 }
 
 // BossDef is a roster entry: who a boss is. Hit points come from where it
@@ -118,6 +126,7 @@ type BossDef struct {
 	Name  string   `json:"name"` // "%d" is replaced with the boss's number
 	Weak  Weakness `json:"weak"`
 	Blurb string   `json:"blurb,omitempty"`
+	Pet   *PetDef  `json:"pet,omitempty"`
 }
 
 // Roster is who the bosses are: everyone's own line in order (repeating
@@ -131,15 +140,15 @@ type Roster struct {
 // (see SetRoster) and kept out of the repository.
 var DefaultRoster = Roster{
 	Ladder: []BossDef{
-		{"boss", "Boss %d", WeakNone, ""}, {"boss", "Boss %d", WeakShort, ""},
-		{"boss", "Boss %d", WeakReplies, ""}, {"boss", "Boss %d", WeakLong, ""},
-		{"boss", "Boss %d", WeakNone, ""}, {"boss", "Boss %d", WeakShort, ""},
-		{"boss", "Boss %d", WeakReplies, ""}, {"boss", "Boss %d", WeakLong, ""},
-		{"boss", "Boss %d", WeakShort, ""}, {"boss", "Boss %d", WeakReplies, ""},
+		{ID: "boss", Name: "Boss %d"}, {ID: "boss", Name: "Boss %d", Weak: WeakShort},
+		{ID: "boss", Name: "Boss %d", Weak: WeakReplies}, {ID: "boss", Name: "Boss %d", Weak: WeakLong},
+		{ID: "boss", Name: "Boss %d"}, {ID: "boss", Name: "Boss %d", Weak: WeakShort},
+		{ID: "boss", Name: "Boss %d", Weak: WeakReplies}, {ID: "boss", Name: "Boss %d", Weak: WeakLong},
+		{ID: "boss", Name: "Boss %d", Weak: WeakShort}, {ID: "boss", Name: "Boss %d", Weak: WeakReplies},
 	},
 	Raid: []BossDef{
-		{"raid", "Raid boss %d", WeakReplies, ""}, {"raid", "Raid boss %d", WeakLong, ""},
-		{"raid", "Raid boss %d", WeakNone, ""}, {"raid", "Raid boss %d", WeakShort, ""},
+		{ID: "raid", Name: "Raid boss %d", Weak: WeakReplies}, {ID: "raid", Name: "Raid boss %d", Weak: WeakLong},
+		{ID: "raid", Name: "Raid boss %d"}, {ID: "raid", Name: "Raid boss %d", Weak: WeakShort},
 	},
 }
 
@@ -187,7 +196,7 @@ func Ladder(n int) Boss {
 	if n >= len(ladderHP) {
 		hp = roundHP(float64(hp) * math.Pow(1.6, float64(n-len(ladderHP)+1)))
 	}
-	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Ladder)), HP: hp, Weak: d.Weak, Blurb: d.Blurb}
+	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Ladder)), HP: hp, Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet}
 }
 
 // RaidBaseHP is the first raid boss: about a day of the server's chat.
@@ -196,7 +205,7 @@ const RaidBaseHP = 3000
 // Raid is raid boss n (from 0), shared by the whole channel, before any variant.
 func Raid(n int) Boss {
 	d := roster.Raid[n%len(roster.Raid)]
-	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Raid)), Weak: d.Weak, Blurb: d.Blurb,
+	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Raid)), Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet,
 		HP: roundHP(RaidBaseHP * math.Pow(1.4, float64(n)))}
 }
 

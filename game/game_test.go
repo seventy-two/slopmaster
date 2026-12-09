@@ -262,6 +262,7 @@ func TestNames(t *testing.T) {
 
 	assert.Equal(t, "Red Key", Item{Kind: KindKey, Thing: "redkey"}.Name())
 	assert.Equal(t, "Legendary pet", Item{Kind: KindPet, Rarity: Legendary}.Name())
+	assert.True(t, Item{Kind: KindPet, Rarity: Junk}.Notable(), "every pet is news")
 	assert.False(t, Item{Kind: KindPowerUp, Thing: "damage5", Rarity: Ultimate}.Notable())
 	assert.Equal(t, "weapon", w.Slot())
 	assert.Equal(t, "", Item{Kind: KindKit}.Slot())
@@ -323,24 +324,39 @@ func TestOpenChest(t *testing.T) {
 }
 
 func TestLoot(t *testing.T) {
-	a := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0)
-	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0)
+	a := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0))
+	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0))
 	assert.Equal(t, a, b, "deterministic")
 	assert.Equal(t, KindWeapon, a[0].Kind)
-	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0)
+	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3))
 	assert.Equal(t, KindWeapon, l[0].Kind)
 }
 
-func TestRollPet(t *testing.T) {
-	r := rand.New(rand.NewPCG(5, 6))
-	n := 0
-	for i := 0; i < 10000; i++ {
-		if p, ok := RollPet(r, 0.1); ok {
-			n++
-			assert.Equal(t, KindPet, p.Kind)
+func TestPets(t *testing.T) {
+	count := func(boss Boss) int {
+		r := rand.New(rand.NewPCG(5, 6))
+		n := 0
+		for i := 0; i < 200000; i++ {
+			for _, it := range LadderLoot(r, 0, 0, boss) {
+				if it.Kind == KindPet {
+					n++
+					assert.Equal(t, "Bush's WMD", it.Name())
+					assert.Equal(t, "pet-bush", it.Thing)
+					assert.True(t, it.Notable())
+				}
+			}
 		}
+		return n
 	}
-	assert.InDelta(t, 1000, n, 150)
+	assert.Zero(t, count(Ladder(0)), "placeholder bosses have no pets")
+	bush := Ladder(0)
+	bush.Pet = &PetDef{ID: "pet-bush", Name: "Bush's WMD", Blurb: "Still looking"}
+	assert.InDelta(t, 500, count(bush), 80, "1 in 400")
+	assert.InDelta(t, 1300, count(bush.With(Void)), 150, "Void: x2.6")
+
+	p := PetOf(bush.Pet)
+	assert.Equal(t, []string{"Still looking", "Cosmetic. Only its owner drops it, and hardly ever."}, p.Lines())
+	assert.Equal(t, "Legendary pet", Item{Kind: KindPet, Rarity: Legendary}.Name(), "pets from before")
 }
 
 func TestDescribe(t *testing.T) {
