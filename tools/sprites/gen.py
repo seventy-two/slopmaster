@@ -55,6 +55,11 @@ SETS = {
         "minigun": "a heavy gatling gun, a long bundle of six thin barrels in front, a carry handle on top, "
                    "a box of ammo belt underneath, orange stripes",
     }),
+    # A second go at the Repair Kit (the first ones read badly at 32px).
+    "repair-retry": (ITEM_STYLE, {
+        "toolbox": "a red metal toolbox with a steel wrench lying on its lid",
+        "wrench": "a single chunky steel adjustable wrench with a blue rubber grip, diagonal",
+    }),
     "items": (ITEM_STYLE, {
         # Power-ups: glowing canisters in each power-up's colour.
         "damage": "a glowing purple power-up canister with a sword symbol",
