@@ -38,6 +38,30 @@ def background_mask(img, tol=48):
             continue
         seen[y][x] = True
         q.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
+
+    # Background the figure encloses (between the legs) can't be reached
+    # from the edge: clear patches of almost exactly the background colour
+    # in the bottom 40% of the figure, big enough not to be a highlight.
+    # Higher up, white is usually the figure's own (beards, shirts, hair).
+    rows = [y for y in range(h) if not all(seen[y])]
+    low = rows[0] + 0.6 * (rows[-1] - rows[0]) if rows else h
+    close = lambda c: sum((c[i] - bg[i]) ** 2 for i in range(3)) <= 14 * 14
+    done = [[False] * w for _ in range(h)]
+    for sy in range(h):
+        for sx in range(w):
+            if seen[sy][sx] or done[sy][sx] or not close(px[sx, sy]):
+                continue
+            patch, q = [], deque([(sx, sy)])
+            while q:
+                x, y = q.popleft()
+                if x < 0 or y < 0 or x >= w or y >= h or done[y][x] or seen[y][x] or not close(px[x, y]):
+                    continue
+                done[y][x] = True
+                patch.append((x, y))
+                q.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
+            if len(patch) >= 24 and sum(y for _, y in patch) / len(patch) >= low:
+                for x, y in patch:
+                    seen[y][x] = True
     return seen
 
 
