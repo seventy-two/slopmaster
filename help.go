@@ -177,7 +177,8 @@ func helpBosses() HelpSection {
 		p("Raid bosses hit back. Each time one loses another %d%% of its hit points, it hits everyone who has hurt it for %d damage on the first raid boss, %g× more each raid after (variants hit harder). A variant raid boss sometimes (%s of the time) flies into a rage instead and hits one player, picked by damage, for %d× as much.",
 			game.AttackEvery, game.AttackBase, game.AttackGrowth, pct(game.RageChance), game.RageMult),
 		list(
-			fmt.Sprintf("Hit points: %d at level 1, %d more each level. Levels come from raid damage (%s for level 2, then more each level). They regenerate from nothing to full in %d hours.",
+			"Bosses never heal: damage on a raid boss or your own boss stays until it dies.",
+			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid damage (%s for level 2, then more each level). You regenerate from nothing to full in %d hours, except while knocked out.",
 				game.BaseHP, game.HPPerLevel, commas(game.LevelXP(2)), game.RegenSeconds/3600),
 			fmt.Sprintf("At 0 hit points you're knocked out: your messages still hit your own boss but not the raid, until the raid boss dies, you use a Medkit, or %d hours pass. Each way brings you back at full hit points.", game.KnockoutSeconds/3600),
 			"Vampiric weapons and Vampire power-ups heal you a share of your raid damage.",
