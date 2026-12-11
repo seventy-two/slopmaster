@@ -5,8 +5,9 @@
  * relic's pfx.js.
  *
  * Each effect is drawn at its own small pixel size on a canvas, scaled up with
- * `image-rendering: pixelated`, fixed over the spot it plays at; the canvas
- * removes itself when the effect ends. Effects never take a click, and nothing
+ * `image-rendering: pixelated`, over the element it plays on, following it
+ * every frame as the page scrolls or shifts; the canvas removes itself when
+ * the effect ends. Effects never take a click, and nothing
  * plays with reduced motion.
  *
  * `?pfx=<category/name>` in the address plays one in the middle of the window.
@@ -56,10 +57,9 @@ function pointOf(at, anchor = [0.5, 0.5]) {
  * per effect pixel), `delay` (ms), `speed`, and anything the effect takes
  * (`palette`, `flip`, `seed`...).
  *
- * `hold: true` keeps a looping effect going (past the usual 8 s cap) and on
- * its element as the page scrolls, until the handle play returns is
- * stopped: `stop()` lets it fade out. Held effects don't count towards
- * MAX_LIVE.
+ * `hold: true` keeps a looping effect going (past the usual 8 s cap) until
+ * the handle play returns is stopped: `stop()` lets it fade out, as does its
+ * element going away. Held effects don't count towards MAX_LIVE.
  */
 export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed = 1, hold = false, ...options } = {}) {
     const handle = { stopped: false, stop() { this.stopped = true; } };
@@ -87,17 +87,18 @@ export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed 
         const img = ctx.createImageData(W, H);
         let last = performance.now(), age = 0, stopping = false;
         const tick = (now) => {
-            if (hold) {
-                if (handle.stopped && !stopping) {
-                    stopping = true;
-                    fx.stop?.();
-                }
-                const q = pointOf(at, anchor);
-                if (!q) handle.stopped = true; // its element has gone: fade out from the next frame
-                else {
-                    canvas.style.left = `${q.x + dx - OX * px}px`;
-                    canvas.style.top = `${q.y + dy - OY * px}px`;
-                }
+            if (handle.stopped && !stopping) {
+                stopping = true;
+                fx.stop();
+            }
+            // Stay on the element as the page scrolls. If it's gone (a card
+            // rebuilt), a one-shot plays out where it was; a held one fades.
+            const q = at instanceof Element ? pointOf(at, anchor) : null;
+            if (q) {
+                canvas.style.left = `${q.x + dx - OX * px}px`;
+                canvas.style.top = `${q.y + dy - OY * px}px`;
+            } else if (hold && at instanceof Element) {
+                handle.stopped = true;
             }
             const dt = Math.min(0.05, (now - last) / 1000) * speed; // a hidden tab doesn't skip it along
             last = now;
