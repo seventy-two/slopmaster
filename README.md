@@ -57,9 +57,9 @@ gained in Old School RuneScape is the only way to fight.
     drop an extra item) or Midas (your boss kills pay slopcoin). They shine
     on the page, more the rarer they are.
   - Mythic and better are **Weapons of Power**, with 5 slots plus one a
-    level for **power-ups**, slotted in for good: Damage, Damage 5, Poison,
-    Poison 5, Vorpal (a tiny chance to kill your boss outright), Lucky,
-    Super Lucky, Energy, Trophy.
+    level for **power-ups**, slotted in for good: Damage, Super Damage,
+    Poison, Super Poison, Poison+, Poison++, Vorpal (a tiny chance to kill
+    your boss outright), Lucky, Super Lucky, Energy, Trophy, Vampire.
   - **Kits**: Repair Kit (lifts a curse), Upgrade Kit (+1 slot), Gold
     Upgrade Kit (makes a Weapon of Power).
   - **Adrenaline** fills as you chat; **artifacts** spend it: Double Damage

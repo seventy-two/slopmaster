@@ -194,7 +194,7 @@ func TestCanSlot(t *testing.T) {
 	wop.PowerUps = []string{"damage5"}
 	ok, why := CanSlot(wop, "damage5")
 	assert.False(t, ok)
-	assert.Contains(t, why, "as many Damage 5")
+	assert.Contains(t, why, "as many Super Damage")
 	wop.PowerUps = []string{"damage5", "damage"}
 	ok, why = CanSlot(wop, "damage")
 	assert.False(t, ok)

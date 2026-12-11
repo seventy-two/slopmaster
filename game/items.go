@@ -285,9 +285,9 @@ type Thing struct {
 var Things = map[string]Thing{
 	// Power-ups: slotted into a Weapon of Power, one slot each, for good.
 	"damage":  {Kind: KindPowerUp, Name: "Damage", Desc: "+10% damage. Up to 10 on a weapon.", Color: "#b03ad8", Cap: 10},
-	"damage5": {Kind: KindPowerUp, Name: "Damage 5", Desc: "+50% damage. One per weapon.", Color: "#d83a6a", Cap: 1},
+	"damage5": {Kind: KindPowerUp, Name: "Super Damage", Desc: "+50% damage. One per weapon.", Color: "#d83a6a", Cap: 1},
 	"poison":  {Kind: KindPowerUp, Name: "Poison", Desc: "10% of each hit again as poison over 2 minutes. Up to 5.", Color: "#5fbf3a", Cap: 5},
-	"poison5": {Kind: KindPowerUp, Name: "Poison 5", Desc: "50% of each hit again as poison over 2 minutes. One per weapon.", Color: "#3a9f2a", Cap: 1},
+	"poison5": {Kind: KindPowerUp, Name: "Super Poison", Desc: "50% of each hit again as poison over 2 minutes. One per weapon.", Color: "#3a9f2a", Cap: 1},
 	// Added 11 Dec 2026 (the user's ask): rarer, stronger poison.
 	"poisonp":    {Kind: KindPowerUp, Name: "Poison+", Desc: "100% of each hit again as poison over 2 minutes. One per weapon.", Color: "#22b39a", Cap: 1},
 	"poisonpp":   {Kind: KindPowerUp, Name: "Poison++", Desc: "200% of each hit again as poison over 2 minutes. One per weapon.", Color: "#9b4ad8", Cap: 1},

@@ -408,10 +408,10 @@ func TestPowerUpsAndKits(t *testing.T) {
 
 	msg, err = s.Use("a", dmg, t0)
 	require.NoError(t, err)
-	assert.Equal(t, "Damage 5 slotted into your Minigun of Power +1 (1 of 6 slots).", msg)
+	assert.Equal(t, "Super Damage slotted into your Minigun of Power +1 (1 of 6 slots).", msg)
 	second := give(t, s, "a", thing("damage5"))
 	_, err = s.Use("a", second, t0)
-	refused(t, err, "as many Damage 5")
+	refused(t, err, "as many Super Damage")
 
 	up := give(t, s, "a", thing("upgrade"))
 	msg, err = s.Use("a", up, t0)
@@ -420,8 +420,8 @@ func TestPowerUpsAndKits(t *testing.T) {
 
 	w := find(mine(t, s, "a"), plain)
 	require.Len(t, w.PowerUps, 1)
-	assert.Equal(t, "Damage 5", w.PowerUps[0].Name)
-	// +20% from the level and +50% from Damage 5: message 3 does 170.
+	assert.Equal(t, "Super Damage", w.PowerUps[0].Name)
+	// +20% from the level and +50% from Super Damage: message 3 does 170.
 	require.NoError(t, s.Apply([]Hit{hit(3, "a", 100)}, Cursor{}))
 	st, _ := s.State("a", t0)
 	assert.Equal(t, int64(170), st.Hits[0].Raid)
