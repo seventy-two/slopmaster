@@ -46,8 +46,8 @@ const RegenSeconds = 3 * 60 * 60
 // KnockoutSeconds is how long a knockout lasts if the raid boss doesn't
 // die first: without it, a channel all knocked out could never finish the
 // boss. Players come back at full HP, so the next attack can't knock them
-// straight out again.
-const KnockoutSeconds = 8 * 60 * 60
+// straight out again. Cut from 8 hours to 4 on 11 Dec 2026 (the user).
+const KnockoutSeconds = 4 * 60 * 60
 
 // StillOut says whether a player knocked out at koAt is still out at now.
 func StillOut(out bool, koAt, now int64) bool {
