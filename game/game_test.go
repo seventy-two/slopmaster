@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"math/rand/v2"
 	"testing"
 
@@ -74,7 +75,9 @@ func TestLadderGrows(t *testing.T) {
 		prev = b.HP
 	}
 	assert.Equal(t, "Boss 11", Ladder(10).Name)
-	assert.Equal(t, int64(96000), Ladder(10).HP)
+	assert.Equal(t, int64(10500), Ladder(6).HP, "Kim stays a day")
+	assert.Equal(t, int64(14000), Ladder(7).HP)
+	assert.Equal(t, int64(35000), Ladder(10).HP)
 	assert.Equal(t, WeakShort, Ladder(1).Weak)
 }
 
@@ -161,8 +164,8 @@ func TestTiers(t *testing.T) {
 
 func TestLoadoutOf(t *testing.T) {
 	assert.Equal(t, Loadout{}, LoadoutOf(nil))
-	assert.Equal(t, 30, LoadoutOf(&Weapon{Level: 3}).DamagePct)
-	assert.Equal(t, -20, LoadoutOf(&Weapon{Level: -2}).DamagePct)
+	assert.Equal(t, 60, LoadoutOf(&Weapon{Level: 3}).DamagePct, "+20% a level")
+	assert.Equal(t, -20, LoadoutOf(&Weapon{Level: -2}).DamagePct, "curses stay -10% a level")
 	assert.Equal(t, 60, LoadoutOf(&Weapon{Level: 3, Attr: AttrEnergy}).EnergyPct)
 	assert.Zero(t, LoadoutOf(&Weapon{Level: 3, Attr: AttrEnergy}).DamagePct)
 	assert.InDelta(t, 2.0, LoadoutOf(&Weapon{Level: 4, Attr: AttrLucky}).FindPct, 1e-9)
@@ -170,7 +173,7 @@ func TestLoadoutOf(t *testing.T) {
 
 	lo := LoadoutOf(&Weapon{Level: 6, Power: true, Slots: 11, PowerUps: []string{
 		"damage", "damage", "damage5", "poison", "poison5", "vorpal", "lucky", "superlucky", "energy", "trophy"}})
-	assert.Equal(t, 60+10+10+50, lo.DamagePct)
+	assert.Equal(t, 120+10+10+50, lo.DamagePct)
 	assert.Equal(t, 60, lo.PoisonPct)
 	assert.Equal(t, 1, lo.Vorpal)
 	assert.InDelta(t, 4.0, lo.FindPct, 1e-9)
@@ -279,7 +282,7 @@ func TestNames(t *testing.T) {
 
 	c := Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Flak Cannon", Level: -2, Identified: true}}
 	assert.Equal(t, "Flak Cannon -2", c.Name())
-	assert.Equal(t, []string{"-20% damage", "Cursed: stuck in your hand until you use a Repair Kit"}, c.Lines())
+	assert.Equal(t, []string{"-20% damage", "Tier 1", "Cursed: stuck in your hand until you use a Repair Kit"}, c.Lines())
 
 	p := Item{Kind: KindWeapon, Rarity: Mythic, Weapon: &Weapon{Gun: "Railgun", Level: 5, Power: true, Slots: 10, PowerUps: []string{"damage"}, Identified: true}}
 	assert.Equal(t, "Railgun of Power +5", p.Name())
@@ -369,20 +372,20 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 
 func TestOpenChest(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 1))
-	a := OpenChest(r, "artchest")
+	a := OpenChest(r, "artchest", 1)
 	require.Len(t, a, 1)
 	assert.Equal(t, KindArtifact, a[0].Kind)
-	assert.Len(t, OpenChest(r, "pupchest"), 3)
-	c := OpenChest(r, "crate")
+	assert.Len(t, OpenChest(r, "pupchest", 1), 3)
+	c := OpenChest(r, "crate", 1)
 	require.Len(t, c, 1)
 	assert.False(t, c[0].Weapon.Cursed())
 	assert.True(t, c[0].Weapon.Identified)
-	assert.Nil(t, OpenChest(r, "nothing"))
+	assert.Nil(t, OpenChest(r, "nothing", 1))
 }
 
 func TestLoot(t *testing.T) {
-	a := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false)
-	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false)
+	a := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false, 1)
+	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false, 1)
 	assert.Equal(t, a, b, "deterministic")
 	assert.Equal(t, KindWeapon, a[0].Kind)
 	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3), false, false)
@@ -473,4 +476,40 @@ func TestUniques(t *testing.T) {
 	plain := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0), false, false)
 	plundered := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0), false, true)
 	assert.Len(t, plundered, len(plain)+1, "plunder: one more item")
+}
+
+func TestWeaponTiers(t *testing.T) {
+	assert.Equal(t, 1.0, TierMult(0), "weapons from before tiers")
+	assert.Equal(t, 1.0, TierMult(TierFree))
+	assert.InDelta(t, 1.35, TierMult(TierFree+1), 1e-9)
+	assert.InDelta(t, 1.35*1.35*1.35, TierMult(TierFree+3), 1e-9)
+
+	// A tier's multiplier keeps pace with the ladder: a weapon from the boss
+	// before does the same share of each boss from Kim on.
+	for n := 7; n < 20; n++ {
+		ratio := float64(Ladder(n).HP) / TierMult(n)
+		assert.InDelta(t, float64(Ladder(6).HP)/TierMult(6), ratio, ratio*0.05, "boss %d (HP keeps two significant figures)", n+1)
+	}
+
+	lo := LoadoutOf(&Weapon{Level: 2, Tier: TierFree + 2})
+	d, crit := Damage(Msg{Chars: 100}, lo, WeakNone, 0.99, 1)
+	require.False(t, crit)
+	assert.Equal(t, int64(math.Round(100*1.4*1.35*1.35)), d)
+
+	drops := LadderLoot(rand.New(rand.NewPCG(1, 2)), 8, 0, Ladder(8), false, false)
+	assert.Equal(t, 9, drops[0].Weapon.Tier, "boss 9 drops tier 9")
+	assert.Equal(t, 4, RaidLoot(rand.New(rand.NewPCG(1, 2)), 0.5, 0, Raid(0), false, 4)[0].Weapon.Tier)
+	assert.Equal(t, 7, OpenChest(rand.New(rand.NewPCG(1, 2)), "crate", 7)[0].Weapon.Tier)
+
+	w := Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Railgun", Level: 1, Tier: 9, Identified: true}}
+	assert.Equal(t, []string{"+20% damage", "Tier 9: ×2.46 damage"}, w.Lines())
+}
+
+func TestRaidPower(t *testing.T) {
+	assert.Equal(t, 1.0, RaidPower(nil, nil))
+	assert.Equal(t, 1.0, RaidPower([]float64{0, 1}, []int64{100, 100}), "old weapons count as 1")
+	// Weighted by damage: the big hitter's tier counts for most of it.
+	assert.InDelta(t, (3.0*900+1*100)/1000, RaidPower([]float64{3, 1}, []int64{900, 100}), 1e-9)
+	assert.Equal(t, int64(6000), Raid(0).Scaled(2).HP)
+	assert.Equal(t, Raid(0).HP, Raid(0).Scaled(0).HP)
 }

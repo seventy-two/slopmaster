@@ -197,7 +197,11 @@ func openChest(tx querier, user string, it StoredItem, now time.Time) (string, e
 	}
 	rng := rand.New(rand.NewPCG(uint64(it.ID), rngSalt^0xc4e57))
 	var got []string
-	for _, c := range game.OpenChest(rng, it.Thing) {
+	tier, err := tierOf(tx, user)
+	if err != nil {
+		return "", err
+	}
+	for _, c := range game.OpenChest(rng, it.Thing, tier) {
 		if _, err := addItem(tx, user, c, "a "+chest.Name, now); err != nil {
 			return "", err
 		}

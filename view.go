@@ -442,8 +442,8 @@ func (s *Store) Announcements(after int64) ([]KillView, error) {
 
 func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 	rows, err := s.db.Query(`SELECT k.id, k.kind, k.boss_idx, k.boss, COALESCE(u.name, ''), k.top, k.drops,
-		k.next_idx, k.next_variant, k.at
-		FROM kills k LEFT JOIN users u ON u.id = k.user `+tail, args...)
+		k.next_idx, k.next_variant, COALESCE(r.power, 1), k.at
+		FROM kills k LEFT JOIN users u ON u.id = k.user LEFT JOIN raids r ON r.idx = k.next_idx `+tail, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -454,11 +454,12 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 		var top, drops string
 		var nextIdx int
 		var nextVariant game.Variant
-		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &k.At); err != nil {
+		var nextPower float64
+		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &k.At); err != nil {
 			return nil, err
 		}
 		if nextIdx >= 0 {
-			next := bossView(nextIdx, game.Raid(nextIdx).With(nextVariant), 0)
+			next := bossView(nextIdx, game.Raid(nextIdx).With(nextVariant).Scaled(nextPower), 0)
 			k.Next = &next
 		}
 		if err := json.Unmarshal([]byte(top), &k.Top); err != nil {

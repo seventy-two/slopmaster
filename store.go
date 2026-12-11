@@ -228,6 +228,9 @@ var migrations = []string{
 		post INTEGER NOT NULL,
 		at INTEGER NOT NULL
 	 );`,
+	// 8: weapon tiers (11 Dec 2026). A raid boss's power is the HP multiplier
+	// it spawned with, from its hitters' weapon tiers (game.RaidPower).
+	`ALTER TABLE raids ADD COLUMN power REAL NOT NULL DEFAULT 1;`,
 }
 
 func migrate(db *sql.DB) error {

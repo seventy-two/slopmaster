@@ -27,16 +27,22 @@ gained in Old School RuneScape is the only way to fight.
   better drop is announced in the channel.
 - **Raid**: one boss for everyone. When it dies, everyone who hit it gets a
   drop, with better odds for a bigger share of the damage. Each raid boss has
-  40% more HP than the last.
-- **Ladder**: your own endless line of bosses, each much tougher than the
-  last, with an item per kill (rarer further up) and the odd pet.
+  40% more HP than the last, times the average weapon tier multiplier of
+  whoever killed the one before (weighted by their damage).
+- **Ladder**: your own endless line of bosses with an item per kill (rarer
+  further up) and the odd pet. The first six are quick; from the seventh
+  each has 35% more HP than the last, the same rate as weapon tiers, so
+  with a weapon that keeps up each boss takes about a day of busy chat.
 - **Loot** follows the Weapons of Power on the old Monster Madness UT2004
   RPG server:
   - **Weapons** drop unidentified; wear one to find out its level (each +
-    is +10% damage) and attribute (Energy, Lucky or Poison put the level
+    is +20% damage, each - is -10%) and attribute (Energy, Lucky or Poison put the level
     into adrenaline, finds or poison instead). Lower rarities can be
     **cursed**: a negative level that sticks to your hand until you use a
-    Repair Kit. Junk is a scratch card: half are cursed, most of the rest
+    Repair Kit. Every weapon also has a **tier**: the ladder boss it
+    dropped from (raid drops and crates: the boss you're on). Tiers 1-6 do
+    plain damage; each tier after multiplies it by 1.35 (tier 10 x3.3,
+    tier 15 x15). Junk is a scratch card: half are cursed, most of the rest
     +0, but one in ten is a hidden +2 to +4. Repair Kits drop about once in 21 kills of your own boss,
     and about once in 7 while you're stuck with a cursed weapon.
   - Mythic and better weapons roll a **unique effect** (Legendary two,

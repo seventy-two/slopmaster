@@ -340,12 +340,12 @@ func TestWeaponChangesDamage(t *testing.T) {
 	_, err = s.Use("b", id, t0)
 	assert.ErrorIs(t, err, ErrNotYours)
 
-	// Message 3's crit roll doesn't crit (checked), so 100 chars at +100% is 200.
+	// Message 3's crit roll doesn't crit (checked), so 100 chars at +200% is 300.
 	require.NoError(t, s.Apply([]Hit{hit(3, "a", 100)}, Cursor{}))
 	st, err := s.State("a", t0)
 	require.NoError(t, err)
 	require.False(t, st.Hits[0].Crit)
-	assert.Equal(t, int64(200), st.Hits[0].Raid)
+	assert.Equal(t, int64(300), st.Hits[0].Raid)
 	me := find(st.Me, id)
 	assert.True(t, me.Equipped)
 	assert.Equal(t, "Take off", me.Action)
@@ -354,7 +354,7 @@ func TestWeaponChangesDamage(t *testing.T) {
 	require.Len(t, st.Players, 1)
 	require.NotNil(t, st.Players[0].Weapon)
 	assert.Equal(t, "Minigun +10", st.Players[0].Weapon.Name)
-	assert.Equal(t, int64(200), st.Players[0].Dealt)
+	assert.Equal(t, int64(300), st.Players[0].Dealt)
 
 	_, err = s.Unequip("a", "weapon")
 	require.NoError(t, err)
@@ -420,10 +420,10 @@ func TestPowerUpsAndKits(t *testing.T) {
 	w := find(mine(t, s, "a"), plain)
 	require.Len(t, w.PowerUps, 1)
 	assert.Equal(t, "Damage 5", w.PowerUps[0].Name)
-	// +10% from the level and +50% from Damage 5: message 3 does 160.
+	// +20% from the level and +50% from Damage 5: message 3 does 170.
 	require.NoError(t, s.Apply([]Hit{hit(3, "a", 100)}, Cursor{}))
 	st, _ := s.State("a", t0)
-	assert.Equal(t, int64(160), st.Hits[0].Raid)
+	assert.Equal(t, int64(170), st.Hits[0].Raid)
 }
 
 func TestSell(t *testing.T) {
@@ -1104,4 +1104,53 @@ func TestOnlyVeryRareLadderDropsAreAnnounced(t *testing.T) {
 	}
 	// Mythic or better is 1.5%, 2.1% with this boss's luck: ~64 of 3,000.
 	assert.InDelta(t, 64, len(ann), 25)
+}
+
+func TestRaidScalesWithWeaponTiers(t *testing.T) {
+	s := openTestStore(t)
+	w := weapon(0, false)
+	w.Weapon.Tier = 9
+	id := give(t, s, "a", w)
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+
+	// a alone kills raid boss 1 with a tier 9 weapon (x2.46), so raid boss 2
+	// spawns 2.46 times tougher.
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000)}, Cursor{}))
+	idx, _, b, err := currentRaid(s.db)
+	require.NoError(t, err)
+	require.Equal(t, 1, idx)
+	var v game.Variant
+	require.NoError(t, s.db.QueryRow(`SELECT variant FROM raids WHERE idx = 1`).Scan(&v))
+	want := game.Raid(1).With(v).Scaled(game.TierMult(9)).HP
+	assert.Equal(t, want, b.HP)
+	assert.Greater(t, b.HP, game.Raid(1).With(v).HP)
+
+	// The kill post shows the scaled boss too.
+	ann, err := s.Announcements(0)
+	require.NoError(t, err)
+	for _, k := range ann {
+		if k.Kind == "raid" {
+			require.NotNil(t, k.Next)
+			assert.Equal(t, want, k.Next.HP)
+		}
+	}
+	// The raid drop's tier is the ladder boss a was on (the same message
+	// also climbed the ladder, so somewhere between the first and now).
+	var raidDrop *ItemView
+	for _, it := range mine(t, s, "a").Items {
+		if it.Source == "Raid boss 1" && it.Kind == game.KindWeapon {
+			raidDrop = &it
+		}
+	}
+	require.NotNil(t, raidDrop)
+	tier := raidDrop.Lines[len(raidDrop.Lines)-1]
+	assert.Regexp(t, `^Tier [1-`+fmt.Sprint(ladderOf(t, s, "a"))+`]$`, tier)
+}
+
+func ladderOf(t *testing.T, s *Store, user string) int {
+	t.Helper()
+	var n int
+	require.NoError(t, s.db.QueryRow(`SELECT ladder FROM users WHERE id = ?`, user).Scan(&n))
+	return n + 1
 }

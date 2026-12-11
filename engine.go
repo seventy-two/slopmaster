@@ -344,15 +344,16 @@ func currentRaid(q querier) (int, int64, game.Boss, error) {
 	var idx int
 	var dmg int64
 	var v game.Variant
-	err := q.QueryRow(`SELECT idx, dmg, variant FROM raids WHERE ended IS NULL ORDER BY idx DESC LIMIT 1`).Scan(&idx, &dmg, &v)
-	return idx, dmg, game.Raid(idx).With(v), err
+	var power float64
+	err := q.QueryRow(`SELECT idx, dmg, variant, power FROM raids WHERE ended IS NULL ORDER BY idx DESC LIMIT 1`).Scan(&idx, &dmg, &v, &power)
+	return idx, dmg, game.Raid(idx).With(v).Scaled(power), err
 }
 
-// trophy is the extra drop luck from a player's Trophy power-ups, and
-// whether their weapon is cursed (Repair Kits drop more often then).
-func trophy(q querier, user string) (float64, bool, error) {
-	lo, cursed, err := loadout(q, user)
-	return lo.Trophy, cursed, err
+// tierOf is the weapon tier a player's drops get: the ladder boss they're on.
+func tierOf(q querier, user string) (int, error) {
+	var ladder int
+	err := q.QueryRow(`SELECT ladder FROM users WHERE id = ?`, user).Scan(&ladder)
+	return ladder + 1, err
 }
 
 // loadout is what a player's worn weapon adds up to, and whether it's cursed.
@@ -392,15 +393,22 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 
 	var top []TopHit
 	var drops []Drop
+	var mults []float64
+	var dmgs []int64
 	for i, h := range hitters {
 		if i < 3 {
 			top = append(top, TopHit{h.name, h.dmg})
 		}
-		luck, cursed, err := trophy(tx, h.id)
+		lo, cursed, err := loadout(tx, h.id)
 		if err != nil {
 			return game.Boss{}, err
 		}
-		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), luck, boss, cursed) {
+		tier, err := tierOf(tx, h.id)
+		if err != nil {
+			return game.Boss{}, err
+		}
+		mults, dmgs = append(mults, lo.TierMult), append(dmgs, h.dmg)
+		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), lo.Trophy, boss, cursed, tier) {
 			if _, err := addItem(tx, h.id, it, boss.Name, at); err != nil {
 				return game.Boss{}, err
 			}
@@ -413,11 +421,14 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	if err := reviveAll(tx, at); err != nil {
 		return game.Boss{}, err
 	}
+	// The next raid boss scales with the weapons of those who killed this
+	// one (their worn weapons now, new drops not yet worn).
 	v := game.RollVariant(rng)
-	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant) VALUES (?, ?, ?)`, idx+1, at.Unix(), v); err != nil {
+	power := game.RaidPower(mults, dmgs)
+	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power) VALUES (?, ?, ?, ?)`, idx+1, at.Unix(), v, power); err != nil {
 		return game.Boss{}, err
 	}
-	return game.Raid(idx + 1).With(v), addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, true, idx + 1, v}, at)
+	return game.Raid(idx + 1).With(v).Scaled(power), addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, true, idx + 1, v}, at)
 }
 
 // killLadder moves a player past their ladder boss with its loot. A variant

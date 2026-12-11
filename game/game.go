@@ -85,6 +85,9 @@ func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg 
 	}
 	pct := max(10, 100+lo.DamagePct) // a cursed weapon never takes it below 10%
 	d := float64(m.Chars) * float64(pct) / 100
+	if lo.TierMult > 0 {
+		d *= lo.TierMult
+	}
 	if weak.Matches(m) {
 		if lo.Weakspot {
 			d *= 3
@@ -188,23 +191,25 @@ func named(d BossDef, n, round int) string {
 	return d.Name
 }
 
-// ladderHP is the first ten bosses' hit points. Tuned against #idiots: the
-// server writes about 3,200 characters a day and its busiest member about
-// 1,400, so an active chatter clears the first three in a day and the tenth
-// takes weeks. Past the table, each is 60% tougher.
-var ladderHP = []int64{300, 550, 1000, 1800, 3200, 5800, 10500, 19000, 34000, 60000}
+// ladderHP is the first seven bosses' hit points: quick at first, then the
+// seventh about a day for #idiots' busiest chatters (2.5-3.5k characters a
+// day, about double that in damage). Past the table each boss is TierStep
+// tougher, matching weapon tiers, so a player whose weapon keeps up takes
+// about a day on each (11 Dec 2026, the user's target).
+var ladderHP = []int64{300, 550, 1000, 1800, 3200, 5800, 10500}
 
 // Ladder is ladder boss n (from 0), before any variant.
 func Ladder(n int) Boss {
 	d := roster.Ladder[n%len(roster.Ladder)]
 	hp := ladderHP[min(n, len(ladderHP)-1)]
 	if n >= len(ladderHP) {
-		hp = roundHP(float64(hp) * math.Pow(1.6, float64(n-len(ladderHP)+1)))
+		hp = roundHP(float64(hp) * math.Pow(TierStep, float64(n-len(ladderHP)+1)))
 	}
 	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Ladder)), HP: hp, Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet}
 }
 
-// RaidBaseHP is the first raid boss: about a day of the server's chat.
+// RaidBaseHP is the first raid boss: about a day of the server's chat. Each
+// raid boss also scales with its hitters' weapons (Boss.Scaled, RaidPower).
 const RaidBaseHP = 3000
 
 // Raid is raid boss n (from 0), shared by the whole channel, before any variant.
@@ -274,6 +279,30 @@ func (b Boss) With(v Variant) Boss {
 	b.HP = roundHP(float64(b.HP) * vi.HP)
 	b.Luck = vi.Luck
 	return b
+}
+
+// Scaled is the boss with its hit points multiplied by m (a raid boss's
+// power: see RaidPower). m of 0 or less leaves it alone.
+func (b Boss) Scaled(m float64) Boss {
+	if m > 0 && m != 1 {
+		b.HP = roundHP(float64(b.HP) * m)
+	}
+	return b
+}
+
+// RaidPower is how much tougher a raid boss spawns, from the last raid's
+// hitters: the average of their weapons' tier multipliers, weighted by the
+// damage each did (so a lurker's old weapon barely counts). At least 1.
+func RaidPower(mults []float64, dmg []int64) float64 {
+	var sum, total float64
+	for i, m := range mults {
+		sum += max(1, m) * float64(dmg[i])
+		total += float64(dmg[i])
+	}
+	if total == 0 {
+		return 1
+	}
+	return max(1, sum/total)
 }
 
 // roundHP keeps two significant figures, so hit points read cleanly.
