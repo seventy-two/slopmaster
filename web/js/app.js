@@ -17,7 +17,21 @@ let knownItems = null; // item IDs already seen, to mark new loot
 let busy = false;
 const prevBoss = new WeakMap(); // card -> boss name shown, to animate a new arrival
 
-preload('impacts/hit-spark', 'impacts/crit-hit', 'spawn/poof', 'spawn/coin-drop', 'nature/acid-splash');
+/**
+ * Plain hits take turns between these (by hit ID, so a burst of messages
+ * mixes them up). The melee ones are drawn beside a fighter, so dx/dy pull
+ * them onto the boss; the impacts sit on their origin.
+ */
+const HIT_FX = [
+    { id: 'impacts/hit-spark' },
+    { id: 'impacts/blunt-hit', anchor: [0.5, 0.75] },
+    { id: 'impacts/bullet-impact', dx: 45 },
+    { id: 'melee/sword-slash', dx: -45, dy: 35 },
+    { id: 'melee/claw-swipe', dx: -45, dy: 10 },
+    { id: 'melee/uppercut', dx: -20, dy: 60 },
+];
+
+preload(...HIT_FX.map((f) => f.id), 'impacts/crit-hit', 'melee/double-slash', 'spawn/poof', 'spawn/coin-drop', 'nature/acid-splash');
 
 /** el makes an element with a class and text. */
 function el(tag, cls, text) {
@@ -497,10 +511,13 @@ function hitEffect(sprite, h, n, delay) {
         shake(sprite);
         floatDamage(sprite, n, kind);
     }, delay);
-    const fx = { vorpal: 'melee/scythe-reap', poison: 'nature/acid-splash', crit: 'impacts/crit-hit',
-        double: 'impacts/crit-hit', thunder: 'lightning/zap-hit' }[kind] || 'impacts/hit-spark';
+    const special = { vorpal: 'melee/scythe-reap', poison: 'nature/acid-splash', crit: 'impacts/crit-hit',
+        double: 'melee/double-slash', thunder: 'lightning/zap-hit' }[kind];
+    const { id, ...place } = special
+        ? { id: special, ...(kind === 'double' ? { dx: -45, dy: 10 } : {}) }
+        : HIT_FX[h.id % HIT_FX.length];
     const poison = kind === 'poison';
-    play(fx, sprite, { delay, anchor: [0.5, poison ? 0.95 : 0.6], px: poison ? 1 : 2, seed: h.id });
+    play(id, sprite, { delay, anchor: [0.5, poison ? 0.95 : 0.6], px: poison ? 1 : 2, seed: h.id, ...place });
 }
 
 /** effects plays what changed since the last update: hits, kills and new loot. */
