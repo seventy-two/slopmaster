@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"math"
 	"os"
 	"regexp"
 	"strconv"
@@ -17,6 +18,9 @@ import (
 const (
 	messageTypeDefault = 0
 	messageTypeReply   = 19
+	// messageTypeVoice is evelyn's voice tick (not a Discord type): a
+	// minute or so of someone talking in voice with company.
+	messageTypeVoice = 1000
 )
 
 // MaxChars caps one message's damage at Discord's own message limit.
@@ -57,6 +61,22 @@ type logRecord struct {
 	// 9 Dec 2026 (older lines don't have them).
 	Attachments int `json:"attachments"`
 	Stickers    int `json:"stickers"`
+	// VoiceSeconds is set on voice ticks (from 11 Dec 2026).
+	VoiceSeconds int `json:"voice_seconds"`
+}
+
+// Voice ticks (11 Dec 2026, the user's design): time talking in a voice
+// channel with at least one other person (both unmuted and undeafened)
+// deals VoicePerHour damage an hour, before the weapon, as plain hits.
+const (
+	VoicePerHour = 1000
+	// VoiceMaxSeconds is the most one tick counts (evelyn caps it too).
+	VoiceMaxSeconds = 300
+)
+
+// VoiceChars is how many characters a voice tick of secs counts as.
+func VoiceChars(secs int) int {
+	return int(math.Round(float64(min(secs, VoiceMaxSeconds)) * VoicePerHour / 3600))
 }
 
 // Hit is a counted chat message.
@@ -67,6 +87,9 @@ type Hit struct {
 	Chars  int
 	Reply  bool
 	At     time.Time
+	// Voice marks a voice tick: plain damage, without a message's crits,
+	// effects, finds, poison or adrenaline.
+	Voice bool
 }
 
 var (
@@ -111,6 +134,10 @@ type Ingester struct {
 type Cursor struct {
 	Offset int64  // bytes into the log
 	LastID uint64 // newest message ID passed on
+	// LastVoice is the newest voice tick passed on. Ticks have their own
+	// cursor: a tick can be written just before a message Discord stamped
+	// a moment earlier, which must still count.
+	LastVoice uint64 `json:",omitempty"`
 }
 
 // Read returns the hits after cur and the cursor to save with them. On a
@@ -152,10 +179,20 @@ func (in *Ingester) Read(cur Cursor, first bool) ([]Hit, Cursor, error) {
 		}
 		cur.Offset += int64(len(line))
 		h, ok := in.parse(bytes.TrimSpace(line))
-		if !ok || h.MsgID <= cur.LastID {
+		if !ok {
 			continue
 		}
-		cur.LastID = h.MsgID
+		if h.Voice {
+			if h.MsgID <= cur.LastVoice {
+				continue
+			}
+			cur.LastVoice = h.MsgID
+		} else {
+			if h.MsgID <= cur.LastID {
+				continue
+			}
+			cur.LastID = h.MsgID
+		}
 		hits = append(hits, h)
 	}
 	return hits, cur, nil
@@ -166,7 +203,19 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 	if len(line) == 0 || json.Unmarshal(line, &r) != nil {
 		return Hit{}, false
 	}
-	if r.GuildID != in.GuildID || (in.ChannelID != "" && r.ChannelID != in.ChannelID) || r.Bot {
+	if r.GuildID != in.GuildID || r.Bot {
+		return Hit{}, false
+	}
+	if r.Type == messageTypeVoice {
+		// Voice counts whichever channel the game's chat is in.
+		id, err := strconv.ParseUint(r.ID, 10, 64)
+		chars := VoiceChars(r.VoiceSeconds)
+		if err != nil || chars <= 0 {
+			return Hit{}, false
+		}
+		return Hit{MsgID: id, UserID: r.AuthorID, Name: r.AuthorName, Chars: chars, At: r.Timestamp, Voice: true}, true
+	}
+	if in.ChannelID != "" && r.ChannelID != in.ChannelID {
 		return Hit{}, false
 	}
 	if r.Type != messageTypeDefault && r.Type != messageTypeReply {

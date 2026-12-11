@@ -445,10 +445,10 @@ function drawFeed(st) {
     const byUser = new Map();
     for (const h of st.hits) { // newest first
         let g = byUser.get(h.user);
-        if (!g) byUser.set(h.user, g = { name: h.name, raid: 0, msgs: 0, crits: 0, poison: 0, vorpal: 0, special: {}, found: [], at: h.at });
+        if (!g) byUser.set(h.user, g = { name: h.name, raid: 0, msgs: 0, voice: 0, crits: 0, poison: 0, vorpal: 0, special: {}, found: [], at: h.at });
         for (const sp of h.special || []) g.special[sp] = (g.special[sp] || 0) + 1;
         g.raid += h.raid;
-        if (h.kind === 'poison') g.poison++; else g.msgs++;
+        if (h.kind === 'poison') g.poison++; else if (h.kind === 'voice') g.voice++; else g.msgs++;
         if (h.crit) g.crits++;
         if (h.vorpal) g.vorpal++;
         if (h.found) g.found.push(h.found);
@@ -458,7 +458,8 @@ function drawFeed(st) {
         const who = el('span', '', g.name);
         const bits = [];
         if (g.msgs) bits.push(`${g.msgs} message${g.msgs === 1 ? '' : 's'}`);
-        who.append(' ', el('span', 'sub', bits.join('')));
+        if (g.voice) bits.push(`${g.voice} min in voice`);
+        who.append(' ', el('span', 'sub', bits.join(' · ')));
         if (g.crits) who.append(' ', el('span', 'crit-tag', `${g.crits} crit${g.crits === 1 ? '' : 's'}`));
         if (g.poison) who.append(' ', el('span', 'poison-tag', `${g.poison} poison`));
         if (g.vorpal) who.append(' ', el('span', 'vorpal-tag', 'vorpal'));

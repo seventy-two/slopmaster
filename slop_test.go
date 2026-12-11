@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -1153,4 +1154,78 @@ func ladderOf(t *testing.T, s *Store, user string) int {
 	var n int
 	require.NoError(t, s.db.QueryRow(`SELECT ladder FROM users WHERE id = ?`, user).Scan(&n))
 	return n + 1
+}
+
+func voiceLine(id int, user string, secs int) string {
+	return line(id, user, "", func(r map[string]any) {
+		r["type"] = messageTypeVoice
+		r["channel_id"] = "voice1"
+		r["voice_seconds"] = secs
+	})
+}
+
+func TestIngestVoiceTicks(t *testing.T) {
+	assert.Equal(t, 17, VoiceChars(60), "1,000 an hour")
+	assert.Equal(t, VoiceChars(VoiceMaxSeconds), VoiceChars(3600))
+
+	path := filepath.Join(t.TempDir(), "log.jsonl")
+	in := &Ingester{Path: path, GuildID: guild, ChannelID: channel}
+	appendLog(t, path,
+		line(100, "a", "hello", nil),
+		voiceLine(150, "b", 60), // written before message 120 arrived
+		line(120, "a", "late but earlier", nil),
+		voiceLine(151, "a", 0),  // nothing to count
+		voiceLine(152, "c", 60), // a voice channel, though the game's chat is c1
+	)
+	hits, cur, err := in.Read(Cursor{}, false)
+	require.NoError(t, err)
+	var got []string
+	for _, h := range hits {
+		got = append(got, fmt.Sprintf("%d %s %d %v", h.MsgID, h.UserID, h.Chars, h.Voice))
+	}
+	assert.Equal(t, []string{"100 a 5 false", "150 b 17 true", "120 a 16 false", "152 c 17 true"}, got)
+	assert.Equal(t, uint64(120), cur.LastID)
+	assert.Equal(t, uint64(152), cur.LastVoice)
+
+	// A replaced log doesn't count ticks twice either.
+	require.NoError(t, os.WriteFile(path, []byte(voiceLine(152, "c", 60)+voiceLine(153, "c", 60)), 0600))
+	hits, _, err = in.Read(Cursor{Offset: 1 << 30, LastID: cur.LastID, LastVoice: cur.LastVoice}, false)
+	require.NoError(t, err)
+	require.Len(t, hits, 1)
+	assert.Equal(t, uint64(153), hits[0].MsgID)
+}
+
+func TestVoiceIsPlainDamage(t *testing.T) {
+	s := openTestStore(t)
+	// A tier 9 +1 weapon with every effect that a message could roll.
+	w := game.Item{Kind: game.KindWeapon, Rarity: game.Ultimate, Weapon: &game.Weapon{Gun: "Railgun", Level: 1, Tier: 9,
+		Power: true, Slots: 6, PowerUps: []string{"vorpal", "poison5", "superlucky"},
+		Uniques: []string{"doubletap", "thunder", "executioner"}}}
+	id := give(t, s, "a", w)
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+
+	var hits []Hit
+	for i := range 5 { // five minutes: not enough for the raid boss to hit back
+		h := hit(uint64(1000+i), "a", VoiceChars(60))
+		h.Voice = true
+		h.At = t0.Add(time.Duration(i) * time.Minute)
+		hits = append(hits, h)
+	}
+	require.NoError(t, s.Apply(hits, Cursor{}))
+
+	st, err := s.State("a", t0.Add(5*time.Minute))
+	require.NoError(t, err)
+	per := int64(math.Round(17 * 1.2 * game.TierMult(9)))
+	assert.Equal(t, 5*per, st.Raid.Dmg, "no crits, procs or poison")
+	assert.Equal(t, 5*per, st.Me.Dealt)
+	assert.Zero(t, st.Me.Messages, "voice isn't messages")
+	assert.Zero(t, st.Me.Adrenaline)
+	for _, it := range st.Me.Items {
+		assert.NotEqual(t, "a lucky find", it.Source)
+	}
+	var poison int
+	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM poison`).Scan(&poison))
+	assert.Zero(t, poison)
+	assert.Equal(t, "voice", st.Hits[0].Kind)
 }

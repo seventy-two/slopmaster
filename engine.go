@@ -121,12 +121,15 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	critRoll := rng.Float64()
 	m := game.Msg{Chars: h.Chars, Reply: h.Reply}
 	boost := p.boostAt(h.At)
-	rd, crit := game.Damage(m, lo, raidBoss.Weak, critRoll, boost)
-	ld, _ := game.Damage(m, lo, p.boss().Weak, critRoll, boost)
 	vit, err := loadVitals(tx, h.UserID, h.At)
 	if err != nil {
 		return err
 	}
+	if h.Voice {
+		return applyVoice(tx, h, lo, raidBoss, vit, boost)
+	}
+	rd, crit := game.Damage(m, lo, raidBoss.Weak, critRoll, boost)
+	ld, _ := game.Damage(m, lo, p.boss().Weak, critRoll, boost)
 
 	// Unique effects (Mythic and better weapons). Their rolls only happen
 	// for weapons that have them, so other players' hits roll as before.
@@ -215,6 +218,32 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	}
 	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, vorpal, found, special, kind, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'hit', ?)`,
 		h.UserID, h.Name, rd, ld, boolInt(crit), boolInt(vorpal), found, strings.Join(special, ","), h.At.Unix())
+	return err
+}
+
+// applyVoice deals a voice tick: the weapon and any artifact count, but no
+// crits, weaknesses, unique effects, poison, finds or adrenaline, and it
+// isn't a message. The tick's own ID seeds the ladder's variant and loot
+// rolls, as a message's does.
+func applyVoice(tx *sql.Tx, h Hit, lo game.Loadout, raidBoss game.Boss, vit vitals, boost int) error {
+	rng := rand.New(rand.NewPCG(h.MsgID, rngSalt))
+	m := game.Msg{Chars: h.Chars}
+	rd, _ := game.Damage(m, lo, game.WeakNone, 1, boost)
+	ld := rd
+	if vit.out {
+		rd = 0
+	}
+	if err := dealRaid(tx, h.UserID, rd, rng, h.At); err != nil {
+		return err
+	}
+	if err := heal(tx, h.UserID, game.Heal(rd, lo), h.At); err != nil {
+		return err
+	}
+	if err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, 'voice', ?)`,
+		h.UserID, h.Name, rd, ld, h.At.Unix())
 	return err
 }
 

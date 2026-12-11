@@ -163,7 +163,7 @@ type HitView struct {
 	ID     int64  `json:"id"`
 	User   string `json:"user"`
 	Name   string `json:"name"`
-	Kind   string `json:"kind"` // hit or poison
+	Kind   string `json:"kind"` // hit, poison or voice
 	Raid   int64  `json:"raid"`
 	Ladder int64  `json:"ladder"`
 	Crit   bool   `json:"crit"`

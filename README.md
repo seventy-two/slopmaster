@@ -17,6 +17,10 @@ gained in Old School RuneScape is the only way to fight.
   commands are ignored, and so is any message of more than 4 lines (blank
   lines included) or more than 300 characters: those are nearly always
   pasted walls of AI-written text.
+- **Voice**: talking in a voice channel with at least one other person
+  (both unmuted and undeafened) deals about 1,000 damage an hour, before
+  your weapon: Evelyn logs a tick a minute. It's plain damage: no crits,
+  weaknesses, weapon effects, poison, finds or adrenaline.
 - **Crits**: 5% chance for double damage, before gear.
 - **Weaknesses**: some bosses take double damage from replies, from short
   messages (under 10 characters) or from long ones (80+).
