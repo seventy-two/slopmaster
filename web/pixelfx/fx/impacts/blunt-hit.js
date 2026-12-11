@@ -13,7 +13,8 @@ export const meta = {
   loop: false,
   fps: 30,
   bg: "ground",
-  options: { palette: ["#1d1620", "#4a3a3c", "#7d6a66", "#b09c90", "#dccab4", "#f6ead2", "#ffffff"], warm: "#ffc98a", dust: "#b7a8a6", clod: "#6e5a5a", height: 22, seed: 9 },
+  // clods / wedges: false leaves them out (slopmaster's own addition, for a poison puff that is only gas)
+  options: { palette: ["#1d1620", "#4a3a3c", "#7d6a66", "#b09c90", "#dccab4", "#f6ead2", "#ffffff"], warm: "#ffc98a", dust: "#b7a8a6", clod: "#6e5a5a", height: 22, seed: 9, clods: true, wedges: true },
 };
 
 // a lumpy outline: radius at angle a for a blob of radius r
@@ -28,7 +29,7 @@ export function create(o) {
   lights.add(X, Y, 16, WHITE, 0.6, 0.07);
   lights.add(X, -2, 36, WARM, 0.25, 0.4);
   // inked wedges: each jabs out at its own length and pace, then snaps back
-  const wedges = Array.from({ length: 9 }, (_, i) => ({ a: (i / 9) * TAU + R.range(-0.2, 0.2), len: R.range(6, 15), w: R.range(3.2, 5), r0: R.range(13, 16), t0: R.range(0.015, 0.04), out: R.range(0.04, 0.06), back: R.range(0.09, 0.14) }));
+  const wedges = Array.from({ length: o.wedges === false ? 0 : 9 }, (_, i) => ({ a: (i / 9) * TAU + R.range(-0.2, 0.2), len: R.range(6, 15), w: R.range(3.2, 5), r0: R.range(13, 16), t0: R.range(0.015, 0.04), out: R.range(0.04, 0.06), back: R.range(0.09, 0.14) }));
   // the squash ring: soft puffs flung out from the blob's rim, wider than tall, each its own size, pace and life
   const puffs = Array.from({ length: 30 }, (_, i) => {
     const a = (i / 30) * TAU + R.range(-0.12, 0.12), side = Math.abs(Math.cos(a)), v = R.range(40, 140) * (0.6 + 0.5 * side);
@@ -39,7 +40,7 @@ export function create(o) {
     puffs.push({ x: X + R.range(-6, 6), y: Y - R.range(3, 6), vx: R.range(-30, 30), vy: -R.range(20, 45), r: R.range(3.5, 5.5), life: R.range(0.6, 0.85), max: 0, t0: R.range(0.05, 0.1), lift: R.range(14, 24) });
   for (const q of puffs) q.max = q.life;
   // heavier clods knocked loose: they arc out, drop to the floor, bounce once and settle
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < (o.clods === false ? 0 : 5); i++) {
     const s = R.sign(), a = -Math.PI / 2 + s * R.range(0.5, 1.3), v = R.range(70, 140);
     bits.add({ kind: B.CHUNK, x: X + s * R.range(4, 8), y: Y + R.range(-3, 3), vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 1, drag: 0.6, bounce: 0.28, life: R.range(0.65, 0.85), a: R.range(0, TAU), va: s * R.range(8, 16), s: R.chance(0.4) ? 2 : 1, pts: rockShape(R), pvy: 0 });
   }

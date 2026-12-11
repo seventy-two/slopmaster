@@ -52,7 +52,7 @@ function standIn(w, h) {
 const TOXIC = {
     anchor: [0.5, 0.75],
     palette: ['#0b1a05', '#1f4010', '#3f7a1a', '#6fbf2a', '#a8e83a', '#d8ff8a', '#f4ffd8'],
-    warm: '#c8ff6a', dust: '#6fbf2a', clod: '#2f5a14',
+    warm: '#c8ff6a', dust: '#6fbf2a', clods: false, wedges: false, // just the cloud
 };
 
 /** BLOOD recolours the crit burst for the raid boss hitting you. */
