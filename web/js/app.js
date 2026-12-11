@@ -502,8 +502,12 @@ function shake(sprite) {
     sprite.classList.add('hit');
 }
 
-/** hitEffect plays one hit (or poison tick) on a boss sprite. */
-function hitEffect(sprite, h, n, delay) {
+/**
+ * hitEffect plays one hit (or poison tick) on a boss sprite. `turn` shifts
+ * which plain effect it picks, so one message looks different on the raid
+ * boss and on your own.
+ */
+function hitEffect(sprite, h, n, delay, turn = 0) {
     const sp = h.special || [];
     const kind = h.vorpal ? 'vorpal' : sp.includes('thunder') ? 'thunder' : sp.includes('double') ? 'double'
         : h.kind === 'poison' ? 'poison' : h.crit ? 'crit' : '';
@@ -515,7 +519,7 @@ function hitEffect(sprite, h, n, delay) {
         double: 'melee/double-slash', thunder: 'lightning/zap-hit' }[kind];
     const { id, ...place } = special
         ? { id: special, ...(kind === 'double' ? { dx: -45, dy: 10 } : {}) }
-        : HIT_FX[h.id % HIT_FX.length];
+        : HIT_FX[(h.id + turn) % HIT_FX.length];
     const poison = kind === 'poison';
     play(id, sprite, { delay, anchor: [0.5, poison ? 0.95 : 0.6], px: poison ? 1 : 2, seed: h.id, ...place });
 }
@@ -528,7 +532,7 @@ function effects(prev, st) {
     fresh.forEach((h, i) => {
         const delay = i * 350;
         hitEffect(raidSprite, h, h.raid, delay);
-        if (st.me && h.user === st.me.id) hitEffect(mineSprite, h, h.ladder, delay);
+        if (st.me && h.user === st.me.id) hitEffect(mineSprite, h, h.ladder, delay, HIT_FX.length / 2);
     });
     if (prev && st.raid.idx > prev.raid.idx) play('spawn/poof', raidSprite, { anchor: [0.5, 0.9] });
     if (prev?.me && st.me && st.me.boss.idx > prev.me.boss.idx) play('spawn/poof', mineSprite, { anchor: [0.5, 0.9] });
