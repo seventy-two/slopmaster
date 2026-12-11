@@ -14,6 +14,8 @@ const fmt = (n) => Math.round(Number(n)).toLocaleString('en-GB');
 let state = null;
 let lastHit = null;   // newest hit already shown (null before the first load)
 let knownItems = null; // item IDs already seen, to mark new loot
+let lastEvent = null; // newest boss event (attack, rage, knockout) already shown
+let dazed = null;     // the stars circling your HP bar while you're knocked out
 let busy = false;
 const prevBoss = new WeakMap(); // card -> boss name shown, to animate a new arrival
 
@@ -31,7 +33,53 @@ const HIT_FX = [
     { id: 'melee/uppercut', dx: -20, dy: 60 },
 ];
 
-preload(...HIT_FX.map((f) => f.id), 'impacts/crit-hit', 'melee/double-slash', 'spawn/poof', 'spawn/coin-drop', 'nature/acid-splash');
+preload(...HIT_FX.map((f) => f.id), 'impacts/crit-hit', 'melee/double-slash', 'spawn/poof', 'spawn/coin-drop', 'nature/acid-splash',
+    'explosions/firework-burst', 'spawn/spawn-portal', 'status/rage', 'status/stunned', 'ui/level-up');
+
+/**
+ * standIn is an invisible body w x h effect pixels with its feet on the
+ * origin, for effects that act on a character (stars round the head, a
+ * rage, wings unfolding): sized to the bar or sprite they play on.
+ */
+function standIn(w, h) {
+    return {
+        mask: { w: 1, h: 1, data: new Uint8Array(1) }, pixels: new Uint32Array(1),
+        x: -Math.round(w / 2), y: -h, w, h, k: 2,
+        head: [0, -h + 4], chest: [0, -Math.round(h / 2)], eyes: [[-8, -h + 8], [8, -h + 8]],
+    };
+}
+
+/** BLOOD recolours the crit burst for the raid boss hitting you. */
+const BLOOD = ['#1a0206', '#3d0710', '#6b0d18', '#a3142a', '#d42a2a', '#ff5a4a', '#ffb0a0', '#ffffff'];
+
+/** arrival plays a new boss turning up: a portal for a variant, else a puff. */
+function arrival(sprite, boss, delay = 0) {
+    if (boss?.variant) play('spawn/spawn-portal', sprite, { anchor: [0.5, 0.95], delay });
+    else play('spawn/poof', sprite, { anchor: [0.5, 0.9], delay });
+}
+
+/**
+ * youEffects plays what happened to you: hit back, knocked out (stars until
+ * you're up), back on your feet, levelled up. The stars are kept in step on
+ * every update, the first included.
+ */
+function youEffects(prev, me) {
+    const life = $('#life');
+    if (me?.out && !dazed) {
+        dazed = play('status/stunned', life, { anchor: [0.5, 0.5], hold: true, actor: standIn(60, 4) });
+    } else if (!me?.out && dazed) {
+        dazed.stop();
+        dazed = null;
+    }
+    if (!prev?.me || !me || prev.me.id !== me.id) return;
+    if (me.hp < prev.me.hp && !prev.me.out) {
+        play('impacts/crit-hit', life, { anchor: [0.5, 0.5], px: 1, height: 0, palette: BLOOD });
+    }
+    if (prev.me.out && !me.out) {
+        play('holy/resurrection', life, { anchor: [0.5, 0.9], actor: standIn(60, 24) });
+    }
+    if (me.level > prev.me.level) play('ui/level-up', life, { anchor: [0.5, 0.9], delay: 300 });
+}
 
 /** el makes an element with a class and text. */
 function el(tag, cls, text) {
@@ -520,7 +568,7 @@ function hitEffect(sprite, h, n, delay) {
     play(id, sprite, { delay, anchor: [0.5, poison ? 0.95 : 0.6], px: poison ? 1 : 2, seed: h.id, ...place });
 }
 
-/** effects plays what changed since the last update: hits, kills and new loot. */
+/** effects plays what changed since the last update: hits, kills, rages, arrivals and new loot. */
 function effects(prev, st) {
     const raidSprite = $('#raid [data-sprite]');
     const mineSprite = $('#mine [data-sprite]');
@@ -530,14 +578,26 @@ function effects(prev, st) {
         hitEffect(raidSprite, h, h.raid, delay);
         if (st.me && h.user === st.me.id) hitEffect(mineSprite, h, h.ladder, delay);
     });
-    if (prev && st.raid.idx > prev.raid.idx) play('spawn/poof', raidSprite, { anchor: [0.5, 0.9] });
-    if (prev?.me && st.me && st.me.boss.idx > prev.me.boss.idx) play('spawn/poof', mineSprite, { anchor: [0.5, 0.9] });
+    // The raid boss dies: fireworks, then the next one turns up.
+    if (prev && st.raid.idx > prev.raid.idx) {
+        play('explosions/firework-burst', raidSprite, { anchor: [0.5, 0.95] });
+        arrival(raidSprite, st.raid, 900);
+    }
+    if (prev?.me && st.me && st.me.boss.idx > prev.me.boss.idx) arrival(mineSprite, st.me.boss);
+    // A raid boss flying into a rage seethes for a few seconds.
+    for (const e of st.events.filter((e) => e.id > lastEvent && e.kind === 'rage').slice(0, 1)) {
+        const fit = play('status/rage', raidSprite, { anchor: [0.5, 0.95], hold: true, actor: standIn(48, 56) });
+        setTimeout(() => fit.stop(), 3000);
+    }
     if (knownItems && st.me) {
         const fresh = st.me.items.filter((i) => !knownItems.has(i.id));
         if (fresh.length) play('spawn/coin-drop', $('#bag-title'), { anchor: [0.5, 1], delay: 500 });
-        // Mythic and better, or any pet: confetti.
+        // Mythic and better, or any pet: confetti, and fireworks for a Mythic+ weapon.
         if (fresh.some((i) => i.kind === 'pet' || (i.kind === 'weapon' && i.rarity >= 6))) {
             play('ui/confetti', $('#bag-title'), { anchor: [0.5, 1], delay: 900, px: 3 });
+        }
+        if (fresh.some((i) => i.kind === 'weapon' && i.rarity >= 6)) {
+            play('explosions/firework-burst', $('#bag-title'), { anchor: [0.5, 1], delay: 600, px: 1.5 });
         }
     }
 }
@@ -582,8 +642,14 @@ function render(st) {
     drawThreat(st);
     drawFeed(st);
 
-    if (lastHit !== null) effects(prev, st);
+    if (lastHit !== null) {
+        effects(prev, st);
+        youEffects(prev, me);
+    } else {
+        youEffects(null, me);
+    }
     lastHit = st.hits.length ? st.hits[0].id : 0;
+    lastEvent = st.events.length ? st.events[0].id : 0;
     if (me) knownItems = new Set(me.items.map((i) => i.id));
 }
 
@@ -617,6 +683,10 @@ async function act(path, body) {
     if (/ held: /.test(msg)) play('pickups/chest-open', $('#bag-title'), { anchor: [0.5, 1] });
     if (/Damage!/.test(msg)) play('ui/level-up', $('#mine [data-sprite]'), { anchor: [0.5, 0.95] });
     if (/slotted into/.test(msg)) play('spawn/coin-drop', $('#slots'), { anchor: [0.3, 0.5] });
+    // #slots stays put while render() rebuilds the cards inside it; the weapon is its left half.
+    if (/It's cursed!/.test(msg)) play('shadow/curse', $('#slots'), { anchor: [0.25, 0.8], actor: standIn(40, 40) });
+    if (/^The curse lifts/.test(msg)) play('holy/feather-burst', $('#slots'), { anchor: [0.25, 0.5], px: 1.5 });
+    if (/^Patched up/.test(msg)) play('holy/heal', $('#life'), { anchor: [0.5, 0.9], actor: standIn(60, 24) });
     if (/^Bought/.test(msg)) play('spawn/coin-drop', $('#shop-title'), { anchor: [0.5, 1] });
     render(data);
 }

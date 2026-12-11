@@ -55,13 +55,19 @@ function pointOf(at, anchor = [0.5, 0.5]) {
  * window coordinates). Options: `anchor`, `dx`/`dy` (CSS px), `px` (CSS px
  * per effect pixel), `delay` (ms), `speed`, and anything the effect takes
  * (`palette`, `flip`, `seed`...).
+ *
+ * `hold: true` keeps a looping effect going (past the usual 8 s cap) and on
+ * its element as the page scrolls, until the handle play returns is
+ * stopped: `stop()` lets it fade out. Held effects don't count towards
+ * MAX_LIVE.
  */
-export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed = 1, ...options } = {}) {
-    if (reduced() || !at) return;
+export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed = 1, hold = false, ...options } = {}) {
+    const handle = { stopped: false, stop() { this.stopped = true; } };
+    if (reduced() || !at) return handle;
     setTimeout(() => load(id).then(([mod, core]) => {
         const p = pointOf(at, anchor);
-        if (!p || live >= MAX_LIVE) return;
-        live++;
+        if (!p || handle.stopped || (!hold && live >= MAX_LIVE)) return;
+        if (!hold) live++;
         const { meta } = mod;
         const [W, H] = meta.size, [OX, OY] = meta.origin;
         const fx = core.createFx(mod, { x: OX, y: OY, ...(meta.actor ? { actor: NO_ACTOR } : {}), ...options });
@@ -79,8 +85,20 @@ export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed 
         document.body.append(canvas);
         const ctx = canvas.getContext('2d');
         const img = ctx.createImageData(W, H);
-        let last = performance.now(), age = 0;
+        let last = performance.now(), age = 0, stopping = false;
         const tick = (now) => {
+            if (hold) {
+                if (handle.stopped && !stopping) {
+                    stopping = true;
+                    fx.stop?.();
+                }
+                const q = pointOf(at, anchor);
+                if (!q) handle.stopped = true; // its element has gone: fade out from the next frame
+                else {
+                    canvas.style.left = `${q.x + dx - OX * px}px`;
+                    canvas.style.top = `${q.y + dy - OY * px}px`;
+                }
+            }
             const dt = Math.min(0.05, (now - last) / 1000) * speed; // a hidden tab doesn't skip it along
             last = now;
             age += dt;
@@ -89,15 +107,17 @@ export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed 
             fx.draw(frame);
             core.composite(frame, img.data, null);
             ctx.putImageData(img, 0, 0);
-            if (fx.done() || age > 8) {
+            // stop() fades a loop out, after which done() is true.
+            if (fx.done() || (!hold && age > 8)) {
                 canvas.remove();
-                live--;
+                if (!hold) live--;
                 return;
             }
             requestAnimationFrame(tick);
         };
         tick(last);
     }).catch(() => {}), delay);
+    return handle;
 }
 
 const test = new URLSearchParams(location.search).get('pfx');
