@@ -31,7 +31,7 @@ func TestRegen(t *testing.T) {
 	assert.Equal(t, 0.0, HPNow(0, 0, KnockoutSeconds-1, 100, true), "no regen while knocked out")
 	assert.True(t, StillOut(true, 0, KnockoutSeconds-1))
 	assert.False(t, StillOut(true, 0, KnockoutSeconds))
-	assert.InDelta(t, 50, HPNow(0, 0, KnockoutSeconds+RegenSeconds/2, 100, true), 0.01, "back from 0 once it wears off")
+	assert.Equal(t, 100.0, HPNow(0, 0, KnockoutSeconds, 100, true), "back at full once it wears off")
 }
 
 func TestAttackDamage(t *testing.T) {

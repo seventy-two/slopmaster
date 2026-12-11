@@ -182,7 +182,8 @@ func reviveAll(tx *sql.Tx, at time.Time) error {
 	return err
 }
 
-// useMedkit restores half the player's HP, and gets them back up.
+// useMedkit restores half the player's HP, or gets a knocked-out player back
+// up at full HP.
 func useMedkit(tx querier, user string, it StoredItem, now time.Time) (string, error) {
 	v, err := loadVitals(tx, user, now)
 	if err != nil {
@@ -192,6 +193,9 @@ func useMedkit(tx querier, user string, it StoredItem, now time.Time) (string, e
 		return "", refuse("You're already at full health.")
 	}
 	hp := math.Min(float64(v.max), v.hp+float64(v.max*game.MedkitPct/100))
+	if v.out {
+		hp = float64(v.max)
+	}
 	if err := setHP(tx, user, hp, now); err != nil {
 		return "", err
 	}
@@ -199,7 +203,7 @@ func useMedkit(tx querier, user string, it StoredItem, now time.Time) (string, e
 		return "", err
 	}
 	if v.out {
-		return fmt.Sprintf("Back on your feet with %d of %d HP. Your messages hit the raid boss again.", int(hp), v.max), nil
+		return fmt.Sprintf("Back on your feet at full health (%d HP). Your messages hit the raid boss again.", v.max), nil
 	}
 	return fmt.Sprintf("Patched up: %d of %d HP.", int(hp), v.max), nil
 }

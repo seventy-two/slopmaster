@@ -45,7 +45,8 @@ const RegenSeconds = 3 * 60 * 60
 
 // KnockoutSeconds is how long a knockout lasts if the raid boss doesn't
 // die first: without it, a channel all knocked out could never finish the
-// boss. Players come back at 0 HP and regenerate from there.
+// boss. Players come back at full HP, so the next attack can't knock them
+// straight out again.
 const KnockoutSeconds = 8 * 60 * 60
 
 // StillOut says whether a player knocked out at koAt is still out at now.
@@ -61,7 +62,7 @@ func HPNow(stored float64, storedAt, now int64, max int, out bool) float64 {
 		if StillOut(out, storedAt, now) {
 			return 0
 		}
-		stored, storedAt = 0, storedAt+KnockoutSeconds
+		return float64(max)
 	}
 	if stored < 0 {
 		return float64(max)
@@ -126,8 +127,8 @@ func Heal(dmg int64, lo Loadout) float64 {
 	return float64(dmg) * float64(max(0, lo.LifestealPct)) / 100
 }
 
-// MedkitPct is how much of a player's HP a Medkit restores. It also brings a
-// knocked-out player back.
+// MedkitPct is how much of a player's HP a Medkit restores. A knocked-out
+// player it gets back up comes back at full HP instead.
 const MedkitPct = 50
 
 // Shop is what slopcoin buys, in the order it's shown.

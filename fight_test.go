@@ -76,9 +76,11 @@ func TestKnockedOutPlayersCantHitTheRaid(t *testing.T) {
 	assert.Greater(t, st1.Me.Boss.Dmg, st0.Me.Boss.Dmg, "their own boss isn't")
 	assert.True(t, st1.Me.Out)
 
-	// It wears off, from 0 HP.
+	// It wears off, at full HP.
 	later := t0.Add(game.KnockoutSeconds * time.Second)
-	assert.False(t, vitalsAt(t, s, "a", later).out)
+	back := vitalsAt(t, s, "a", later)
+	assert.False(t, back.out)
+	assert.Equal(t, float64(back.max), back.hp)
 	h := hit(5, "a", 100)
 	h.At = later
 	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
@@ -150,10 +152,10 @@ func TestMedkit(t *testing.T) {
 	}
 	msg, err := s.Use("a", id, t0)
 	require.NoError(t, err)
-	assert.Contains(t, msg, "Back on your feet with 50 of 100 HP")
+	assert.Contains(t, msg, "Back on your feet at full health (100 HP)")
 	a := vitalsAt(t, s, "a", t0)
 	assert.False(t, a.out)
-	assert.Equal(t, 50.0, a.hp)
+	assert.Equal(t, 100.0, a.hp)
 }
 
 func TestShop(t *testing.T) {
