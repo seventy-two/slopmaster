@@ -107,6 +107,7 @@ a { color: var(--accent-2); }
 
 /* The header: the logo in block characters, scaled to fit any width. */
 .top {
+    position: relative;
     display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     max-width: 1180px; margin: 0 auto; padding: 16px 16px 6px;
 }
@@ -514,9 +515,9 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .dpc { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; cursor: help; white-space: nowrap; }
 .dpc-line { margin: 2px 0; }
 
-/* The help link: small, in the top-left corner. */
+/* The help link: small, in the top-right corner. */
 .help-link {
-    position: absolute; top: 6px; left: 8px; z-index: 5;
+    position: absolute; top: 4px; right: 16px; z-index: 5;
     font-size: 12px; color: var(--muted); text-decoration: none; padding: 2px 6px;
 }
 .help-link:hover { color: var(--accent); text-decoration: underline; }

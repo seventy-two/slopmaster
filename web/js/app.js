@@ -626,7 +626,7 @@ async function refresh() {
 }
 
 // The help page (#help, #help-<section>) replaces the game; the link in the
-// top-left corner goes there and back. The help is fetched once, the first
+// top-right corner goes there and back. The help is fetched once, the first
 // time it's opened.
 let helpLoaded = false;
 
