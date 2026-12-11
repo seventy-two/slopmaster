@@ -224,13 +224,13 @@ func (it Item) Lines() []string {
 		var out []string
 		switch w.Attr {
 		case AttrEnergy:
-			out = append(out, fmt.Sprintf("%+d%% adrenaline", 20*w.Level))
+			out = append(out, fmt.Sprintf("%+d%% adrenaline instead of damage", 20*w.Level))
 		case AttrLucky:
-			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something", 0.5*float64(w.Level)))
+			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something, instead of damage", 0.5*float64(w.Level)))
 		case AttrPoison:
-			out = append(out, fmt.Sprintf("%d%% of each hit again as poison", 5*w.Level))
+			out = append(out, fmt.Sprintf("%d%% of each hit again as poison, instead of damage", 5*w.Level))
 		case AttrVampire:
-			out = append(out, fmt.Sprintf("Heals %d%% of your damage to the raid boss", VampirePerLevel*w.Level))
+			out = append(out, fmt.Sprintf("Heals %d%% of your damage to the raid boss, instead of more damage", VampirePerLevel*w.Level))
 		default:
 			out = append(out, fmt.Sprintf("%+d%% damage", levelDamage(w.Level)))
 		}
