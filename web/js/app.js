@@ -32,7 +32,7 @@ const HIT_FX = [
     { id: 'melee/uppercut', dx: -20, dy: 60 },
 ];
 
-preload(...HIT_FX.map((f) => f.id), 'impacts/crit-hit', 'melee/double-slash', 'spawn/poof', 'spawn/coin-drop', 'nature/acid-splash',
+preload(...HIT_FX.map((f) => f.id), 'impacts/crit-hit', 'melee/double-slash', 'spawn/poof', 'spawn/coin-drop',
     'explosions/firework-burst', 'spawn/spawn-portal', 'status/rage', 'ui/level-up');
 
 /**
@@ -47,6 +47,13 @@ function standIn(w, h) {
         head: [0, -h + 4], chest: [0, -Math.round(h / 2)], eyes: [[-8, -h + 8], [8, -h + 8]],
     };
 }
+
+/** TOXIC turns the blunt hit's puff into a green gas burst, for poison ticks. */
+const TOXIC = {
+    anchor: [0.5, 0.75],
+    palette: ['#0b1a05', '#1f4010', '#3f7a1a', '#6fbf2a', '#a8e83a', '#d8ff8a', '#f4ffd8'],
+    warm: '#c8ff6a', dust: '#6fbf2a', clod: '#2f5a14',
+};
 
 /** BLOOD recolours the crit burst for the raid boss hitting you. */
 const BLOOD = ['#1a0206', '#3d0710', '#6b0d18', '#a3142a', '#d42a2a', '#ff5a4a', '#ffb0a0', '#ffffff'];
@@ -623,13 +630,12 @@ function hitEffect(sprite, h, n, delay) {
         shake(sprite);
         floatDamage(sprite, n, kind);
     }, delay);
-    const special = { vorpal: 'melee/scythe-reap', poison: 'nature/acid-splash', crit: 'impacts/crit-hit',
+    const special = { vorpal: 'melee/scythe-reap', poison: 'impacts/blunt-hit', crit: 'impacts/crit-hit',
         double: 'melee/double-slash', thunder: 'lightning/zap-hit' }[kind];
     const { id, ...place } = special
-        ? { id: special, ...(kind === 'double' ? { dx: -45, dy: 10 } : {}) }
+        ? { id: special, ...(kind === 'double' ? { dx: -45, dy: 10 } : kind === 'poison' ? TOXIC : {}) }
         : HIT_FX[Math.floor(Math.random() * HIT_FX.length)];
-    const poison = kind === 'poison';
-    play(id, sprite, { delay, anchor: [0.5, poison ? 0.95 : 0.6], px: poison ? 1 : 2, seed: h.id, ...place });
+    play(id, sprite, { delay, anchor: [0.5, 0.6], seed: h.id, ...place });
 }
 
 /** effects plays what changed since the last update: hits, kills, rages, arrivals and new loot. */
