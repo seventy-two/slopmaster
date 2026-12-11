@@ -550,3 +550,30 @@ func TestHelpOddsMatchRolls(t *testing.T) {
 	assert.InDelta(t, 1, sum, 1e-9)
 	assert.Greater(t, ExtraOdds(true)[1].P, ExtraOdds(false)[1].P, "Repair Kits while cursed")
 }
+
+func TestStrongerPoison(t *testing.T) {
+	lo := LoadoutOf(&Weapon{Power: true, Slots: 10, PowerUps: []string{"poison", "poison5", "poisonp", "poisonpp"}})
+	assert.Equal(t, 10+50+100+200, lo.PoisonPct)
+
+	w := &Weapon{Power: true, Slots: 10, PowerUps: []string{"poisonp", "poisonpp"}}
+	for _, id := range []string{"poisonp", "poisonpp"} {
+		ok, why := CanSlot(w, id)
+		assert.False(t, ok, id)
+		assert.Contains(t, why, "as many")
+	}
+
+	// Rarer than every other power-up, Poison++ rarest of all.
+	odds := map[string]float64{}
+	for _, o := range PowerUpOdds() {
+		odds[o.ID] = o.P
+	}
+	for id, p := range odds {
+		if id != "poisonpp" {
+			assert.Greater(t, p, odds["poisonpp"], id)
+		}
+		if id != "poisonp" && id != "poisonpp" {
+			assert.Greater(t, p, odds["poisonp"], id)
+		}
+	}
+	assert.Equal(t, int64(250), SellValue(Item{Kind: KindPowerUp, Thing: "poisonpp"}))
+}

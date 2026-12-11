@@ -284,10 +284,13 @@ type Thing struct {
 // Things are every power-up, kit, key, chest and artifact.
 var Things = map[string]Thing{
 	// Power-ups: slotted into a Weapon of Power, one slot each, for good.
-	"damage":     {Kind: KindPowerUp, Name: "Damage", Desc: "+10% damage. Up to 10 on a weapon.", Color: "#b03ad8", Cap: 10},
-	"damage5":    {Kind: KindPowerUp, Name: "Damage 5", Desc: "+50% damage. One per weapon.", Color: "#d83a6a", Cap: 1},
-	"poison":     {Kind: KindPowerUp, Name: "Poison", Desc: "10% of each hit again as poison over 2 minutes. Up to 5.", Color: "#5fbf3a", Cap: 5},
-	"poison5":    {Kind: KindPowerUp, Name: "Poison 5", Desc: "50% of each hit again as poison over 2 minutes. One per weapon.", Color: "#3a9f2a", Cap: 1},
+	"damage":  {Kind: KindPowerUp, Name: "Damage", Desc: "+10% damage. Up to 10 on a weapon.", Color: "#b03ad8", Cap: 10},
+	"damage5": {Kind: KindPowerUp, Name: "Damage 5", Desc: "+50% damage. One per weapon.", Color: "#d83a6a", Cap: 1},
+	"poison":  {Kind: KindPowerUp, Name: "Poison", Desc: "10% of each hit again as poison over 2 minutes. Up to 5.", Color: "#5fbf3a", Cap: 5},
+	"poison5": {Kind: KindPowerUp, Name: "Poison 5", Desc: "50% of each hit again as poison over 2 minutes. One per weapon.", Color: "#3a9f2a", Cap: 1},
+	// Added 11 Dec 2026 (the user's ask): rarer, stronger poison.
+	"poisonp":    {Kind: KindPowerUp, Name: "Poison+", Desc: "100% of each hit again as poison over 2 minutes. One per weapon.", Color: "#22b39a", Cap: 1},
+	"poisonpp":   {Kind: KindPowerUp, Name: "Poison++", Desc: "200% of each hit again as poison over 2 minutes. One per weapon.", Color: "#9b4ad8", Cap: 1},
 	"vorpal":     {Kind: KindPowerUp, Name: "Vorpal", Desc: "1 message in 200 kills your boss outright and takes 10% off the raid boss. One per weapon.", Color: "#9aa3b5", Cap: 1},
 	"lucky":      {Kind: KindPowerUp, Name: "Lucky", Desc: "+1% chance a message to find something. Up to 3.", Color: "#f08a24", Cap: 3},
 	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message to find something, chests included. One per weapon.", Color: "#ffb347", Cap: 1},
@@ -386,6 +389,10 @@ func LoadoutOf(w *Weapon) Loadout {
 			lo.PoisonPct += 10
 		case "poison5":
 			lo.PoisonPct += 50
+		case "poisonp":
+			lo.PoisonPct += 100
+		case "poisonpp":
+			lo.PoisonPct += 200
 		case "vorpal":
 			lo.Vorpal++
 		case "lucky":
@@ -538,6 +545,7 @@ func pick(r RNG, table []weighted) string {
 var powerUpTable = []weighted{
 	{"damage", 30}, {"poison", 15}, {"lucky", 15}, {"energy", 15},
 	{"trophy", 6}, {"vorpal", 6}, {"damage5", 5}, {"poison5", 4}, {"superlucky", 4},
+	{"poisonp", 2}, {"poisonpp", 1},
 	{"vampire", 10},
 }
 
@@ -679,6 +687,7 @@ var rarityCoins = []int64{1, 10, 20, 35, 50, 100, 200, 500, 1000, 5000}
 var thingCoins = map[string]int64{
 	"damage": 15, "poison": 15, "lucky": 15, "energy": 15,
 	"trophy": 40, "vampire": 20, "damage5": 60, "poison5": 60, "superlucky": 60, "vorpal": 60,
+	"poisonp": 120, "poisonpp": 250,
 	"repair": 25, "upgrade": 40, "gold": 100, "medkit": 20,
 	"redkey": 20, "orangekey": 20, "crowbar": 20,
 	"artchest": 30, "pupchest": 30, "crate": 30,
