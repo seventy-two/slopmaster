@@ -157,6 +157,9 @@ func useKit(tx querier, user string, it StoredItem) (string, error) {
 		if !w.Weapon.Power {
 			return "", refuse("An Upgrade Kit only works on a Weapon of Power.")
 		}
+		if w.Weapon.Slots >= game.MaxSlots {
+			return "", refuse("Your %s already has the most slots a weapon can have (%d).", was, game.MaxSlots)
+		}
 		w.Weapon.Slots++
 	case "gold":
 		switch {

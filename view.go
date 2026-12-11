@@ -415,6 +415,8 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 			return "Use", "Your weapon isn't cursed"
 		case it.Thing == "upgrade" && !weapon.Power:
 			return "Use", "Needs a Weapon of Power"
+		case it.Thing == "upgrade" && weapon.Slots >= game.MaxSlots:
+			return "Use", fmt.Sprintf("Your weapon has the most slots (%d)", game.MaxSlots)
 		case it.Thing == "gold" && (weapon.Power || weapon.Cursed()):
 			return "Use", "Needs a plain weapon, +0 or better"
 		}

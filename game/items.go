@@ -300,7 +300,7 @@ var Things = map[string]Thing{
 
 	// Kits: used on the weapon you're wearing.
 	"repair":  {Kind: KindKit, Name: "Repair Kit", Desc: "Lifts the curse from the weapon you're wearing (it becomes +0)."},
-	"upgrade": {Kind: KindKit, Name: "Upgrade Kit", Desc: "+1 power-up slot on the Weapon of Power you're wearing."},
+	"upgrade": {Kind: KindKit, Name: "Upgrade Kit", Desc: "+1 power-up slot on the Weapon of Power you're wearing, up to 20."},
 	"gold":    {Kind: KindKit, Name: "Gold Upgrade Kit", Desc: "Turns the weapon you're wearing (+0 or better) into a Weapon of Power."},
 	"medkit":  {Kind: KindKit, Name: "Medkit", Desc: "Restores half your HP, or gets you back up at full HP if a raid boss knocked you out."},
 
@@ -486,6 +486,10 @@ func tierLine(tier int) string {
 	}
 	return fmt.Sprintf("Tier %d", tier)
 }
+
+// MaxSlots is the most power-up slots a weapon can have; Upgrade Kits stop
+// there (the user's cap, 11 Dec 2026). A new Ultimate has 15.
+const MaxSlots = 20
 
 // RollWeapon makes a weapon of the given rarity. Mythic and better are
 // always Weapons of Power, with 5 slots plus one a level.

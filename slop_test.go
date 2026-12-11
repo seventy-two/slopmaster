@@ -1260,3 +1260,24 @@ func TestLuckyFindsOnYouPanel(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, st.Me.Finds)
 }
+
+func TestUpgradeKitStopsAtMaxSlots(t *testing.T) {
+	s := openTestStore(t)
+	w := weapon(10, true)
+	w.Weapon.Slots = game.MaxSlots - 1
+	w.Weapon.Identified = true
+	id := give(t, s, "a", w)
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+
+	kit1 := give(t, s, "a", thing("upgrade"))
+	kit2 := give(t, s, "a", thing("upgrade"))
+	msg, err := s.Use("a", kit1, t0)
+	require.NoError(t, err)
+	assert.Contains(t, msg, fmt.Sprintf("now has %d power-up slots", game.MaxSlots))
+
+	assert.Equal(t, fmt.Sprintf("Your weapon has the most slots (%d)", game.MaxSlots), find(mine(t, s, "a"), kit2).Why)
+	_, err = s.Use("a", kit2, t0)
+	refused(t, err, "the most slots")
+	assert.Contains(t, game.Things["upgrade"].Desc, fmt.Sprintf("up to %d", game.MaxSlots))
+}
