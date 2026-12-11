@@ -100,10 +100,10 @@ func TestRoster(t *testing.T) {
 	}))
 	assert.Equal(t, Boss{ID: "a", Name: "Alpha", HP: 300, Weak: WeakShort, Blurb: "first"}, Ladder(0))
 	assert.Equal(t, "Beta", Ladder(1).Name)
-	assert.Equal(t, "Alpha (round 2)", Ladder(2).Name)
+	assert.Equal(t, "Alpha", Ladder(2).Name, "no round number when the ladder comes back round")
 	assert.Equal(t, int64(1000), Ladder(2).HP, "HP follows the place, not the boss")
 	assert.Equal(t, "Ymir", Raid(1).Name)
-	assert.Equal(t, "Xerxes (round 2)", Raid(2).Name)
+	assert.Equal(t, "Xerxes", Raid(2).Name)
 	assert.Equal(t, int64(3000), Raid(0).HP)
 }
 

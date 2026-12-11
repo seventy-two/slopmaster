@@ -181,12 +181,12 @@ func SetRoster(r Roster) error {
 	return nil
 }
 
-func named(d BossDef, n, round int) string {
+// named is boss n's name: the roster's, numbered if it asks for it ("Boss
+// %d"). A boss met again further round keeps its plain name (the user's
+// choice, 11 Dec 2026: no "(round 2)").
+func named(d BossDef, n int) string {
 	if strings.Contains(d.Name, "%d") {
 		return fmt.Sprintf(d.Name, n+1)
-	}
-	if round > 0 {
-		return fmt.Sprintf("%s (round %d)", d.Name, round+1)
 	}
 	return d.Name
 }
@@ -205,7 +205,7 @@ func Ladder(n int) Boss {
 	if n >= len(ladderHP) {
 		hp = roundHP(float64(hp) * math.Pow(TierStep, float64(n-len(ladderHP)+1)))
 	}
-	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Ladder)), HP: hp, Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet}
+	return Boss{ID: d.ID, Name: named(d, n), HP: hp, Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet}
 }
 
 // RaidGrowth is how much tougher each raid boss is than the last.
@@ -218,7 +218,7 @@ const RaidBaseHP = 3000
 // Raid is raid boss n (from 0), shared by the whole channel, before any variant.
 func Raid(n int) Boss {
 	d := roster.Raid[n%len(roster.Raid)]
-	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Raid)), Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet,
+	return Boss{ID: d.ID, Name: named(d, n), Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet,
 		HP: roundHP(RaidBaseHP * math.Pow(RaidGrowth, float64(n)))}
 }
 
