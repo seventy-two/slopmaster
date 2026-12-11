@@ -625,8 +625,9 @@ async function refresh() {
     }
 }
 
-// Tabs: the game, or the help page (#help, #help-<section>). The help is
-// fetched once, the first time it's opened.
+// The help page (#help, #help-<section>) replaces the game; the link in the
+// top-left corner goes there and back. The help is fetched once, the first
+// time it's opened.
 let helpLoaded = false;
 
 async function loadHelp() {
@@ -698,11 +699,9 @@ function showTab() {
     const help = location.hash.startsWith('#help');
     $('.layout').hidden = help;
     $('#help').hidden = !help;
-    for (const a of document.querySelectorAll('.tabs a')) {
-        a.classList.toggle('on', (a.dataset.tab === 'help') === help);
-        if ((a.dataset.tab === 'help') === help) a.setAttribute('aria-current', 'page');
-        else a.removeAttribute('aria-current');
-    }
+    const link = $('#help-link');
+    link.textContent = help ? '← Back' : 'Help';
+    link.href = help ? '#' : '#help';
     if (!help) return;
     if (!helpLoaded) {
         loadHelp();
