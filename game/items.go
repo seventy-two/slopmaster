@@ -130,6 +130,14 @@ const (
 // weapon can't be taken off until it's repaired.
 func (w *Weapon) Cursed() bool { return w != nil && w.Level < 0 }
 
+// DPC is the weapon's damage per character of chat, before crits,
+// weaknesses and artifacts: its level (plain weapons), Damage power-ups and
+// tier together.
+func (w *Weapon) DPC() float64 {
+	lo := LoadoutOf(w)
+	return float64(max(10, 100+lo.DamagePct)) / 100 * max(1, lo.TierMult)
+}
+
 // Count is how many of a power-up are slotted in.
 func (w *Weapon) Count(id string) int {
 	n := 0
@@ -224,13 +232,13 @@ func (it Item) Lines() []string {
 		var out []string
 		switch w.Attr {
 		case AttrEnergy:
-			out = append(out, fmt.Sprintf("%+d%% adrenaline instead of damage", 20*w.Level))
+			out = append(out, fmt.Sprintf("%+d%% adrenaline", 20*w.Level))
 		case AttrLucky:
-			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something, instead of damage", 0.5*float64(w.Level)))
+			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something", 0.5*float64(w.Level)))
 		case AttrPoison:
-			out = append(out, fmt.Sprintf("%d%% of each hit again as poison, instead of damage", 5*w.Level))
+			out = append(out, fmt.Sprintf("%d%% of each hit again as poison", 5*w.Level))
 		case AttrVampire:
-			out = append(out, fmt.Sprintf("Heals %d%% of your damage to the raid boss, instead of more damage", VampirePerLevel*w.Level))
+			out = append(out, fmt.Sprintf("Heals %d%% of your damage to the raid boss", VampirePerLevel*w.Level))
 		default:
 			out = append(out, fmt.Sprintf("%+d%% damage", levelDamage(w.Level)))
 		}

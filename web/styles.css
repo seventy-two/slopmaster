@@ -509,3 +509,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
    raid card doesn't stretch the Your boss card beside it. */
 #raid-top { max-height: calc(3 * var(--top-row)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent; }
 .top-list { --top-row: 30.75px; }
+
+/* Damage per character on weapons. */
+.dpc { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; cursor: help; white-space: nowrap; }
+.dpc-line { margin: 2px 0; }

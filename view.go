@@ -67,6 +67,8 @@ type ItemView struct {
 	Why string `json:"why,omitempty"`
 	// Sell is what it sells for in slopcoin (0: it can't be sold now).
 	Sell int64 `json:"sell,omitempty"`
+	// DPC is an identified weapon's damage per character (game.Weapon.DPC).
+	DPC float64 `json:"dpc,omitempty"`
 }
 
 func itemView(it StoredItem) ItemView {
@@ -74,6 +76,9 @@ func itemView(it StoredItem) ItemView {
 		Lines: it.Lines(), Equipped: it.Equipped, Source: it.Source}
 	if v.Lines == nil {
 		v.Lines = []string{}
+	}
+	if w := it.Weapon; it.Kind == game.KindWeapon && w != nil && w.Identified {
+		v.DPC = w.DPC()
 	}
 	if it.Kind == game.KindWeapon || it.Kind == game.KindPet {
 		v.RarityName = it.Rarity.String()

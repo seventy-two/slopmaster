@@ -278,7 +278,7 @@ func TestNames(t *testing.T) {
 	assert.Contains(t, w.Lines()[0], "Unidentified")
 	w.Weapon.Identified = true
 	assert.Equal(t, "Lucky Minigun +3", w.Name())
-	assert.Equal(t, "+1.5% chance a message to find something, instead of damage", w.Lines()[0])
+	assert.Equal(t, "+1.5% chance a message to find something", w.Lines()[0])
 
 	c := Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Flak Cannon", Level: -2, Identified: true}}
 	assert.Equal(t, "Flak Cannon -2", c.Name())
@@ -512,4 +512,12 @@ func TestRaidPower(t *testing.T) {
 	assert.InDelta(t, (3.0*900+1*100)/1000, RaidPower([]float64{3, 1}, []int64{900, 100}), 1e-9)
 	assert.Equal(t, int64(6000), Raid(0).Scaled(2).HP)
 	assert.Equal(t, Raid(0).HP, Raid(0).Scaled(0).HP)
+}
+
+func TestDPC(t *testing.T) {
+	assert.Equal(t, 1.0, (&Weapon{}).DPC())
+	assert.InDelta(t, 1.6, (&Weapon{Level: 3}).DPC(), 1e-9)
+	assert.InDelta(t, 1.0, (&Weapon{Level: 4, Attr: AttrEnergy}).DPC(), 1e-9, "an Energy weapon's level isn't damage")
+	assert.InDelta(t, 0.8, (&Weapon{Level: -2}).DPC(), 1e-9)
+	assert.InDelta(t, (1+0.2+0.5+0.1)*1.35*1.35, (&Weapon{Level: 1, Tier: 8, Power: true, PowerUps: []string{"damage5", "damage"}}).DPC(), 1e-9)
 }

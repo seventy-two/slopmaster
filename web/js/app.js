@@ -169,6 +169,7 @@ function drawPlayers(players, meId) {
             if (i) g.append(i);
             g.append(named(p.weapon));
             if (p.weapon.cursed) g.append(' (cursed)');
+            if (p.weapon.dpc) g.append(' · ', dpc(p.weapon.dpc));
         } else {
             g.append('No weapon');
         }
@@ -185,6 +186,13 @@ function drawPlayers(players, meId) {
         if (p.weapon?.powerups?.length) li.append(chips(p.weapon.powerups, 0));
         ol.append(li);
     }
+}
+
+/** dpc shows a weapon's damage per character, explained on hover. */
+function dpc(n) {
+    const s = el('span', 'dpc', `${n.toFixed(2)} DPC`);
+    s.title = 'Damage per character of chat, before crits, weaknesses and artifacts';
+    return s;
 }
 
 const KIND_ORDER = [
@@ -214,6 +222,11 @@ function itemCard(it, { count = 1, fresh = false } = {}) {
     box.append(head);
     if (it.kind === 'weapon' && it.rarity_name && !it.name.startsWith(it.rarity_name)) {
         box.append(el('div', 'source', it.rarity_name));
+    }
+    if (it.dpc) {
+        const d = el('div', 'dpc-line');
+        d.append(dpc(it.dpc));
+        box.append(d);
     }
     const lines = el('div', 'lines');
     for (const l of it.lines) lines.append(el('div', l.startsWith('★') ? 'unique' : '', l));
