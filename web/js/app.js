@@ -15,7 +15,6 @@ let state = null;
 let lastHit = null;   // newest hit already shown (null before the first load)
 let knownItems = null; // item IDs already seen, to mark new loot
 let lastEvent = null; // newest boss event (attack, rage, knockout) already shown
-let dazed = null;     // the stars circling your HP bar while you're knocked out
 let busy = false;
 const prevBoss = new WeakMap(); // card -> boss name shown, to animate a new arrival
 
@@ -34,7 +33,7 @@ const HIT_FX = [
 ];
 
 preload(...HIT_FX.map((f) => f.id), 'impacts/crit-hit', 'melee/double-slash', 'spawn/poof', 'spawn/coin-drop', 'nature/acid-splash',
-    'explosions/firework-burst', 'spawn/spawn-portal', 'status/rage', 'status/stunned', 'ui/level-up');
+    'explosions/firework-burst', 'spawn/spawn-portal', 'status/rage', 'ui/level-up');
 
 /**
  * standIn is an invisible body w x h effect pixels with its feet on the
@@ -58,19 +57,9 @@ function arrival(sprite, boss, delay = 0) {
     else play('spawn/poof', sprite, { anchor: [0.5, 0.9], delay });
 }
 
-/**
- * youEffects plays what happened to you: hit back, knocked out (stars until
- * you're up), back on your feet, levelled up. The stars are kept in step on
- * every update, the first included.
- */
+/** youEffects plays what happened to you: hit back, back on your feet, levelled up. */
 function youEffects(prev, me) {
     const life = $('#life');
-    if (me?.out && !dazed) {
-        dazed = play('status/stunned', life, { anchor: [0.5, 0.5], hold: true, actor: standIn(60, 4) });
-    } else if (!me?.out && dazed) {
-        dazed.stop();
-        dazed = null;
-    }
     if (!prev?.me || !me || prev.me.id !== me.id) return;
     if (me.hp < prev.me.hp && !prev.me.out) {
         play('impacts/crit-hit', life, { anchor: [0.5, 0.5], px: 1, height: 0, palette: BLOOD });
@@ -635,7 +624,8 @@ function effects(prev, st) {
     const fresh = st.hits.filter((h) => h.id > lastHit).reverse().slice(-6);
     fresh.forEach((h, i) => {
         const delay = i * 350;
-        hitEffect(raidSprite, h, h.raid, delay);
+        // A knocked-out player's message misses the raid boss: no hit on it.
+        if (h.raid > 0) hitEffect(raidSprite, h, h.raid, delay);
         if (st.me && h.user === st.me.id) hitEffect(mineSprite, h, h.ladder, delay);
     });
     // The raid boss dies: fireworks, then the next one turns up.
@@ -705,8 +695,6 @@ function render(st) {
     if (lastHit !== null) {
         effects(prev, st);
         youEffects(prev, me);
-    } else {
-        youEffects(null, me);
     }
     lastHit = st.hits.length ? st.hits[0].id : 0;
     lastEvent = st.events.length ? st.events[0].id : 0;
