@@ -532,3 +532,13 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .help-table td.wrap { white-space: normal; min-width: 16em; }
 .help-table td:first-child { font-weight: 700; white-space: nowrap; }
 .help-table tr:last-child td { border-bottom: 0; }
+
+/* Tooltips (power-up chips): a small HUD panel floating over the page. */
+.tip {
+    position: fixed; z-index: 20; max-width: 260px; padding: 6px 9px;
+    font-size: 12px; line-height: 1.4; color: var(--ink);
+    background: var(--panel-solid); border: 1px solid var(--accent);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); pointer-events: none;
+}
+.tip[hidden] { display: none; }
+[data-tip] { cursor: help; }

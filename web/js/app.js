@@ -192,11 +192,61 @@ function chips(powerups, slots) {
     for (const p of powerups || []) {
         const c = el('span', 'chip', p.name);
         c.style.setProperty('--pc', p.color);
+        if (p.desc) tip(c, `${p.name}: ${p.desc}`);
         box.append(c);
     }
-    for (let i = (powerups || []).length; i < (slots || 0); i++) box.append(el('span', 'chip empty', 'empty'));
+    for (let i = (powerups || []).length; i < (slots || 0); i++) {
+        box.append(tip(el('span', 'chip empty', 'empty'), 'An empty slot: slot in a power-up from your bag.'));
+    }
     return box;
 }
+
+/**
+ * tip gives an element a tooltip: shown at once on hover or keyboard focus,
+ * and for a few seconds on a tap (phones have no hover). One floating box
+ * over the page, so the cards' clipped corners can't cut it off.
+ */
+function tip(e, text) {
+    e.dataset.tip = text;
+    e.tabIndex = 0;
+    return e;
+}
+
+const tipBox = el('div', 'tip');
+tipBox.setAttribute('role', 'tooltip');
+tipBox.hidden = true;
+document.body.append(tipBox);
+let tipTimer = 0;
+
+function showTip(e) {
+    tipBox.textContent = e.dataset.tip;
+    tipBox.hidden = false;
+    const r = e.getBoundingClientRect(), t = tipBox.getBoundingClientRect();
+    const x = Math.min(innerWidth - t.width - 8, Math.max(8, r.left + r.width / 2 - t.width / 2));
+    const above = r.top - t.height - 6;
+    tipBox.style.left = `${x}px`;
+    tipBox.style.top = `${above >= 8 ? above : r.bottom + 6}px`;
+}
+
+function hideTip() {
+    clearTimeout(tipTimer);
+    tipBox.hidden = true;
+}
+
+const tipOf = (ev) => ev.target.closest?.('[data-tip]');
+document.addEventListener('pointerover', (ev) => { if (ev.pointerType !== 'touch' && tipOf(ev)) showTip(tipOf(ev)); });
+document.addEventListener('pointerout', (ev) => { if (ev.pointerType !== 'touch' && tipOf(ev)) hideTip(); });
+document.addEventListener('focusin', (ev) => { if (tipOf(ev)) showTip(tipOf(ev)); });
+document.addEventListener('focusout', (ev) => { if (tipOf(ev)) hideTip(); });
+document.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType !== 'touch') return;
+    const t = tipOf(ev);
+    if (!t) return hideTip();
+    showTip(t);
+    clearTimeout(tipTimer); // a tap also focuses the chip; the timer still hides it
+    tipTimer = setTimeout(hideTip, 3000);
+});
+addEventListener('scroll', hideTip, { passive: true });
 
 /** drawPlayers fills the side bar: everyone, their gear and their damage. */
 function drawPlayers(players, meId) {

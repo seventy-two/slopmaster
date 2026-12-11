@@ -43,6 +43,7 @@ func bossView(idx int, b game.Boss, dmg int64) BossView {
 type PowerUpView struct {
 	Name  string `json:"name"`
 	Color string `json:"color"`
+	Desc  string `json:"desc"` // what it does, shown on hover
 }
 
 // ItemView is an item as the page shows it, with what tapping it does.
@@ -96,7 +97,7 @@ func itemView(it StoredItem) ItemView {
 		v.Cursed = w.Cursed()
 		for _, p := range w.PowerUps {
 			t := game.Things[p]
-			v.PowerUps = append(v.PowerUps, PowerUpView{t.Name, t.Color})
+			v.PowerUps = append(v.PowerUps, PowerUpView{t.Name, t.Color, t.Desc})
 		}
 	}
 	return v
