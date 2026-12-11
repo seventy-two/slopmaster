@@ -436,6 +436,20 @@ var Guns = []string{"Shotgun", "Minigun", "Flak Cannon", "Rocket Launcher", "Sni
 	// Added 9 Dec 2026 with the user's redrawn gun sheet.
 	"Ion Cannon", "Pulse Rifle", "Heavy Repeater", "Coil Pistol", "Bio Gun", "Bullpup"}
 
+// AttrOdds is how a weapon with a positive level gets an attribute: one
+// roll, the first band it falls under (so Energy 15%, Lucky 15%, Poison
+// 15%, Vampiric 12%, and the rest, 43%, plain damage).
+var AttrOdds = []struct {
+	Attr  Attr
+	Below float64
+}{{AttrEnergy, 0.15}, {AttrLucky, 0.30}, {AttrPoison, 0.45}, {AttrVampire, 0.57}}
+
+// CursedChance is a rarity's chance that its weapon is cursed.
+func CursedChance(r Rarity) float64 { return cursedChance[r] }
+
+// LevelRange is a rarity's level range when not cursed.
+func LevelRange(r Rarity) (lo, hi int) { return levels[r][0], levels[r][1] }
+
 // cursedChance is each rarity's chance that a weapon is cursed.
 var cursedChance = []float64{0.5, 0.15, 0.15, 0.10, 0.08, 0.05, 0, 0, 0, 0}
 
@@ -479,15 +493,12 @@ func RollWeapon(r RNG, rarity Rarity, o WeaponOptions) Item {
 		}
 		w.Level = lv[0] + r.IntN(lv[1]-lv[0]+1)
 		if w.Level > 0 {
-			switch u := r.Float64(); {
-			case u < 0.15:
-				w.Attr = AttrEnergy
-			case u < 0.30:
-				w.Attr = AttrLucky
-			case u < 0.45:
-				w.Attr = AttrPoison
-			case u < 0.57:
-				w.Attr = AttrVampire
+			u := r.Float64()
+			for _, a := range AttrOdds {
+				if u < a.Below {
+					w.Attr = a.Attr
+					break
+				}
 			}
 		}
 	}
@@ -594,12 +605,24 @@ func rollPet(r RNG, boss Boss, chance float64) (Item, bool) {
 	return PetOf(boss.Pet), true
 }
 
+// Extra drop odds: a ladder kill, LadderExtraChance; a raid kill,
+// RaidExtraChance plus RaidExtraShare times your share of the damage.
+const (
+	LadderExtraChance = 0.35
+	RaidExtraChance   = 0.4
+	RaidExtraShare    = 0.4
+)
+
+// LadderLuck is the drop luck of killing ladder boss n (from 0): a tenth
+// more each boss, full from the eleventh.
+func LadderLuck(n int) float64 { return float64(n) / 10 }
+
 // LadderLoot is what killing ladder boss n drops: a weapon, rarer further up
 // the ladder (and with Trophy or a variant), often an extra, and very rarely
 // the boss's pet.
 func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed, plunder bool) []Item {
-	drops := []Item{RollWeapon(r, RollRarity(r, float64(n)/10+trophy+boss.Luck), WeaponOptions{Tier: n + 1})}
-	if r.Float64() < 0.35 {
+	drops := []Item{RollWeapon(r, RollRarity(r, LadderLuck(n)+trophy+boss.Luck), WeaponOptions{Tier: n + 1})}
+	if r.Float64() < LadderExtraChance {
 		drops = append(drops, RollExtra(r, true, cursed))
 	}
 	if plunder {
@@ -616,7 +639,7 @@ func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed, plunder bool) [
 // tier is the ladder boss the player is on (tier).
 func RaidLoot(r RNG, share, trophy float64, boss Boss, cursed bool, tier int) []Item {
 	drops := []Item{RollWeapon(r, RollRarity(r, share+trophy+boss.Luck), WeaponOptions{Tier: tier})}
-	if r.Float64() < 0.4+0.4*share {
+	if r.Float64() < RaidExtraChance+RaidExtraShare*share {
 		drops = append(drops, RollExtra(r, true, cursed))
 	}
 	if pet, ok := rollPet(r, boss, PetRaidChance+PetRaidShare*share); ok {
@@ -625,19 +648,25 @@ func RaidLoot(r RNG, share, trophy float64, boss Boss, cursed bool, tier int) []
 	return drops
 }
 
+// ArtChestDouble is an Artifact Chest's chance of Double (not Triple) Damage.
+const ArtChestDouble = 0.7
+
+// CrateLuck is the drop luck of a Weapons Crate's weapon.
+const CrateLuck = 1
+
 // OpenChest rolls what a chest holds. A crate's weapon is of the tier given
 // (the ladder boss the player is on).
 func OpenChest(r RNG, chest string, tier int) []Item {
 	switch chest {
 	case "artchest":
-		if r.Float64() < 0.7 {
+		if r.Float64() < ArtChestDouble {
 			return []Item{thing("dd")}
 		}
 		return []Item{thing("td")}
 	case "pupchest":
 		return []Item{RollPowerUp(r), RollPowerUp(r), RollPowerUp(r)}
 	case "crate":
-		return []Item{RollWeapon(r, RollRarity(r, 1), WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
+		return []Item{RollWeapon(r, RollRarity(r, CrateLuck), WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
 	}
 	return nil
 }
@@ -677,3 +706,46 @@ func SellValue(it Item) int64 {
 	}
 	return thingCoins[it.Thing]
 }
+
+// Odds is one outcome's chance, for the help page.
+type Odds struct {
+	ID string
+	P  float64
+}
+
+func oddsOf(table []weighted) []Odds {
+	total := 0
+	for _, t := range table {
+		total += t.w
+	}
+	out := make([]Odds, len(table))
+	for i, t := range table {
+		out[i] = Odds{t.id, float64(t.w) / float64(total)}
+	}
+	return out
+}
+
+// ExtraOdds is the extra-drop table's odds ("powerup" is a random power-up,
+// see PowerUpOdds), with Repair Kits boosted when cursed.
+func ExtraOdds(cursed bool) []Odds {
+	table := extraTable
+	if cursed {
+		table = slices.Clone(extraTable)
+		for i := range table {
+			if table[i].id == "repair" {
+				table[i].w *= CursedRepairBoost
+			}
+		}
+	}
+	return oddsOf(table)
+}
+
+// PowerUpOdds is the odds of each power-up when one drops.
+func PowerUpOdds() []Odds { return oddsOf(powerUpTable) }
+
+// ThingCoins is what a power-up, kit, key, chest or artifact sells for.
+func ThingCoins(id string) int64 { return thingCoins[id] }
+
+// RarityCoins is what a weapon of a rarity sells for (plus PowerUpCoins
+// for each slotted power-up).
+func RarityCoins(r Rarity) int64 { return rarityCoins[r] }

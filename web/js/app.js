@@ -625,6 +625,96 @@ async function refresh() {
     }
 }
 
+// Tabs: the game, or the help page (#help, #help-<section>). The help is
+// fetched once, the first time it's opened.
+let helpLoaded = false;
+
+async function loadHelp() {
+    helpLoaded = true;
+    try {
+        const r = await fetch('/api/help', { cache: 'no-store' });
+        renderHelp(await r.json());
+    } catch {
+        helpLoaded = false;
+        $('#help-body').replaceChildren(el('p', 'card', "Couldn't load the help. Try again in a moment."));
+    }
+}
+
+function renderHelp(sections) {
+    const toc = $('#help-toc');
+    const body = $('#help-body');
+    toc.replaceChildren();
+    body.replaceChildren();
+    for (const s of sections) {
+        const a = el('a', '', s.title);
+        a.href = `#help-${s.id}`;
+        const li = el('li');
+        li.append(a);
+        toc.append(li);
+
+        const card = el('section', 'card help-section');
+        card.id = `help-${s.id}`;
+        const head = el('div', 'card-head');
+        head.append(el('h2', '', s.title));
+        card.append(head);
+        for (const b of s.blocks) card.append(helpBlock(b));
+        body.append(card);
+    }
+    showTab();
+}
+
+function helpBlock(b) {
+    if (b.kind === 'list') {
+        const ul = el('ul', 'help-list');
+        for (const i of b.items) ul.append(el('li', '', i));
+        return ul;
+    }
+    if (b.kind === 'table') {
+        const wrap = el('div', 'help-table-wrap');
+        const t = el('table', 'help-table');
+        const hr = el('tr');
+        for (const c of b.cols) hr.append(el('th', '', c));
+        const thead = el('thead');
+        thead.append(hr);
+        const tbody = el('tbody');
+        b.rows.forEach((row, i) => {
+            const tr = el('tr');
+            row.forEach((cell, j) => {
+                // Long text wraps; numbers and names stay on one line.
+                const td = el('td', cell.length > 28 ? 'wrap' : '', cell);
+                if (j === 0 && b.colors?.[i]) td.style.color = b.colors[i];
+                tr.append(td);
+            });
+            tbody.append(tr);
+        });
+        t.append(thead, tbody);
+        wrap.append(t);
+        return wrap;
+    }
+    return el('p', '', b.text);
+}
+
+function showTab() {
+    const help = location.hash.startsWith('#help');
+    $('.layout').hidden = help;
+    $('#help').hidden = !help;
+    for (const a of document.querySelectorAll('.tabs a')) {
+        a.classList.toggle('on', (a.dataset.tab === 'help') === help);
+        if ((a.dataset.tab === 'help') === help) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+    }
+    if (!help) return;
+    if (!helpLoaded) {
+        loadHelp();
+        return;
+    }
+    const target = location.hash.length > 5 ? document.getElementById(location.hash.slice(1)) : null;
+    if (target) target.scrollIntoView();
+}
+
+window.addEventListener('hashchange', showTab);
+showTab();
+
 poll();
 setInterval(poll, POLL_MS);
 document.addEventListener('visibilitychange', poll);

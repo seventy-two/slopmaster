@@ -521,3 +521,32 @@ func TestDPC(t *testing.T) {
 	assert.InDelta(t, 0.8, (&Weapon{Level: -2}).DPC(), 1e-9)
 	assert.InDelta(t, (1+0.2+0.5+0.1)*1.35*1.35, (&Weapon{Level: 1, Tier: 8, Power: true, PowerUps: []string{"damage5", "damage"}}).DPC(), 1e-9)
 }
+
+func TestHelpOddsMatchRolls(t *testing.T) {
+	for _, luck := range []float64{0, 0.5, 1} {
+		ch := RarityChances(luck)
+		sum := 0.0
+		for _, p := range ch {
+			sum += p
+		}
+		assert.InDelta(t, 1, sum, 1e-9)
+		r := rand.New(rand.NewPCG(3, 4))
+		counts := make([]float64, len(ch))
+		const n = 400000
+		for range n {
+			counts[RollRarity(r, luck)]++
+		}
+		for i := range ch {
+			assert.InDelta(t, ch[i], counts[i]/n, 0.003, "luck %v rarity %d", luck, i)
+		}
+	}
+	assert.InDelta(t, 0.45, RarityChances(0)[Junk], 1e-9)
+	assert.InDelta(t, 0.0025, RarityChances(1)[Ultimate], 1e-9, "luck 1 is 2.5x")
+
+	sum := 0.0
+	for _, o := range ExtraOdds(true) {
+		sum += o.P
+	}
+	assert.InDelta(t, 1, sum, 1e-9)
+	assert.Greater(t, ExtraOdds(true)[1].P, ExtraOdds(false)[1].P, "Repair Kits while cursed")
+}

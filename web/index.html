@@ -30,6 +30,11 @@
   <div id="who" class="who"></div>
 </header>
 
+<nav class="tabs" aria-label="Pages">
+  <a href="#" data-tab="game">Game</a>
+  <a href="#help" data-tab="help">Help</a>
+</nav>
+
 <p id="notice" class="notice" hidden></p>
 
 <div class="layout">
@@ -131,6 +136,14 @@
       <ul id="hits" class="feed"></ul>
     </section>
   </main>
+</div>
+
+<div id="help" class="help" hidden>
+  <nav class="card help-index" aria-label="Help sections">
+    <div class="card-head"><h2>Help</h2><span class="tag">Numbers straight from the game</span></div>
+    <ul id="help-toc"></ul>
+  </nav>
+  <div id="help-body"></div>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

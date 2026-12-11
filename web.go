@@ -53,6 +53,7 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("GET /login", s.login)
 	s.mux.HandleFunc("POST /api/logout", s.logout)
 	s.mux.HandleFunc("GET /api/state", s.state)
+	s.mux.HandleFunc("GET /api/help", s.help)
 	s.mux.Handle("GET /api/events", s.Hub)
 	s.mux.HandleFunc("POST /api/use", s.use)
 	s.mux.HandleFunc("POST /api/unequip", s.unequip)
@@ -354,4 +355,9 @@ func (in *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+// help sends the help page's sections (see Help).
+func (s *Server) help(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, Help())
 }

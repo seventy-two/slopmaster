@@ -1,0 +1,271 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/seventy-two/slopmaster/game"
+)
+
+// The help page (11 Dec 2026, the user's ask): how the game works and every
+// drop rate, built from the game's own numbers so it can't go stale.
+
+// HelpBlock is a paragraph, a list or a table.
+type HelpBlock struct {
+	Kind  string     `json:"kind"` // p, list or table
+	Text  string     `json:"text,omitempty"`
+	Items []string   `json:"items,omitempty"`
+	Cols  []string   `json:"cols,omitempty"`
+	Rows  [][]string `json:"rows,omitempty"`
+	// Colors colours a table row's first cell (rarities: a CSS colour,
+	// usually the theme's var(--rN)), "" for none.
+	Colors []string `json:"colors,omitempty"`
+}
+
+// HelpSection is a titled part of the help page.
+type HelpSection struct {
+	ID     string      `json:"id"`
+	Title  string      `json:"title"`
+	Blocks []HelpBlock `json:"blocks"`
+}
+
+func p(format string, a ...any) HelpBlock {
+	return HelpBlock{Kind: "p", Text: fmt.Sprintf(format, a...)}
+}
+
+func list(items ...string) HelpBlock { return HelpBlock{Kind: "list", Items: items} }
+
+func table(cols []string, rows [][]string) HelpBlock {
+	return HelpBlock{Kind: "table", Cols: cols, Rows: rows}
+}
+
+// pct writes a chance as a percentage with as many places as it needs.
+func pct(x float64) string {
+	v := x * 100
+	var s string
+	switch {
+	case v == 0:
+		return "0%"
+	case v >= 10:
+		s = fmt.Sprintf("%.0f", v)
+	case v >= 1:
+		s = fmt.Sprintf("%.1f", v)
+	case v >= 0.1:
+		s = fmt.Sprintf("%.2f", v)
+	default:
+		s = fmt.Sprintf("%.3f", v)
+	}
+	if strings.Contains(s, ".") {
+		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+	}
+	return s + "%"
+}
+
+// oneIn writes a small chance as "1 in N".
+func oneIn(x float64) string { return fmt.Sprintf("1 in %s", commas(int64(math.Round(1/x)))) }
+
+func commas(n int64) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
+func thingName(id string) string {
+	if id == "powerup" {
+		return "A power-up (see below)"
+	}
+	return game.Things[id].Name
+}
+
+// Help is the whole help page.
+func Help() []HelpSection {
+	return []HelpSection{helpBasics(), helpWeapons(), helpBosses(), helpDrops(), helpCoins()}
+}
+
+func helpBasics() HelpSection {
+	return HelpSection{ID: "basics", Title: "How it works", Blocks: []HelpBlock{
+		p("Every message you send on the server hits two bosses at once: the raid boss everyone shares, and your own boss on your personal ladder. A message does one damage per character, times your weapon's DPC."),
+		list(
+			fmt.Sprintf("Links, uploads (images, video, files) and stickers count as %d characters each. Mentions and custom emoji count for nothing, and runs of spaces count as one.", MediaChars),
+			fmt.Sprintf("Messages over %d characters or %d lines do nothing: they're nearly always pasted walls of text. Bot commands (starting ! or /) don't count either.", MaxMessageChars, MaxLines),
+			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage.", game.BaseCrit, multiple(game.BaseCritDamage)),
+			fmt.Sprintf("Weaknesses: a boss may take double damage from replies, from short messages (under %d characters) or from long ones (%d or more).", game.ShortMax, game.LongMin),
+			fmt.Sprintf("Voice: talking in a voice channel with at least one other person (both unmuted and undeafened) deals about %s damage an hour, times your DPC. It's plain damage: no crits, weaknesses, weapon effects, poison, finds or adrenaline.", commas(VoicePerHour)),
+			fmt.Sprintf("Adrenaline: every %d characters of chat makes 1 adrenaline (up to %d). Artifacts spend it: Double Damage costs %d for %d minutes, Triple Damage %d.",
+				game.CharsPerAdrenaline, game.MaxAdrenaline, game.Things["dd"].Cost, game.ArtifactTimeSeconds/60, game.Things["td"].Cost),
+		),
+		p("DPC (damage per character) is your weapon's level, Damage power-ups and tier together, before crits, weaknesses and artifacts. No weapon is 1.00."),
+	}}
+}
+
+func multiple(pctDamage int) string { return fmt.Sprintf("%g×", float64(pctDamage)/100) }
+
+func helpWeapons() HelpSection {
+	attrs := [][]string{}
+	below := 0.0
+	what := map[game.Attr]string{
+		game.AttrEnergy:  "+20% adrenaline a level",
+		game.AttrLucky:   "+0.5% chance a message finds something, a level",
+		game.AttrPoison:  "5% of each hit again as poison, a level",
+		game.AttrVampire: fmt.Sprintf("heals %d%% of your raid damage, a level", game.VampirePerLevel),
+	}
+	names := map[game.Attr]string{game.AttrEnergy: "Energy", game.AttrLucky: "Lucky", game.AttrPoison: "Poison", game.AttrVampire: "Vampiric"}
+	for _, a := range game.AttrOdds {
+		attrs = append(attrs, []string{names[a.Attr], pct(a.Below - below), what[a.Attr]})
+		below = a.Below
+	}
+	attrs = append(attrs, []string{"None (plain)", pct(1 - below), fmt.Sprintf("+%d%% damage a level", game.DamagePerLevel)})
+
+	tiers := [][]string{}
+	for t := game.TierFree; t <= game.TierFree+10; t++ {
+		label := fmt.Sprint(t)
+		if t == game.TierFree {
+			label = fmt.Sprintf("1–%d", t)
+		}
+		tiers = append(tiers, []string{label, fmt.Sprintf("×%.2f", game.TierMult(t))})
+	}
+
+	uniques := []string{}
+	for _, id := range []string{"doubletap", "executioner", "weakspot", "thunder", "plunder", "midas"} {
+		u := game.Uniques[id]
+		uniques = append(uniques, fmt.Sprintf("%s: %s", u.Name, u.Desc))
+	}
+
+	pups := [][]string{}
+	for _, o := range game.PowerUpOdds() {
+		t := game.Things[o.ID]
+		pups = append(pups, []string{t.Name, t.Desc, pct(o.P)})
+	}
+
+	return HelpSection{ID: "weapons", Title: "Weapons", Blocks: []HelpBlock{
+		p("Weapons drop unidentified: wear one to find out its level and attribute. A plain weapon's level is damage, +%d%% a level; a cursed weapon (a negative level) is -%d%% a level and stuck in your hand until you use a Repair Kit.", game.DamagePerLevel, game.CursePerLevel),
+		p("A weapon with a positive level may also roll an attribute, which takes its level instead of damage:"),
+		table([]string{"Attribute", "Chance", "Each level gives"}, attrs),
+		p("Every weapon also has a tier: the number of the ladder boss it dropped from (raid drops and crates take the boss you're on). Tiers 1 to %d do plain damage; each tier after that multiplies damage by %g, the same rate ladder bosses get tougher, so keeping your weapon up to date keeps each boss about as quick as the last.", game.TierFree, game.TierStep),
+		table([]string{"Tier", "Damage"}, tiers),
+		p("Mythic and better weapons are Weapons of Power: 5 power-up slots plus one a level, and special effects (Mythic and Ancient one, Legendary two, Ultimate three):"),
+		list(uniques...),
+		p("Power-ups go into a Weapon of Power's slots for good. When a power-up drops, it's:"),
+		table([]string{"Power-up", "Effect", "Chance"}, pups),
+		list(
+			game.Things["repair"].Name+": "+game.Things["repair"].Desc,
+			game.Things["upgrade"].Name+": "+game.Things["upgrade"].Desc,
+			game.Things["gold"].Name+": "+game.Things["gold"].Desc,
+			game.Things["medkit"].Name+": "+game.Things["medkit"].Desc,
+		),
+	}}
+}
+
+func helpBosses() HelpSection {
+	ladder := [][]string{}
+	for n := 0; n < 16; n++ {
+		ladder = append(ladder, []string{fmt.Sprint(n + 1), commas(game.Ladder(n).HP), pct(math.Min(1, game.LadderLuck(n)))})
+	}
+	variants := [][]string{{"Normal", pct(1 - variantTotal()), "×1", "—"}}
+	for _, v := range game.Variants {
+		variants = append(variants, []string{v.Prefix, pct(v.Chance), fmt.Sprintf("×%g", v.HP), "+" + pct(v.Luck)})
+	}
+	return HelpSection{ID: "bosses", Title: "Bosses", Blocks: []HelpBlock{
+		p("Your ladder is your own endless line of bosses. The first six are quick; from the seventh each has %d%% more hit points than the last, matching weapon tiers.", int(math.Round((game.TierStep-1)*100))),
+		table([]string{"Ladder boss", "Hit points", "Drop luck"}, ladder),
+		p("The raid boss is shared. The first has %s hit points and each after it %d%% more, times how strong the weapons of the players who killed the last one were (their tier multipliers, weighted by damage).", commas(game.RaidBaseHP), int(math.Round((game.RaidGrowth-1)*100))),
+		p("Any boss can spawn as a variant, with more hit points and better drops:"),
+		table([]string{"Variant", "Chance", "Hit points", "Drop luck"}, variants),
+		p("Raid bosses hit back. Each time one loses another %d%% of its hit points, it hits everyone who has hurt it for %d damage on the first raid boss, %g× more each raid after (variants hit harder). A variant raid boss sometimes (%s of the time) flies into a rage instead and hits one player, picked by damage, for %d× as much.",
+			game.AttackEvery, game.AttackBase, game.AttackGrowth, pct(game.RageChance), game.RageMult),
+		list(
+			fmt.Sprintf("Hit points: %d at level 1, %d more each level. Levels come from raid damage (%s for level 2, then more each level). They regenerate from nothing to full in %d hours.",
+				game.BaseHP, game.HPPerLevel, commas(game.LevelXP(2)), game.RegenSeconds/3600),
+			fmt.Sprintf("At 0 hit points you're knocked out: your messages still hit your own boss but not the raid, until the raid boss dies, you use a Medkit, or %d hours pass. Each way brings you back at full hit points.", game.KnockoutSeconds/3600),
+			"Vampiric weapons and Vampire power-ups heal you a share of your raid damage.",
+		),
+	}}
+}
+
+func variantTotal() float64 {
+	t := 0.0
+	for _, v := range game.Variants {
+		t += v.Chance
+	}
+	return t
+}
+
+func helpDrops() HelpSection {
+	luckCols := []float64{0, 0.25, 0.5, 1}
+	cols := []string{"Rarity"}
+	for _, l := range luckCols {
+		cols = append(cols, pct(l)+" luck")
+	}
+	cols = append(cols, "Cursed", "Levels")
+	chances := make([][]float64, len(luckCols))
+	for i, l := range luckCols {
+		chances[i] = game.RarityChances(l)
+	}
+	rarities := HelpBlock{Kind: "table", Cols: cols}
+	for r := game.Ultimate; r >= game.Junk; r-- {
+		row := []string{r.String()}
+		for i := range luckCols {
+			row = append(row, pct(chances[i][r]))
+		}
+		lo, hi := game.LevelRange(r)
+		levels := fmt.Sprintf("+%d to +%d", lo, hi)
+		if lo == hi {
+			levels = fmt.Sprintf("+%d", lo)
+		}
+		if r == game.Junk {
+			levels = fmt.Sprintf("+0 (%s: +%d to +%d)", pct(game.JunkJackpot), game.JunkJackMin, game.JunkJackMax)
+		}
+		row = append(row, pct(game.CursedChance(r)), levels)
+		rarities.Rows = append(rarities.Rows, row)
+		rarities.Colors = append(rarities.Colors, fmt.Sprintf("var(--r%d)", r))
+	}
+
+	extras := [][]string{}
+	normal, cursed := game.ExtraOdds(false), game.ExtraOdds(true)
+	for i, o := range normal {
+		extras = append(extras, []string{thingName(o.ID), pct(o.P), pct(cursed[i].P)})
+	}
+
+	return HelpSection{ID: "drops", Title: "Drop rates", Blocks: []HelpBlock{
+		p("Every boss kill drops a weapon. Its rarity depends on your luck:"),
+		list(
+			"Your own ladder boss: +10% luck for each boss up the ladder (boss 1 is 0%, boss 11 and later 100%).",
+			"The raid boss: everyone who hit it gets a drop, with luck equal to their share of its damage (all of it is 100%).",
+			"Variants add luck (see Bosses), and a Trophy power-up adds +25%.",
+		),
+		rarities,
+		p("Luck makes every rarer tier up to 2.5 times likelier at 100%%. Mythic or better drops are announced in Discord."),
+		p("Kills also often drop an extra: %s of ladder kills (Plunder adds another), and %s to %s of raid kills by your share of the damage. An extra is:",
+			pct(game.LadderExtraChance), pct(game.RaidExtraChance), pct(game.RaidExtraChance+game.RaidExtraShare)),
+		table([]string{"Extra", "Chance", "While cursed"}, extras),
+		list(
+			fmt.Sprintf("Chests need their key: an Artifact Chest holds Double Damage (%s) or Triple Damage (%s); a Power-up Chest three power-ups; a Weapons Crate a weapon at 100%% luck that's never cursed.", pct(game.ArtChestDouble), pct(1-game.ArtChestDouble)),
+			"Lucky finds: Lucky weapons and power-ups give each message a chance to find an extra (Super Lucky lets that be a chest).",
+			fmt.Sprintf("Pets: each ladder kill has a %s chance of the boss's pet (%s); a raid kill %s to %s by your share of the damage. Variants raise it (Void ×%g).",
+				pct(game.PetLadderChance), oneIn(game.PetLadderChance), pct(game.PetRaidChance), pct(game.PetRaidChance+game.PetRaidShare), 1+2*game.Variants[len(game.Variants)-1].Luck),
+		),
+	}}
+}
+
+func helpCoins() HelpSection {
+	sells := [][]string{}
+	for r := game.Junk; r <= game.Ultimate; r++ {
+		sells = append(sells, []string{r.String(), commas(game.RarityCoins(r))})
+	}
+	shop := [][]string{}
+	for _, s := range game.Shop {
+		shop = append(shop, []string{game.Things[s.Thing].Name, commas(s.Price), commas(game.ThingCoins(s.Thing))})
+	}
+	b := table([]string{"Weapon rarity", "Sells for"}, sells)
+	for r := game.Junk; r <= game.Ultimate; r++ {
+		b.Colors = append(b.Colors, fmt.Sprintf("var(--r%d)", r))
+	}
+	return HelpSection{ID: "coins", Title: "Slopcoin and the shop", Blocks: []HelpBlock{
+		p("Sell loot you don't need for slopcoin. Weapons sell by rarity, plus %d for each power-up slotted in; pets can't be sold.", game.PowerUpCoins),
+		b,
+		table([]string{"Shop", "Price", "Sells back for"}, shop),
+	}}
+}

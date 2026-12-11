@@ -208,6 +208,9 @@ func Ladder(n int) Boss {
 	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Ladder)), HP: hp, Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet}
 }
 
+// RaidGrowth is how much tougher each raid boss is than the last.
+const RaidGrowth = 1.4
+
 // RaidBaseHP is the first raid boss: about a day of the server's chat. Each
 // raid boss also scales with its hitters' weapons (Boss.Scaled, RaidPower).
 const RaidBaseHP = 3000
@@ -216,7 +219,7 @@ const RaidBaseHP = 3000
 func Raid(n int) Boss {
 	d := roster.Raid[n%len(roster.Raid)]
 	return Boss{ID: d.ID, Name: named(d, n, n/len(roster.Raid)), Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet,
-		HP: roundHP(RaidBaseHP * math.Pow(1.4, float64(n)))}
+		HP: roundHP(RaidBaseHP * math.Pow(RaidGrowth, float64(n)))}
 }
 
 // Variant is a tougher form a boss can spawn as, with better drops.
@@ -403,4 +406,20 @@ func RollRarity(r RNG, luck float64) Rarity {
 		}
 	}
 	return Junk
+}
+
+// RarityChances is each rarity's chance (indexed by Rarity) of a roll with
+// the given luck, matching RollRarity.
+func RarityChances(luck float64) []float64 {
+	luck = math.Max(0, math.Min(1, luck))
+	scale := 1 - 0.6*luck
+	out := make([]float64, Ultimate+1)
+	below := 0.0
+	for _, o := range rarityOdds {
+		hi := math.Min(o.odds, scale)
+		out[o.r] = math.Max(0, hi-below) / scale
+		below = math.Max(below, hi)
+	}
+	out[Junk] = math.Max(0, scale-below) / scale
+	return out
 }
