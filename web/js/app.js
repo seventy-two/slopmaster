@@ -318,22 +318,32 @@ function itemCard(it, { count = 1, fresh = false } = {}) {
 }
 
 /** sellButton sells an item for slopcoin: the first tap asks, the second sells. */
+/**
+ * The Sell button waiting for its confirming second press: which item, and
+ * until when. Kept outside the button because the bag is redrawn on every
+ * update (anyone's message), and a redrawn button has to stay armed.
+ */
+let sellArmed = null;
+const SELL_CONFIRM_MS = 4000;
+
 function sellButton(it) {
     const b = el('button', 'sell', 'Sell');
-    let armed = 0;
+    const show = () => {
+        const on = sellArmed?.id === it.id && Date.now() < sellArmed.until;
+        b.textContent = on ? `Sell for ${fmt(it.sell)}?` : 'Sell';
+        b.classList.toggle('armed', on);
+        return on;
+    };
+    if (show()) setTimeout(show, sellArmed.until - Date.now());
     b.addEventListener('click', () => {
-        if (armed) {
-            clearTimeout(armed);
+        if (show()) {
+            sellArmed = null;
             act('/api/sell', { id: it.id });
             return;
         }
-        b.textContent = `Sell for ${fmt(it.sell)}?`;
-        b.classList.add('armed');
-        armed = setTimeout(() => {
-            armed = 0;
-            b.textContent = 'Sell';
-            b.classList.remove('armed');
-        }, 4000);
+        sellArmed = { id: it.id, until: Date.now() + SELL_CONFIRM_MS };
+        show();
+        setTimeout(show, SELL_CONFIRM_MS);
     });
     return b;
 }
