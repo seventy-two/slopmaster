@@ -209,6 +209,13 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			return err
 		}
 		found = it.Name()
+		if _, err := tx.Exec(`INSERT INTO finds (user, kind, thing, name, at) VALUES (?, ?, ?, ?, ?)`,
+			h.UserID, it.Kind, it.Thing, found, h.At.Unix()); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM finds WHERE at < ?`, h.At.Add(-keepFinds).Unix()); err != nil {
+			return err
+		}
 	}
 
 	adrenaline := math.Min(game.MaxAdrenaline, p.adrenaline+game.Adrenaline(h.Chars, lo))

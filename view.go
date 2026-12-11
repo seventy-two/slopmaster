@@ -141,6 +141,8 @@ type MeView struct {
 	Out        bool       `json:"out,omitempty"` // knocked out of the raid
 	FullIn     int64      `json:"full_in"`       // seconds until full HP (0: full, or out)
 	BackIn     int64      `json:"back_in"`       // knocked out: seconds until it wears off
+	// Finds are the player's lucky finds in the last findsShown, newest first.
+	Finds []FindView `json:"finds"`
 }
 
 // ShopView is something the shop sells.
@@ -376,6 +378,9 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		}
 		m.Items = append(m.Items, v)
 	}
+	if m.Finds, err = s.finds(user, now); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
@@ -481,6 +486,33 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 			d.Notable = d.Rarity.Notable() && (d.Kind == "" || d.Kind == game.KindWeapon || d.Kind == game.KindPet)
 		}
 		out = append(out, k)
+	}
+	return out, rows.Err()
+}
+
+// FindView is a lucky find: what it was (kind and thing name its sprite) and when.
+type FindView struct {
+	Kind  game.Kind `json:"kind"`
+	Thing string    `json:"thing"`
+	Name  string    `json:"name"`
+	At    int64     `json:"at"`
+}
+
+// finds is a player's lucky finds in the last findsShown, newest first.
+func (s *Store) finds(user string, now time.Time) ([]FindView, error) {
+	rows, err := s.db.Query(`SELECT kind, thing, name, at FROM finds WHERE user = ? AND at >= ? ORDER BY at DESC, id DESC LIMIT 20`,
+		user, now.Add(-findsShown).Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []FindView{}
+	for rows.Next() {
+		var f FindView
+		if err := rows.Scan(&f.Kind, &f.Thing, &f.Name, &f.At); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
 	}
 	return out, rows.Err()
 }

@@ -89,6 +89,13 @@ CREATE TABLE IF NOT EXISTS sessions (
 // keepHits is how many recent hits are kept for the page's feed.
 const keepHits = 200
 
+// keepFinds is how long lucky finds are kept; findsShown how far back the
+// You panel lists them.
+const (
+	keepFinds  = 24 * time.Hour
+	findsShown = 30 * time.Minute
+)
+
 // Store is the game's state in SQLite.
 type Store struct {
 	db *sql.DB
@@ -231,6 +238,21 @@ var migrations = []string{
 	// 8: weapon tiers (11 Dec 2026). A raid boss's power is the HP multiplier
 	// it spawned with, from its hitters' weapon tiers (game.RaidPower).
 	`ALTER TABLE raids ADD COLUMN power REAL NOT NULL DEFAULT 1;`,
+	// 9: lucky finds, for the You panel (11 Dec 2026). Kept apart from the
+	// hits (only the newest 200 kept) and the bag (used or sold items go),
+	// for keepFinds; the last day's finds are copied in from the bag.
+	`CREATE TABLE finds (
+		id INTEGER PRIMARY KEY,
+		user TEXT NOT NULL,
+		kind TEXT NOT NULL,
+		thing TEXT NOT NULL,
+		name TEXT NOT NULL,
+		at INTEGER NOT NULL
+	 );
+	 CREATE INDEX finds_user ON finds(user, at);
+	 INSERT INTO finds (user, kind, thing, name, at)
+		SELECT user, kind, COALESCE(json_extract(data, '$.thing'), ''), name, at FROM items
+		WHERE source = 'a lucky find' AND at > strftime('%s', 'now') - 86400 ORDER BY at;`,
 }
 
 func migrate(db *sql.DB) error {

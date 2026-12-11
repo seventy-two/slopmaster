@@ -1229,3 +1229,34 @@ func TestVoiceIsPlainDamage(t *testing.T) {
 	assert.Zero(t, poison)
 	assert.Equal(t, "voice", st.Hits[0].Kind)
 }
+
+func TestLuckyFindsOnYouPanel(t *testing.T) {
+	s := openTestStore(t)
+	w := weapon(10, true, "lucky", "lucky", "lucky", "superlucky")
+	w.Weapon.Attr = game.AttrLucky // +5% a message, +6% from power-ups: about 1 in 9
+	id := give(t, s, "a", w)
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+
+	var hits []Hit
+	for i := range 100 {
+		h := hit(uint64(2000+i), "a", 5)
+		h.At = t0.Add(time.Duration(i) * time.Second)
+		hits = append(hits, h)
+	}
+	require.NoError(t, s.Apply(hits, Cursor{}))
+
+	var lucky int
+	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM items WHERE user = 'a' AND source = 'a lucky find'`).Scan(&lucky))
+	require.Positive(t, lucky, "some messages found something")
+	st, err := s.State("a", t0.Add(2*time.Minute))
+	require.NoError(t, err)
+	assert.Len(t, st.Me.Finds, min(lucky, 20), "every find shows (up to 20)")
+	assert.NotEmpty(t, st.Me.Finds[0].Name)
+	assert.GreaterOrEqual(t, st.Me.Finds[0].At, st.Me.Finds[len(st.Me.Finds)-1].At, "newest first")
+
+	// Half an hour on, they've dropped off the panel (but stay in the bag).
+	st, err = s.State("a", t0.Add(32*time.Minute))
+	require.NoError(t, err)
+	assert.Empty(t, st.Me.Finds)
+}

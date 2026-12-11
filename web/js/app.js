@@ -436,6 +436,21 @@ function drawGear(me) {
     }
 }
 
+/** drawFinds lists the player's lucky finds in the last 30 minutes, newest first. */
+function drawFinds(me) {
+    const finds = me.finds || [];
+    $('#finds').hidden = !finds.length;
+    const ul = $('#finds-list');
+    ul.replaceChildren();
+    for (const f of finds) {
+        const li = el('li');
+        const i = icon(f, 1);
+        if (i) li.append(i);
+        li.append(el('span', 'name', f.name), el('span', 'n', ago(f.at)));
+        ul.append(li);
+    }
+}
+
 /** dur is a number of seconds as "2h 10m" or "35 min". */
 function dur(sec) {
     const m = Math.ceil(sec / 60);
@@ -686,6 +701,7 @@ function render(st) {
         $('#mine [data-stats]').textContent = `${fmt(me.dealt)} dealt · ${fmt(me.messages)} messages`;
         drawLife(me, prev?.me);
         drawAdrenaline(me);
+        drawFinds(me);
         drawGear(me);
         drawShop(st, me);
     }
