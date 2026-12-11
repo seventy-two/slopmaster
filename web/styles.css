@@ -37,7 +37,9 @@
     --r6: #b53434;  /* Mythic */
     --r7: #187a7a;  /* Ancient */
     --r8: #c0570f;  /* Legendary */
-    --r9: #8f7400;  /* Ultimate */
+    --r9: #c0168a;  /* Ultimate: pink */
+    /* the shimmer across Legendary/Ultimate names: the rarity colour, lightened */
+    --shine-mix: 55%; --shine-base: #fff;
     color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -75,7 +77,8 @@
         --r6: #e65a5a;
         --r7: #46c7c7;
         --r8: #ff8c42;
-        --r9: #ffdf4d;
+        --r9: #ff5cc8;
+        --shine-mix: 0%; --shine-base: #fff3c4;
         color-scheme: dark;
     }
 }
@@ -424,7 +427,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
     animation: twinkle 1.6s steps(2) infinite;
 }
 .item.r8 .item-name, .item.r9 .item-name, .pgear .r8, .pgear .r9 {
-    background: linear-gradient(90deg, var(--rc), #fff3c4, var(--rc));
+    background: linear-gradient(90deg, var(--rc), color-mix(in srgb, var(--rc) var(--shine-mix), var(--shine-base)), var(--rc));
     background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
     animation: flow 3s linear infinite;
 }
@@ -434,9 +437,9 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
     border: 2px solid transparent;
     background:
         linear-gradient(135deg, color-mix(in srgb, var(--rc) 38%, var(--inset)), var(--inset) 75%) padding-box,
-        conic-gradient(from var(--spin), #ffdf4d, #ff8c42, #ff5a8a, #c66cff, #5fd3ff, #7cff8a, #ffdf4d) border-box;
+        conic-gradient(from var(--spin), #ff5cc8, #ff8c42, #ffd166, #7cff8a, #5fd3ff, #c66cff, #ff5cc8) border-box;
     animation: spin 4s linear infinite;
-    box-shadow: 0 0 16px rgb(255 223 77 / 0.45);
+    box-shadow: 0 0 16px rgb(255 92 200 / 0.45);
 }
 @keyframes shimmer { 0% { background-position: 150% 0; } 60%, 100% { background-position: -100% 0; } }
 @keyframes breathe { 50% { box-shadow: 0 0 18px color-mix(in srgb, var(--rc) 65%, transparent); } }

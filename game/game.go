@@ -352,7 +352,7 @@ var Tiers = []Tier{
 	{"Mythic", "#e65a5a"},
 	{"Ancient", "#46c7c7"},
 	{"Legendary", "#ff8c42"},
-	{"Ultimate", "#ffdf4d"},
+	{"Ultimate", "#ff5cc8"}, // pink since 11 Dec 2026 (was gold, too like Eternal); Wikidle too
 }
 
 // Announce is the rarity from which a drop is posted in Discord.
