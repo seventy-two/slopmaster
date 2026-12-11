@@ -18,7 +18,6 @@
     --accent-2: #0077a3;    /* cyan */
     --glow: rgb(194 94 0 / 0);
     --logo-glow: rgb(0 0 0 / 0.15);
-    --logo-grey: #555555; /* the art's dark grey */
     --bar-bg: #2a3038;
     --hp: #d6453d;
     --hp-hi: #ff8a4c;
@@ -57,7 +56,6 @@
         --accent-2: #3fd0ff;
         --glow: rgb(255 154 31 / 0.35);
         --logo-glow: rgb(63 208 255 / 0.35);
-        --logo-grey: #7b8794; /* lifted so it doesn't melt into the dark page */
         --bar-bg: #090b0e;
         --hp: #e5432f;
         --hp-hi: #ff9a3c;
@@ -105,27 +103,20 @@ a { color: var(--accent-2); }
     font-family: "Silkscreen", "Petrov Sans", monospace;
 }
 
-/* The header: the logo in block characters, scaled to fit any width. */
+/* The header: the title art, scaled to fit any width. */
 .top {
     position: relative;
     display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     max-width: 1180px; margin: 0 auto; padding: 16px 16px 6px;
 }
 h1 { margin: 0; min-width: 0; max-width: 100%; }
-/* The logo: ANSI block art in its own palette, straight on the page's
-   grid, 108 columns scaled to the window so it fits a phone. */
+/* The logo: the title art as pixels (340 px wide, shown at 2x), shrinking
+   to fit a phone. */
 .logo {
-    margin: 0; overflow: hidden; white-space: pre;
-    font-family: "Courier New", Courier, "DejaVu Sans Mono", monospace;
-    font-size: clamp(4px, calc((100vw - 40px) / 65), 9px); line-height: 1.17;
-    color: var(--ink);
-    filter: drop-shadow(0 0 6px var(--logo-glow));
-    user-select: none;
+    display: block; width: min(680px, calc(100vw - 32px)); height: auto;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 0 8px var(--logo-glow));
 }
-.logo .ac { color: #00aaaa; } .logo .aC { color: #55ffff; }
-.logo .aw { color: #aaaaaa; } .logo .ak { color: var(--logo-grey); }
-.logo .acc, .logo .aCc, .logo .akc { background: #00aaaa; }
-.logo .acc { color: #00aaaa; } .logo .aCc { color: #55ffff; } .logo .akc { color: var(--logo-grey); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .who { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; min-width: 0; }
 .who strong { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
