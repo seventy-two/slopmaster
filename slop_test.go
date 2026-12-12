@@ -1165,7 +1165,7 @@ func voiceLine(id int, user string, secs int) string {
 }
 
 func TestIngestVoiceTicks(t *testing.T) {
-	assert.Equal(t, 17, VoiceChars(60), "1,000 an hour")
+	assert.Equal(t, 8, VoiceChars(60), "500 an hour")
 	assert.Equal(t, VoiceChars(VoiceMaxSeconds), VoiceChars(3600))
 
 	path := filepath.Join(t.TempDir(), "log.jsonl")
@@ -1183,7 +1183,7 @@ func TestIngestVoiceTicks(t *testing.T) {
 	for _, h := range hits {
 		got = append(got, fmt.Sprintf("%d %s %d %v", h.MsgID, h.UserID, h.Chars, h.Voice))
 	}
-	assert.Equal(t, []string{"100 a 5 false", "150 b 17 true", "120 a 16 false", "152 c 17 true"}, got)
+	assert.Equal(t, []string{"100 a 5 false", "150 b 8 true", "120 a 16 false", "152 c 8 true"}, got)
 	assert.Equal(t, uint64(120), cur.LastID)
 	assert.Equal(t, uint64(152), cur.LastVoice)
 
@@ -1216,7 +1216,7 @@ func TestVoiceIsPlainDamage(t *testing.T) {
 
 	st, err := s.State("a", t0.Add(5*time.Minute))
 	require.NoError(t, err)
-	per := int64(math.Round(17 * 1.2 * game.TierMult(9)))
+	per := int64(math.Round(float64(VoiceChars(60)) * 1.2 * game.TierMult(9)))
 	assert.Equal(t, 5*per, st.Raid.Dmg, "no crits, procs or poison")
 	assert.Equal(t, 5*per, st.Me.Dealt)
 	assert.Zero(t, st.Me.Messages, "voice isn't messages")

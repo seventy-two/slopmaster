@@ -69,7 +69,7 @@ type logRecord struct {
 // channel with at least one other person (both unmuted and undeafened)
 // deals VoicePerHour damage an hour, before the weapon, as plain hits.
 const (
-	VoicePerHour = 1000
+	VoicePerHour = 500 // halved from 1,000 on 12 Dec 2026 (the user's ask)
 	// VoiceMaxSeconds is the most one tick counts (evelyn caps it too).
 	VoiceMaxSeconds = 300
 )
