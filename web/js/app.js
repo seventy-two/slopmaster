@@ -214,8 +214,20 @@ tipBox.hidden = true;
 document.body.append(tipBox);
 let tipTimer = 0;
 
+/** Elements whose tip is a drawn card (a player's weapon), not text. */
+const tipCards = new WeakMap();
+
+/** tipCard gives an element a hover card drawn by `draw` when it shows. */
+function tipCard(e, draw) {
+    tipCards.set(e, draw);
+    return tip(e, '');
+}
+
 function showTip(e) {
-    tipBox.textContent = e.dataset.tip;
+    const draw = tipCards.get(e);
+    tipBox.classList.toggle('card-tip', !!draw);
+    if (draw) tipBox.replaceChildren(draw());
+    else tipBox.textContent = e.dataset.tip;
     tipBox.hidden = false;
     const r = e.getBoundingClientRect(), t = tipBox.getBoundingClientRect();
     const x = Math.min(innerWidth - t.width - 8, Math.max(8, r.left + r.width / 2 - t.width / 2));
@@ -273,10 +285,13 @@ function drawPlayers(players, meId) {
         li.append(life);
         const g = el('div', 'pgear');
         if (p.weapon) {
+            // Hover (or tap) the weapon for its full card.
+            const w = tipCard(el('span', 'pweapon'), () => itemCard(p.weapon));
             const i = icon(p.weapon, 1);
-            if (i) g.append(i);
-            g.append(named(p.weapon));
-            if (p.weapon.cursed) g.append(' (cursed)');
+            if (i) w.append(i);
+            w.append(named(p.weapon));
+            if (p.weapon.cursed) w.append(' (cursed)');
+            g.append(w);
             if (p.weapon.dpc) g.append(' · ', dpc(p.weapon.dpc));
         } else {
             g.append('No weapon');

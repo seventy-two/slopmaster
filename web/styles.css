@@ -545,6 +545,10 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 }
 .tip[hidden] { display: none; }
 [data-tip] { cursor: help; }
+/* A player's weapon card in the tip box: the card is its own frame. */
+.tip.card-tip { max-width: none; width: 280px; padding: 0; border: 0; background: var(--panel-solid); }
+.tip.card-tip .item { margin: 0; }
+.pweapon[data-tip] { cursor: pointer; }
 
 /* Lucky finds on the You panel: small chips with the item's sprite. */
 .finds { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
