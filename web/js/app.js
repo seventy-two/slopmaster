@@ -366,7 +366,7 @@ function vorpalDry(n, chance) {
     const odds = Math.pow(1 - chance, n);
     const pct = odds >= 0.1 ? Math.round(odds * 100) : odds >= 0.01 ? (odds * 100).toFixed(1) : '<1';
     const d = el('div', 'vorpal-dry');
-    d.append(`Vorpal: ${fmt(n)} message${n === 1 ? '' : 's'} dry`, el('span', 'odds', ` · ${pct}% get this far`));
+    d.textContent = `${fmt(n)} since last Vorpal`;
     return tip(d, `Messages since the last Vorpal (1 in ${Math.round(1 / chance)} a message). ${pct}% of dry spells last this long.`);
 }
 

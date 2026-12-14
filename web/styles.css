@@ -332,7 +332,6 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .item .lines div.unique::before { content: none; } /* ★ is its bullet */
 /* The Vorpal dry streak, in Vorpal's own grey. */
 .item .lines .vorpal-dry { color: color-mix(in srgb, #9aa3b5, var(--ink) var(--pc-ink)); font-weight: 600; }
-.item .lines .vorpal-dry .odds { color: var(--muted); font-weight: 400; }
 .item.new { box-shadow: 0 0 0 2px var(--rc), 0 0 12px var(--rc); }
 .r0 { --rc: var(--r0); } .r1 { --rc: var(--r1); } .r2 { --rc: var(--r2); } .r3 { --rc: var(--r3); } .r4 { --rc: var(--r4); }
 .r5 { --rc: var(--r5); } .r6 { --rc: var(--r6); } .r7 { --rc: var(--r7); } .r8 { --rc: var(--r8); } .r9 { --rc: var(--r9); }
