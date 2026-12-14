@@ -574,6 +574,28 @@ func TestVorpal(t *testing.T) {
 	assert.Greater(t, st.Me.Boss.Idx, 2)
 }
 
+// TestGunRenames checks migration 11 swaps the guns all at once, so a gun
+// renamed to another's old name isn't renamed twice.
+func TestGunRenames(t *testing.T) {
+	s := openTestStore(t)
+	var exprs []string
+	for _, r := range game.GunRenames {
+		exprs = append(exprs, r[0])
+	}
+	for _, old := range exprs {
+		var got string
+		require.NoError(t, s.db.QueryRow(`SELECT `+gunRenamed("?"), "Lucky "+old+" of Power +3").Scan(&got))
+		for _, r := range game.GunRenames {
+			if r[0] == old {
+				assert.Equal(t, "Lucky "+r[1]+" of Power +3", got)
+			}
+		}
+	}
+	for _, g := range game.Guns {
+		assert.FileExists(t, filepath.Join("web/sprites/guns", strings.ToLower(strings.ReplaceAll(g, " ", "-"))+".png"))
+	}
+}
+
 // TestVorpalDry checks the dry streak: up one a message, back to 0 on a
 // Vorpal, and shown on the worn weapon (and only a weapon with Vorpal).
 func TestVorpalDry(t *testing.T) {

@@ -256,6 +256,25 @@ var migrations = []string{
 	// 10: Vorpal dry streaks (14 Dec 2026): messages that rolled for Vorpal
 	// since the player's last one, shown on their weapon.
 	`ALTER TABLE users ADD COLUMN vorpal_dry INTEGER NOT NULL DEFAULT 0;`,
+	// 11: guns renamed (14 Dec 2026, game.GunRenames) in weapons and in the
+	// names kept in kills, finds and hits.
+	`UPDATE items SET name = ` + gunRenamed("name") + `, data = ` + gunRenamed("data") + ` WHERE kind = 'weapon';
+	 UPDATE kills SET drops = ` + gunRenamed("drops") + `;
+	 UPDATE finds SET name = ` + gunRenamed("name") + `;
+	 UPDATE hits SET found = ` + gunRenamed("found") + ` WHERE found != '';`,
+}
+
+// gunRenamed is SQL for a text column with every gun renamed at once (via
+// placeholders, as some new names are other guns' old ones).
+func gunRenamed(col string) string {
+	expr := col
+	for i, r := range game.GunRenames {
+		expr = fmt.Sprintf("replace(%s, '%s', '#gun%d#')", expr, r[0], i)
+	}
+	for i, r := range game.GunRenames {
+		expr = fmt.Sprintf("replace(%s, '#gun%d#', '%s')", expr, i, r[1])
+	}
+	return expr
 }
 
 func migrate(db *sql.DB) error {

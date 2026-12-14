@@ -438,10 +438,21 @@ func CanSlot(w *Weapon, powerUp string) (bool, string) {
 }
 
 // Guns are the weapon types (cosmetic for now).
-var Guns = []string{"Shotgun", "Minigun", "Flak Cannon", "Rocket Launcher", "Sniper Rifle",
-	"Lightning Gun", "Plasma Rifle", "Grenade Launcher", "Assault Rifle", "Railgun",
+var Guns = []string{"Shotgun", "Minigun", "Grenade Launcher", "Rocket Launcher", "Sniper Rifle",
+	"Link Gun", "Plasma Rifle", "Flak Cannon", "Enforcer", "Shock Rifle",
 	// Added 9 Dec 2026 with the user's redrawn gun sheet.
-	"Ion Cannon", "Pulse Rifle", "Heavy Repeater", "Coil Pistol", "Bio Gun", "Bullpup"}
+	"Redeemer", "Railgun", "Pulse Gun", "Bio Rifle", "Lightning Gun", "Assault Rifle"}
+
+// GunRenames are the user's renames of 14 Dec 2026, old name to new: each
+// sprite kept its picture and took the new name (store.go migration 11).
+var GunRenames = [][2]string{
+	{"Flak Cannon", "Grenade Launcher"}, {"Lightning Gun", "Link Gun"},
+	{"Grenade Launcher", "Flak Cannon"}, {"Railgun", "Shock Rifle"},
+	{"Ion Cannon", "Redeemer"}, {"Pulse Rifle", "Railgun"},
+	{"Heavy Repeater", "Pulse Gun"}, {"Coil Pistol", "Bio Rifle"},
+	{"Bio Gun", "Lightning Gun"}, {"Bullpup", "Assault Rifle"},
+	{"Assault Rifle", "Enforcer"},
+}
 
 // AttrOdds is how a weapon with a positive level gets an attribute: one
 // roll, the first band it falls under (so Energy 15%, Lucky 15%, Poison
