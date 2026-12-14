@@ -367,7 +367,7 @@ function vorpalDry(n, chance) {
     const pct = odds >= 0.1 ? Math.round(odds * 100) : odds >= 0.01 ? (odds * 100).toFixed(1) : '<1';
     const d = el('div', 'vorpal-dry');
     d.textContent = `${fmt(n)} since last Vorpal`;
-    return tip(d, `Messages since the last Vorpal (1 in ${Math.round(1 / chance)} a message). ${pct}% of dry spells last this long.`);
+    return tip(d, `Messages since the last Vorpal. It hits 1 message in ${Math.round(1 / chance)}, so ${pct}% of players go this long without one.`);
 }
 
 /** dpc shows a weapon's damage per character, explained on hover. */
