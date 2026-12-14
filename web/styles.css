@@ -399,7 +399,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .pline .icon { width: 32px; height: 32px; }
 .player-list .chips { margin-top: 3px; }
 
-/* Adrenaline and artifacts. */
+/* Adrenaline and artefacts. */
 .bar.adrenaline span {
     background: linear-gradient(180deg, #fff1a8, #e8b931 55%, #a87f12);
     box-shadow: 0 0 8px rgb(232 185 49 / 0.6);
@@ -409,7 +409,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     display: inline-block; white-space: nowrap; padding: 1px 8px; text-transform: uppercase; letter-spacing: 0.03em; font-size: 10px;
     background: #e8b931; color: #1d1b22;
 }
-/* Other artifacts running: chips beside the damage boost, in their own colours. */
+/* Other artefacts running: chips beside the damage boost, in their own colours. */
 .effects { display: contents; }
 .boost.fx { background: var(--fx, #9aa3b5); }
 .fx-luck { --fx: #7cff8a; } .fx-shield { --fx: #5fb4ff; } .fx-regen { --fx: #5fe0d0; }

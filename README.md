@@ -62,9 +62,9 @@ gained in Old School RuneScape is the only way to fight.
     your boss outright), Lucky, Super Lucky, Energy, Trophy, Vampire.
   - **Kits**: Repair Kit (lifts a curse), Upgrade Kit (+1 slot), Gold
     Upgrade Kit (makes a Weapon of Power).
-  - **Adrenaline** fills as you chat; **artifacts** spend it: Double Damage
+  - **Adrenaline** fills as you chat; **artefacts** spend it: Double Damage
     (50) and Triple Damage (100), each for 10 minutes.
-  - **Keys and chests**: Red Key and Artifact Chest, Orange Key and
+  - **Keys and chests**: Red Key and Artefact Chest, Orange Key and
     Power-up Chest, Crowbar and Weapons Crate.
   - Pets are cosmetic.
   - Anything in the bag but pets can be **sold for slopcoin**: weapons by

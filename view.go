@@ -119,7 +119,7 @@ func itemView(it StoredItem) ItemView {
 	return v
 }
 
-// EffectView is an artifact effect running: its artifact's name and the
+// EffectView is an artefact effect running: its artefact's name and the
 // seconds left.
 type EffectView struct {
 	Effect game.Effect `json:"effect"`
@@ -127,11 +127,11 @@ type EffectView struct {
 	Left   int64       `json:"left"`
 }
 
-// effectNames names each effect by its artifact.
+// effectNames names each effect by its artefact.
 var effectNames = func() map[game.Effect]string {
 	m := map[game.Effect]string{}
 	for _, t := range game.Things {
-		if t.Kind == game.KindArtifact && t.Effect != game.EffectDamage {
+		if t.Kind == game.KindArtefact && t.Effect != game.EffectDamage {
 			m[t.Effect] = t.Name
 		}
 	}
@@ -147,7 +147,7 @@ type PlayerView struct {
 	Joined  bool      `json:"joined"` // has opened their page (the side bar shows their boss only then)
 	Weapon  *ItemView `json:"weapon"`
 	Pet     *ItemView `json:"pet"`
-	Boosted int       `json:"boosted,omitempty"` // an artifact's multiplier, while it runs
+	Boosted int       `json:"boosted,omitempty"` // an artefact's multiplier, while it runs
 	Level   int       `json:"level"`
 	HP      int       `json:"hp"`
 	MaxHP   int       `json:"max_hp"`
@@ -165,10 +165,10 @@ type MeView struct {
 	Adrenaline float64  `json:"adrenaline"`
 	// MaxAdrenaline is how much adrenaline they can hold (more with Energy).
 	MaxAdrenaline float64 `json:"max_adrenaline"`
-	// Effects are their artifacts running other than a damage boost.
+	// Effects are their artefacts running other than a damage boost.
 	Effects   []EffectView `json:"effects"`
 	Slopcoin  int64        `json:"slopcoin"`
-	Boost     int          `json:"boost"`      // 1 when no artifact is running
+	Boost     int          `json:"boost"`      // 1 when no artefact is running
 	BoostLeft int64        `json:"boost_left"` // seconds
 	Items     []ItemView   `json:"items"`
 	Level     int          `json:"level"`
@@ -484,7 +484,7 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 			return "Open", "Needs a " + game.Things[key].Name
 		}
 		return "Open", ""
-	case game.KindArtifact:
+	case game.KindArtefact:
 		cost := game.Things[it.Thing].Cost
 		if limit := game.AdrenalineCap(game.LoadoutOf(weapon)); float64(cost) > limit {
 			return "Activate", fmt.Sprintf("Needs %d adrenaline: Energy holds more than %d", cost, int(limit))

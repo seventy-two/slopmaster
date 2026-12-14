@@ -91,7 +91,7 @@ func loadPlayer(q querier, id string) (player, error) {
 // boss is the player's current ladder boss, as it spawned.
 func (p player) boss() game.Boss { return game.Ladder(p.ladder).With(p.variant) }
 
-// boostAt is the player's artifact multiplier at a time.
+// boostAt is the player's artefact multiplier at a time.
 func (p player) boostAt(at time.Time) int {
 	if at.Unix() < p.boostUntil {
 		return max(1, p.boost)
@@ -183,7 +183,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		ld = max(ld, p.boss().HP-p.ladderDmg)
 	}
 
-	// Echo (the artifact and the power-ups): the message may echo for
+	// Echo (the artefact and the power-ups): the message may echo for
 	// 1-100% of its damage, and each echo may echo again.
 	echoChance := lo.EchoPct / 100
 	if fx[game.EffectEcho] > 0 {
@@ -279,7 +279,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	return err
 }
 
-// applyVoice deals a voice tick: the weapon and any artifact count, but no
+// applyVoice deals a voice tick: the weapon and any artefact count, but no
 // crits, weaknesses, unique effects, poison, finds or adrenaline, and it
 // isn't a message. The tick's own ID seeds the ladder's variant and loot
 // rolls, as a message's does.

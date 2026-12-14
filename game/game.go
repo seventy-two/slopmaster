@@ -77,7 +77,7 @@ const (
 )
 
 // Damage is what a message does to a boss with weakness weak, given the
-// player's loadout and any artifact boost (1, 2 or 3). critRoll (0..1)
+// player's loadout and any artefact boost (1, 2 or 3). critRoll (0..1)
 // decides a crit, so the raid and ladder hits of one message crit together.
 func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg int64, crit bool) {
 	if m.Chars <= 0 {

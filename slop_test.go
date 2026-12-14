@@ -481,7 +481,7 @@ func TestChests(t *testing.T) {
 	}
 }
 
-func TestArtifacts(t *testing.T) {
+func TestArtefacts(t *testing.T) {
 	s := openTestStore(t)
 	dd := give(t, s, "a", thing("dd"))
 	_, err := s.Use("a", dd, t0)

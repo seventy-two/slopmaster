@@ -306,7 +306,7 @@ func TestThings(t *testing.T) {
 			assert.Positive(t, th.Cap, id)
 		case KindChest:
 			assert.Equal(t, KindKey, Things[th.Key].Kind, id)
-		case KindArtifact:
+		case KindArtefact:
 			assert.Positive(t, th.Cost, id)
 			assert.LessOrEqual(t, float64(th.Cost), 2.0*MaxAdrenaline, id) // the most five Energy power-ups hold
 			assert.NotEmpty(t, th.Effect, id)
@@ -315,9 +315,9 @@ func TestThings(t *testing.T) {
 			}
 		}
 	}
-	for _, table := range [][]weighted{powerUpTable, extraTable, artifactTable} {
+	for _, table := range [][]weighted{powerUpTable, extraTable, artefactTable} {
 		for _, e := range table {
-			if e.id != "powerup" && e.id != "artifact" {
+			if e.id != "powerup" && e.id != "artefact" {
 				_, ok := Things[e.id]
 				assert.True(t, ok, e.id)
 			}
@@ -369,7 +369,7 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		}
 		return float64(n) / 100000
 	}
-	// 14 Dec 2026: more Artifact Chests and loose artifacts made the table bigger.
+	// 14 Dec 2026: more Artefact Chests and loose artefacts made the table bigger.
 	assert.InDelta(t, 0.042, kills(false), 0.004, "about 1 in 24")
 	assert.InDelta(t, 0.123, kills(true), 0.006, "about 1 in 8 while cursed")
 }
@@ -378,7 +378,7 @@ func TestOpenChest(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 1))
 	a := OpenChest(r, "artchest", 1)
 	require.Len(t, a, 1)
-	assert.Equal(t, KindArtifact, a[0].Kind)
+	assert.Equal(t, KindArtefact, a[0].Kind)
 	assert.Len(t, OpenChest(r, "pupchest", 1), 3)
 	c := OpenChest(r, "crate", 1)
 	require.Len(t, c, 1)

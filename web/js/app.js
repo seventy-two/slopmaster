@@ -373,13 +373,13 @@ function vorpalDry(n, chance) {
 /** dpc shows a weapon's damage per character, explained on hover. */
 function dpc(n) {
     const s = el('span', 'dpc', `${n.toFixed(2)} DPC`);
-    s.title = 'Damage per character of chat, before crits, weaknesses and artifacts';
+    s.title = 'Damage per character of chat, before crits, weaknesses and artefacts';
     return s;
 }
 
 const KIND_ORDER = [
     ['weapon', 'Weapons'], ['powerup', 'Power-ups'], ['kit', 'Kits'],
-    ['chest', 'Chests'], ['key', 'Keys'], ['artifact', 'Artifacts'], ['pet', 'Pets'],
+    ['chest', 'Chests'], ['key', 'Keys'], ['artefact', 'Artefacts'], ['pet', 'Pets'],
 ];
 
 /** slotsOf reads a Weapon of Power's slot count from its description. */
@@ -665,11 +665,11 @@ function drawAdrenaline(me) {
     bar.setAttribute('aria-valuenow', Math.floor(a));
     bar.setAttribute('aria-valuemax', Math.floor(cap));
     $('span', bar).style.width = `${(100 * a) / cap}%`;
-    $('#adrenaline-text').textContent = `${Math.floor(a)} / ${Math.floor(cap)} · artifacts spend it`;
+    $('#adrenaline-text').textContent = `${Math.floor(a)} / ${Math.floor(cap)} · artefacts spend it`;
     const boost = $('#boost');
     boost.hidden = me.boost <= 1;
     if (me.boost > 1) boost.textContent = `${me.boost}× damage · ${Math.ceil(me.boost_left / 60)} min left`;
-    // The other artifacts running, a chip each.
+    // The other artefacts running, a chip each.
     const fx = $('#effects');
     fx.replaceChildren(...(me.effects || []).map((e) => el('span', `boost fx fx-${e.effect}`, `${e.name} · ${timeLeft(e.left)}`)));
 }

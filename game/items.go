@@ -10,7 +10,7 @@ import (
 // The loot is modelled on the Monster Madness UT2004 RPG server's "Weapons
 // of Power": magic weapons with a +/- level (negative ones are cursed and
 // stick to your hand until repaired), Weapons of Power with slots for
-// power-ups, adrenaline artifacts, and keys that open chests.
+// power-ups, adrenaline artefacts, and keys that open chests.
 
 // Kind is what sort of thing an item is.
 type Kind string
@@ -22,7 +22,7 @@ const (
 	KindKit      Kind = "kit"
 	KindKey      Kind = "key"
 	KindChest    Kind = "chest"
-	KindArtifact Kind = "artifact"
+	KindArtefact Kind = "artefact"
 )
 
 // Attr is a magic weapon's attribute: what its level applies to.
@@ -131,7 +131,7 @@ const (
 func (w *Weapon) Cursed() bool { return w != nil && w.Level < 0 }
 
 // DPC is the weapon's damage per character of chat, before crits,
-// weaknesses and artifacts: its level (plain weapons), Damage power-ups and
+// weaknesses and artefacts: its level (plain weapons), Damage power-ups and
 // tier together.
 func (w *Weapon) DPC() float64 {
 	lo := LoadoutOf(w)
@@ -268,14 +268,14 @@ func (it Item) Lines() []string {
 	return nil
 }
 
-// Thing is a catalogue entry: a power-up, kit, key, chest or artifact.
+// Thing is a catalogue entry: a power-up, kit, key, chest or artefact.
 type Thing struct {
 	Kind  Kind
 	Name  string
 	Desc  string
 	Color string // the power-up colours from the server where it had them
 	Cap   int    // power-ups: most per weapon
-	// Artifacts: adrenaline cost, damage multiplier (damage artifacts) and
+	// Artefacts: adrenaline cost, damage multiplier (damage artefacts) and
 	// effect (the rest; one of each effect runs at a time).
 	Cost, Boost int
 	Effect      Effect
@@ -283,7 +283,7 @@ type Thing struct {
 	Key string
 }
 
-// Things are every power-up, kit, key, chest and artifact.
+// Things are every power-up, kit, key, chest and artefact.
 var Things = map[string]Thing{
 	// Power-ups: slotted into a Weapon of Power, one slot each, for good.
 	"damage":  {Kind: KindPowerUp, Name: "Damage", Desc: "+10% damage. Up to 10 on a weapon.", Color: "#b03ad8", Cap: 10},
@@ -311,30 +311,30 @@ var Things = map[string]Thing{
 	"medkit":  {Kind: KindKit, Name: "Medkit", Desc: "Restores half your HP, or gets you back up at full HP if a raid boss knocked you out."},
 
 	// Keys open chests.
-	"redkey":    {Kind: KindKey, Name: "Red Key", Desc: "Opens an Artifact Chest."},
+	"redkey":    {Kind: KindKey, Name: "Red Key", Desc: "Opens an Artefact Chest."},
 	"orangekey": {Kind: KindKey, Name: "Orange Key", Desc: "Opens a Power-up Chest."},
 	"crowbar":   {Kind: KindKey, Name: "Crowbar", Desc: "Opens a Weapons Crate."},
 
-	"artchest": {Kind: KindChest, Name: "Artifact Chest", Desc: "An artifact. Needs a Red Key.", Key: "redkey"},
+	"artchest": {Kind: KindChest, Name: "Artefact Chest", Desc: "An artefact. Needs a Red Key.", Key: "redkey"},
 	"pupchest": {Kind: KindChest, Name: "Power-up Chest", Desc: "Three power-ups. Needs an Orange Key.", Key: "orangekey"},
 	"crate":    {Kind: KindChest, Name: "Weapons Crate", Desc: "A good weapon, never cursed. Needs a Crowbar.", Key: "crowbar"},
 
-	// Artifacts: spend adrenaline for a boost. More added 14 Dec 2026 (the
+	// Artefacts: spend adrenaline for a boost. More added 14 Dec 2026 (the
 	// user's picks; Echo is the user's own design).
-	"dd":      {Kind: KindArtifact, Name: "Double Damage", Desc: "Spend 50 adrenaline: double damage for 10 minutes.", Cost: 50, Boost: 2, Effect: EffectDamage},
-	"td":      {Kind: KindArtifact, Name: "Triple Damage", Desc: "Spend 100 adrenaline: triple damage for 10 minutes.", Cost: 100, Boost: 3, Effect: EffectDamage},
-	"qd":      {Kind: KindArtifact, Name: "Quad Damage", Desc: "Spend 150 adrenaline: quadruple damage for 10 minutes. Needs Energy to hold that much.", Cost: 150, Boost: 4, Effect: EffectDamage},
-	"charm":   {Kind: KindArtifact, Name: "Lucky Charm", Desc: "Spend 40 adrenaline: three times your chance to find things for 10 minutes.", Cost: 40, Effect: EffectLuck},
-	"shield":  {Kind: KindArtifact, Name: "Shield", Desc: "Spend 40 adrenaline: blocks the next raid boss attack or rage on you, within 2 hours.", Cost: 40, Effect: EffectShield},
-	"booster": {Kind: KindArtifact, Name: "Booster", Desc: "Spend 30 adrenaline: back to full HP, then three times the healing for 10 minutes.", Cost: 30, Effect: EffectRegen},
-	"venom":   {Kind: KindArtifact, Name: "Venom", Desc: "Spend 60 adrenaline: three times your poison for 10 minutes.", Cost: 60, Effect: EffectVenom},
-	"vedge":   {Kind: KindArtifact, Name: "Vorpal Edge", Desc: "Spend 100 adrenaline: +2% Vorpal chance a message for 10 minutes, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
-	"midas":   {Kind: KindArtifact, Name: "Midas Charm", Desc: "Spend 50 adrenaline: 1 slopcoin for every 10 characters you type for 10 minutes.", Cost: 50, Effect: EffectMidas},
-	"echo":    {Kind: KindArtifact, Name: "Echo", Desc: "Spend 60 adrenaline: for 10 minutes each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
+	"dd":      {Kind: KindArtefact, Name: "Double Damage", Desc: "Spend 50 adrenaline: double damage for 10 minutes.", Cost: 50, Boost: 2, Effect: EffectDamage},
+	"td":      {Kind: KindArtefact, Name: "Triple Damage", Desc: "Spend 100 adrenaline: triple damage for 10 minutes.", Cost: 100, Boost: 3, Effect: EffectDamage},
+	"qd":      {Kind: KindArtefact, Name: "Quad Damage", Desc: "Spend 150 adrenaline: quadruple damage for 10 minutes. Needs Energy to hold that much.", Cost: 150, Boost: 4, Effect: EffectDamage},
+	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Spend 40 adrenaline: three times your chance to find things for 10 minutes.", Cost: 40, Effect: EffectLuck},
+	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Spend 40 adrenaline: blocks the next raid boss attack or rage on you, within 2 hours.", Cost: 40, Effect: EffectShield},
+	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Spend 30 adrenaline: back to full HP, then three times the healing for 10 minutes.", Cost: 30, Effect: EffectRegen},
+	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Spend 60 adrenaline: three times your poison for 10 minutes.", Cost: 60, Effect: EffectVenom},
+	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Spend 100 adrenaline: +2% Vorpal chance a message for 10 minutes, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
+	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Spend 50 adrenaline: 1 slopcoin for every 10 characters you type for 10 minutes.", Cost: 50, Effect: EffectMidas},
+	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Spend 60 adrenaline: for 10 minutes each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
 }
 
-// Effect is what an artifact does while it runs. A player can have one of
-// each effect running; a new artifact replaces one with the same effect.
+// Effect is what an artefact does while it runs. A player can have one of
+// each effect running; a new artefact replaces one with the same effect.
 type Effect string
 
 const (
@@ -348,7 +348,7 @@ const (
 	EffectEcho   Effect = "echo"
 )
 
-// Artifact effect sizes.
+// Artefact effect sizes.
 const (
 	CharmMult         = 3    // Lucky Charm: × find chance
 	VenomMult         = 3    // Venom: × poison
@@ -359,18 +359,18 @@ const (
 	EchoMax           = 10   // Echo: most echoes of one message
 )
 
-// ArtifactTimeSeconds is how long an artifact lasts.
-const ArtifactTimeSeconds = 600
+// ArtefactTimeSeconds is how long an artefact lasts.
+const ArtefactTimeSeconds = 600
 
 // ShieldSeconds is how long a Shield waits for an attack.
 const ShieldSeconds = 2 * 60 * 60
 
-// EffectSeconds is how long an artifact with an effect lasts.
+// EffectSeconds is how long an artefact with an effect lasts.
 func EffectSeconds(e Effect) int64 {
 	if e == EffectShield {
 		return ShieldSeconds
 	}
-	return ArtifactTimeSeconds
+	return ArtefactTimeSeconds
 }
 
 // MaxAdrenaline is the most adrenaline a player can hold without Energy.
@@ -482,7 +482,7 @@ func LoadoutOf(w *Weapon) Loadout {
 // PaddingChars is what Padding makes a shorter message count as.
 const PaddingChars = 20
 
-// EchoChanceMax caps the echo chance (Echo power-ups and the artifact), so
+// EchoChanceMax caps the echo chance (Echo power-ups and the artefact), so
 // echo chains always end.
 const EchoChanceMax = 0.9
 
@@ -647,23 +647,23 @@ var extraTable = []weighted{
 	{"repair", 15}, {"upgrade", 5}, {"gold", 4}, {"medkit", 8},
 	{"redkey", 5}, {"orangekey", 6}, {"crowbar", 4},
 	{"artchest", 10}, {"pupchest", 6}, {"crate", 4},
-	// Loose artifacts, about 1 extra in 30 (14 Dec 2026, the user's ask; Artifact
+	// Loose artefacts, about 1 extra in 30 (14 Dec 2026, the user's ask; Artefact
 	// Chests doubled from 5 the same day).
-	{"artifact", 4},
+	{"artefact", 4},
 }
 
-// artifactTable is what an Artifact Chest or a loose artifact holds.
-var artifactTable = []weighted{
+// artefactTable is what an Artefact Chest or a loose artefact holds.
+var artefactTable = []weighted{
 	{"dd", 25}, {"td", 12}, {"qd", 5},
 	{"charm", 12}, {"shield", 12}, {"booster", 12},
 	{"venom", 8}, {"vedge", 5}, {"midas", 8}, {"echo", 6},
 }
 
-// RollArtifact gives a random artifact.
-func RollArtifact(r RNG) Item { return thing(pick(r, artifactTable)) }
+// RollArtefact gives a random artefact.
+func RollArtefact(r RNG) Item { return thing(pick(r, artefactTable)) }
 
-// ArtifactOdds is the odds of each artifact when one drops.
-func ArtifactOdds() []Odds { return oddsOf(artifactTable) }
+// ArtefactOdds is the odds of each artefact when one drops.
+func ArtefactOdds() []Odds { return oddsOf(artefactTable) }
 
 func thing(id string) Item {
 	return Item{Kind: Things[id].Kind, Thing: id}
@@ -695,8 +695,8 @@ func RollExtra(r RNG, chests, cursed bool) Item {
 	if id == "powerup" || (!chests && Things[id].Kind == KindChest) {
 		return RollPowerUp(r)
 	}
-	if id == "artifact" {
-		return RollArtifact(r)
+	if id == "artefact" {
+		return RollArtefact(r)
 	}
 	return thing(id)
 }
@@ -774,7 +774,7 @@ const CrateLuck = 1
 func OpenChest(r RNG, chest string, tier int) []Item {
 	switch chest {
 	case "artchest":
-		return []Item{RollArtifact(r)}
+		return []Item{RollArtefact(r)}
 	case "pupchest":
 		return []Item{RollPowerUp(r), RollPowerUp(r), RollPowerUp(r)}
 	case "crate":
@@ -787,7 +787,7 @@ func OpenChest(r RNG, chest string, tier int) []Item {
 // per tier.
 var rarityCoins = []int64{1, 10, 20, 35, 50, 100, 200, 500, 1000, 5000}
 
-// thingCoins is what a power-up, kit, key, chest or artifact sells for.
+// thingCoins is what a power-up, kit, key, chest or artefact sells for.
 var thingCoins = map[string]int64{
 	"damage": 15, "poison": 15, "lucky": 15, "energy": 15,
 	"trophy": 40, "vampire": 20, "damage5": 60, "poison5": 60, "superlucky": 60, "vorpal": 60,
@@ -857,7 +857,7 @@ func ExtraOdds(cursed bool) []Odds {
 // PowerUpOdds is the odds of each power-up when one drops.
 func PowerUpOdds() []Odds { return oddsOf(powerUpTable) }
 
-// ThingCoins is what a power-up, kit, key, chest or artifact sells for.
+// ThingCoins is what a power-up, kit, key, chest or artefact sells for.
 func ThingCoins(id string) int64 { return thingCoins[id] }
 
 // RarityCoins is what a weapon of a rarity sells for (plus PowerUpCoins

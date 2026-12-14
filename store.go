@@ -262,14 +262,19 @@ var migrations = []string{
 	 UPDATE kills SET drops = ` + gunRenamed("drops") + `;
 	 UPDATE finds SET name = ` + gunRenamed("name") + `;
 	 UPDATE hits SET found = ` + gunRenamed("found") + ` WHERE found != '';`,
-	// 12: artifact effects (14 Dec 2026): one of each running per player
-	// until its time is up (damage artifacts stay in users.boost).
+	// 12: artefact effects (14 Dec 2026): one of each running per player
+	// until its time is up (damage artefacts stay in users.boost).
 	`CREATE TABLE effects (
 		user TEXT NOT NULL,
 		kind TEXT NOT NULL,
 		until INTEGER NOT NULL,
 		PRIMARY KEY (user, kind)
 	 );`,
+	// 13: "artifact" spelt "artefact" (14 Dec 2026, the user's ask), in the
+	// item kind stored in the bag, kills' drops and finds.
+	`UPDATE items SET kind = 'artefact', data = replace(data, '"kind":"arti' || 'fact"', '"kind":"artefact"') WHERE kind = 'arti' || 'fact';
+	 UPDATE kills SET drops = replace(drops, '"kind":"arti' || 'fact"', '"kind":"artefact"');
+	 UPDATE finds SET kind = 'artefact' WHERE kind = 'arti' || 'fact';`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

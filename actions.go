@@ -19,7 +19,7 @@ func refuse(format string, args ...any) error { return ErrRefused{fmt.Sprintf(fo
 
 // Use does the obvious thing with an item and says what happened: wears a
 // weapon or pet, slots a power-up into the worn weapon, uses a kit on it,
-// opens a chest with its key, or activates an artifact.
+// opens a chest with its key, or activates an artefact.
 func (s *Store) Use(user string, itemID int64, now time.Time) (string, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -52,7 +52,7 @@ func use(tx querier, user string, it StoredItem, now time.Time) (string, error) 
 		return "", refuse("Keys are used by opening the chest they fit.")
 	case game.KindChest:
 		return openChest(tx, user, it, now)
-	case game.KindArtifact:
+	case game.KindArtefact:
 		return activate(tx, user, it, now)
 	}
 	return "", refuse("Nothing happens.")
@@ -218,7 +218,7 @@ func openChest(tx querier, user string, it StoredItem, now time.Time) (string, e
 	return fmt.Sprintf("The %s held: %s.", chest.Name, strings.Join(got, ", ")), nil
 }
 
-// activate spends adrenaline on an artifact. A new one replaces any still
+// activate spends adrenaline on an artefact. A new one replaces any still
 // running with the same effect; different effects run side by side.
 func activate(tx querier, user string, it StoredItem, now time.Time) (string, error) {
 	art := game.Things[it.Thing]
@@ -229,11 +229,11 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	if p.adrenaline < float64(art.Cost) {
 		return "", refuse("%s needs %d adrenaline; you have %d. Keep chatting.", art.Name, art.Cost, int(p.adrenaline))
 	}
-	mins := game.ArtifactTimeSeconds / 60
+	mins := game.ArtefactTimeSeconds / 60
 	var msg string
 	switch art.Effect {
 	case game.EffectDamage:
-		until := now.Add(game.ArtifactTimeSeconds * time.Second).Unix()
+		until := now.Add(game.ArtefactTimeSeconds * time.Second).Unix()
 		if _, err := tx.Exec(`UPDATE users SET boost = ?, boost_until = ? WHERE id = ?`, art.Boost, until, user); err != nil {
 			return "", err
 		}

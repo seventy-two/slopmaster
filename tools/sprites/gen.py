@@ -99,9 +99,9 @@ SETS = {
         "artchest": "a heavy metal treasure chest with red trim and a red glowing lock",
         "pupchest": "a heavy metal supply chest with orange trim and an orange glowing lock",
         "crate": "a military weapons crate, olive green wooden box with metal corners and stencilled markings",
-        # Artifacts.
-        "dd": "a glowing purple damage amplifier orb artifact with two prongs",
-        "td": "a glowing crimson damage amplifier orb artifact with three prongs, bigger and more ornate",
+        # Artefacts.
+        "dd": "a glowing purple damage amplifier orb artefact with two prongs",
+        "td": "a glowing crimson damage amplifier orb artefact with three prongs, bigger and more ornate",
     }),
 }
 

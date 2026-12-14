@@ -6,9 +6,9 @@ import (
 	"github.com/seventy-two/slopmaster/game"
 )
 
-// Artifact effects (14 Dec 2026): Lucky Charm, Shield, Booster, Venom,
+// Artefact effects (14 Dec 2026): Lucky Charm, Shield, Booster, Venom,
 // Vorpal Edge, Midas Charm and Echo. A player has at most one of each kind
-// running; damage artifacts are users.boost instead.
+// running; damage artefacts are users.boost instead.
 
 // effects is the effects a player has running at a time, with when each ends.
 func effects(q querier, user string, at time.Time) (map[game.Effect]int64, error) {

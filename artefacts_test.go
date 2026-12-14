@@ -139,8 +139,8 @@ func TestPadding(t *testing.T) {
 	assert.Equal(t, int64(50), d)
 }
 
-// TestArtifactDrops: chests and loose drops roll the new artifacts.
-func TestArtifactDrops(t *testing.T) {
+// TestArtefactDrops: chests and loose drops roll the new artefacts.
+func TestArtefactDrops(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	seen := map[string]bool{}
 	for i := 0; i < 2000; i++ {
@@ -151,9 +151,26 @@ func TestArtifactDrops(t *testing.T) {
 	}
 	var loose int
 	for i := 0; i < 30000; i++ {
-		if game.RollExtra(r, true, false).Kind == game.KindArtifact {
+		if game.RollExtra(r, true, false).Kind == game.KindArtefact {
 			loose++
 		}
 	}
 	assert.InDelta(t, 1000, loose, 150, "about 1 extra in 30")
+}
+
+// TestArtefactSpelling: migration 13 moves stored "artifact" items to
+// "artefact".
+func TestArtefactSpelling(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.TouchUser("a", "Name a"))
+	old := "arti" + "fact"
+	_, err := s.db.Exec(`INSERT INTO items (user, slot, rarity, name, affixes, kind, data, source, at) VALUES ('a', '', 0, 'Double Damage', '[]', ?, ?, 'test', 0)`,
+		old, `{"id":0,"kind":"`+old+`","thing":"dd"}`)
+	require.NoError(t, err)
+	_, err = s.db.Exec(migrations[len(migrations)-1])
+	require.NoError(t, err)
+	me := mine(t, s, "a")
+	require.Len(t, me.Items, 1)
+	assert.Equal(t, game.KindArtefact, me.Items[0].Kind)
+	assert.Equal(t, "Activate", me.Items[0].Action)
 }
