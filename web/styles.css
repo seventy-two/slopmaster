@@ -165,14 +165,21 @@ a:focus-visible, [data-tip]:focus-visible, .bag-toggle:focus-visible { outline: 
     display: grid; grid-template-columns: 270px 1fr; gap: 12px; align-items: stretch;
 }
 .players { display: flex; flex-direction: column; }
-.players .player-list { flex: 1 1 0; min-height: 0; overflow: auto; }
+/* The list's scrollbar sits in a strip of its own, pushed into the card's
+   padding: overlay scrollbars (Chrome on Windows 11) otherwise draw over
+   the damage and DPC numbers. */
+.players .player-list {
+    flex: 1 1 0; min-height: 0; overflow: auto;
+    margin-right: -10px; padding-right: 10px;
+    scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
+}
 main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; align-content: start; }
 .layout > .players { grid-column: 1; grid-row: 1; }
 .layout > main { grid-column: 2; grid-row: 1; }
 @media (max-width: 960px) {
     .layout { grid-template-columns: 1fr; }
     .layout > .players, .layout > main { grid-column: auto; grid-row: auto; }
-    .players .player-list { flex: none; overflow: visible; }
+    .players .player-list { flex: none; overflow: visible; margin-right: 0; padding-right: 0; }
 }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
 
