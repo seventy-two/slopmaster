@@ -358,6 +358,18 @@ function slotBar(w) {
     });
 }
 
+/**
+ * vorpalDry is a worn Vorpal weapon's dry streak: messages since the
+ * wearer's last Vorpal, and how often a streak gets that long.
+ */
+function vorpalDry(n, chance) {
+    const odds = Math.pow(1 - chance, n);
+    const pct = odds >= 0.1 ? Math.round(odds * 100) : odds >= 0.01 ? (odds * 100).toFixed(1) : '<1';
+    const d = el('div', 'vorpal-dry');
+    d.append(`Vorpal: ${fmt(n)} message${n === 1 ? '' : 's'} dry`, el('span', 'odds', ` · ${pct}% get this far`));
+    return tip(d, `Messages since the last Vorpal (1 in ${Math.round(1 / chance)} a message). ${pct}% of dry spells last this long.`);
+}
+
 /** dpc shows a weapon's damage per character, explained on hover. */
 function dpc(n) {
     const s = el('span', 'dpc', `${n.toFixed(2)} DPC`);
@@ -404,6 +416,7 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
     }
     const lines = el('div', 'lines');
     for (const l of it.lines) lines.append(el('div', l.startsWith('★') ? 'unique' : '', l));
+    if (it.vorpal_dry != null) lines.append(vorpalDry(it.vorpal_dry, it.vorpal_chance));
     box.append(lines);
     const slots = slotsOf(it);
     const slotChips = slots ? chips(it.powerups, slots) : null;

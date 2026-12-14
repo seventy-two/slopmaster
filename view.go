@@ -70,6 +70,20 @@ type ItemView struct {
 	Sell int64 `json:"sell,omitempty"`
 	// DPC is an identified weapon's damage per character (game.Weapon.DPC).
 	DPC float64 `json:"dpc,omitempty"`
+	// VorpalDry is, on a worn weapon with Vorpal, the wearer's messages
+	// since their last Vorpal; VorpalChance its odds a message.
+	VorpalDry    *int64  `json:"vorpal_dry,omitempty"`
+	VorpalChance float64 `json:"vorpal_chance,omitempty"`
+}
+
+// withVorpalDry adds the wearer's Vorpal dry streak to a worn weapon that has Vorpal.
+func (v *ItemView) withVorpalDry(w *game.Weapon, dry int64) {
+	if w == nil || !w.Identified {
+		return
+	}
+	if n := game.LoadoutOf(w).Vorpal; n > 0 {
+		v.VorpalDry, v.VorpalChance = &dry, game.VorpalChance*float64(n)
+	}
 }
 
 func itemView(it StoredItem) ItemView {
@@ -277,23 +291,25 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 
 // players is everyone who has chatted, most damage first, with their gear.
 func (s *Store) players(now time.Time) ([]PlayerView, error) {
-	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out FROM users
+	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out, vorpal_dry FROM users
 		WHERE messages > 0 ORDER BY raid_dealt DESC, name`)
 	if err != nil {
 		return nil, err
 	}
 	out := []PlayerView{}
+	dry := map[string]int64{}
 	for rows.Next() {
 		var p PlayerView
 		var ladder, boost int
 		var until int64
 		var v game.Variant
 		var hp float64
-		var hpAt int64
-		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out); err != nil {
+		var hpAt, vd int64
+		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out, &vd); err != nil {
 			rows.Close()
 			return nil, err
 		}
+		dry[p.ID] = vd
 		vit := vitalsOf(p.Dealt, hp, hpAt, p.Out, now)
 		p.Level, p.HP, p.MaxHP, p.Out = vit.level, int(vit.hp), vit.max, vit.out
 		p.Boss = game.Ladder(ladder).With(v).Name
@@ -318,6 +334,7 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 			v := itemView(*it)
 			v.Source = ""
 			if slot == "weapon" {
+				v.withVorpalDry(it.Weapon, dry[out[i].ID])
 				out[i].Weapon = &v
 			} else {
 				out[i].Pet = &v
@@ -330,10 +347,10 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	m := &MeView{ID: user, Items: []ItemView{}}
 	var ladder int
-	var ladderDmg, until int64
+	var ladderDmg, until, vorpalDry int64
 	var v game.Variant
-	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_dmg, raid_dealt, messages, crits, adrenaline, slopcoin, boost, boost_until FROM users WHERE id = ?`, user).
-		Scan(&m.Name, &ladder, &v, &ladderDmg, &m.Dealt, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until)
+	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_dmg, raid_dealt, messages, crits, adrenaline, slopcoin, boost, boost_until, vorpal_dry FROM users WHERE id = ?`, user).
+		Scan(&m.Name, &ladder, &v, &ladderDmg, &m.Dealt, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until, &vorpalDry)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -372,6 +389,9 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	}
 	for _, it := range its {
 		v := itemView(it)
+		if it.Equipped && it.Kind == game.KindWeapon {
+			v.withVorpalDry(it.Weapon, vorpalDry)
+		}
 		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit)
 		if !it.Equipped {
 			v.Sell = game.SellValue(it.Item)

@@ -223,6 +223,16 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		adrenaline, boolInt(crit), h.UserID); err != nil {
 		return err
 	}
+	// The Vorpal dry streak: messages that rolled for it since the last one.
+	if lo.Vorpal > 0 {
+		q := `UPDATE users SET vorpal_dry = vorpal_dry + 1 WHERE id = ?`
+		if vorpal {
+			q = `UPDATE users SET vorpal_dry = 0 WHERE id = ?`
+		}
+		if _, err := tx.Exec(q, h.UserID); err != nil {
+			return err
+		}
+	}
 	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, vorpal, found, special, kind, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'hit', ?)`,
 		h.UserID, h.Name, rd, ld, boolInt(crit), boolInt(vorpal), found, strings.Join(special, ","), h.At.Unix())
 	return err

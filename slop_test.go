@@ -574,6 +574,53 @@ func TestVorpal(t *testing.T) {
 	assert.Greater(t, st.Me.Boss.Idx, 2)
 }
 
+// TestVorpalDry checks the dry streak: up one a message, back to 0 on a
+// Vorpal, and shown on the worn weapon (and only a weapon with Vorpal).
+func TestVorpalDry(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "vorpal"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	var want int64
+	procs := 0
+	for i := 1; i <= 600; i++ {
+		require.NoError(t, s.Apply([]Hit{hit(uint64(i), "a", 1)}, Cursor{}))
+		var vorpal bool
+		require.NoError(t, s.db.QueryRow(`SELECT vorpal FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&vorpal))
+		if vorpal {
+			want, procs = 0, procs+1
+		} else {
+			want++
+		}
+	}
+	require.Positive(t, procs)
+	st, err := s.State("a", t0)
+	require.NoError(t, err)
+	var worn *ItemView
+	for i, it := range st.Me.Items {
+		if it.Equipped && it.Kind == game.KindWeapon {
+			worn = &st.Me.Items[i]
+		}
+	}
+	require.NotNil(t, worn)
+	require.NotNil(t, worn.VorpalDry)
+	assert.Equal(t, want, *worn.VorpalDry)
+	assert.InDelta(t, 0.005, worn.VorpalChance, 1e-9)
+	require.NotNil(t, st.Players[0].Weapon.VorpalDry)
+	assert.Equal(t, want, *st.Players[0].Weapon.VorpalDry)
+
+	// A weapon without Vorpal shows no streak.
+	plain := give(t, s, "b", weapon(0, true, "damage"))
+	_, err = s.Use("b", plain, t0)
+	require.NoError(t, err)
+	require.NoError(t, s.Apply([]Hit{hit(9999, "b", 5)}, Cursor{}))
+	st, err = s.State("b", t0)
+	require.NoError(t, err)
+	for _, it := range st.Me.Items {
+		assert.Nil(t, it.VorpalDry)
+	}
+}
+
 func TestVariantsSpawnAndAreAnnounced(t *testing.T) {
 	s := openTestStore(t)
 	var hits []Hit

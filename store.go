@@ -253,6 +253,9 @@ var migrations = []string{
 	 INSERT INTO finds (user, kind, thing, name, at)
 		SELECT user, kind, COALESCE(json_extract(data, '$.thing'), ''), name, at FROM items
 		WHERE source = 'a lucky find' AND at > strftime('%s', 'now') - 86400 ORDER BY at;`,
+	// 10: Vorpal dry streaks (14 Dec 2026): messages that rolled for Vorpal
+	// since the player's last one, shown on their weapon.
+	`ALTER TABLE users ADD COLUMN vorpal_dry INTEGER NOT NULL DEFAULT 0;`,
 }
 
 func migrate(db *sql.DB) error {
