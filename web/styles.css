@@ -111,7 +111,7 @@ body::after {
     background: repeating-linear-gradient(0deg, var(--scan) 0 1px, transparent 1px 3px);
 }
 a { color: var(--accent-2); }
-h2, h3, .tag, .help-table th, .hp, .slot-name, button, .boost, .dealt, .top-list .n, .feed .n, .dmg, .count, .chip {
+h2, h3, .tag, .help-table th, .slot-name, button, .boost, .chip {
     font-family: "Silkscreen", "Petrov Sans", monospace;
 }
 
@@ -633,3 +633,28 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .bag-mini .icon { width: 32px; height: 32px; }
 .bag-mini .count { color: var(--accent); font-family: "Silkscreen", monospace; font-size: 11px; }
 .bag-mini .cursed-tag { color: var(--hp); font-size: 12px; }
+
+/* Numbers are in VT323: a terminal pixel font whose digits stay clear at
+   any size (Silkscreen's 6, 8 and 9 smear off its 8 px grid). It runs
+   small, so each size here is about a third bigger than the label beside it. */
+.hp, .dealt, .top-list .n, .feed .n, .dmg, .count, .dpc, .php, .who .coins, .finds .n, .top-list li::before {
+    font-family: "VT323", "Silkscreen", monospace; font-weight: 400; letter-spacing: 0.02em;
+}
+.hp { font-size: 17px; line-height: 1.1; }
+.player-list .dealt, .top-list li span.n { font-size: 20px; line-height: 1; }
+.top-list li::before { font-size: 17px; line-height: 1.3; }
+.feed .n, .finds .n { font-size: 15px; }
+.item .count, .bag-mini .count { font-family: "VT323", "Silkscreen", monospace; font-size: 16px; }
+.dpc { font-size: 18px; }
+.player-list .php { font-size: 16px; }
+.who .coins { font-size: 17px; }
+.dmg { font-size: 22px; }
+.dmg.crit, .dmg.double, .dmg.thunder { font-size: 27px; }
+.dmg.poison { font-size: 18px; }
+.dmg.vorpal { font-size: 30px; }
+
+/* The players bar stays in view: as tall as the window at most, following
+   the page as it scrolls, so the scoreboard is there beside a long bag. */
+@media (min-width: 961px) {
+    .players { position: sticky; top: 12px; max-height: calc(100vh - 24px); }
+}
