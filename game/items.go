@@ -227,7 +227,7 @@ func (it Item) Lines() []string {
 		}
 		tier := tierLine(w.Tier)
 		if !w.Identified {
-			return []string{"Unidentified: wear it to find out what it does. It might be cursed.", tier}
+			return []string{"Unidentified: wear it to find out. Might be cursed.", tier}
 		}
 		var out []string
 		switch w.Attr {

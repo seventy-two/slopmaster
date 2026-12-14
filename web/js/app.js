@@ -108,14 +108,23 @@ const CROWN = '<svg class="crown" viewBox="0 0 12 6" aria-hidden="true">'
     + '<path fill="#f5c542" d="M0 2h1v1h1v-1h1v1h1v-2h1v-1h2v1h1v2h1v-1h1v1h1v-1h1v4h-12z"/>'
     + '<path fill="#e65a5a" d="M5 3h2v1h-2z"/></svg>';
 
+/**
+ * weakMult is how much a weakness multiplies your hits: triple with the
+ * Weakspot unique on your worn weapon, otherwise double.
+ */
+function weakMult(me) {
+    const w = me?.items.find((i) => i.equipped && i.kind === 'weapon');
+    return w?.lines.some((l) => l.startsWith('★ Weakspot')) ? 3 : 2;
+}
+
 /** drawBoss fills a boss card's sprite, name, weakness and bar. */
-function drawBoss(card, b) {
+function drawBoss(card, b, mult) {
     const sprite = $('[data-sprite]', card);
     const key = `${b.name}|${b.sprite || ''}`;
     if (sprite.dataset.boss !== key) {
         const art = b.sprite
             ? `<img class="boss-art" src="${b.sprite}" alt="" width="128" height="128">`
-            : `<div class="boss-art">${bossSVG(b.idx)}</div>`;
+            : `<div class="boss-art">${bossSVG()}</div>`;
         // A variant with its own picture needs no restyling; one without gets
         // the normal picture with a crown, metal, green or purple treatment.
         const ownArt = !!b.variant && (b.sprite || '').endsWith(`-${b.variant}.png`);
@@ -129,7 +138,10 @@ function drawBoss(card, b) {
     const name = $('[data-name]', card);
     name.textContent = b.name;
     name.className = `boss-name${b.variant ? ` vn-${b.variant}` : ''}`;
-    $('[data-weak]', card).textContent = [b.blurb, b.weak_text || 'No weakness'].filter(Boolean).join(' · ');
+    const weak = $('[data-weak]', card);
+    weak.replaceChildren();
+    if (b.blurb) weak.append(b.blurb, ' · ');
+    weak.append(b.weak_text ? el('span', 'weak-tag', `${b.weak_text} ×${mult}`) : 'No weakness');
     const left = Math.max(0, b.hp - b.dmg);
     const bar = $('[data-bar]', card);
     bar.setAttribute('aria-valuemax', b.hp);
@@ -283,26 +295,31 @@ function drawPlayers(players, meId) {
             life.append(bar, el('span', 'php', `${p.hp}`));
         }
         li.append(life);
-        const g = el('div', 'pgear');
+        // The weapon (hover or tap it for its full card) with its DPC on the
+        // right, then the pet: a line each.
         if (p.weapon) {
-            // Hover (or tap) the weapon for its full card.
+            const line = el('div', 'pline');
             const w = tipCard(el('span', 'pweapon'), () => itemCard(p.weapon));
             const i = icon(p.weapon, 1);
             if (i) w.append(i);
-            w.append(named(p.weapon));
-            if (p.weapon.cursed) w.append(' (cursed)');
-            g.append(w);
-            if (p.weapon.dpc) g.append(' · ', dpc(p.weapon.dpc));
+            const nm = named(p.weapon);
+            if (p.weapon.cursed) nm.append(' (cursed)');
+            w.append(nm);
+            line.append(w);
+            if (p.weapon.dpc) line.append(dpc(p.weapon.dpc));
+            li.append(line);
         } else {
-            g.append('No weapon');
+            li.append(el('div', 'pgear', 'No weapon'));
         }
         if (p.pet) {
-            g.append(' · ');
+            const line = el('div', 'pline');
+            const pet = el('span', 'ppet');
             const pi = icon(p.pet, 1);
-            if (pi) g.append(pi);
-            g.append(named(p.pet));
+            if (pi) pet.append(pi);
+            pet.append(named(p.pet));
+            line.append(pet);
+            li.append(line);
         }
-        li.append(g);
         // Which boss they're on only once they've opened their page.
         const status = [p.joined ? `On ${p.boss}` : '', p.boosted ? `${p.boosted}× damage` : ''].filter(Boolean).join(' · ');
         if (status) li.append(el('div', 'pgear', status));
@@ -378,15 +395,15 @@ function itemCard(it, { count = 1, fresh = false } = {}) {
     return box;
 }
 
-/** sellButton sells an item for slopcoin: the first tap asks, the second sells. */
 /**
  * The Sell button waiting for its confirming second press: which item, and
- * until when. Kept outside the button because the bag is redrawn on every
- * update (anyone's message), and a redrawn button has to stay armed.
+ * until when. Kept outside the button because the bag is redrawn whenever it
+ * changes, and a redrawn button has to stay armed.
  */
 let sellArmed = null;
 const SELL_CONFIRM_MS = 4000;
 
+/** sellButton sells an item for slopcoin: the first tap asks, the second sells. */
 function sellButton(it) {
     const b = el('button', 'sell', 'Sell');
     const show = () => {
@@ -407,6 +424,23 @@ function sellButton(it) {
         setTimeout(show, SELL_CONFIRM_MS);
     });
     return b;
+}
+
+/** Bag groups the player has folded away, kept between visits. */
+const CLOSED_KEY = 'slop:bag-closed';
+const closedGroups = new Set((localStorage.getItem(CLOSED_KEY) || '').split(',').filter(Boolean));
+
+/** miniItem is a folded bag group's line for an item: sprite, name, count. */
+function miniItem(it, count) {
+    const li = el('li');
+    const i = icon(it, 1);
+    if (i) li.append(i);
+    const nm = it.kind === 'powerup' ? el('span', '', it.name) : named(it);
+    if (it.kind === 'powerup') nm.style.color = `color-mix(in srgb, ${it.color}, var(--ink) var(--pc-ink))`;
+    li.append(nm);
+    if (count > 1) li.append(el('span', 'count', `×${count}`));
+    if (it.cursed) li.append(el('span', 'cursed-tag', '(cursed)'));
+    return li;
 }
 
 function drawGear(me) {
@@ -439,8 +473,20 @@ function drawGear(me) {
     for (const [kind, label] of KIND_ORDER) {
         const these = loose.filter((i) => i.kind === kind);
         if (!these.length) continue;
-        bag.append(el('h3', '', label));
+        const group = el('div', `bag-group${closedGroups.has(kind) ? ' closed' : ''}`);
+        const toggle = el('button', 'bag-toggle');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-expanded', String(!closedGroups.has(kind)));
+        toggle.append(el('h3', '', label), el('span', 'tag', `${these.length}`));
+        toggle.addEventListener('click', () => {
+            const closed = group.classList.toggle('closed');
+            toggle.setAttribute('aria-expanded', String(!closed));
+            closedGroups[closed ? 'add' : 'delete'](kind);
+            localStorage.setItem(CLOSED_KEY, [...closedGroups].join(','));
+        });
+        group.append(toggle);
         const ul = el('ul', 'bag');
+        const mini = el('ul', 'bag-mini');
         // Weapons and pets are each their own; the rest stack by what they are.
         const groups = new Map();
         for (const it of these) {
@@ -448,13 +494,15 @@ function drawGear(me) {
             if (!groups.has(key)) groups.set(key, []);
             groups.get(key).push(it);
         }
-        for (const group of groups.values()) {
-            const fresh = knownItems && group.some((i) => !knownItems.has(i.id));
+        for (const same of groups.values()) {
+            const fresh = knownItems && same.some((i) => !knownItems.has(i.id));
             const li = el('li');
-            li.append(itemCard(group[0], { count: group.length, fresh }));
+            li.append(itemCard(same[0], { count: same.length, fresh }));
             ul.append(li);
+            mini.append(miniItem(same[0], same.length));
         }
-        bag.append(ul);
+        group.append(ul, mini);
+        bag.append(group);
     }
 }
 
@@ -482,7 +530,7 @@ function dur(sec) {
 
 /** drawLife shows the player's level, hit points and experience. */
 function drawLife(me, prev) {
-    $('#you-level').textContent = `Level ${me.level}`;
+    $('#you-level').textContent = `Level ${me.level} · ${fmt(me.dealt)} raid damage · ${fmt(me.messages)} messages`;
     const life = $('#life');
     life.setAttribute('aria-valuemax', me.max_hp);
     life.setAttribute('aria-valuenow', me.hp);
@@ -519,6 +567,14 @@ function drawThreat(st) {
         ? `Hits back at ${t.next_pct}%: ${fmt(t.damage)} damage to everyone who has hurt it.`
         : 'No more attacks: finish it off.');
     if (t.rage) p.append(' ', el('span', 'rage-tag', 'Can fly into a rage'));
+    // A tick on the raid bar where it next hits back.
+    const bar = $('#raid [data-bar]');
+    $('.mark', bar)?.remove();
+    if (t.next_pct) {
+        const m = el('i', 'mark');
+        m.style.left = `${t.next_pct}%`;
+        bar.append(m);
+    }
 }
 
 /** drawShop lists what slopcoin buys. */
@@ -560,17 +616,21 @@ function drawAdrenaline(me) {
 function drawFeed(st) {
     const events = $('#events');
     events.replaceChildren();
-    for (const e of st.events.slice(0, 6)) {
+    // Every rage and knockout, but only the two newest routine sweeps.
+    let sweeps = 0;
+    const shown = st.events.filter((e) => e.kind !== 'attack' || sweeps++ < 2).slice(0, 6);
+    $('#events-h').hidden = !shown.length;
+    for (const e of shown) {
         const li = el('li', `ev-${e.kind}`);
         li.append(el('span', '', e.text), el('span', 'n', ago(e.at)));
         events.append(li);
     }
     const kills = $('#kills');
     kills.replaceChildren();
+    $('#kills-h').hidden = !st.kills.length;
     for (const k of st.kills.slice(0, 5)) {
         const li = el('li');
-        const who = k.kind === 'raid' ? `${k.boss} defeated` : `${k.user} beat ${k.boss}`;
-        li.append(el('div', '', `${who} · ${ago(k.at)}`));
+        const what = el('span', '', k.kind === 'raid' ? `${k.boss} defeated` : `${k.user} beat ${k.boss}`);
         const notable = k.drops.filter((d) => d.notable);
         if (notable.length) {
             const drops = el('div', 'drops');
@@ -578,8 +638,9 @@ function drawFeed(st) {
                 if (i) drops.append(' · ');
                 drops.append(`${d.name}: `, el('span', `drop-name r${d.rarity}`, d.item));
             });
-            li.append(drops);
+            what.append(drops);
         }
+        li.append(what, el('span', 'n', ago(k.at)));
         kills.append(li);
     }
     // Recent hits, one row per player: their total and what happened,
@@ -611,7 +672,6 @@ function drawFeed(st) {
         if (g.crits) who.append(' ', el('span', 'crit-tag', `${g.crits} crit${g.crits === 1 ? '' : 's'}`));
         if (g.poison) who.append(' ', el('span', 'poison-tag', `${g.poison} poison`));
         if (g.vorpal) who.append(' ', el('span', 'vorpal-tag', 'vorpal'));
-        const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute' };
         for (const [sp, n] of Object.entries(g.special)) {
             who.append(' ', el('span', 'special-tag', `${n > 1 ? `${n} × ` : ''}${SPECIAL[sp] || sp}`));
         }
@@ -620,6 +680,9 @@ function drawFeed(st) {
         hits.append(li);
     }
 }
+
+/** SPECIAL names the unique effects in the feed. */
+const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute' };
 
 /** floatDamage puts a damage number over a sprite. */
 function floatDamage(sprite, n, kind) {
@@ -688,6 +751,17 @@ function effects(prev, st) {
     }
 }
 
+/** What each section was last drawn from, as JSON. */
+const drawn = new Map();
+
+/** changed says whether `data` differs from what section `key` was last drawn from. */
+function changed(key, data) {
+    const s = JSON.stringify(data);
+    if (drawn.get(key) === s) return false;
+    drawn.set(key, s);
+    return true;
+}
+
 function render(st) {
     const prev = state;
     state = st;
@@ -710,21 +784,24 @@ function render(st) {
 
     $('#everyone').textContent = `Everyone in ${st.channel}`;
     document.querySelectorAll('[data-channel]').forEach((e) => { e.textContent = st.channel; });
-    drawBoss($('#raid'), st.raid);
+    $('main').classList.toggle('guest', !me);
+    const mult = weakMult(me);
+    drawBoss($('#raid'), st.raid, mult);
     drawTop(st.raid_top, me?.name);
-    drawPlayers(st.players, me?.id);
+    if (changed('players', [st.players, me?.id])) drawPlayers(st.players, me?.id);
     $('#mine').hidden = !me;
     $('#gear').hidden = !me;
     $('#shop').hidden = !me;
     $('#you').hidden = !me;
     if (me) {
-        drawBoss($('#mine'), me.boss);
-        $('#mine [data-stats]').textContent = `${fmt(me.dealt)} dealt · ${fmt(me.messages)} messages`;
+        drawBoss($('#mine'), me.boss, mult);
         drawLife(me, prev?.me);
         drawAdrenaline(me);
         drawFinds(me);
-        drawGear(me);
-        drawShop(st, me);
+        // The bag, gear and shop are redrawn only when they change, so a
+        // focused button or a click isn't lost to someone else's message.
+        if (changed('gear', me.items)) drawGear(me);
+        if (changed('shop', [st.shop, me.slopcoin])) drawShop(st, me);
     }
     drawThreat(st);
     drawFeed(st);
@@ -839,7 +916,13 @@ function renderHelp(sections) {
 function helpBlock(b) {
     if (b.kind === 'list') {
         const ul = el('ul', 'help-list');
-        for (const i of b.items) ul.append(el('li', '', i));
+        // "Term: what it means" puts the term in bold.
+        for (const i of b.items) {
+            const m = i.match(/^([^:]{2,24}): (.*)$/s);
+            const li = el('li', '', m ? null : i);
+            if (m) li.append(el('strong', '', m[1]), `: ${m[2]}`);
+            ul.append(li);
+        }
         return ul;
     }
     if (b.kind === 'table') {

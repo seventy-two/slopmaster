@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Slopmaster</title>
 <meta name="description" content="An idle boss game powered by Discord chat.">
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" href="/sprites/guns/rocket-launcher.png">
+<meta name="theme-color" content="#c9ced6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/fonts/petrov-sans.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,14 +25,6 @@
 <p id="notice" class="notice" hidden></p>
 
 <div class="layout">
-  <aside class="card players" aria-labelledby="players-title">
-    <div class="card-head">
-      <h2 id="players-title">Players</h2>
-      <span class="tag">Total damage</span>
-    </div>
-    <ol id="players" class="player-list"></ol>
-  </aside>
-
   <main>
     <section class="card boss-card" id="raid" aria-labelledby="raid-title">
       <div class="card-head">
@@ -47,14 +41,15 @@
         </div>
       </div>
       <p class="threat" id="threat"></p>
-      <h3>Top damage</h3>
-      <ol id="raid-top" class="top-list"></ol>
+      <div class="raid-top">
+        <h3>Top damage</h3>
+        <ol id="raid-top" class="top-list"></ol>
+      </div>
     </section>
 
     <section class="card boss-card" id="mine" aria-labelledby="mine-title" hidden>
       <div class="card-head">
         <h2 id="mine-title">Your boss</h2>
-        <span class="tag" data-stats></span>
       </div>
       <div class="boss">
         <div class="sprite" data-sprite></div>
@@ -120,11 +115,22 @@
       <div class="card-head">
         <h2 id="feed-title">Recent</h2>
       </div>
+      <h3 class="feed-h" id="events-h">Boss attacks</h3>
       <ul id="events" class="feed events"></ul>
+      <h3 class="feed-h" id="kills-h">Kills</h3>
       <ul id="kills" class="feed kills"></ul>
+      <h3 class="feed-h">Chat</h3>
       <ul id="hits" class="feed"></ul>
     </section>
   </main>
+
+  <aside class="card players" aria-labelledby="players-title">
+    <div class="card-head">
+      <h2 id="players-title">Players</h2>
+      <span class="tag">Total damage</span>
+    </div>
+    <ol id="players" class="player-list"></ol>
+  </aside>
 </div>
 
 <div id="help" class="help" hidden>
