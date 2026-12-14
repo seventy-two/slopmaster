@@ -140,8 +140,8 @@ function drawBoss(card, b, mult) {
     name.className = `boss-name${b.variant ? ` vn-${b.variant}` : ''}`;
     const weak = $('[data-weak]', card);
     weak.replaceChildren();
-    if (b.blurb) weak.append(b.blurb, ' · ');
-    weak.append(b.weak_text ? el('span', 'weak-tag', `${b.weak_text} ×${mult}`) : 'No weakness');
+    if (b.blurb) weak.append(el('div', 'blurb', b.blurb));
+    weak.append(el('div', b.weak_text ? 'weak-tag' : '', b.weak_text ? `${b.weak_text} ×${mult}` : 'No weakness'));
     const left = Math.max(0, b.hp - b.dmg);
     const bar = $('[data-bar]', card);
     bar.setAttribute('aria-valuemax', b.hp);
@@ -346,8 +346,12 @@ function slotsOf(it) {
     return m ? Number(m[1]) : 0;
 }
 
-/** itemCard draws an item with its button. `count` stacks identical things. */
-function itemCard(it, { count = 1, fresh = false } = {}) {
+/**
+ * itemCard draws an item with its button. `count` stacks identical things.
+ * `column` puts a weapon's power-up slots in a column down the right (the
+ * worn weapon; CSS turns it back into a row on narrow screens).
+ */
+function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
     const cls = ['item', it.kind === 'powerup' ? 'powerup' : `r${it.rarity}`];
     if (it.cursed) cls.push('cursed');
     if (fresh) cls.push('new');
@@ -372,7 +376,8 @@ function itemCard(it, { count = 1, fresh = false } = {}) {
     for (const l of it.lines) lines.append(el('div', l.startsWith('★') ? 'unique' : '', l));
     box.append(lines);
     const slots = slotsOf(it);
-    if (slots) box.append(chips(it.powerups, slots));
+    const slotChips = slots ? chips(it.powerups, slots) : null;
+    if (slotChips) box.append(slotChips);
     if (it.source && !it.equipped) box.append(el('div', 'source', `From ${it.source}`));
     if (it.action) {
         const row = el('div', 'item-actions');
@@ -391,6 +396,14 @@ function itemCard(it, { count = 1, fresh = false } = {}) {
         const row = el('div', 'item-actions');
         row.append(sellButton(it));
         box.append(row);
+    }
+    if (column && slotChips) {
+        const main = el('div', 'vmain');
+        main.append(...[...box.childNodes].filter((n) => n !== slotChips));
+        const col = el('div', 'vcol');
+        col.append(el('div', 'vhead', `Slots ${(it.powerups || []).length}/${slots}`), slotChips);
+        box.append(main, col);
+        box.classList.add('vs');
     }
     return box;
 }
@@ -456,8 +469,8 @@ function drawGear(me) {
             slots.append(empty);
             continue;
         }
-        const card = itemCard(it);
-        card.prepend(el('div', 'slot-name', label));
+        const card = itemCard(it, { column: slot === 'weapon' });
+        ($('.vmain', card) || card).prepend(el('div', 'slot-name', label));
         card.classList.add('worn');
         slots.append(card);
     }

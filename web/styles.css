@@ -658,3 +658,18 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 @media (min-width: 961px) {
     .players { position: sticky; top: 12px; max-height: calc(100vh - 24px); }
 }
+
+/* The worn weapon's power-up slots: a column down the right on wider
+   screens, the usual row of chips underneath on narrow ones. */
+.vhead { display: none; }
+@media (min-width: 701px) {
+    .item.vs { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
+    .item.vs > .vmain { min-width: 0; }
+    .item.vs > .vcol { padding-left: 10px; border-left: 1px solid color-mix(in srgb, var(--rc) 40%, var(--line)); }
+    .item.vs .vhead {
+        display: block; margin-bottom: 4px; font-family: "Silkscreen", monospace; font-size: 9px;
+        color: var(--accent-2); letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .item.vs .vcol .chips { flex-direction: column; flex-wrap: nowrap; gap: 3px; margin-top: 0; }
+    .item.vs .vcol .chip { width: 96px; }
+}
