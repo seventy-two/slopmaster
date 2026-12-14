@@ -45,6 +45,7 @@
        ink so they read on light steel. */
     --pc-ink: 55%;
     --coin: #7a5c00; --special: #8a6a00; --poison: #2f7a1f; --rage: #b3541e;
+    --weak: #9a1c1c;  /* dark red: the boss's weakness */
     --v-mega: #8a6a00; --v-mecha: #1f6f9c; --v-nuclear: #2c7a1c; --v-void: #7a3fd0;
     color-scheme: light;
 }
@@ -87,6 +88,7 @@
         --shine-mix: 0%; --shine-base: #fff3c4;
         --pc-ink: 0%;
         --coin: #e8b931; --special: #ffdf4d; --poison: #3f9f2a; --rage: var(--hp-hi);
+        --weak: #c8302a;
         --v-mega: #d9a400; --v-mecha: #3a9fd6; --v-nuclear: #3fae2a; --v-void: #a05cf0;
         color-scheme: dark;
     }
@@ -260,7 +262,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     text-transform: uppercase; color: var(--ink);
 }
 .weak { color: var(--muted); font-size: 13px; min-height: 1.45em; margin-top: 2px; }
-.weak .weak-tag { color: var(--accent-2); font-weight: 700; }
+.weak .weak-tag { color: var(--weak); font-weight: 700; }
 
 /* Segmented bars, like an old HUD's health readout. */
 .bar {
@@ -521,7 +523,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
     background: linear-gradient(100deg, color-mix(in srgb, var(--hp) 45%, var(--inset)), var(--inset) 70%);
     border: 1px solid var(--hp);
 }
-.threat { margin: 6px 0 2px; font-size: 13px; color: var(--muted); }
+.threat { margin: 6px 0 2px; font-size: 13px; color: var(--accent-2); }  /* the same cyan as the bar's tick */
 .rage-tag, .feed .ev-rage span:first-child { color: var(--rage); font-weight: 700; }
 .rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
 .feed .ev-attack span:first-child { color: var(--muted); }
