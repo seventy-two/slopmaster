@@ -336,7 +336,7 @@ const puRank = (n) => (PU_ORDER.indexOf(n) + PU_ORDER.length + 1) % (PU_ORDER.le
 /**
  * slotBar sums up a player's weapon slots in the scoreboard: one segment
  * per slot in its power-up's colour (empty ones dashed) and the count, with
- * the power-ups spelled out on hover.
+ * the slots as chips on hover.
  */
 function slotBar(w) {
     const pus = [...(w.powerups || [])].sort((a, b) => puRank(a.name) - puRank(b.name));
@@ -350,12 +350,12 @@ function slotBar(w) {
     }
     for (let i = pus.length; i < slots; i++) seg.append(el('i', 'empty'));
     bar.append(seg, el('span', 'n', `${pus.length}/${slots}`));
-    const counts = new Map();
-    for (const p of pus) counts.set(p.name, (counts.get(p.name) || 0) + 1);
-    const names = [...counts].map(([n, c]) => (c > 1 ? `${c} ${n}` : n));
-    const free = slots - pus.length;
-    if (free) names.push(`${free} empty`);
-    return tip(bar, `Power-ups: ${names.join(' · ') || 'none yet'}`);
+    // On hover: the slots as the worn weapon shows them, a column of chips.
+    return tipCard(bar, () => {
+        const box = el('div', 'slot-tip');
+        box.append(el('div', 'vhead', `Slots ${pus.length}/${slots}`), chips(w.powerups, slots));
+        return box;
+    });
 }
 
 /** dpc shows a weapon's damage per character, explained on hover. */

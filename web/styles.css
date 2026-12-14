@@ -595,6 +595,12 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 @media (min-width: 701px) { .tip.card-tip:has(.item.vs) { width: min(400px, calc(100vw - 16px)); } }
 
 /* The scoreboard's slot bar: a segment per slot, in its power-up's colour. */
+.slotbar[data-tip] { cursor: pointer; }
+.tip.card-tip:has(.slot-tip) { width: auto; }
+.slot-tip { padding: 8px 10px; border: 1px solid var(--accent); }
+.slot-tip .vhead { display: block; margin-bottom: 4px; font-family: "Silkscreen", monospace; font-size: 9px; color: var(--accent-2); letter-spacing: .06em; text-transform: uppercase; }
+.slot-tip .chips { flex-direction: column; flex-wrap: nowrap; gap: 3px; margin-top: 0; }
+.slot-tip .chip { width: 96px; }
 .slotbar { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .slotbar .seg { display: flex; gap: 2px; flex: 1; }
 .slotbar .seg i { flex: 1; height: 10px; max-width: 22px; background: var(--pc); border: 1px solid color-mix(in srgb, var(--pc), #000 30%); }
