@@ -591,6 +591,15 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .tip.card-tip { max-width: none; width: 280px; padding: 0; border: 0; background: var(--panel-solid); }
 .tip.card-tip .item { margin: 0; }
 .pweapon[data-tip] { cursor: pointer; }
+/* With the slots column beside it (wide screens), the hover card needs room. */
+@media (min-width: 701px) { .tip.card-tip:has(.item.vs) { width: min(400px, calc(100vw - 16px)); } }
+
+/* The scoreboard's slot bar: a segment per slot, in its power-up's colour. */
+.slotbar { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.slotbar .seg { display: flex; gap: 2px; flex: 1; }
+.slotbar .seg i { flex: 1; height: 10px; max-width: 22px; background: var(--pc); border: 1px solid color-mix(in srgb, var(--pc), #000 30%); }
+.slotbar .seg i.empty { background: transparent; border: 1px dashed var(--line); }
+.slotbar .n { font-family: "VT323", "Silkscreen", monospace; font-size: 15px; color: var(--muted); flex: none; }
 
 /* Lucky finds on the You panel: small chips with the item's sprite. */
 .finds { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }

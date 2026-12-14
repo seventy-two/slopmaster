@@ -299,7 +299,7 @@ function drawPlayers(players, meId) {
         // right, then the pet: a line each.
         if (p.weapon) {
             const line = el('div', 'pline');
-            const w = tipCard(el('span', 'pweapon'), () => itemCard(p.weapon));
+            const w = tipCard(el('span', 'pweapon'), () => itemCard(p.weapon, { column: true }));
             const i = icon(p.weapon, 1);
             if (i) w.append(i);
             const nm = named(p.weapon);
@@ -323,9 +323,39 @@ function drawPlayers(players, meId) {
         // Which boss they're on only once they've opened their page.
         const status = [p.joined ? `On ${p.boss}` : '', p.boosted ? `${p.boosted}× damage` : ''].filter(Boolean).join(' · ');
         if (status) li.append(el('div', 'pgear', status));
-        if (p.weapon?.powerups?.length) li.append(chips(p.weapon.powerups, 0));
+        if (p.weapon && slotsOf(p.weapon)) li.append(slotBar(p.weapon));
         ol.append(li);
     }
+}
+
+/** Power-ups in a fixed order, so slot bars line up from player to player. */
+const PU_ORDER = ['Damage', 'Super Damage', 'Poison', 'Super Poison', 'Poison+', 'Poison++', 'Vampire',
+    'Vorpal', 'Lucky', 'Super Lucky', 'Energy', 'Trophy'];
+const puRank = (n) => (PU_ORDER.indexOf(n) + PU_ORDER.length + 1) % (PU_ORDER.length + 1);
+
+/**
+ * slotBar sums up a player's weapon slots in the scoreboard: one segment
+ * per slot in its power-up's colour (empty ones dashed) and the count, with
+ * the power-ups spelled out on hover.
+ */
+function slotBar(w) {
+    const pus = [...(w.powerups || [])].sort((a, b) => puRank(a.name) - puRank(b.name));
+    const slots = slotsOf(w);
+    const bar = el('div', 'slotbar');
+    const seg = el('span', 'seg');
+    for (const p of pus) {
+        const i = el('i');
+        i.style.setProperty('--pc', p.color);
+        seg.append(i);
+    }
+    for (let i = pus.length; i < slots; i++) seg.append(el('i', 'empty'));
+    bar.append(seg, el('span', 'n', `${pus.length}/${slots}`));
+    const counts = new Map();
+    for (const p of pus) counts.set(p.name, (counts.get(p.name) || 0) + 1);
+    const names = [...counts].map(([n, c]) => (c > 1 ? `${c} ${n}` : n));
+    const free = slots - pus.length;
+    if (free) names.push(`${free} empty`);
+    return tip(bar, `Power-ups: ${names.join(' · ') || 'none yet'}`);
 }
 
 /** dpc shows a weapon's damage per character, explained on hover. */
