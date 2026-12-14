@@ -275,8 +275,10 @@ type Thing struct {
 	Desc  string
 	Color string // the power-up colours from the server where it had them
 	Cap   int    // power-ups: most per weapon
-	// Artifacts: adrenaline cost and damage multiplier for ArtifactTime.
+	// Artifacts: adrenaline cost, damage multiplier (damage artifacts) and
+	// effect (the rest; one of each effect runs at a time).
 	Cost, Boost int
+	Effect      Effect
 	// Chests: the key that opens it.
 	Key string
 }
@@ -294,9 +296,13 @@ var Things = map[string]Thing{
 	"vorpal":     {Kind: KindPowerUp, Name: "Vorpal", Desc: "1 message in 200 kills your boss outright and takes 10% off the raid boss. One per weapon.", Color: "#9aa3b5", Cap: 1},
 	"lucky":      {Kind: KindPowerUp, Name: "Lucky", Desc: "+1% chance a message to find something. Up to 3.", Color: "#f08a24", Cap: 3},
 	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message to find something, chests included. One per weapon.", Color: "#ffb347", Cap: 1},
-	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "+20% adrenaline. Up to 5.", Color: "#c0c6d0", Cap: 5},
+	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "Adrenaline fills 20% faster and holds 20 more. Up to 5.", Color: "#c0c6d0", Cap: 5},
 	"trophy":     {Kind: KindPowerUp, Name: "Trophy", Desc: "Better odds on boss drops. One per weapon.", Color: "#e8c547", Cap: 1},
 	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 5% of your damage to the raid boss. Up to 4.", Color: "#c8283c", Cap: 4},
+	// Very rare, added 14 Dec 2026 (the user's designs).
+	"echop":     {Kind: KindPowerUp, Name: "Echo", Desc: "+10% chance a message echoes for 1-100% of its damage, and an echo can echo. Up to 3.", Color: "#5fd3ff", Cap: 3},
+	"superecho": {Kind: KindPowerUp, Name: "Super Echo", Desc: "+30% chance a message echoes for 1-100% of its damage, and an echo can echo. One per weapon.", Color: "#7c5cff", Cap: 1},
+	"padding":   {Kind: KindPowerUp, Name: "Padding", Desc: "Every message counts as at least 20 characters. One per weapon.", Color: "#e88fc0", Cap: 1},
 
 	// Kits: used on the weapon you're wearing.
 	"repair":  {Kind: KindKit, Name: "Repair Kit", Desc: "Lifts the curse from the weapon you're wearing (it becomes +0)."},
@@ -313,16 +319,68 @@ var Things = map[string]Thing{
 	"pupchest": {Kind: KindChest, Name: "Power-up Chest", Desc: "Three power-ups. Needs an Orange Key.", Key: "orangekey"},
 	"crate":    {Kind: KindChest, Name: "Weapons Crate", Desc: "A good weapon, never cursed. Needs a Crowbar.", Key: "crowbar"},
 
-	// Artifacts: spend adrenaline for a boost.
-	"dd": {Kind: KindArtifact, Name: "Double Damage", Desc: "Spend 50 adrenaline: double damage for 10 minutes.", Cost: 50, Boost: 2},
-	"td": {Kind: KindArtifact, Name: "Triple Damage", Desc: "Spend 100 adrenaline: triple damage for 10 minutes.", Cost: 100, Boost: 3},
+	// Artifacts: spend adrenaline for a boost. More added 14 Dec 2026 (the
+	// user's picks; Echo is the user's own design).
+	"dd":      {Kind: KindArtifact, Name: "Double Damage", Desc: "Spend 50 adrenaline: double damage for 10 minutes.", Cost: 50, Boost: 2, Effect: EffectDamage},
+	"td":      {Kind: KindArtifact, Name: "Triple Damage", Desc: "Spend 100 adrenaline: triple damage for 10 minutes.", Cost: 100, Boost: 3, Effect: EffectDamage},
+	"qd":      {Kind: KindArtifact, Name: "Quad Damage", Desc: "Spend 150 adrenaline: quadruple damage for 10 minutes. Needs Energy to hold that much.", Cost: 150, Boost: 4, Effect: EffectDamage},
+	"charm":   {Kind: KindArtifact, Name: "Lucky Charm", Desc: "Spend 40 adrenaline: three times your chance to find things for 10 minutes.", Cost: 40, Effect: EffectLuck},
+	"shield":  {Kind: KindArtifact, Name: "Shield", Desc: "Spend 40 adrenaline: blocks the next raid boss attack or rage on you, within 2 hours.", Cost: 40, Effect: EffectShield},
+	"booster": {Kind: KindArtifact, Name: "Booster", Desc: "Spend 30 adrenaline: back to full HP, then three times the healing for 10 minutes.", Cost: 30, Effect: EffectRegen},
+	"venom":   {Kind: KindArtifact, Name: "Venom", Desc: "Spend 60 adrenaline: three times your poison for 10 minutes.", Cost: 60, Effect: EffectVenom},
+	"vedge":   {Kind: KindArtifact, Name: "Vorpal Edge", Desc: "Spend 100 adrenaline: +2% Vorpal chance a message for 10 minutes, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
+	"midas":   {Kind: KindArtifact, Name: "Midas Charm", Desc: "Spend 50 adrenaline: 1 slopcoin for every 10 characters you type for 10 minutes.", Cost: 50, Effect: EffectMidas},
+	"echo":    {Kind: KindArtifact, Name: "Echo", Desc: "Spend 60 adrenaline: for 10 minutes each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
 }
+
+// Effect is what an artifact does while it runs. A player can have one of
+// each effect running; a new artifact replaces one with the same effect.
+type Effect string
+
+const (
+	EffectDamage Effect = "damage" // ×Boost damage (users.boost)
+	EffectLuck   Effect = "luck"
+	EffectShield Effect = "shield"
+	EffectRegen  Effect = "regen"
+	EffectVenom  Effect = "venom"
+	EffectVorpal Effect = "vorpal"
+	EffectMidas  Effect = "midas"
+	EffectEcho   Effect = "echo"
+)
+
+// Artifact effect sizes.
+const (
+	CharmMult         = 3    // Lucky Charm: × find chance
+	VenomMult         = 3    // Venom: × poison
+	RegenMult         = 3    // Booster: × healing
+	VorpalEdgeChance  = 0.02 // Vorpal Edge: added Vorpal chance a message
+	MidasCharsPerCoin = 10   // Midas Charm: characters a slopcoin
+	EchoChance        = 0.5  // Echo: chance a message (or an echo) echoes
+	EchoMax           = 10   // Echo: most echoes of one message
+)
 
 // ArtifactTimeSeconds is how long an artifact lasts.
 const ArtifactTimeSeconds = 600
 
-// MaxAdrenaline is the most adrenaline a player can hold.
+// ShieldSeconds is how long a Shield waits for an attack.
+const ShieldSeconds = 2 * 60 * 60
+
+// EffectSeconds is how long an artifact with an effect lasts.
+func EffectSeconds(e Effect) int64 {
+	if e == EffectShield {
+		return ShieldSeconds
+	}
+	return ArtifactTimeSeconds
+}
+
+// MaxAdrenaline is the most adrenaline a player can hold without Energy.
 const MaxAdrenaline = 100
+
+// AdrenalineCap is how much adrenaline a loadout holds: Energy's +% adds as
+// much to the cap as to the fill rate (14 Dec 2026, the user's design).
+func AdrenalineCap(lo Loadout) float64 {
+	return math.Max(MaxAdrenaline, MaxAdrenaline*(1+float64(lo.EnergyPct)/100))
+}
 
 // CharsPerAdrenaline is how many characters of chat make one adrenaline.
 const CharsPerAdrenaline = 15
@@ -339,6 +397,10 @@ type Loadout struct {
 	Trophy     float64 // extra luck on boss drops
 	// LifestealPct is the % of each raid hit healed back as HP.
 	LifestealPct int
+	// EchoPct is the % chance a message (or an echo) echoes.
+	EchoPct float64
+	// MinChars is the fewest characters a message counts as (Padding).
+	MinChars int
 	// Unique effects (Mythic and better).
 	DoubleTap, Executioner, Weakspot, Thunder, Plunder, Midas bool
 }
@@ -406,10 +468,23 @@ func LoadoutOf(w *Weapon) Loadout {
 			lo.Trophy += 0.25
 		case "vampire":
 			lo.LifestealPct += VampirePowerUp
+		case "echop":
+			lo.EchoPct += 10
+		case "superecho":
+			lo.EchoPct += 30
+		case "padding":
+			lo.MinChars = PaddingChars
 		}
 	}
 	return lo
 }
+
+// PaddingChars is what Padding makes a shorter message count as.
+const PaddingChars = 20
+
+// EchoChanceMax caps the echo chance (Echo power-ups and the artifact), so
+// echo chains always end.
+const EchoChanceMax = 0.9
 
 // VorpalChance is each Vorpal power-up's chance a message.
 const VorpalChance = 0.005
@@ -562,6 +637,7 @@ var powerUpTable = []weighted{
 	{"trophy", 6}, {"vorpal", 6}, {"damage5", 5}, {"poison5", 4}, {"superlucky", 4},
 	{"poisonp", 2}, {"poisonpp", 1},
 	{"vampire", 10},
+	{"echop", 2}, {"superecho", 1}, {"padding", 1},
 }
 
 // extraTable is a boss's extra drop, and a lucky find: power-ups mostly,
@@ -570,8 +646,24 @@ var extraTable = []weighted{
 	{"powerup", 55},
 	{"repair", 15}, {"upgrade", 5}, {"gold", 4}, {"medkit", 8},
 	{"redkey", 5}, {"orangekey", 6}, {"crowbar", 4},
-	{"artchest", 5}, {"pupchest", 6}, {"crate", 4},
+	{"artchest", 10}, {"pupchest", 6}, {"crate", 4},
+	// Loose artifacts, about 1 extra in 30 (14 Dec 2026, the user's ask; Artifact
+	// Chests doubled from 5 the same day).
+	{"artifact", 4},
 }
+
+// artifactTable is what an Artifact Chest or a loose artifact holds.
+var artifactTable = []weighted{
+	{"dd", 25}, {"td", 12}, {"qd", 5},
+	{"charm", 12}, {"shield", 12}, {"booster", 12},
+	{"venom", 8}, {"vedge", 5}, {"midas", 8}, {"echo", 6},
+}
+
+// RollArtifact gives a random artifact.
+func RollArtifact(r RNG) Item { return thing(pick(r, artifactTable)) }
+
+// ArtifactOdds is the odds of each artifact when one drops.
+func ArtifactOdds() []Odds { return oddsOf(artifactTable) }
 
 func thing(id string) Item {
 	return Item{Kind: Things[id].Kind, Thing: id}
@@ -602,6 +694,9 @@ func RollExtra(r RNG, chests, cursed bool) Item {
 	id := pick(r, table)
 	if id == "powerup" || (!chests && Things[id].Kind == KindChest) {
 		return RollPowerUp(r)
+	}
+	if id == "artifact" {
+		return RollArtifact(r)
 	}
 	return thing(id)
 }
@@ -671,9 +766,6 @@ func RaidLoot(r RNG, share, trophy float64, boss Boss, cursed bool, tier int) []
 	return drops
 }
 
-// ArtChestDouble is an Artifact Chest's chance of Double (not Triple) Damage.
-const ArtChestDouble = 0.7
-
 // CrateLuck is the drop luck of a Weapons Crate's weapon.
 const CrateLuck = 1
 
@@ -682,10 +774,7 @@ const CrateLuck = 1
 func OpenChest(r RNG, chest string, tier int) []Item {
 	switch chest {
 	case "artchest":
-		if r.Float64() < ArtChestDouble {
-			return []Item{thing("dd")}
-		}
-		return []Item{thing("td")}
+		return []Item{RollArtifact(r)}
 	case "pupchest":
 		return []Item{RollPowerUp(r), RollPowerUp(r), RollPowerUp(r)}
 	case "crate":
@@ -702,11 +791,12 @@ var rarityCoins = []int64{1, 10, 20, 35, 50, 100, 200, 500, 1000, 5000}
 var thingCoins = map[string]int64{
 	"damage": 15, "poison": 15, "lucky": 15, "energy": 15,
 	"trophy": 40, "vampire": 20, "damage5": 60, "poison5": 60, "superlucky": 60, "vorpal": 60,
-	"poisonp": 120, "poisonpp": 250,
+	"poisonp": 120, "poisonpp": 250, "echop": 120, "superecho": 250, "padding": 250,
 	"repair": 25, "upgrade": 40, "gold": 100, "medkit": 20,
 	"redkey": 20, "orangekey": 20, "crowbar": 20,
 	"artchest": 30, "pupchest": 30, "crate": 30,
-	"dd": 50, "td": 100,
+	"dd": 50, "td": 100, "qd": 150,
+	"charm": 40, "shield": 40, "booster": 30, "venom": 60, "vedge": 100, "midas": 50, "echo": 60,
 }
 
 // PowerUpCoins is what each power-up slotted into a weapon adds to its price.

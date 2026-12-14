@@ -409,6 +409,11 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     display: inline-block; white-space: nowrap; padding: 1px 8px; text-transform: uppercase; letter-spacing: 0.03em; font-size: 10px;
     background: #e8b931; color: #1d1b22;
 }
+/* Other artifacts running: chips beside the damage boost, in their own colours. */
+.effects { display: contents; }
+.boost.fx { background: var(--fx, #9aa3b5); }
+.fx-luck { --fx: #7cff8a; } .fx-shield { --fx: #5fb4ff; } .fx-regen { --fx: #5fe0d0; }
+.fx-venom { --fx: #b07cff; } .fx-vorpal { --fx: #ff7a6a; } .fx-midas { --fx: #ffd166; } .fx-echo { --fx: #5fd3ff; }
 
 .toast {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 40;

@@ -308,13 +308,16 @@ func TestThings(t *testing.T) {
 			assert.Equal(t, KindKey, Things[th.Key].Kind, id)
 		case KindArtifact:
 			assert.Positive(t, th.Cost, id)
-			assert.LessOrEqual(t, th.Cost, MaxAdrenaline, id)
-			assert.Greater(t, th.Boost, 1, id)
+			assert.LessOrEqual(t, float64(th.Cost), 2.0*MaxAdrenaline, id) // the most five Energy power-ups hold
+			assert.NotEmpty(t, th.Effect, id)
+			if th.Effect == EffectDamage {
+				assert.Greater(t, th.Boost, 1, id)
+			}
 		}
 	}
-	for _, table := range [][]weighted{powerUpTable, extraTable} {
+	for _, table := range [][]weighted{powerUpTable, extraTable, artifactTable} {
 		for _, e := range table {
-			if e.id != "powerup" {
+			if e.id != "powerup" && e.id != "artifact" {
 				_, ok := Things[e.id]
 				assert.True(t, ok, e.id)
 			}
@@ -336,7 +339,7 @@ func TestRollExtra(t *testing.T) {
 	for i := 0; i < 10000; i++ {
 		kinds[RollExtra(r, true, false).Kind]++
 	}
-	assert.InDelta(t, 1380, kinds[KindChest], 200)
+	assert.InDelta(t, 1590, kinds[KindChest], 200) // (10+6+4)/126
 }
 
 func TestRepairKitsWhenCursed(t *testing.T) {
@@ -350,8 +353,8 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		}
 		return float64(n) / 100000
 	}
-	assert.InDelta(t, 15.0/117, share(false), 0.006, "about 13%")
-	assert.InDelta(t, 60.0/162, share(true), 0.008, "about 37% while cursed")
+	assert.InDelta(t, 15.0/126, share(false), 0.006, "about 12%")
+	assert.InDelta(t, 60.0/171, share(true), 0.008, "about 35% while cursed")
 
 	// Per kill of your own boss (35% chance of an extra).
 	kills := func(cursed bool) float64 {
@@ -366,8 +369,9 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		}
 		return float64(n) / 100000
 	}
-	assert.InDelta(t, 0.048, kills(false), 0.004, "about 1 in 21")
-	assert.InDelta(t, 0.136, kills(true), 0.006, "about 1 in 7 while cursed")
+	// 14 Dec 2026: more Artifact Chests and loose artifacts made the table bigger.
+	assert.InDelta(t, 0.042, kills(false), 0.004, "about 1 in 24")
+	assert.InDelta(t, 0.123, kills(true), 0.006, "about 1 in 8 while cursed")
 }
 
 func TestOpenChest(t *testing.T) {
@@ -567,7 +571,12 @@ func TestStrongerPoison(t *testing.T) {
 	for _, o := range PowerUpOdds() {
 		odds[o.ID] = o.P
 	}
+	veryRare := map[string]bool{"echop": true, "superecho": true, "padding": true} // as rare (added 14 Dec 2026)
 	for id, p := range odds {
+		if veryRare[id] {
+			assert.LessOrEqual(t, p, odds["poisonp"], id)
+			continue
+		}
 		if id != "poisonpp" {
 			assert.Greater(t, p, odds["poisonpp"], id)
 		}

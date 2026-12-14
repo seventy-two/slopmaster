@@ -659,14 +659,25 @@ function drawShop(st, me) {
 }
 
 function drawAdrenaline(me) {
-    const a = Math.min(100, me.adrenaline);
+    const cap = me.max_adrenaline || 100; // more with Energy
+    const a = Math.min(cap, me.adrenaline);
     const bar = $('#adrenaline');
     bar.setAttribute('aria-valuenow', Math.floor(a));
-    $('span', bar).style.width = `${a}%`;
-    $('#adrenaline-text').textContent = `${Math.floor(a)} / 100 · artifacts spend it`;
+    bar.setAttribute('aria-valuemax', Math.floor(cap));
+    $('span', bar).style.width = `${(100 * a) / cap}%`;
+    $('#adrenaline-text').textContent = `${Math.floor(a)} / ${Math.floor(cap)} · artifacts spend it`;
     const boost = $('#boost');
     boost.hidden = me.boost <= 1;
     if (me.boost > 1) boost.textContent = `${me.boost}× damage · ${Math.ceil(me.boost_left / 60)} min left`;
+    // The other artifacts running, a chip each.
+    const fx = $('#effects');
+    fx.replaceChildren(...(me.effects || []).map((e) => el('span', `boost fx fx-${e.effect}`, `${e.name} · ${timeLeft(e.left)}`)));
+}
+
+/** timeLeft is a short "7 min" or "1 h 50 min". */
+function timeLeft(secs) {
+    const m = Math.ceil(secs / 60);
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 }
 
 function drawFeed(st) {
@@ -738,7 +749,7 @@ function drawFeed(st) {
 }
 
 /** SPECIAL names the unique effects in the feed. */
-const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute' };
+const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo' };
 
 /** floatDamage puts a damage number over a sprite. */
 function floatDamage(sprite, n, kind) {

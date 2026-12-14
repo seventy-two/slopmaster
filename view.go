@@ -1,11 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -117,6 +119,25 @@ func itemView(it StoredItem) ItemView {
 	return v
 }
 
+// EffectView is an artifact effect running: its artifact's name and the
+// seconds left.
+type EffectView struct {
+	Effect game.Effect `json:"effect"`
+	Name   string      `json:"name"`
+	Left   int64       `json:"left"`
+}
+
+// effectNames names each effect by its artifact.
+var effectNames = func() map[game.Effect]string {
+	m := map[game.Effect]string{}
+	for _, t := range game.Things {
+		if t.Kind == game.KindArtifact && t.Effect != game.EffectDamage {
+			m[t.Effect] = t.Name
+		}
+	}
+	return m
+}()
+
 // PlayerView is one player in the side bar: what they wield and their damage.
 type PlayerView struct {
 	ID      string    `json:"id"`
@@ -135,26 +156,30 @@ type PlayerView struct {
 
 // MeView is the logged-in player.
 type MeView struct {
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
-	Boss       BossView   `json:"boss"`
-	Dealt      int64      `json:"dealt"`
-	Messages   int64      `json:"messages"`
-	Crits      int64      `json:"crits"`
-	Adrenaline float64    `json:"adrenaline"`
-	Slopcoin   int64      `json:"slopcoin"`
-	Boost      int        `json:"boost"`      // 1 when no artifact is running
-	BoostLeft  int64      `json:"boost_left"` // seconds
-	Items      []ItemView `json:"items"`
-	Level      int        `json:"level"`
-	XP         int64      `json:"xp"`       // all damage to raid bosses
-	LevelXP    int64      `json:"level_xp"` // XP this level started at
-	NextXP     int64      `json:"next_xp"`  // XP the next level starts at
-	HP         int        `json:"hp"`
-	MaxHP      int        `json:"max_hp"`
-	Out        bool       `json:"out,omitempty"` // knocked out of the raid
-	FullIn     int64      `json:"full_in"`       // seconds until full HP (0: full, or out)
-	BackIn     int64      `json:"back_in"`       // knocked out: seconds until it wears off
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Boss       BossView `json:"boss"`
+	Dealt      int64    `json:"dealt"`
+	Messages   int64    `json:"messages"`
+	Crits      int64    `json:"crits"`
+	Adrenaline float64  `json:"adrenaline"`
+	// MaxAdrenaline is how much adrenaline they can hold (more with Energy).
+	MaxAdrenaline float64 `json:"max_adrenaline"`
+	// Effects are their artifacts running other than a damage boost.
+	Effects   []EffectView `json:"effects"`
+	Slopcoin  int64        `json:"slopcoin"`
+	Boost     int          `json:"boost"`      // 1 when no artifact is running
+	BoostLeft int64        `json:"boost_left"` // seconds
+	Items     []ItemView   `json:"items"`
+	Level     int          `json:"level"`
+	XP        int64        `json:"xp"`       // all damage to raid bosses
+	LevelXP   int64        `json:"level_xp"` // XP this level started at
+	NextXP    int64        `json:"next_xp"`  // XP the next level starts at
+	HP        int          `json:"hp"`
+	MaxHP     int          `json:"max_hp"`
+	Out       bool         `json:"out,omitempty"` // knocked out of the raid
+	FullIn    int64        `json:"full_in"`       // seconds until full HP (0: full, or out)
+	BackIn    int64        `json:"back_in"`       // knocked out: seconds until it wears off
 	// Finds are the player's lucky finds in the last findsShown, newest first.
 	Finds []FindView `json:"finds"`
 }
@@ -291,8 +316,9 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 
 // players is everyone who has chatted, most damage first, with their gear.
 func (s *Store) players(now time.Time) ([]PlayerView, error) {
-	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out, vorpal_dry FROM users
-		WHERE messages > 0 ORDER BY raid_dealt DESC, name`)
+	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out, vorpal_dry,
+		COALESCE((SELECT until FROM effects WHERE user = users.id AND kind = ?), 0) FROM users
+		WHERE messages > 0 ORDER BY raid_dealt DESC, name`, game.EffectRegen)
 	if err != nil {
 		return nil, err
 	}
@@ -304,13 +330,13 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		var until int64
 		var v game.Variant
 		var hp float64
-		var hpAt, vd int64
-		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out, &vd); err != nil {
+		var hpAt, vd, boostTo int64
+		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out, &vd, &boostTo); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		dry[p.ID] = vd
-		vit := vitalsOf(p.Dealt, hp, hpAt, p.Out, now)
+		vit := vitalsOf(p.Dealt, hp, hpAt, p.Out, boostTo, now)
 		p.Level, p.HP, p.MaxHP, p.Out = vit.level, int(vit.hp), vit.max, vit.out
 		p.Boss = game.Ladder(ladder).With(v).Name
 		if now.Unix() < until && boost > 1 {
@@ -345,7 +371,7 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 }
 
 func (s *Store) me(user string, now time.Time) (*MeView, error) {
-	m := &MeView{ID: user, Items: []ItemView{}}
+	m := &MeView{ID: user, Items: []ItemView{}, Effects: []EffectView{}}
 	var ladder int
 	var ladderDmg, until, vorpalDry int64
 	var v game.Variant
@@ -387,6 +413,15 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 			keys[it.Thing]++
 		}
 	}
+	m.MaxAdrenaline = game.AdrenalineCap(game.LoadoutOf(weapon))
+	fx, err := effects(s.db, user, now)
+	if err != nil {
+		return nil, err
+	}
+	for e, until := range fx {
+		m.Effects = append(m.Effects, EffectView{e, effectNames[e], until - now.Unix()})
+	}
+	slices.SortFunc(m.Effects, func(a, b EffectView) int { return cmp.Compare(a.Name, b.Name) })
 	for _, it := range its {
 		v := itemView(it)
 		if it.Equipped && it.Kind == game.KindWeapon {
@@ -451,6 +486,9 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 		return "Open", ""
 	case game.KindArtifact:
 		cost := game.Things[it.Thing].Cost
+		if limit := game.AdrenalineCap(game.LoadoutOf(weapon)); float64(cost) > limit {
+			return "Activate", fmt.Sprintf("Needs %d adrenaline: Energy holds more than %d", cost, int(limit))
+		}
 		if adrenaline < float64(cost) {
 			return "Activate", fmt.Sprintf("Needs %d adrenaline", cost)
 		}

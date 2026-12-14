@@ -77,6 +77,9 @@ func thingName(id string) string {
 	if id == "powerup" {
 		return "A power-up (see below)"
 	}
+	if id == "artifact" {
+		return "An artifact (see below)"
+	}
 	return game.Things[id].Name
 }
 
@@ -94,8 +97,8 @@ func helpBasics() HelpSection {
 			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage.", game.BaseCrit, multiple(game.BaseCritDamage)),
 			fmt.Sprintf("Weaknesses: a boss may take double damage from replies, from short messages (under %d characters) or from long ones (%d or more).", game.ShortMax, game.LongMin),
 			fmt.Sprintf("Voice: talking in a voice channel with at least one other person (both unmuted and undeafened) deals about %s damage an hour, times your DPC. It's plain damage: no crits, weaknesses, weapon effects, poison, finds or adrenaline.", commas(VoicePerHour)),
-			fmt.Sprintf("Adrenaline: every %d characters of chat makes 1 adrenaline (up to %d). Artifacts spend it: Double Damage costs %d for %d minutes, Triple Damage %d.",
-				game.CharsPerAdrenaline, game.MaxAdrenaline, game.Things["dd"].Cost, game.ArtifactTimeSeconds/60, game.Things["td"].Cost),
+			fmt.Sprintf("Adrenaline: every %d characters of chat makes 1 adrenaline, up to %d. Energy makes it fill faster and hold more by the same amount: +20%% means 20%% faster and 20 more. Artifacts spend it (see Drop rates); you can have one of each kind running, and a second damage artifact replaces the first.",
+				game.CharsPerAdrenaline, game.MaxAdrenaline),
 		),
 		p("DPC (damage per character) is your weapon's level, Damage power-ups and tier together, before crits, weaknesses and artifacts. No weapon is 1.00."),
 	}}
@@ -107,7 +110,7 @@ func helpWeapons() HelpSection {
 	attrs := [][]string{}
 	below := 0.0
 	what := map[game.Attr]string{
-		game.AttrEnergy:  "+20% adrenaline a level",
+		game.AttrEnergy:  "adrenaline fills 20% faster and holds 20 more, a level",
 		game.AttrLucky:   "+0.5% chance a message finds something, a level",
 		game.AttrPoison:  "5% of each hit again as poison, a level",
 		game.AttrVampire: fmt.Sprintf("heals %d%% of your raid damage, a level", game.VampirePerLevel),
@@ -224,6 +227,12 @@ func helpDrops() HelpSection {
 		rarities.Colors = append(rarities.Colors, fmt.Sprintf("var(--r%d)", r))
 	}
 
+	arts := [][]string{}
+	for _, o := range game.ArtifactOdds() {
+		t := game.Things[o.ID]
+		_, does, _ := strings.Cut(t.Desc, ": ") // the Desc after "Spend N adrenaline: "
+		arts = append(arts, []string{t.Name, commas(int64(t.Cost)), does, pct(o.P)})
+	}
 	extras := [][]string{}
 	normal, cursed := game.ExtraOdds(false), game.ExtraOdds(true)
 	for i, o := range normal {
@@ -243,11 +252,14 @@ func helpDrops() HelpSection {
 			pct(game.LadderExtraChance), pct(game.RaidExtraChance), pct(game.RaidExtraChance+game.RaidExtraShare)),
 		table([]string{"Extra", "Chance", "While cursed"}, extras),
 		list(
-			fmt.Sprintf("Chests need their key: an Artifact Chest holds Double Damage (%s) or Triple Damage (%s); a Power-up Chest three power-ups; a Weapons Crate a weapon at 100%% luck that's never cursed.", pct(game.ArtChestDouble), pct(1-game.ArtChestDouble)),
+			"Chests need their key: an Artifact Chest holds an artifact (below); a Power-up Chest three power-ups; a Weapons Crate a weapon at 100% luck that's never cursed.",
+			"Lucky finds can be loose artifacts too, even without Super Lucky.",
 			"Lucky finds: Lucky weapons and power-ups give each message a chance to find an extra (Super Lucky lets that be a chest).",
 			fmt.Sprintf("Pets: each ladder kill has a %s chance of the boss's pet (%s); a raid kill %s to %s by your share of the damage. Variants raise it (Void ×%g).",
 				pct(game.PetLadderChance), oneIn(game.PetLadderChance), pct(game.PetRaidChance), pct(game.PetRaidChance+game.PetRaidShare), 1+2*game.Variants[len(game.Variants)-1].Luck),
 		),
+		p("Artifacts, from an Artifact Chest or loose, and what they cost in adrenaline:"),
+		table([]string{"Artifact", "Costs", "Does", "Chance"}, arts),
 	}}
 }
 

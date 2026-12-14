@@ -84,7 +84,9 @@ func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg 
 		return 0, false
 	}
 	pct := max(10, 100+lo.DamagePct) // a cursed weapon never takes it below 10%
-	d := float64(m.Chars) * float64(pct) / 100
+	// Padding counts a short message as longer; weaknesses still see its
+	// real length.
+	d := float64(max(m.Chars, lo.MinChars)) * float64(pct) / 100
 	if lo.TierMult > 0 {
 		d *= lo.TierMult
 	}

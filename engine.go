@@ -128,6 +128,16 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if h.Voice {
 		return applyVoice(tx, h, lo, raidBoss, vit, boost)
 	}
+	fx, err := effects(tx, h.UserID, h.At)
+	if err != nil {
+		return err
+	}
+	if fx[game.EffectLuck] > 0 {
+		lo.FindPct *= game.CharmMult
+	}
+	if fx[game.EffectVenom] > 0 {
+		lo.PoisonPct *= game.VenomMult
+	}
 	rd, crit := game.Damage(m, lo, raidBoss.Weak, critRoll, boost)
 	ld, _ := game.Damage(m, lo, p.boss().Weak, critRoll, boost)
 
@@ -156,16 +166,37 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		rd, ld = rd*2, ld*2
 		special = append(special, "double")
 	}
+	lineRd, lineLd := rd, ld // what an echo repeats a share of
 	if lo.Thunder && rng.Float64() < game.ThunderChance {
 		rd += raidBoss.HP * game.ThunderPct / 100
 		special = append(special, "thunder")
 	}
 
 	// Vorpal: the player's own boss dies outright, the raid boss loses 10%.
-	vorpal := lo.Vorpal > 0 && rng.Float64() < game.VorpalChance*float64(lo.Vorpal)
+	vorpalChance := game.VorpalChance * float64(lo.Vorpal)
+	if fx[game.EffectVorpal] > 0 {
+		vorpalChance += game.VorpalEdgeChance
+	}
+	vorpal := vorpalChance > 0 && rng.Float64() < vorpalChance
 	if vorpal {
 		rd += raidBoss.HP / 10
 		ld = max(ld, p.boss().HP-p.ladderDmg)
+	}
+
+	// Echo (the artifact and the power-ups): the message may echo for
+	// 1-100% of its damage, and each echo may echo again.
+	echoChance := lo.EchoPct / 100
+	if fx[game.EffectEcho] > 0 {
+		echoChance += game.EchoChance
+	}
+	echoChance = math.Min(game.EchoChanceMax, echoChance)
+	if echoChance > 0 {
+		for i := 0; i < game.EchoMax && rng.Float64() < echoChance; i++ {
+			share := 0.01 + 0.99*rng.Float64()
+			rd += int64(float64(lineRd) * share)
+			ld += int64(float64(lineLd) * share)
+			special = append(special, "echo")
+		}
 	}
 
 	// Knocked out: the raid boss is out of reach until it dies (or a
@@ -218,13 +249,23 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		}
 	}
 
-	adrenaline := math.Min(game.MaxAdrenaline, p.adrenaline+game.Adrenaline(h.Chars, lo))
-	if _, err := tx.Exec(`UPDATE users SET adrenaline = ?, messages = messages + 1, crits = crits + ? WHERE id = ?`,
-		adrenaline, boolInt(crit), h.UserID); err != nil {
+	// Adrenaline up to the cap (more with Energy). Over the cap (after
+	// swapping to a weapon with less Energy) it's kept but doesn't grow.
+	adrenaline := p.adrenaline
+	chars := max(h.Chars, lo.MinChars) // Padding counts here too
+	if limit := game.AdrenalineCap(lo); adrenaline < limit {
+		adrenaline = math.Min(limit, adrenaline+game.Adrenaline(chars, lo))
+	}
+	coins := 0
+	if fx[game.EffectMidas] > 0 {
+		coins = chars / game.MidasCharsPerCoin
+	}
+	if _, err := tx.Exec(`UPDATE users SET adrenaline = ?, messages = messages + 1, crits = crits + ?, slopcoin = slopcoin + ? WHERE id = ?`,
+		adrenaline, boolInt(crit), coins, h.UserID); err != nil {
 		return err
 	}
 	// The Vorpal dry streak: messages that rolled for it since the last one.
-	if lo.Vorpal > 0 {
+	if vorpalChance > 0 {
 		q := `UPDATE users SET vorpal_dry = vorpal_dry + 1 WHERE id = ?`
 		if vorpal {
 			q = `UPDATE users SET vorpal_dry = 0 WHERE id = ?`

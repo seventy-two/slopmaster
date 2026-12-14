@@ -20,20 +20,23 @@ type vitals struct {
 }
 
 func loadVitals(q querier, user string, now time.Time) (vitals, error) {
-	var xp, hpAt int64
+	var xp, hpAt, boostTo int64
 	var hp float64
 	var out bool
-	err := q.QueryRow(`SELECT raid_dealt, hp, hp_at, out FROM users WHERE id = ?`, user).Scan(&xp, &hp, &hpAt, &out)
+	err := q.QueryRow(`SELECT raid_dealt, hp, hp_at, out, COALESCE((SELECT until FROM effects WHERE user = users.id AND kind = ?), 0) FROM users WHERE id = ?`,
+		game.EffectRegen, user).Scan(&xp, &hp, &hpAt, &out, &boostTo)
 	if err != nil {
 		return vitals{}, err
 	}
-	return vitalsOf(xp, hp, hpAt, out, now), nil
+	return vitalsOf(xp, hp, hpAt, out, boostTo, now), nil
 }
 
-func vitalsOf(xp int64, hp float64, hpAt int64, out bool, now time.Time) vitals {
+// vitalsOf works out a player's vitals; boostTo is when their Booster ends
+// (0: none).
+func vitalsOf(xp int64, hp float64, hpAt int64, out bool, boostTo int64, now time.Time) vitals {
 	v := vitals{level: game.Level(xp), out: game.StillOut(out, hpAt, now.Unix())}
 	v.max = game.MaxHP(v.level)
-	v.hp = game.HPNow(hp, hpAt, now.Unix(), v.max, out)
+	v.hp = game.HPNowBoosted(hp, hpAt, now.Unix(), v.max, out, boostTo-game.EffectSeconds(game.EffectRegen), boostTo)
 	if v.out {
 		v.backIn = hpAt + game.KnockoutSeconds - now.Unix()
 	}
@@ -107,6 +110,12 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 	if boss.CanRage() && rng.Float64() < game.RageChance {
 		t := pickByDamage(rng, ts)
 		dmg *= game.RageMult
+		if blocked, err := useShield(tx, t.id, at); err != nil || blocked {
+			if err != nil {
+				return err
+			}
+			return addEvent(tx, "rage", fmt.Sprintf("💢 %s flies into a rage and goes for %s, but their Shield takes it.", boss.Name, t.name), true, at)
+		}
 		v, err := loadVitals(tx, t.id, at)
 		if err != nil {
 			return err
@@ -121,8 +130,15 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 		return addEvent(tx, "rage", text, true, at)
 	}
 
-	var downed []string
+	var downed, shielded, hit []string
 	for _, t := range ts {
+		if blocked, err := useShield(tx, t.id, at); err != nil {
+			return err
+		} else if blocked {
+			shielded = append(shielded, t.name)
+			continue
+		}
+		hit = append(hit, t.name)
 		v, err := loadVitals(tx, t.id, at)
 		if err != nil {
 			return err
@@ -134,11 +150,18 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 			downed = append(downed, t.name)
 		}
 	}
-	who := fmt.Sprintf("%d players", len(ts))
-	if len(ts) == 1 {
-		who = ts[0].name
+	who := fmt.Sprintf("%d players", len(hit))
+	if len(hit) == 1 {
+		who = hit[0]
 	}
-	if err := addEvent(tx, "attack", fmt.Sprintf("%s hits back at %d%%: %d damage to %s.", boss.Name, pct, int(dmg), who), false, at); err != nil {
+	text := fmt.Sprintf("%s hits back at %d%%: %d damage to %s.", boss.Name, pct, int(dmg), who)
+	if len(shielded) > 0 {
+		text += fmt.Sprintf(" %s blocked it with a Shield.", andList(shielded))
+		if len(hit) == 0 {
+			text = fmt.Sprintf("%s hits back at %d%%, but %s blocked it with a Shield.", boss.Name, pct, andList(shielded))
+		}
+	}
+	if err := addEvent(tx, "attack", text, false, at); err != nil {
 		return err
 	}
 	if len(downed) == 0 {

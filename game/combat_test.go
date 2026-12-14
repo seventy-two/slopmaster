@@ -28,6 +28,9 @@ func TestRegen(t *testing.T) {
 	assert.Equal(t, 100.0, HPNow(-1, 0, 0, 100, false), "-1 is full")
 	assert.InDelta(t, 60, HPNow(10, 0, RegenSeconds/2, 100, false), 0.01, "half the HP back in half the time")
 	assert.Equal(t, 100.0, HPNow(10, 0, RegenSeconds*5, 100, false), "never past full")
+	// A Booster over the whole time triples the healing; over half of it, doubles it.
+	assert.InDelta(t, 40, HPNowBoosted(10, 0, RegenSeconds/10, 100, false, 0, RegenSeconds), 0.01)
+	assert.InDelta(t, 30, HPNowBoosted(10, 0, RegenSeconds/10, 100, false, RegenSeconds/20, RegenSeconds), 0.01)
 	assert.Equal(t, 0.0, HPNow(0, 0, KnockoutSeconds-1, 100, true), "no regen while knocked out")
 	assert.True(t, StillOut(true, 0, KnockoutSeconds-1))
 	assert.False(t, StillOut(true, 0, KnockoutSeconds))

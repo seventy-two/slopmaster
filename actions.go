@@ -218,8 +218,8 @@ func openChest(tx querier, user string, it StoredItem, now time.Time) (string, e
 	return fmt.Sprintf("The %s held: %s.", chest.Name, strings.Join(got, ", ")), nil
 }
 
-// activate spends adrenaline on an artifact's boost. A new one replaces
-// any boost still running.
+// activate spends adrenaline on an artifact. A new one replaces any still
+// running with the same effect; different effects run side by side.
 func activate(tx querier, user string, it StoredItem, now time.Time) (string, error) {
 	art := game.Things[it.Thing]
 	p, err := loadPlayer(tx, user)
@@ -229,15 +229,54 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	if p.adrenaline < float64(art.Cost) {
 		return "", refuse("%s needs %d adrenaline; you have %d. Keep chatting.", art.Name, art.Cost, int(p.adrenaline))
 	}
-	until := now.Add(game.ArtifactTimeSeconds * time.Second).Unix()
-	if _, err := tx.Exec(`UPDATE users SET adrenaline = adrenaline - ?, boost = ?, boost_until = ? WHERE id = ?`,
-		art.Cost, art.Boost, until, user); err != nil {
+	mins := game.ArtifactTimeSeconds / 60
+	var msg string
+	switch art.Effect {
+	case game.EffectDamage:
+		until := now.Add(game.ArtifactTimeSeconds * time.Second).Unix()
+		if _, err := tx.Exec(`UPDATE users SET boost = ?, boost_until = ? WHERE id = ?`, art.Boost, until, user); err != nil {
+			return "", err
+		}
+		msg = fmt.Sprintf("Your messages do %d× damage for the next %d minutes.", art.Boost, mins)
+	case game.EffectRegen:
+		v, err := loadVitals(tx, user, now)
+		if err != nil {
+			return "", err
+		}
+		if v.out {
+			return "", refuse("You're knocked out: a Booster can't get you up, a Medkit can.")
+		}
+		if err := setHP(tx, user, float64(v.max), now); err != nil {
+			return "", err
+		}
+		msg = fmt.Sprintf("Back to full HP, and healing %d× as fast for the next %d minutes.", game.RegenMult, mins)
+	case game.EffectShield:
+		msg = fmt.Sprintf("The next raid boss attack on you in the next %d hours is blocked.", game.ShieldSeconds/3600)
+	case game.EffectLuck:
+		msg = fmt.Sprintf("%d× the chance to find things for the next %d minutes.", game.CharmMult, mins)
+	case game.EffectVenom:
+		msg = fmt.Sprintf("%d× poison for the next %d minutes.", game.VenomMult, mins)
+	case game.EffectVorpal:
+		msg = fmt.Sprintf("+%g%% Vorpal chance a message for the next %d minutes.", game.VorpalEdgeChance*100, mins)
+	case game.EffectMidas:
+		msg = fmt.Sprintf("1 slopcoin for every %d characters for the next %d minutes.", game.MidasCharsPerCoin, mins)
+	case game.EffectEcho:
+		msg = fmt.Sprintf("Your messages can echo for the next %d minutes.", mins)
+	default:
+		return "", refuse("Nothing happens.")
+	}
+	if art.Effect != game.EffectDamage {
+		if err := startEffect(tx, user, art.Effect, now); err != nil {
+			return "", err
+		}
+	}
+	if _, err := tx.Exec(`UPDATE users SET adrenaline = adrenaline - ? WHERE id = ?`, art.Cost, user); err != nil {
 		return "", err
 	}
 	if err := deleteItem(tx, it.ID); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s! Your messages do %d× damage for the next %d minutes.", art.Name, art.Boost, game.ArtifactTimeSeconds/60), nil
+	return fmt.Sprintf("%s! %s", art.Name, msg), nil
 }
 
 // Sell sells an item from the bag for slopcoin.

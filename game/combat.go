@@ -57,20 +57,30 @@ func StillOut(out bool, koAt, now int64) bool {
 // HPNow is a player's hit points now: stored (with -1 for "full") plus what
 // they have regenerated since storedAt, capped at max. Knocked-out players
 // don't regenerate until the knockout wears off.
-func HPNow(stored float64, storedAt, now int64, max int, out bool) float64 {
+func HPNow(stored float64, storedAt, now int64, maxHP int, out bool) float64 {
+	return HPNowBoosted(stored, storedAt, now, maxHP, out, 0, 0)
+}
+
+// HPNowBoosted is HPNow with a Booster running from boostFrom to boostTo:
+// healing in that window counts RegenMult times.
+func HPNowBoosted(stored float64, storedAt, now int64, maxHP int, out bool, boostFrom, boostTo int64) float64 {
 	if out {
 		if StillOut(out, storedAt, now) {
 			return 0
 		}
-		return float64(max)
+		return float64(maxHP)
 	}
 	if stored < 0 {
-		return float64(max)
+		return float64(maxHP)
 	}
 	if now > storedAt {
-		stored += float64(max) * float64(now-storedAt) / RegenSeconds
+		secs := float64(now - storedAt)
+		if overlap := min(now, boostTo) - max(storedAt, boostFrom); overlap > 0 {
+			secs += float64(overlap) * (RegenMult - 1)
+		}
+		stored += float64(maxHP) * secs / RegenSeconds
 	}
-	return math.Min(float64(max), stored)
+	return math.Min(float64(maxHP), stored)
 }
 
 // Raid bosses attack each time they lose another AttackEvery of their HP
