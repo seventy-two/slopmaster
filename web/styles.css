@@ -523,7 +523,8 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
     background: linear-gradient(100deg, color-mix(in srgb, var(--hp) 45%, var(--inset)), var(--inset) 70%);
     border: 1px solid var(--hp);
 }
-.threat { margin: 6px 0 2px; font-size: 13px; color: var(--accent-2); }  /* the same cyan as the bar's tick */
+/* Under the weakness: when the raid boss next hits back, in the cyan of the bar's tick. */
+.threat { margin: 0 0 2px; font-size: 13px; color: var(--accent-2); }
 .rage-tag, .feed .ev-rage span:first-child { color: var(--rage); font-weight: 700; }
 .rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
 .feed .ev-attack span:first-child { color: var(--muted); }
@@ -629,8 +630,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 @media (min-width: 701px) {
     .guest #raid { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-items: start; }
     .guest #raid .card-head { grid-column: 1 / -1; }
-    .guest #raid .threat { grid-column: 1; }
-    .guest #raid .raid-top { grid-column: 2; grid-row: 2 / 4; }
+    .guest #raid .raid-top { grid-column: 2; grid-row: 2 / 3; }
     .guest #raid .raid-top h3 { margin-top: 0; }
     .guest #raid-top { max-height: calc(5 * var(--top-row)); }
 }

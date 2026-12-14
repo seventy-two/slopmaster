@@ -607,8 +607,8 @@ function drawThreat(st) {
     const p = $('#threat');
     p.replaceChildren();
     p.append(t.next_pct
-        ? `Hits back at ${t.next_pct}%: ${fmt(t.damage)} damage to everyone who has hurt it.`
-        : 'No more attacks: finish it off.');
+        ? `Hits back ${fmt(t.damage)} damage at ${t.next_pct}%`
+        : 'No more attacks: finish it off');
     if (t.rage) p.append(' ', el('span', 'rage-tag', 'Can fly into a rage'));
     // A tick on the raid bar where it next hits back.
     const bar = $('#raid [data-bar]');
