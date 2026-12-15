@@ -210,7 +210,7 @@ func TestApplyDamagesRaidAndLadder(t *testing.T) {
 
 func TestLadderKillDropsLootAndCarriesOver(t *testing.T) {
 	s := openTestStore(t)
-	// Boss 1 has 300 HP, Boss 2 550 (1,650 even as a Void variant): 2,000
+	// Boss 1 has 150 HP, Boss 2 165 (500 even as a Void variant): 2,000
 	// characters kills both and goes on, whatever the crit or variant.
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000)}, Cursor{}))
 	st, err := s.State("a", t0)
@@ -223,7 +223,7 @@ func TestLadderKillDropsLootAndCarriesOver(t *testing.T) {
 		if it.Kind == game.KindWeapon {
 			assert.NotEmpty(t, it.RarityName)
 		}
-		assert.Regexp(t, `^((Mega|Mecha|Nuclear|Void)-)?Boss [1-5]$`, it.Source)
+		assert.Regexp(t, `^((Mega|Mecha|Nuclear|Void)-)?Boss \d+$`, it.Source)
 	}
 	var ladderKills int
 	for _, k := range st.Kills {

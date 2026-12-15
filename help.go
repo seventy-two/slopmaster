@@ -65,6 +65,9 @@ func pct(x float64) string {
 // oneIn writes a small chance as "1 in N".
 func oneIn(x float64) string { return fmt.Sprintf("1 in %s", commas(int64(math.Round(1/x)))) }
 
+// pctStep writes a growth step (1.2) as a percentage (20).
+func pctStep(step float64) int { return int(math.Round((step - 1) * 100)) }
+
 func commas(n int64) string {
 	s := fmt.Sprint(n)
 	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
@@ -164,7 +167,7 @@ func helpWeapons() HelpSection {
 		p("Weapons drop unidentified: wear one to find out its level and attribute. A plain weapon's level is damage, +%d%% a level; a cursed weapon (a negative level) is -%d%% a level and stuck in your hand until you use a Repair Kit.", game.DamagePerLevel, game.CursePerLevel),
 		p("A weapon with a positive level may also roll an attribute, which takes its level instead of damage:"),
 		table([]string{"Attribute", "Chance", "Each level gives"}, attrs),
-		p("Every weapon also has a tier: the number of the ladder boss it dropped from (raid drops and crates take the boss you're on). Tiers 1 to %d do plain damage; each tier after that multiplies damage by %g, the same rate ladder bosses get tougher, so keeping your weapon up to date keeps each boss about as quick as the last.", game.TierFree, game.TierStep),
+		p("Every weapon also has a tier: the number of the ladder boss it dropped from (raid drops and crates take the boss you're on). Tiers 1 to %d do plain damage; each tier after that multiplies damage by %g, more than ladder bosses get tougher, so a newer weapon makes each boss quicker than the last.", game.TierFree, game.TierStep),
 		table([]string{"Tier", "Damage"}, tiers),
 		p("Mythic and better weapons are Weapons of Power: 5 power-up slots plus one a level, and special effects (Mythic and Ancient one, Legendary two, Ultimate three):"),
 		list(uniques...),
@@ -189,7 +192,7 @@ func helpBosses() HelpSection {
 		variants = append(variants, []string{v.Prefix, pct(v.Chance), fmt.Sprintf("×%g", v.HP), "+" + pct(v.Luck)})
 	}
 	return HelpSection{ID: "bosses", Title: "Bosses", Blocks: []HelpBlock{
-		p("Your ladder is your own endless line of bosses. The first six are quick; from the seventh each has %d%% more hit points than the last, matching weapon tiers.", int(math.Round((game.TierStep-1)*100))),
+		p("Your ladder is your own endless line of bosses. The first has %d hit points; each after it has %d%% more than the last up to boss 10, %d%% more up to boss 20, and %d%% more from then on.", game.LadderBaseHP, pctStep(game.LadderStep(2)), pctStep(game.LadderStep(11)), pctStep(game.LadderStep(21))),
 		table([]string{"Ladder boss", "Hit points", "Drop luck"}, ladder),
 		p("The raid boss is shared. The first has %s hit points and each after it %d%% more, times how strong the weapons of the players who killed the last one were (their tier multipliers, weighted by damage).", commas(game.RaidBaseHP), int(math.Round((game.RaidGrowth-1)*100))),
 		p("Any boss can spawn as a variant, with more hit points and better drops:"),

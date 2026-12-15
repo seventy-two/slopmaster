@@ -193,21 +193,35 @@ func named(d BossDef, n int) string {
 	return d.Name
 }
 
-// ladderHP is the first seven bosses' hit points: quick at first, then the
-// seventh about a day for #idiots' busiest chatters (2.5-3.5k characters a
-// day, about double that in damage). Past the table each boss is TierStep
-// tougher, matching weapon tiers, so a player whose weapon keeps up takes
-// about a day on each (11 Dec 2026, the user's target).
-var ladderHP = []int64{300, 550, 1000, 1800, 3200, 5800, 10500}
+// LadderBaseHP is the first ladder boss's hit points.
+const LadderBaseHP = 150
+
+// LadderStep is how much tougher ladder boss b (from 1) is than the one
+// before: x1.1 up to boss 10, x1.2 up to boss 20, x1.3 from then on. The user
+// set this on 15 Dec 2026, replacing a table for bosses 1-7 (300 up to
+// 10,500, about x1.8 each) and x1.35 a boss after it: weapons kept with their
+// power-ups don't gain a tier a boss, so past boss 9 only Vorpal was getting
+// the top players through. Weapon tiers still grow by TierStep (x1.35), more
+// than the ladder, so a newer weapon makes each boss quicker than the last
+// (the user's call: leave tiers alone).
+func LadderStep(b int) float64 {
+	switch {
+	case b <= 10:
+		return 1.1
+	case b <= 20:
+		return 1.2
+	}
+	return 1.3
+}
 
 // Ladder is ladder boss n (from 0), before any variant.
 func Ladder(n int) Boss {
 	d := roster.Ladder[n%len(roster.Ladder)]
-	hp := ladderHP[min(n, len(ladderHP)-1)]
-	if n >= len(ladderHP) {
-		hp = roundHP(float64(hp) * math.Pow(TierStep, float64(n-len(ladderHP)+1)))
+	hp := float64(LadderBaseHP)
+	for b := 2; b <= n+1; b++ {
+		hp *= LadderStep(b)
 	}
-	return Boss{ID: d.ID, Name: named(d, n), HP: hp, Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet}
+	return Boss{ID: d.ID, Name: named(d, n), HP: roundHP(hp), Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet}
 }
 
 // RaidGrowth is how much tougher each raid boss is than the last.
