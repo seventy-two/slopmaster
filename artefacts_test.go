@@ -144,7 +144,7 @@ func TestArtefactDrops(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	seen := map[string]bool{}
 	for i := 0; i < 2000; i++ {
-		seen[game.OpenChest(r, "artchest")[0].Thing] = true
+		seen[game.OpenChest(r, "artchest", 1)[0].Thing] = true
 	}
 	for _, id := range []string{"dd", "td", "qd", "charm", "shield", "booster", "venom", "vedge", "midas", "echo"} {
 		assert.True(t, seen[id], id)

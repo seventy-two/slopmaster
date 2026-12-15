@@ -378,20 +378,20 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 
 func TestOpenChest(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 1))
-	a := OpenChest(r, "artchest")
+	a := OpenChest(r, "artchest", 1)
 	require.Len(t, a, 1)
 	assert.Equal(t, KindArtefact, a[0].Kind)
-	assert.Len(t, OpenChest(r, "pupchest"), 3)
-	c := OpenChest(r, "crate")
+	assert.Len(t, OpenChest(r, "pupchest", 1), 3)
+	c := OpenChest(r, "crate", 1)
 	require.Len(t, c, 1)
 	assert.False(t, c[0].Weapon.Cursed())
 	assert.True(t, c[0].Weapon.Identified)
-	assert.Nil(t, OpenChest(r, "nothing"))
+	assert.Nil(t, OpenChest(r, "nothing", 1))
 }
 
 func TestLoot(t *testing.T) {
-	a := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false)
-	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false)
+	a := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false, 1)
+	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false, 1)
 	assert.Equal(t, a, b, "deterministic")
 	assert.Equal(t, KindWeapon, a[0].Kind)
 	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3), false, false)
@@ -495,8 +495,31 @@ func TestPlayerLevelDamage(t *testing.T) {
 	require.False(t, crit)
 	assert.Equal(t, int64(280), d, "+40% weapon, x2 level")
 
-	w := Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Railgun", Level: 1, Identified: true}}
-	assert.Equal(t, []string{"+20% damage"}, w.Lines(), "no tier line")
+	w := Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Railgun", Level: 1, Identified: true, Tier: 9}}
+	assert.Equal(t, []string{"+20% damage"}, w.Lines(), "the tier is hidden")
+}
+
+// TestWeaponTiers: tiers count, slowly, so rarity still matters.
+func TestWeaponTiers(t *testing.T) {
+	assert.Equal(t, 1.0, TierMult(0), "weapons from before tiers")
+	assert.Equal(t, 1.0, TierMult(1))
+	assert.InDelta(t, 1.035, TierMult(2), 1e-9)
+
+	lo := LoadoutOf(&Weapon{Level: 2, Tier: 3})
+	d, _ := Damage(Msg{Chars: 1000}, lo, WeakNone, 0.99, 1)
+	assert.Equal(t, int64(math.Round(1000*1.4*1.035*1.035)), d)
+
+	// The user's yardstick: a tier 20 Eternal (+4..5) about matches a tier
+	// 10 Legendary (+8..9); a tier 11 Junk never beats a tier 10 Ultimate.
+	eternal := (&Weapon{Level: 5, Tier: 20}).DPC(1)
+	legendary := (&Weapon{Level: 8, Tier: 10}).DPC(1)
+	assert.InDelta(t, legendary, eternal, legendary*0.1)
+	assert.Less(t, (&Weapon{Tier: 11}).DPC(1), (&Weapon{Level: 10, Tier: 10}).DPC(1))
+
+	drops := LadderLoot(rand.New(rand.NewPCG(1, 2)), 8, 0, Ladder(8), false, false)
+	assert.Equal(t, 9, drops[0].Weapon.Tier, "boss 9 drops tier 9")
+	assert.Equal(t, 4, RaidLoot(rand.New(rand.NewPCG(1, 2)), 0.5, 0, Raid(0), false, 4)[0].Weapon.Tier)
+	assert.Equal(t, 7, OpenChest(rand.New(rand.NewPCG(1, 2)), "crate", 7)[0].Weapon.Tier)
 }
 
 func TestRaidXP(t *testing.T) {

@@ -90,6 +90,9 @@ func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg 
 	if lo.LevelMult > 0 {
 		d *= lo.LevelMult
 	}
+	if lo.TierMult > 0 {
+		d *= lo.TierMult
+	}
 	if weak.Matches(m) {
 		if lo.Weakspot {
 			d *= 3
@@ -351,8 +354,8 @@ func (b Boss) Scaled(m float64) Boss {
 }
 
 // RaidPower is how much tougher a raid boss spawns, from the last raid's
-// hitters: the average of their level multipliers (weapon tiers until 15 Dec
-// 2026), weighted by the damage each did (so a lurker barely counts). At
+// hitters: the average of their level x weapon tier multipliers, weighted
+// by the damage each did (so a lurker barely counts). At
 // least 1.
 func RaidPower(mults []float64, dmg []int64) float64 {
 	var sum, total float64

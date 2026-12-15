@@ -48,9 +48,22 @@ type Weapon struct {
 	PowerUps   []string `json:"powerups,omitempty"`
 	Uniques    []string `json:"uniques,omitempty"` // Mythic and better: see Uniques
 	Identified bool     `json:"identified,omitempty"`
-	// Weapons had a tier (the ladder boss they dropped from, x1.35 damage a
-	// tier past 6) from 11 to 15 Dec 2026, when the user swapped it for the
-	// player's level (LevelMult). Old weapons' "tier" in JSON is ignored.
+	// Tier is the number of the ladder boss it dropped from (raid drops and
+	// crates: the boss the player was on). 0 is a weapon from before tiers,
+	// which counts as tier 1. Hidden from players.
+	Tier int `json:"tier,omitempty"`
+}
+
+// Weapon tiers: x1.35 damage a tier past 6 from 11 Dec 2026, dropped for
+// player level on 15 Dec, then back the same day at TierStep a tier (the
+// user: slow enough that rarity still matters, e.g. a tier 20 Eternal about
+// matches a tier 10 Legendary, never a tier 11 Junk beating a tier 10
+// Ultimate), and hidden on the page.
+const TierStep = 1.035
+
+// TierMult is a weapon tier's damage multiplier.
+func TierMult(tier int) float64 {
+	return math.Pow(TierStep, float64(max(0, tier-1)))
 }
 
 // DamagePerLevel is the +% damage of each level of a plain weapon (doubled
@@ -118,11 +131,11 @@ func (w *Weapon) Cursed() bool { return w != nil && w.Level < 0 }
 
 // DPC is the damage per character of chat a player of the given level
 // does with the weapon, before crits, weaknesses and artefacts: the
-// weapon's level (plain weapons) and Damage power-ups, times the player's
-// level multiplier.
+// weapon's level (plain weapons), Damage power-ups and tier, times the
+// player's level multiplier.
 func (w *Weapon) DPC(level int) float64 {
 	lo := LoadoutOf(w)
-	return float64(max(10, 100+lo.DamagePct)) / 100 * LevelMult(level)
+	return float64(max(10, 100+lo.DamagePct)) / 100 * lo.TierMult * LevelMult(level)
 }
 
 // Count is how many of a power-up are slotted in.
@@ -373,6 +386,7 @@ const CharsPerAdrenaline = 15
 // Loadout is what a player's weapon adds up to.
 type Loadout struct {
 	LevelMult  float64 // the player's level's damage multiplier (0 counts as 1)
+	TierMult   float64 // the weapon tier's damage multiplier (0 counts as 1)
 	DamagePct  int     // +% damage
 	PoisonPct  int     // % of each hit again as poison
 	Vorpal     int     // vorpal power-ups
@@ -397,6 +411,7 @@ func LoadoutOf(w *Weapon) Loadout {
 	if w == nil {
 		return lo
 	}
+	lo.TierMult = TierMult(w.Tier)
 	switch w.Attr {
 	case AttrEnergy:
 		lo.EnergyPct += 20 * w.Level
@@ -545,6 +560,7 @@ const (
 type WeaponOptions struct {
 	NoCurse    bool // weapons crates never hold cursed weapons
 	Identified bool
+	Tier       int // see Weapon.Tier
 }
 
 // MaxSlots is the most power-up slots a weapon can have; Upgrade Kits stop
@@ -554,7 +570,7 @@ const MaxSlots = 20
 // RollWeapon makes a weapon of the given rarity. Mythic and better are
 // always Weapons of Power, with 5 slots plus one a level.
 func RollWeapon(r RNG, rarity Rarity, o WeaponOptions) Item {
-	w := &Weapon{Gun: Guns[r.IntN(len(Guns))], Identified: o.Identified}
+	w := &Weapon{Gun: Guns[r.IntN(len(Guns))], Identified: o.Identified, Tier: o.Tier}
 	if !o.NoCurse && r.Float64() < cursedChance[rarity] {
 		w.Level = -1 - r.IntN(3)
 	} else {
@@ -713,7 +729,7 @@ func LadderLuck(n int) float64 { return float64(n) / 10 }
 // the ladder (and with Trophy or a variant), often an extra, and very rarely
 // the boss's pet.
 func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed, plunder bool) []Item {
-	drops := []Item{RollWeapon(r, RollRarity(r, LadderLuck(n)+trophy+boss.Luck), WeaponOptions{})}
+	drops := []Item{RollWeapon(r, RollRarity(r, LadderLuck(n)+trophy+boss.Luck), WeaponOptions{Tier: n + 1})}
 	if r.Float64() < LadderExtraChance {
 		drops = append(drops, RollExtra(r, true, cursed))
 	}
@@ -727,9 +743,10 @@ func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed, plunder bool) [
 }
 
 // RaidLoot is one player's drops from a raid kill, where share (0..1) is
-// their part of the boss's damage: a bigger share, better luck.
-func RaidLoot(r RNG, share, trophy float64, boss Boss, cursed bool) []Item {
-	drops := []Item{RollWeapon(r, RollRarity(r, share+trophy+boss.Luck), WeaponOptions{})}
+// their part of the boss's damage: a bigger share, better luck. The weapon's
+// tier is the ladder boss the player is on.
+func RaidLoot(r RNG, share, trophy float64, boss Boss, cursed bool, tier int) []Item {
+	drops := []Item{RollWeapon(r, RollRarity(r, share+trophy+boss.Luck), WeaponOptions{Tier: tier})}
 	if r.Float64() < RaidExtraChance+RaidExtraShare*share {
 		drops = append(drops, RollExtra(r, true, cursed))
 	}
@@ -742,15 +759,16 @@ func RaidLoot(r RNG, share, trophy float64, boss Boss, cursed bool) []Item {
 // CrateLuck is the drop luck of a Weapons Crate's weapon.
 const CrateLuck = 1
 
-// OpenChest rolls what a chest holds.
-func OpenChest(r RNG, chest string) []Item {
+// OpenChest rolls what a chest holds. A crate's weapon is of the tier given
+// (the ladder boss the player is on).
+func OpenChest(r RNG, chest string, tier int) []Item {
 	switch chest {
 	case "artchest":
 		return []Item{RollArtefact(r)}
 	case "pupchest":
 		return []Item{RollPowerUp(r), RollPowerUp(r), RollPowerUp(r)}
 	case "crate":
-		return []Item{RollWeapon(r, RollRarity(r, CrateLuck), WeaponOptions{NoCurse: true, Identified: true})}
+		return []Item{RollWeapon(r, RollRarity(r, CrateLuck), WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
 	}
 	return nil
 }

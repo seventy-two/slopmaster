@@ -155,7 +155,7 @@ func helpWeapons() HelpSection {
 		p("Weapons drop unidentified: wear one to find out its level and attribute. A plain weapon's level is damage, +%d%% a level; a cursed weapon (a negative level) is -%d%% a level and stuck in your hand until you use a Repair Kit.", game.DamagePerLevel, game.CursePerLevel),
 		p("A weapon with a positive level may also roll an attribute, which takes its level instead of damage:"),
 		table([]string{"Attribute", "Chance", "Each level gives"}, attrs),
-		p("Your own level adds to whatever you wield: each level past 1 is +%d%% damage (level 11 doubles it). A weapon's DPC (damage per character) includes your level.", int(math.Round(game.DamagePerPlayerLevel*100))),
+		p("Your own level adds to whatever you wield: each level past 1 is +%d%% damage (level 11 doubles it). Weapons from later bosses also hit a little harder. A weapon's DPC (damage per character) includes both.", int(math.Round(game.DamagePerPlayerLevel*100))),
 		p("Mythic and better weapons are Weapons of Power: 5 power-up slots plus one a level, and special effects (Mythic and Ancient one, Legendary two, Ultimate three):"),
 		list(uniques...),
 		p("Power-ups go into a Weapon of Power's slots for good. When a power-up drops, it's:"),

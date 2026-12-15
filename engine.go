@@ -437,6 +437,13 @@ func currentRaid(q querier) (int, int64, game.Boss, error) {
 	return idx, dmg, game.Raid(idx).With(v).Scaled(power), err
 }
 
+// tierOf is the weapon tier a player's drops get: the ladder boss they're on.
+func tierOf(q querier, user string) (int, error) {
+	var ladder int
+	err := q.QueryRow(`SELECT ladder FROM users WHERE id = ?`, user).Scan(&ladder)
+	return ladder + 1, err
+}
+
 // loadout is what a player's worn weapon and level add up to, and whether
 // the weapon is cursed.
 func loadout(q querier, user string) (game.Loadout, bool, error) {
@@ -491,12 +498,16 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 		if err != nil {
 			return game.Boss{}, err
 		}
-		mults, dmgs = append(mults, lo.LevelMult), append(dmgs, h.dmg)
+		tier, err := tierOf(tx, h.id)
+		if err != nil {
+			return game.Boss{}, err
+		}
+		mults, dmgs = append(mults, lo.LevelMult*max(1, lo.TierMult)), append(dmgs, h.dmg)
 		// Everyone who hit it gets the same XP, the top hitters double.
 		if _, err := tx.Exec(`UPDATE users SET xp = xp + ? WHERE id = ?`, game.KillXP(i), h.id); err != nil {
 			return game.Boss{}, err
 		}
-		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), lo.Trophy, boss, cursed) {
+		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), lo.Trophy, boss, cursed, tier) {
 			if _, err := addItem(tx, h.id, it, boss.Name, at); err != nil {
 				return game.Boss{}, err
 			}
@@ -509,8 +520,8 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	if err := reviveAll(tx, at); err != nil {
 		return game.Boss{}, err
 	}
-	// The next raid boss scales with the levels of those who killed this
-	// one (before this kill's XP).
+	// The next raid boss scales with the levels and weapon tiers of those
+	// who killed this one (before this kill's XP, worn weapons now).
 	v := game.RollVariant(rng)
 	power := game.RaidPower(mults, dmgs)
 	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power) VALUES (?, ?, ?, ?)`, idx+1, at.Unix(), v, power); err != nil {
