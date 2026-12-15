@@ -110,7 +110,7 @@ func helpBasics() HelpSection {
 		p("Every message you send on the server hits two bosses at once: the raid boss everyone shares, and your own boss on your personal ladder. A message does one damage per character, times your weapon's DPC."),
 		list(
 			fmt.Sprintf("Links, uploads (images, video, files) and stickers count as %d characters each. Mentions and custom emoji count for nothing, and runs of spaces count as one.", MediaChars),
-			fmt.Sprintf("Messages over %d characters or %d lines do nothing: they're nearly always pasted walls of text. Bot commands (starting ! or /) don't count either.", MaxMessageChars, MaxLines),
+			fmt.Sprintf("Messages over %d characters or %d lines do nothing: they're nearly always pasted walls of text. Rows inside a ``` code block don't count as lines (a short table is fine), and colour codes count for nothing. Bot commands (starting ! or /) don't count either.", MaxMessageChars, MaxLines),
 			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage.", game.BaseCrit, multiple(game.BaseCritDamage)),
 			fmt.Sprintf("Weaknesses: a boss may take double damage from replies, from short messages (under %d characters) or from long ones (%d or more).", game.ShortMax, game.LongMin),
 			"Bots: Evelyn and Rosamund play too (BOT in the Players list), by the same rules: their chat hits like anyone's, but never Evelyn's Slopmaster posts. Their bags run on autopilot every couple of minutes: they wear their best weapon, slot power-ups (damage first), open chests, use kits and artefacts, sell what they don't need, and put spare Mythic and better weapons on the Slop Exchange. They never bid, and never take a top-three bonus from a person.",

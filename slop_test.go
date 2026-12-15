@@ -1418,3 +1418,16 @@ func TestEnergyFindsArtefacts(t *testing.T) {
 	assert.Zero(t, other, "only artefacts")
 	assert.InDelta(t, 10, game.LoadoutOf(w.Weapon).ArtefactPct, 1e-9)
 }
+
+// TestCodeBlocks: a table in ``` (Evelyn's stock prices) counts by its
+// visible text, and its rows aren't a wall of text; the length limit stays.
+func TestCodeBlocks(t *testing.T) {
+	ticker := "```ansi\nTSLA   365.14  \x1b[2;32m+15.97\x1b[0m\nDIS    132.82  \x1b[2;32m+1.12\x1b[0m\nSPCX   147.46  \x1b[2;32m+2.70\x1b[0m\nANT    123.21  \x1b[2;32m+1.57\x1b[0m\nGME    26.56   \x1b[2;31m-0.20\x1b[0m\n```"
+	assert.LessOrEqual(t, Lines(ticker), MaxLines, "rows in a code block aren't lines")
+	h, ok := (&Ingester{GuildID: guild}).parse([]byte(line(1, "a", ticker, nil)))
+	require.True(t, ok, "the ticker counts")
+	assert.Equal(t, CountChars(ticker), h.Chars)
+	assert.Equal(t, CountChars("TSLA 365.14 +15.97 DIS 132.82 +1.12 SPCX 147.46 +2.70 ANT 123.21 +1.57 GME 26.56 -0.20"), CountChars(ticker))
+	assert.Equal(t, 5, Lines("a\nb\nc\nd\ne"), "plain lines still count")
+	assert.Equal(t, 3, Lines("look:\n```\nx\ny\nz\n```\nthat's it"))
+}

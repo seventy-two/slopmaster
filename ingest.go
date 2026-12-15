@@ -38,8 +38,12 @@ const MaxMessageChars = 300
 
 // Lines is how many lines a message has, blank ones between paragraphs
 // included (leading and trailing blank lines aren't).
+//
+// Lines inside a code block don't count (15 Dec 2026, the user): a table in
+// ``` (a bot's stock prices) is many short lines, not a wall of text. The
+// character limit still applies to it.
 func Lines(content string) int {
-	t := strings.Trim(content, "\r\n \t")
+	t := strings.Trim(codeBlockRE.ReplaceAllString(content, " "), "\r\n \t")
 	if t == "" {
 		return 0
 	}
@@ -101,9 +105,12 @@ type Hit struct {
 }
 
 var (
-	urlRE     = regexp.MustCompile(`https?://\S+`)
-	discordRE = regexp.MustCompile(`<(?:a?:\w+:\d+|@[!&]?\d+|#\d+|t:\d+(?::\w)?)>`)
-	spaceRE   = regexp.MustCompile(`\s+`)
+	urlRE       = regexp.MustCompile(`https?://\S+`)
+	discordRE   = regexp.MustCompile(`<(?:a?:\w+:\d+|@[!&]?\d+|#\d+|t:\d+(?::\w)?)>`)
+	spaceRE     = regexp.MustCompile(`\s+`)
+	ansiRE      = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
+	fenceRE     = regexp.MustCompile("```[A-Za-z0-9_+-]*")
+	codeBlockRE = regexp.MustCompile("(?s)```.*?```")
 )
 
 // MediaChars is what each link, upload (image, video, file) or sticker is
@@ -121,7 +128,10 @@ func MessageChars(content string, attachments, stickers int) int {
 // custom emoji, mentions and timestamps don't (links are counted apart, in
 // MessageChars), and runs of spaces or newlines count as one.
 func CountChars(content string) int {
-	s := urlRE.ReplaceAllString(content, " ")
+	// Terminal colour codes (```ansi blocks) and code fences are invisible.
+	s := ansiRE.ReplaceAllString(content, "")
+	s = fenceRE.ReplaceAllString(s, " ")
+	s = urlRE.ReplaceAllString(s, " ")
 	s = discordRE.ReplaceAllString(s, " ")
 	s = strings.TrimSpace(spaceRE.ReplaceAllString(s, " "))
 	return min(utf8.RuneCountInString(s), MaxChars)
