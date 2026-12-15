@@ -29,8 +29,10 @@ const (
 type Attr string
 
 const (
-	AttrNone   Attr = ""       // the level is damage: +20% a level
-	AttrEnergy Attr = "energy" // +20% adrenaline a level
+	AttrNone Attr = "" // the level is damage: +20% a level
+	// AttrEnergy: +20% damage and +20% adrenaline a level (adrenaline alone
+	// until 15 Dec 2026; the user: usually worthless on its own).
+	AttrEnergy Attr = "energy"
 	AttrLucky  Attr = "lucky"  // +0.5% chance a message to find something, a level
 	AttrPoison Attr = "poison" // 5% of each hit again as poison, a level
 	// Added 9 Dec 2026 with boss attacks: heals 3% of each raid hit, a level.
@@ -231,7 +233,7 @@ func (it Item) Lines() []string {
 		var out []string
 		switch w.Attr {
 		case AttrEnergy:
-			out = append(out, fmt.Sprintf("%+d%% adrenaline", 20*w.Level))
+			out = append(out, fmt.Sprintf("%+d%% damage", levelDamage(w.Level)), fmt.Sprintf("%+d%% adrenaline", 20*w.Level))
 		case AttrLucky:
 			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something", 0.5*float64(w.Level)))
 		case AttrPoison:
@@ -416,6 +418,7 @@ func LoadoutOf(w *Weapon) Loadout {
 	lo.TierMult = TierMult(w.Tier)
 	switch w.Attr {
 	case AttrEnergy:
+		lo.DamagePct += levelDamage(w.Level)
 		lo.EnergyPct += 20 * w.Level
 	case AttrLucky:
 		lo.FindPct += 0.5 * float64(w.Level)

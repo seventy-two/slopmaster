@@ -127,7 +127,7 @@ func helpWeapons() HelpSection {
 	attrs := [][]string{}
 	below := 0.0
 	what := map[game.Attr]string{
-		game.AttrEnergy:  "adrenaline fills 20% faster and holds 20 more, a level",
+		game.AttrEnergy:  fmt.Sprintf("+%d%% damage, and adrenaline fills 20%% faster and holds 20 more, a level", game.DamagePerLevel),
 		game.AttrLucky:   "+0.5% chance a message finds something, a level",
 		game.AttrPoison:  "5% of each hit again as poison, a level",
 		game.AttrVampire: fmt.Sprintf("heals %d%% of your raid damage, a level", game.VampirePerLevel),

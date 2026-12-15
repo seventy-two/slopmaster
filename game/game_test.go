@@ -169,7 +169,7 @@ func TestLoadoutOf(t *testing.T) {
 	assert.Equal(t, 60, LoadoutOf(&Weapon{Level: 3}).DamagePct, "+20% a level")
 	assert.Equal(t, -20, LoadoutOf(&Weapon{Level: -2}).DamagePct, "curses stay -10% a level")
 	assert.Equal(t, 60, LoadoutOf(&Weapon{Level: 3, Attr: AttrEnergy}).EnergyPct)
-	assert.Zero(t, LoadoutOf(&Weapon{Level: 3, Attr: AttrEnergy}).DamagePct)
+	assert.Equal(t, 60, LoadoutOf(&Weapon{Level: 3, Attr: AttrEnergy}).DamagePct, "and damage, like a plain weapon")
 	assert.InDelta(t, 2.0, LoadoutOf(&Weapon{Level: 4, Attr: AttrLucky}).FindPct, 1e-9)
 	assert.Equal(t, 25, LoadoutOf(&Weapon{Level: 5, Attr: AttrPoison}).PoisonPct)
 
@@ -545,7 +545,7 @@ func TestRaidPower(t *testing.T) {
 func TestDPC(t *testing.T) {
 	assert.Equal(t, 1.0, (&Weapon{}).DPC(1))
 	assert.InDelta(t, 1.6, (&Weapon{Level: 3}).DPC(1), 1e-9)
-	assert.InDelta(t, 1.0, (&Weapon{Level: 4, Attr: AttrEnergy}).DPC(1), 1e-9, "an Energy weapon's level isn't damage")
+	assert.InDelta(t, 1.8, (&Weapon{Level: 4, Attr: AttrEnergy}).DPC(1), 1e-9, "an Energy weapon's level is damage too")
 	assert.InDelta(t, 0.8, (&Weapon{Level: -2}).DPC(1), 1e-9)
 	assert.InDelta(t, (1+0.2+0.5+0.1)*1.5, (&Weapon{Level: 1, Power: true, PowerUps: []string{"damage5", "damage"}}).DPC(6), 1e-9, "level 6: x1.5")
 }
