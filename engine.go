@@ -518,8 +518,14 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	return game.Raid(idx + 1).With(v).Scaled(power), addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, true, idx + 1, v}, at)
 }
 
+// AnnounceVariantsFrom is the first ladder boss whose variant kills Evelyn
+// posts in Discord. Before 15 Dec 2026 every variant kill was posted; with the
+// easier ladder they came too often, so the user moved it to boss 100.
+const AnnounceVariantsFrom = 100
+
 // killLadder moves a player past their ladder boss with its loot. A variant
-// kill or a very rare drop is announced in Discord.
+// kill from boss AnnounceVariantsFrom on, or a very rare drop, is announced
+// in Discord.
 func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Time) error {
 	lo, cursed, err := loadout(tx, p.id)
 	if err != nil {
@@ -532,7 +538,7 @@ func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Ti
 		}
 	}
 	var drops []Drop
-	announce := boss.Variant != game.Normal
+	announce := boss.Variant != game.Normal && p.ladder+1 >= AnnounceVariantsFrom
 	for _, it := range game.LadderLoot(rng, p.ladder, lo.Trophy, boss, cursed, lo.Plunder) {
 		if _, err := addItem(tx, p.id, it, boss.Name, at); err != nil {
 			return err
