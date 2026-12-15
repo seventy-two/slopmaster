@@ -105,8 +105,16 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		return err
 	}
 	if h.Bot {
-		if _, err := tx.Exec(`UPDATE users SET bot = 1 WHERE id = ? AND bot = 0`, h.UserID); err != nil {
+		res, err := tx.Exec(`UPDATE users SET bot = 1 WHERE id = ? AND bot = 0`, h.UserID)
+		if err != nil {
 			return err
+		}
+		// A bot's first counted message: a Welcome Pack, as every player got
+		// (15 Dec 2026, the user).
+		if n, _ := res.RowsAffected(); n > 0 {
+			if _, err := addItem(tx, h.UserID, game.Item{Kind: game.KindChest, Thing: "welcome"}, "a gift", h.At); err != nil {
+				return err
+			}
 		}
 	}
 	p, err := loadPlayer(tx, h.UserID)

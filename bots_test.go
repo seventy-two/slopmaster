@@ -36,6 +36,14 @@ func TestBotsThatPlay(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, st.Players, 1)
 	assert.True(t, st.Players[0].Bot)
+
+	// A Welcome Pack on its first message, and only then.
+	again := hits[0]
+	again.MsgID = 99
+	require.NoError(t, s.Apply([]Hit{again}, Cursor{}))
+	var packs int
+	require.NoError(t, s.db.QueryRow(`SELECT count(*) FROM items WHERE user = 'evelyn' AND data LIKE '%"welcome"%'`).Scan(&packs))
+	assert.Equal(t, 1, packs)
 }
 
 // TestBotsNeverTakeATopThreeBonus: a bot that out-hits people gets the plain
