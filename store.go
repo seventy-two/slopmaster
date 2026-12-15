@@ -303,6 +303,9 @@ var migrations = []string{
 	 UPDATE users SET xp = COALESCE((SELECT SUM(CASE WHEN (SELECT COUNT(*) FROM raid_dmg o
 	     WHERE o.raid = r.raid AND (o.dmg > r.dmg OR (o.dmg = r.dmg AND o.user < r.user))) < 3 THEN 2000 ELSE 1000 END)
 	   FROM raid_dmg r JOIN raids ON raids.idx = r.raid WHERE raids.ended IS NOT NULL AND r.user = users.id), 0);`,
+	// 16: a Welcome Pack for every player (the user's gift, 15 Dec 2026).
+	`INSERT INTO items (user, slot, rarity, name, affixes, kind, data, source, at)
+	 SELECT id, '', 0, 'Welcome Pack', '[]', 'chest', '{"id":0,"kind":"chest","rarity":0,"thing":"welcome"}', 'a gift', strftime('%s', 'now') FROM users;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

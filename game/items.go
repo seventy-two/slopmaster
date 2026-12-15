@@ -316,6 +316,8 @@ var Things = map[string]Thing{
 	"artchest": {Kind: KindChest, Name: "Artefact Chest", Desc: "An artefact. Needs a Red Key.", Key: "redkey"},
 	"pupchest": {Kind: KindChest, Name: "Power-up Chest", Desc: "Three power-ups. Needs an Orange Key.", Key: "orangekey"},
 	"crate":    {Kind: KindChest, Name: "Weapons Crate", Desc: "A good weapon, never cursed. Needs a Crowbar.", Key: "crowbar"},
+	// The Welcome Pack (15 Dec 2026, the user's gift to every player): no key.
+	"welcome": {Kind: KindChest, Name: "Welcome Pack", Desc: "5 Repair Kits, 5 Medkits, and an Artefact Chest, Power-up Chest and Weapons Crate with their keys. No key needed."},
 
 	// Artefacts: spend adrenaline for a boost. More added 14 Dec 2026 (the
 	// user's picks; Echo is the user's own design).
@@ -780,6 +782,13 @@ func RaidLoot(r RNG, share, trophy float64, boss Boss, cursed bool, tier int) []
 	return drops
 }
 
+// WelcomePack is what a Welcome Pack holds.
+var WelcomePack = []string{
+	"repair", "repair", "repair", "repair", "repair",
+	"medkit", "medkit", "medkit", "medkit", "medkit",
+	"artchest", "redkey", "pupchest", "orangekey", "crate", "crowbar",
+}
+
 // CrateLuck is the drop luck of a Weapons Crate's weapon.
 const CrateLuck = 1
 
@@ -793,6 +802,12 @@ func OpenChest(r RNG, chest string, tier int) []Item {
 		return []Item{RollPowerUp(r), RollPowerUp(r), RollPowerUp(r)}
 	case "crate":
 		return []Item{RollWeapon(r, RollRarity(r, CrateLuck), WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
+	case "welcome":
+		var out []Item
+		for _, id := range WelcomePack {
+			out = append(out, thing(id))
+		}
+		return out
 	}
 	return nil
 }
@@ -808,7 +823,7 @@ var thingCoins = map[string]int64{
 	"poisonp": 120, "poisonpp": 250, "echop": 120, "superecho": 250, "padding": 250,
 	"repair": 25, "upgrade": 40, "gold": 100, "medkit": 20,
 	"redkey": 20, "orangekey": 20, "crowbar": 20,
-	"artchest": 30, "pupchest": 30, "crate": 30,
+	"artchest": 30, "pupchest": 30, "crate": 30, "welcome": 50,
 	"dd": 50, "td": 100, "qd": 150,
 	"charm": 40, "shield": 40, "booster": 30, "venom": 60, "vedge": 100, "midas": 50, "echo": 60,
 }

@@ -496,7 +496,7 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 		return "", "Open the chest it fits"
 	case game.KindChest:
 		key := game.Things[it.Thing].Key
-		if keys[key] == 0 {
+		if key != "" && keys[key] == 0 {
 			return "Open", "Needs a " + game.Things[key].Name
 		}
 		return "Open", ""

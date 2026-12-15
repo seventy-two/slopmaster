@@ -307,7 +307,9 @@ func TestThings(t *testing.T) {
 		case KindPowerUp:
 			assert.Positive(t, th.Cap, id)
 		case KindChest:
-			assert.Equal(t, KindKey, Things[th.Key].Kind, id)
+			if id != "welcome" { // the Welcome Pack needs no key
+				assert.Equal(t, KindKey, Things[th.Key].Kind, id)
+			}
 		case KindArtefact:
 			assert.Positive(t, th.Cost, id)
 			assert.LessOrEqual(t, float64(th.Cost), 2.0*MaxAdrenaline, id) // the most five Energy power-ups hold

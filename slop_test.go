@@ -900,7 +900,8 @@ func TestMigrationFromTheFirstSchema(t *testing.T) {
 	require.NoError(t, err)
 	defer s.Close()
 	me := mine(t, s, "dk")
-	assert.Empty(t, me.Items, "old armour is gone")
+	require.Len(t, me.Items, 1, "old armour is gone; only the Welcome Pack (migration 16)")
+	assert.Equal(t, "welcome", me.Items[0].Thing)
 	assert.Equal(t, 2, me.Boss.Idx)
 	assert.Equal(t, int64(400), me.Dealt)
 }
