@@ -455,9 +455,7 @@ function drawPlayers(players, meId) {
         }
         if (p.pet) {
             const line = el('div', 'pline');
-            const pet = el('span', 'ppet');
-            const pi = icon(p.pet, 1);
-            if (pi) pet.append(pi);
+            const pet = el('span', 'ppet'); // the name only: the sprite is in their own You card
             pet.append(named(p.pet));
             line.append(pet);
             li.append(line);
