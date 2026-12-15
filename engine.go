@@ -502,7 +502,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 		if err != nil {
 			return game.Boss{}, err
 		}
-		mults, dmgs = append(mults, lo.LevelMult*max(1, lo.TierMult)), append(dmgs, h.dmg)
+		mults, dmgs = append(mults, lo.LevelMult), append(dmgs, h.dmg)
 		// Everyone who hit it gets the same XP, the top hitters double.
 		if _, err := tx.Exec(`UPDATE users SET xp = xp + ? WHERE id = ?`, game.KillXP(i), h.id); err != nil {
 			return game.Boss{}, err
@@ -520,8 +520,8 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	if err := reviveAll(tx, at); err != nil {
 		return game.Boss{}, err
 	}
-	// The next raid boss scales with the levels and weapon tiers of those
-	// who killed this one (before this kill's XP, worn weapons now).
+	// The next raid boss scales with the levels of those who killed this
+	// one (before this kill's XP); weapon tiers don't count (the user).
 	v := game.RollVariant(rng)
 	power := game.RaidPower(mults, dmgs)
 	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power) VALUES (?, ?, ?, ?)`, idx+1, at.Unix(), v, power); err != nil {

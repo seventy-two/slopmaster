@@ -1180,8 +1180,13 @@ func TestOnlyVeryRareLadderDropsAreAnnounced(t *testing.T) {
 func TestRaidScalesWithLevels(t *testing.T) {
 	s := openTestStore(t)
 	// a is level 11 (x2 damage): alone it kills raid boss 1, so raid boss 2
-	// spawns twice as tough, and a gets the top-hitter XP.
+	// spawns twice as tough (a's tier 20 weapon doesn't count), and a gets
+	// the top-hitter XP.
 	_, err := s.db.Exec(`INSERT INTO users (id, name, xp) VALUES ('a', 'a', ?)`, game.LevelXP(11))
+	require.NoError(t, err)
+	w := weapon(0, false)
+	w.Weapon.Tier = 20
+	_, err = s.Use("a", give(t, s, "a", w), t0)
 	require.NoError(t, err)
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000)}, Cursor{}))
 	idx, _, b, err := currentRaid(s.db)
