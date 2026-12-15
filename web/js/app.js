@@ -298,16 +298,18 @@ function drawTop(top, meName) {
  * spriteOf is an item's pixel sprite (32 x 32, drawn at pixelfx's scale):
  * guns by type, everything else by what it is. Pets have none yet.
  */
-function spriteOf(it) {
+function spriteOf(it, side = false) {
     if (it.sprite) return it.sprite; // pets: served with the bosses
-    if (it.kind === 'weapon' && it.gun) return `/sprites/guns/${it.gun.toLowerCase().replace(/ /g, '-')}.png`;
+    // Guns are drawn three-quarter on; the side-on set fits the short rows
+    // of the Players list and the Exchange (the user, 15 Dec 2026).
+    if (it.kind === 'weapon' && it.gun) return `/sprites/${side ? 'guns-side' : 'guns'}/${it.gun.toLowerCase().replace(/ /g, '-')}.png`;
     if (it.thing) return `/sprites/items/${it.thing}.png`;
     return null;
 }
 
-/** icon is an item's sprite at `scale` (2 is pixelfx's), or nothing if it has none yet. */
-function icon(it, scale = 2) {
-    const src = spriteOf(it);
+/** icon is an item's sprite at `scale` (2 is pixelfx's), or nothing if it has none yet; side picks a gun's side-on sprite. */
+function icon(it, scale = 2, side = false) {
+    const src = spriteOf(it, side);
     if (!src) return null;
     const img = el('img', `icon${it.kind === 'pet' ? ' pet' : ''}${it.kind === 'weapon' ? ' gun' : ''}`);
     img.src = src;
@@ -470,7 +472,7 @@ function drawPlayers(players, meId) {
         // The gun at its own size (64 x 24, cropped), with the slot bar beside it.
         if (p.weapon) {
             const row = el('div', 'pgun');
-            const g = icon(p.weapon);
+            const g = icon(p.weapon, 2, true);
             if (g) row.append(g);
             if (slotsOf(p.weapon)) row.append(slotBar(p.weapon));
             if (row.childNodes.length) li.append(row);
@@ -954,7 +956,7 @@ function drawExchange(st, me) {
         const box = el('div', `item listing r${it.rarity}${it.cursed ? ' cursed' : ''}${l.mine ? ' mine' : ''}${l.leading ? ' leading' : ''}`);
         // The weapon: sprite and name, its whole card on hover.
         const head = tipCard(el('div', 'item-head'), () => itemCard(it, { column: true }));
-        const i = icon(it);
+        const i = icon(it, 2, true);
         if (i) head.append(i);
         head.append(el('div', 'item-name', it.name));
         box.append(head);
