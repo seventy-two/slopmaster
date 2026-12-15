@@ -172,6 +172,9 @@ func TestLoadoutOf(t *testing.T) {
 	assert.Equal(t, 60, LoadoutOf(&Weapon{Level: 3, Attr: AttrEnergy}).DamagePct, "and damage, like a plain weapon")
 	assert.InDelta(t, 2.0, LoadoutOf(&Weapon{Level: 4, Attr: AttrLucky}).FindPct, 1e-9)
 	assert.Equal(t, 25, LoadoutOf(&Weapon{Level: 5, Attr: AttrPoison}).PoisonPct)
+	for _, a := range []Attr{AttrEnergy, AttrLucky, AttrPoison, AttrVampire} {
+		assert.Equal(t, 60, LoadoutOf(&Weapon{Level: 3, Attr: a}).DamagePct, "%s: the level is damage too", a)
+	}
 
 	lo := LoadoutOf(&Weapon{Level: 6, Power: true, Slots: 11, PowerUps: []string{
 		"damage", "damage", "damage5", "poison", "poison5", "vorpal", "lucky", "superlucky", "energy", "trophy"}})
@@ -280,7 +283,7 @@ func TestNames(t *testing.T) {
 	assert.Contains(t, w.Lines()[0], "Unidentified")
 	w.Weapon.Identified = true
 	assert.Equal(t, "Lucky Minigun +3", w.Name())
-	assert.Equal(t, "+1.5% chance a message to find something", w.Lines()[0])
+	assert.Equal(t, []string{"+60% damage", "+1.5% chance a message to find something"}, w.Lines()[:2])
 
 	c := Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Flak Cannon", Level: -2, Identified: true}}
 	assert.Equal(t, "Flak Cannon -2", c.Name())

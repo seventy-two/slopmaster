@@ -30,8 +30,8 @@ type Attr string
 
 const (
 	AttrNone Attr = "" // the level is damage: +20% a level
-	// AttrEnergy: +20% damage and +20% adrenaline a level (adrenaline alone
-	// until 15 Dec 2026; the user: usually worthless on its own).
+	// AttrEnergy: +20% adrenaline a level. Every attribute's level is damage
+	// too, like a plain weapon's (15 Dec 2026, the user).
 	AttrEnergy Attr = "energy"
 	AttrLucky  Attr = "lucky"  // +0.5% chance a message to find something, a level
 	AttrPoison Attr = "poison" // 5% of each hit again as poison, a level
@@ -230,18 +230,18 @@ func (it Item) Lines() []string {
 		if !w.Identified {
 			return []string{"Unidentified: wear it to find out. Might be cursed."}
 		}
-		var out []string
+		// Every weapon's level is damage; an attribute adds its own bonus on
+		// top (15 Dec 2026, the user: attributes alone were usually worthless).
+		out := []string{fmt.Sprintf("%+d%% damage", levelDamage(w.Level))}
 		switch w.Attr {
 		case AttrEnergy:
-			out = append(out, fmt.Sprintf("%+d%% damage", levelDamage(w.Level)), fmt.Sprintf("%+d%% adrenaline", 20*w.Level))
+			out = append(out, fmt.Sprintf("%+d%% adrenaline", 20*w.Level))
 		case AttrLucky:
 			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something", 0.5*float64(w.Level)))
 		case AttrPoison:
 			out = append(out, fmt.Sprintf("%d%% of each hit again as poison", 5*w.Level))
 		case AttrVampire:
 			out = append(out, fmt.Sprintf("Heals %d%% of your damage to the raid boss", VampirePerLevel*w.Level))
-		default:
-			out = append(out, fmt.Sprintf("%+d%% damage", levelDamage(w.Level)))
 		}
 		if w.Cursed() {
 			out = append(out, "Cursed: stuck in your hand until you use a Repair Kit")
@@ -416,9 +416,9 @@ func LoadoutOf(w *Weapon) Loadout {
 		return lo
 	}
 	lo.TierMult = TierMult(w.Tier)
+	lo.DamagePct += levelDamage(w.Level) // every weapon's level; the attribute adds to it
 	switch w.Attr {
 	case AttrEnergy:
-		lo.DamagePct += levelDamage(w.Level)
 		lo.EnergyPct += 20 * w.Level
 	case AttrLucky:
 		lo.FindPct += 0.5 * float64(w.Level)
@@ -426,8 +426,6 @@ func LoadoutOf(w *Weapon) Loadout {
 		lo.PoisonPct += 5 * w.Level
 	case AttrVampire:
 		lo.LifestealPct += VampirePerLevel * w.Level
-	default:
-		lo.DamagePct += levelDamage(w.Level)
 	}
 	for _, u := range w.Uniques {
 		switch u {

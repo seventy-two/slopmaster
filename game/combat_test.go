@@ -51,7 +51,7 @@ func TestLifesteal(t *testing.T) {
 	lo := LoadoutOf(w)
 	assert.Equal(t, 19, lo.LifestealPct)
 	assert.Equal(t, 19.0, Heal(100, lo))
-	assert.Equal(t, 0, lo.DamagePct, "a Vampiric weapon's level is lifesteal, not damage")
+	assert.Equal(t, 60, lo.DamagePct, "a Vampiric weapon's level is damage as well as lifesteal")
 	assert.Equal(t, "Vampiric Bio Gun of Power +3", Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Bio Gun", Level: 3, Attr: AttrVampire, Power: true, Identified: true}}.Name())
 }
 

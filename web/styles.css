@@ -898,8 +898,8 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .bag-mini li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .bag-mini span[class^="r"] { color: var(--rc); font-weight: 600; }
 .bag-mini .icon { width: 32px; height: 32px; }
-.bag-mini li.mini { cursor: pointer; border-radius: 3px; padding: 1px 4px; margin: -1px -4px; }
-.bag-mini li.mini:hover, .bag-mini li.mini[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.bag-mini li.fold-item { cursor: pointer; border-radius: 3px; padding: 1px 4px; margin: -1px -4px; }
+.bag-mini li.fold-item:hover, .bag-mini li.fold-item[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 /* A folded item's card, pinned open with its buttons. */
 .pin-card {
     position: fixed; z-index: 60; width: min(300px, calc(100vw - 16px));

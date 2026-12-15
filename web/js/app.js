@@ -698,7 +698,7 @@ addEventListener('scroll', () => closePin(), { passive: true });
 /** miniItem is a folded bag group's line for an item: its full card on
  * hover, pinned open (with Use and Sell) on a click. */
 function miniItem(it, count) {
-    const li = tipCard(el('li', 'mini'), () => itemCard(it, { count }));
+    const li = tipCard(el('li', 'fold-item'), () => itemCard(it, { count }));
     li.setAttribute('role', 'button');
     li.setAttribute('aria-expanded', 'false');
     li.addEventListener('click', () => (pinned?.li === li ? closePin() : pinCard(li, it, count)));
