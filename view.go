@@ -248,7 +248,8 @@ type State struct {
 	Shop    []ShopView   `json:"shop"`
 	// Exchange is the Slop Exchange's running auctions.
 	Exchange []ListingView `json:"exchange"`
-	// ExchangeNews is the newest listings and sales, for the Exchange panel.
+	// ExchangeNews is the newest sales and unsold auctions, for the Exchange
+	// panel (not the listings: those are for Discord, and the panel shows them).
 	ExchangeNews []EventView `json:"exchange_news"`
 }
 
@@ -270,7 +271,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if st.Exchange, err = s.exchange(user, now); err != nil {
 		return nil, err
 	}
-	if st.ExchangeNews, err = s.events(`WHERE kind = 'exchange' ORDER BY id DESC LIMIT 4`); err != nil {
+	if st.ExchangeNews, err = s.events(`WHERE kind = 'exchange' AND post = 0 ORDER BY id DESC LIMIT 4`); err != nil {
 		return nil, err
 	}
 	for _, sh := range game.Shop {
