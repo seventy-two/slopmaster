@@ -204,7 +204,9 @@ function chips(powerups, slots) {
         box.append(c);
     }
     for (let i = (powerups || []).length; i < (slots || 0); i++) {
-        box.append(tip(el('span', 'chip empty', 'empty'), 'An empty slot: slot in a power-up from your bag.'));
+        const c = tip(el('span', 'chip empty', 'empty'), 'An empty slot: slot in a power-up from your bag.');
+        c.tabIndex = -1; // the label says it; 20 of them shouldn't be 20 tab stops
+        box.append(c);
     }
     return box;
 }
@@ -220,15 +222,14 @@ function tip(e, text) {
     return e;
 }
 
-/**
- * The right-hand column (wide screens) is sticky. When it's taller than the
- * window, its top goes negative by the overflow, so it scrolls with the page
- * until its bottom is in view and then stays put.
- */
-const side = $('.side');
-const fitSide = () => side.style.setProperty('--side-top', `${Math.min(12, innerHeight - side.offsetHeight - 12)}px`);
-new ResizeObserver(fitSide).observe(side);
-addEventListener('resize', fitSide);
+/** nums fills e with text, its numbers in the number font (VT323). */
+function nums(e, text) {
+    e.replaceChildren();
+    for (const part of String(text).split(/(\d[\d,.]*)/)) {
+        if (part) e.append(/^\d/.test(part) ? el('span', 'num', part) : part);
+    }
+    return e;
+}
 
 const tipBox = el('div', 'tip');
 tipBox.setAttribute('role', 'tooltip');
@@ -252,6 +253,13 @@ function showTip(e) {
     else tipBox.textContent = e.dataset.tip;
     tipBox.hidden = false;
     const r = e.getBoundingClientRect(), t = tipBox.getBoundingClientRect();
+    // Cards from the Players bar open beside it, not over the list.
+    const bar = draw && innerWidth > 960 && e.closest('.players');
+    if (bar) {
+        tipBox.style.left = `${bar.getBoundingClientRect().right + 8}px`;
+        tipBox.style.top = `${Math.min(innerHeight - t.height - 8, Math.max(8, r.top + r.height / 2 - t.height / 2))}px`;
+        return;
+    }
     const x = Math.min(innerWidth - t.width - 8, Math.max(8, r.left + r.width / 2 - t.width / 2));
     const above = r.top - t.height - 6;
     tipBox.style.left = `${x}px`;
@@ -293,12 +301,12 @@ function drawPlayers(players, meId) {
         li.append(row);
         // Level and hit points: a small bar, or knocked out.
         const life = el('div', 'plife');
-        life.append(el('span', 'plevel', `Lv ${p.level}`));
+        life.append(nums(el('span', 'plevel'), `Lv ${p.level}`));
         if (p.out) {
             life.append(el('span', 'pko', 'Knocked out'));
         } else {
             const bar = el('span', `mini${p.hp / p.max_hp < 0.25 ? ' low' : ''}`);
-            bar.title = `${p.hp} / ${p.max_hp} HP`;
+            tip(bar, `${p.hp} / ${p.max_hp} HP`).tabIndex = -1;
             const fill = el('span');
             fill.style.width = `${(100 * p.hp) / p.max_hp}%`;
             bar.append(fill);
@@ -310,11 +318,8 @@ function drawPlayers(players, meId) {
         if (p.weapon) {
             const line = el('div', 'pline');
             const w = tipCard(el('span', 'pweapon'), () => itemCard(p.weapon, { column: true }));
-            const i = icon(p.weapon, 1);
-            if (i) w.append(i);
-            const nm = named(p.weapon);
-            if (p.weapon.cursed) nm.append(' (cursed)');
-            w.append(nm);
+            w.append(named(p.weapon));
+            if (p.weapon.cursed) w.append(el('span', 'cursed-tag', ' (cursed)'));
             line.append(w);
             if (p.weapon.dpc) line.append(dpc(p.weapon.dpc));
             li.append(line);
@@ -333,14 +338,21 @@ function drawPlayers(players, meId) {
         // Which boss they're on only once they've opened their page.
         const status = [p.joined ? `On ${p.boss}` : '', p.boosted ? `${p.boosted}× damage` : ''].filter(Boolean).join(' · ');
         if (status) li.append(el('div', 'pgear', status));
-        if (p.weapon && slotsOf(p.weapon)) li.append(slotBar(p.weapon));
+        // The gun at its own size (64 x 24, cropped), with the slot bar beside it.
+        if (p.weapon) {
+            const row = el('div', 'pgun');
+            const g = icon(p.weapon);
+            if (g) row.append(g);
+            if (slotsOf(p.weapon)) row.append(slotBar(p.weapon));
+            if (row.childNodes.length) li.append(row);
+        }
         ol.append(li);
     }
 }
 
 /** Power-ups in a fixed order, so slot bars line up from player to player. */
 const PU_ORDER = ['Damage', 'Super Damage', 'Poison', 'Super Poison', 'Poison+', 'Poison++', 'Vampire',
-    'Vorpal', 'Lucky', 'Super Lucky', 'Energy', 'Trophy'];
+    'Vorpal', 'Lucky', 'Super Lucky', 'Energy', 'Echo', 'Super Echo', 'Padding', 'Trophy'];
 const puRank = (n) => (PU_ORDER.indexOf(n) + PU_ORDER.length + 1) % (PU_ORDER.length + 1);
 
 /**
@@ -363,7 +375,7 @@ function slotBar(w) {
     // On hover: the slots as the worn weapon shows them, a column of chips.
     return tipCard(bar, () => {
         const box = el('div', 'slot-tip');
-        box.append(el('div', 'vhead', `Slots ${pus.length}/${slots}`), chips(w.powerups, slots));
+        box.append(nums(el('div', 'vhead'), `Slots ${pus.length}/${slots}`), chips(pus, slots));
         return box;
     });
 }
@@ -377,13 +389,15 @@ function vorpalDry(n, chance) {
     const pct = odds >= 0.1 ? Math.round(odds * 100) : odds >= 0.01 ? (odds * 100).toFixed(1) : '<1';
     const d = el('div', 'vorpal-dry');
     d.textContent = `${fmt(n)} since last Vorpal`;
-    return tip(d, `Messages since the last Vorpal. It hits 1 message in ${Math.round(1 / chance)}, so ${pct}% of players go this long without one.`);
+    return tip(d, n === 0
+        ? 'Vorpal hit on the last message.'
+        : `Messages since the last Vorpal. It hits 1 message in ${Math.round(1 / chance)}, so ${pct}% of players go this long without one.`);
 }
 
 /** dpc shows a weapon's damage per character, explained on hover. */
 function dpc(n) {
-    const s = el('span', 'dpc', `${n.toFixed(2)} DPC`);
-    s.title = 'Damage per character of chat, before crits, weaknesses and artefacts';
+    const s = tip(el('span', 'dpc', `${n.toFixed(2)} DPC`), 'Damage per character of chat, before crits, weaknesses and artefacts');
+    s.tabIndex = -1;
     return s;
 }
 
@@ -435,10 +449,19 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         box.append(d);
     }
     const lines = el('div', 'lines');
-    for (const l of it.lines) lines.append(l.startsWith('★') ? uniqueLine(l) : el('div', '', l));
+    const slots = slotsOf(it);
+    for (const l of it.lines) {
+        if (slots && l.startsWith('Power-up slots:')) continue; // the chips say it
+        if (!column && l.startsWith('Unidentified')) {
+            const u = tip(el('div', 'unid', 'Unidentified'), 'Wear it to find out what it is. It might be cursed.');
+            u.tabIndex = -1;
+            lines.append(u);
+            continue;
+        }
+        lines.append(l.startsWith('★') ? uniqueLine(l) : el('div', '', l));
+    }
     if (it.vorpal_dry != null) lines.append(vorpalDry(it.vorpal_dry, it.vorpal_chance));
     box.append(lines);
-    const slots = slotsOf(it);
     const slotChips = slots ? chips(it.powerups, slots) : null;
     if (slotChips) box.append(slotChips);
     if (it.source && !it.equipped) box.append(el('div', 'source', `From ${it.source}`));
@@ -464,7 +487,7 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         const main = el('div', 'vmain');
         main.append(...[...box.childNodes].filter((n) => n !== slotChips));
         const col = el('div', 'vcol');
-        col.append(el('div', 'vhead', `Slots ${(it.powerups || []).length}/${slots}`), slotChips);
+        col.append(nums(el('div', 'vhead'), `Slots ${(it.powerups || []).length}/${slots}`), slotChips);
         box.append(main, col);
         box.classList.add('vs');
     }
@@ -484,7 +507,7 @@ function sellButton(it) {
     const b = el('button', 'sell', 'Sell');
     const show = () => {
         const on = sellArmed?.id === it.id && Date.now() < sellArmed.until;
-        b.textContent = on ? `Sell for ${fmt(it.sell)}?` : 'Sell';
+        nums(b, on ? `Sell for ${fmt(it.sell)}?` : 'Sell');
         b.classList.toggle('armed', on);
         return on;
     };
@@ -540,8 +563,9 @@ function drawGear(me) {
 
     const bag = $('#bag');
     bag.replaceChildren();
-    const loose = me.items.filter((i) => !i.equipped);
-    $('#bag-count').textContent = loose.length ? `${loose.length} item${loose.length === 1 ? '' : 's'}` : '';
+    // Only kinds the bag draws: anything else would be counted but invisible.
+    const loose = me.items.filter((i) => !i.equipped && KIND_ORDER.some(([k]) => k === i.kind));
+    nums($('#bag-count'), loose.length ? `${fmt(loose.length)} item${loose.length === 1 ? '' : 's'}` : '');
     if (!loose.length) {
         bag.append(el('p', 'empty', 'Kill bosses for loot.'));
         return;
@@ -553,7 +577,7 @@ function drawGear(me) {
         const toggle = el('button', 'bag-toggle');
         toggle.type = 'button';
         toggle.setAttribute('aria-expanded', String(!closedGroups.has(kind)));
-        toggle.append(el('h3', '', label), el('span', 'tag', `${these.length}`));
+        toggle.append(el('h3', '', label), nums(el('span', 'tag'), `${these.length}`));
         toggle.addEventListener('click', () => {
             const closed = group.classList.toggle('closed');
             toggle.setAttribute('aria-expanded', String(!closed));
@@ -597,16 +621,9 @@ function drawFinds(me) {
     }
 }
 
-/** dur is a number of seconds as "2h 10m" or "35 min". */
-function dur(sec) {
-    const m = Math.ceil(sec / 60);
-    if (m < 60) return `${m} min`;
-    return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
-}
-
 /** drawLife shows the player's level, hit points and experience. */
 function drawLife(me, prev) {
-    $('#you-level').textContent = `Level ${me.level} · ${fmt(me.dealt)} raid damage · ${fmt(me.messages)} messages`;
+    nums($('#you-level'), `Level ${me.level} · ${fmt(me.dealt)} raid damage · ${fmt(me.messages)} messages`);
     const life = $('#life');
     life.setAttribute('aria-valuemax', me.max_hp);
     life.setAttribute('aria-valuenow', me.hp);
@@ -619,11 +636,11 @@ function drawLife(me, prev) {
     }
     $('#life-text').textContent = me.out
         ? `0 / ${me.max_hp} HP`
-        : `${fmt(me.hp)} / ${fmt(me.max_hp)} HP${me.full_in ? ` · full in ${dur(me.full_in)}` : ''}`;
+        : `${fmt(me.hp)} / ${fmt(me.max_hp)} HP${me.full_in ? ` · full in ${timeLeft(me.full_in)}` : ''}`;
     const ko = $('#ko');
     ko.hidden = !me.out;
     if (me.out) {
-        ko.textContent = `Knocked out: your messages don't hit the raid boss until it dies, a Medkit, or ${dur(me.back_in)} from now. Your own boss still takes them.`;
+        ko.textContent = `Knocked out: your messages don't hit the raid boss until it dies, a Medkit, or ${timeLeft(me.back_in)} from now. Your own boss still takes them.`;
     }
     const xp = $('#xp');
     const span = me.next_xp - me.level_xp;
@@ -655,7 +672,7 @@ function drawThreat(st) {
 
 /** drawShop lists what slopcoin buys. */
 function drawShop(st, me) {
-    $('#shop-coins').textContent = `${fmt(me.slopcoin)} slopcoin`;
+    nums($('#shop-coins'), `${fmt(me.slopcoin)} slopcoin`);
     const ul = $('#shop-list');
     ul.replaceChildren();
     for (const s of st.shop) {
@@ -664,9 +681,12 @@ function drawShop(st, me) {
         const i = icon({ kind: 'kit', thing: s.thing });
         if (i) head.append(i);
         head.append(el('div', 'item-name', s.name));
-        box.append(head, el('div', 'lines', s.desc));
+        // The full blurb on hover too: the wide layout's shop rows cut it to one line.
+        const blurb = tip(el('div', 'lines', s.desc), s.desc);
+        blurb.tabIndex = -1;
+        box.append(head, blurb);
         const row = el('div', 'item-actions');
-        const b = el('button', '', `Buy · ${fmt(s.price)}`);
+        const b = nums(el('button'), `Buy · ${fmt(s.price)}`);
         b.disabled = me.slopcoin < s.price;
         if (b.disabled) b.title = `Costs ${fmt(s.price)} slopcoin`;
         b.addEventListener('click', () => act('/api/buy', { thing: s.thing }));
@@ -688,10 +708,10 @@ function drawAdrenaline(me) {
     $('#adrenaline-text').textContent = `${Math.floor(a)} / ${Math.floor(cap)} · artefacts spend it`;
     const boost = $('#boost');
     boost.hidden = me.boost <= 1;
-    if (me.boost > 1) boost.textContent = `${me.boost}× damage · ${Math.ceil(me.boost_left / 60)} min left`;
+    if (me.boost > 1) nums(boost, `${me.boost}× damage · ${timeLeft(me.boost_left)} left`);
     // The other artefacts running, a chip each.
     const fx = $('#effects');
-    fx.replaceChildren(...(me.effects || []).map((e) => el('span', `boost fx fx-${e.effect}`, `${e.name} · ${timeLeft(e.left)}`)));
+    fx.replaceChildren(...(me.effects || []).map((e) => nums(el('span', `boost fx fx-${e.effect}`), `${e.name} · ${timeLeft(e.left)}`)));
 }
 
 /** timeLeft is a short "7 min" or "1 h 50 min". */
@@ -750,20 +770,21 @@ function drawFeed(st) {
         if (h.found) g.found.push(h.found);
     }
     for (const g of [...byUser.values()].slice(0, 12)) {
-        const li = el('li');
-        const who = el('span', '', g.name);
+        // Who and their raid damage on top; what happened and when underneath.
+        const li = el('li', 'chat');
+        const what = el('span', 'what');
         const bits = [];
         if (g.msgs) bits.push(`${g.msgs} message${g.msgs === 1 ? '' : 's'}`);
         if (g.voice) bits.push(`${g.voice} min in voice`);
-        who.append(' ', el('span', 'sub', bits.join(' · ')));
-        if (g.crits) who.append(' ', el('span', 'crit-tag', `${g.crits} crit${g.crits === 1 ? '' : 's'}`));
-        if (g.poison) who.append(' ', el('span', 'poison-tag', `${g.poison} poison`));
-        if (g.vorpal) who.append(' ', el('span', 'vorpal-tag', 'vorpal'));
+        what.append(el('span', 'sub', bits.join(' · ')));
+        if (g.crits) what.append(' ', el('span', 'crit-tag', `${g.crits} crit${g.crits === 1 ? '' : 's'}`));
+        if (g.poison) what.append(' ', el('span', 'poison-tag', `${g.poison} poison`));
+        if (g.vorpal) what.append(' ', el('span', 'vorpal-tag', 'vorpal'));
         for (const [sp, n] of Object.entries(g.special)) {
-            who.append(' ', el('span', 'special-tag', `${n > 1 ? `${n} × ` : ''}${SPECIAL[sp] || sp}`));
+            what.append(' ', el('span', 'special-tag', `${n > 1 ? `${n} × ` : ''}${SPECIAL[sp] || sp}`));
         }
-        if (g.found.length) who.append(el('span', 'found', `found ${g.found.join(', ')}`));
-        li.append(who, el('span', 'n', `${fmt(g.raid)} raid · ${ago(g.at)}`));
+        if (g.found.length) what.append(el('span', 'found', `found ${g.found.join(', ')}`));
+        li.append(el('span', 'cname', g.name), el('span', `raid${g.raid ? '' : ' none'}`, `${fmt(g.raid)} raid`), what, el('span', 'n', ago(g.at)));
         hits.append(li);
     }
 }
@@ -880,6 +901,7 @@ function render(st) {
     $('#gear').hidden = !me;
     $('#shop').hidden = !me;
     $('#you').hidden = !me;
+    document.querySelectorAll('.jump [data-me]').forEach((a) => { a.hidden = !me; });
     if (me) {
         drawBoss($('#mine'), me.boss, mult);
         drawLife(me, prev?.me);
@@ -1000,6 +1022,15 @@ function renderHelp(sections) {
     showTab();
 }
 
+/** A help table cell that is just a number, a percentage, a range or a multiplier. */
+const NUM_CELL = /^[−–\-+×x<~]?\d[\d,.]*\s?[%×]?$|^\d+[–-]\d+$|^—$/;
+
+/** markScrolling gives help tables wider than their card a shadow on the right edge. */
+function markScrolling() {
+    for (const w of document.querySelectorAll('.help-table-wrap')) w.classList.toggle('scrolls', w.scrollWidth > w.clientWidth + 1);
+}
+addEventListener('resize', markScrolling);
+
 function helpBlock(b) {
     if (b.kind === 'list') {
         const ul = el('ul', 'help-list');
@@ -1024,7 +1055,7 @@ function helpBlock(b) {
             const tr = el('tr');
             row.forEach((cell, j) => {
                 // Long text wraps; numbers and names stay on one line.
-                const td = el('td', cell.length > 28 ? 'wrap' : '', cell);
+                const td = el('td', cell.length > 28 ? 'wrap' : NUM_CELL.test(cell) ? 'num' : '', cell);
                 if (j === 0 && b.colors?.[i]) td.style.color = b.colors[i];
                 tr.append(td);
             });
@@ -1049,6 +1080,7 @@ function showTab() {
         loadHelp();
         return;
     }
+    markScrolling();
     const target = location.hash.length > 5 ? document.getElementById(location.hash.slice(1)) : null;
     if (target) target.scrollIntoView();
 }

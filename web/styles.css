@@ -8,14 +8,14 @@
     --bg-grid: rgb(0 0 0 / 0.05);
     --panel: linear-gradient(180deg, #e9ecf0, #d5dae1);
     --panel-solid: #dfe3e8;
-    --inset: #c3c9d1;
+    --inset: #d0d5db;
     --ink: #14181d;
     --muted: #4c5562;
     --line: #9aa3ae;
     --bevel-hi: #ffffff;
     --bevel-lo: #7d8692;
-    --accent: #c25e00;      /* orange */
-    --accent-2: #0077a3;    /* cyan */
+    --accent: #a34d00;      /* orange, dark enough for text on steel (4.5:1) */
+    --accent-2: #006a92;    /* cyan */
     --glow: rgb(194 94 0 / 0);
     --logo-glow: rgb(0 0 0 / 0.15);
     --bar-bg: #2a3038;
@@ -25,7 +25,7 @@
     --boss: #6f6b78;
     --boss-dark: #4a4752;
     --boss-eye: #f4f0ff;
-    --crit: #b86a00;
+    --crit: #8f5200;
     --scan: rgb(0 0 0 / 0.025);
     /* Rarities: Wikidle's tiers, darkened to read on light steel. */
     --r0: #5b6069;  /* Junk */
@@ -95,6 +95,12 @@
 }
 
 * { box-sizing: border-box; }
+/* hidden always hides, whatever display a class gives the element. */
+[hidden] { display: none !important; }
+/* One page width for the header, notice, game, help and footer. */
+:root { --page: 1180px; }
+@media (min-width: 1260px) { :root { --page: 1500px; } }
+@media (min-width: 1500px) { :root { --page: 2200px; } }
 html { -webkit-text-size-adjust: 100%; }
 body {
     margin: 0;
@@ -121,7 +127,7 @@ h2, h3, .tag, .help-table th, .slot-name, button, .boost, .chip {
 .top {
     position: relative;
     display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    max-width: 1180px; margin: 0 auto; padding: 16px 16px 6px;
+    max-width: var(--page); margin: 0 auto; padding: 16px 16px 6px;
 }
 h1 { margin: 0; min-width: 0; max-width: 100%; }
 /* The logo: the title art as pixels (260 px wide, shown at 2x), shrinking
@@ -133,7 +139,9 @@ h1 { margin: 0; min-width: 0; max-width: 100%; }
 }
 .who { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; min-width: 0; }
 .who strong { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who .coins { font-family: "Silkscreen", monospace; font-size: 12px; color: var(--coin); white-space: nowrap; }
+.who .coins { color: var(--coin); white-space: nowrap; }
+/* Help and the player's name, coins and Log out, together on the right. */
+.who-row { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 
 /* Bevelled metal buttons. */
 button {
@@ -149,21 +157,19 @@ button:focus-visible { outline: none; color: var(--accent-2); box-shadow: inset 
 a:focus-visible, [data-tip]:focus-visible, .bag-toggle:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 
 .notice {
-    max-width: 1148px; margin: 8px auto 0; padding: 10px 14px;
+    width: min(calc(var(--page) - 32px), calc(100% - 32px)); margin: 8px auto 0; padding: 10px 14px;
     background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 22%, var(--panel-solid)), var(--panel-solid) 55%);
     border: 1px solid var(--line);
     clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
 }
-@media (max-width: 1180px) { .notice { margin: 8px 16px 0; } }
 
 /* The players bar down the left, the game beside it. The bar comes after
    the game in the page (so it's read and tabbed second) and is placed on
-   the left here; on narrow screens it simply follows the game.
-   The players bar runs from the top of the first panels to the bottom of
-   the last: the game sets the row's height, and the list scrolls inside if
-   it's longer (its own height counts for nothing). */
+   the left here; on narrow screens it simply follows the game. On wider
+   screens it's as tall as its list, up to the window, and the list scrolls
+   inside past that. */
 .layout {
-    max-width: 1180px; margin: 0 auto; padding: 12px 16px;
+    max-width: var(--page); margin: 0 auto; padding: 12px 16px;
     display: grid; grid-template-columns: 270px 1fr; gap: 12px; align-items: stretch;
 }
 .players { display: flex; flex-direction: column; }
@@ -171,7 +177,7 @@ a:focus-visible, [data-tip]:focus-visible, .bag-toggle:focus-visible { outline: 
    padding: overlay scrollbars (Chrome on Windows 11) otherwise draw over
    the damage and DPC numbers. */
 .players .player-list {
-    flex: 1 1 0; min-height: 0; overflow: auto;
+    flex: 0 1 auto; min-height: 0; overflow: auto;
     margin-right: -10px; padding-right: 10px;
     scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
 }
@@ -189,24 +195,79 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; a
 }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
 
-/* Wide screens: Recent becomes a third column on the right, pinned like the
-   players bar, instead of sitting under the shop, and the page grows with
-   the window (up to 2200px) so big monitors aren't half empty. */
-@media (min-width: 1500px) {
-    .top, .layout, footer { max-width: 2200px; }
-    .notice { max-width: 2168px; margin-left: 16px; margin-right: 16px; }
-    .layout { grid-template-columns: 290px 1fr 330px; }
+/* Wide screens: a third column on the right, Recent on top and the shop
+   under it, pinned like the players bar and never taller than the window:
+   Recent scrolls inside its card and the shop is a short list of rows.
+   The page grows with the window (--page) so big monitors aren't half empty. */
+@media (min-width: 1260px) {
+    .layout { grid-template-columns: 250px minmax(0, 1fr) 290px; }
     .layout > .players { grid-row: 1; }
-    /* Recent on top, the shop under it. Taller than the window, the column
-       scrolls with the page until its bottom shows, then stays put
-       (--side-top is set from its height in app.js). */
     .side {
         grid-column: 3; grid-row: 1; align-self: start;
         display: flex; flex-direction: column; gap: 12px;
-        position: sticky; top: var(--side-top, 12px);
+        position: sticky; top: 12px; max-height: calc(100vh - 24px);
     }
-    .side > #feed { order: -1; }
-    .side .shop { grid-template-columns: 1fr; }
+    .side > #feed { order: -1; flex: 0 1 auto; min-height: 220px; display: flex; flex-direction: column; }
+    .side > #feed .feed-body {
+        flex: 0 1 auto; min-height: 0; overflow: auto;
+        margin-right: -10px; padding-right: 10px;
+        scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
+    }
+    .side > #shop { flex: none; }
+    /* Shop rows: sprite, name and a one-line blurb (all of it on hover), Buy on the right. */
+    .side .shop { grid-template-columns: 1fr; gap: 4px; }
+    .side .shop .item {
+        display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; align-items: center;
+        padding: 4px 8px;
+    }
+    .side .shop .item-head { display: contents; }
+    .side .shop .item-head .icon { width: 32px; height: 32px; grid-row: 1 / 3; }
+    .side .shop .item-name { grid-column: 2; font-size: 14px; line-height: 1.2; }
+    .side .shop .lines {
+        grid-column: 2; grid-row: 2; font-size: 12px; line-height: 1.25;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .side .shop .item-actions { grid-column: 3; grid-row: 1 / 3; margin: 0; padding: 0; }
+}
+/* 1260-1499: a narrower middle, so smaller boss sprites. */
+@media (min-width: 1260px) and (max-width: 1499px) {
+    .sprite { width: 96px; height: 96px; }
+    .boss { gap: 10px; }
+}
+@media (min-width: 1500px) {
+    .layout { grid-template-columns: 290px minmax(0, 1fr) 330px; }
+}
+/* Very wide and logged in: top damage beside the raid boss, so the raid
+   card is as short as Your boss beside it. */
+@media (min-width: 1900px) {
+    main:not(.guest) #raid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 20px; align-items: start; }
+    main:not(.guest) #raid .card-head { grid-column: 1 / -1; }
+    main:not(.guest) #raid .raid-top { grid-column: 2; grid-row: 2; }
+    main:not(.guest) #raid .raid-top h3 { margin-top: 0; }
+}
+/* Logged out on a wide screen: the raid boss at 2x, with a bigger name and bar. */
+@media (min-width: 1500px) {
+    .guest #raid .sprite { width: 256px; height: 256px; }
+    .guest #raid .sprite .crown { width: 72px; height: 36px; top: -28px; }
+    .guest #raid .boss-name { font-size: 26px; }
+    .guest #raid .bar { height: 22px; }
+    .guest #raid-top { max-height: calc(8 * var(--top-row)); }
+}
+
+/* Phones and narrow windows: a strip of jump links that stays at the top. */
+.jump { display: none; }
+@media (max-width: 960px) {
+    .jump {
+        display: flex; gap: 4px; overflow-x: auto; position: sticky; top: 0; z-index: 15;
+        margin: 0 -16px; padding: 6px 16px; scrollbar-width: none;
+        background: var(--panel-solid); border-bottom: 1px solid var(--bevel-lo); box-shadow: 0 1px 0 var(--accent);
+    }
+    .jump a {
+        flex: none; padding: 7px 10px; font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.04em;
+        color: var(--ink); text-decoration: none; background: var(--inset);
+        border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+    }
+    .card, .bag-head { scroll-margin-top: 52px; }
 }
 
 /* HUD panels: bevelled gunmetal with notched corners and an orange strip
@@ -312,29 +373,28 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; z-index: 1;
     background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2);
 }
-.hp { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.03em; }
+.hp { color: var(--muted); }
 
 /* Damage numbers float up off a boss. */
 .dmg {
     position: absolute; left: 50%; top: 20%; transform: translateX(-50%);
-    font-size: 16px; color: #fff; pointer-events: none;
+    color: #fff; pointer-events: none;
     text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 8px var(--hp);
     animation: float 1.1s ease-out forwards; white-space: nowrap; z-index: 2;
 }
-.dmg.crit { color: var(--crit); font-size: 20px; }
+.dmg.crit { color: var(--crit); }
 @keyframes float { to { transform: translate(-50%, -48px); opacity: 0; } }
 
 .top-list { margin: 0; padding: 0; list-style: none; counter-reset: n; }
 .top-list li {
     display: flex; justify-content: space-between; gap: 8px; padding: 4px 0;
-    border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; counter-increment: n;
+    border-bottom: 1px solid var(--line); counter-increment: n;
 }
 .top-list li::before {
     content: counter(n); color: var(--accent); width: 1.8em; flex: none;
-    font-family: "Silkscreen", monospace; font-size: 12px; line-height: 1.8;
 }
 .top-list li span:first-of-type { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-list li span.n { font-size: 14px; color: var(--ink); }
+.top-list li span.n { color: var(--ink); }
 .top-list li.me span:first-of-type { color: var(--accent-2); font-weight: 700; }
 .empty { color: var(--muted); font-size: 14px; }
 
@@ -355,7 +415,10 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .item .lines div::before { content: "› "; color: var(--accent); }
 .item .lines div.unique::before { content: none; } /* ★ is its bullet */
 /* The Vorpal dry streak, in Vorpal's own grey. */
-.item .lines .vorpal-dry { color: color-mix(in srgb, #9aa3b5, var(--ink) var(--pc-ink)); font-weight: 600; }
+.item .lines .vorpal-dry { width: fit-content; color: color-mix(in srgb, #9aa3b5, var(--ink) var(--pc-ink)); font-weight: 600; }
+/* An unidentified weapon: one short line, the explanation on hover. */
+.item .lines div.unid { width: fit-content; font-style: italic; }
+.item .lines div.unid::before { content: "? "; font-style: normal; }
 .item.new { box-shadow: 0 0 0 2px var(--rc), 0 0 12px var(--rc); }
 .r0 { --rc: var(--r0); } .r1 { --rc: var(--r1); } .r2 { --rc: var(--r2); } .r3 { --rc: var(--r3); } .r4 { --rc: var(--r4); }
 .r5 { --rc: var(--r5); } .r6 { --rc: var(--r6); } .r7 { --rc: var(--r7); } .r8 { --rc: var(--r8); } .r9 { --rc: var(--r9); }
@@ -372,15 +435,14 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .bag > li { display: flex; }
 .bag .item { display: flex; flex-direction: column; }
 .bag .item-actions { margin-top: auto; padding-top: 6px; }
-.item-actions .why { order: -1; flex-basis: 100%; }
 .item .source { font-size: 12px; color: var(--muted); }
-.item .count { color: var(--accent); font-size: 12px; }
+.item .count { color: var(--accent); }
 .item-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .item-actions button { padding: 3px 10px; font-size: 11px; }
 .item-actions button:disabled {
     cursor: not-allowed; color: var(--muted); background: transparent; border: 1px dashed var(--line);
 }
-.item-actions .why { font-size: 12px; color: var(--muted); }
+.item-actions .why { order: -1; flex-basis: 100%; font-size: 12px; color: var(--muted); }
 .item-actions .sell { color: var(--muted); }
 .item-actions .sell.armed { color: #1d1b22; background: #e8b931; }
 /* Phones: buttons big enough to tap, and further apart. */
@@ -388,7 +450,6 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     button { min-height: 34px; padding: 6px 14px; }
     .item-actions { gap: 10px; }
     .item-actions button { padding: 6px 14px; }
-    .help-link { top: 0; right: 6px; padding: 10px; font-size: 13px; }
 }
 .item.cursed {
     border-color: var(--hp); box-shadow: 0 0 10px color-mix(in srgb, var(--hp) 40%, transparent);
@@ -403,6 +464,12 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     background: color-mix(in srgb, var(--pc, transparent) 14%, transparent);
 }
 .chip.empty { --pc: var(--line); color: var(--muted); border-style: dashed; }
+/* On light steel a pale power-up colour (Energy, Trophy) would leave no outline. */
+@media (prefers-color-scheme: light) {
+    .chip { border-color: color-mix(in srgb, var(--pc, var(--line)), var(--ink) 35%); }
+    .slotbar .seg i { border-color: color-mix(in srgb, var(--pc), var(--ink) 45%); }
+    .feed .ev-knockout span:first-child { color: var(--weak); }
+}
 .powerup { --rc: var(--pc); }
 .powerup .item-name { color: color-mix(in srgb, var(--pc), var(--ink) var(--pc-ink)); }
 
@@ -414,14 +481,19 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .player-list .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player-list li.me .pname { color: var(--accent-2); }
 .player-list li.me .pname::after { content: " (you)"; color: var(--muted); font-weight: 400; }
-.player-list .dealt { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--accent); }
+.player-list .dealt { color: var(--accent); }
 .player-list .pgear { font-size: 13px; color: var(--muted); }
-.player-list .pgear span[class^="r"], .pline span[class^="r"] { color: var(--rc); font-weight: 600; }
+.pline span[class^="r"] { color: var(--rc); font-weight: 600; }
+.player-list .cursed-tag { color: var(--hp); font-weight: 600; }
 /* Weapon (with its DPC on the right) and pet, a line each. */
 .pline { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); margin-top: 2px; }
-.pline .pweapon, .pline .ppet { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pline .ppet { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pline .pweapon { min-width: 0; }
 .pline .icon { width: 32px; height: 32px; }
-.player-list .chips { margin-top: 3px; }
+/* The gun at its own size (64 px art, cropped to its flat middle), the slot bar beside it. */
+.pgun { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.pgun .icon.gun { width: 64px; height: 24px; object-fit: cover; }
+.pgun .slotbar { flex: 1; margin-top: 0; }
 
 /* Adrenaline and artefacts. */
 .bar.adrenaline span {
@@ -450,21 +522,29 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .feed { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .feed li { padding: 5px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; justify-content: space-between; }
 .feed li:last-child { border-bottom: 0; }
-.feed .n { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; font-size: 11px; }
+.feed .n { color: var(--muted); white-space: nowrap; }
 .feed .crit-tag { color: var(--crit); font-weight: 700; }
 .feed .poison-tag { color: var(--poison); font-weight: 700; }
 .feed .vorpal-tag { color: var(--hp); font-weight: 800; text-transform: uppercase; }
 .feed .found { display: block; font-size: 13px; color: var(--muted); }
 .feed .sub { color: var(--muted); font-size: 13px; }
-.dmg.poison { color: #7cff5a; font-size: 13px; }
-.dmg.vorpal { color: var(--hp-hi); font-size: 22px; }
+.dmg.poison { color: #7cff5a; }
+.dmg.vorpal { color: var(--hp-hi); }
+/* Chat rows: who and their raid damage on top, what happened and when underneath. */
+.feed li.chat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
+.feed li.chat .cname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed li.chat .raid, .feed li.chat .n { justify-self: end; }
+.feed li.chat .raid { font: 18px/1 "VT323", "Silkscreen", monospace; color: var(--ink); white-space: nowrap; }
+.feed li.chat .raid.none { color: var(--muted); }
+.feed li.chat .what { font-size: 13px; color: var(--muted); }
+.feed li.chat .what > span { white-space: nowrap; }
+.feed li.chat .what .found { white-space: normal; }
 /* Recent: boss attacks, kills and chat, each under its own heading. */
 .feed-h { margin: 14px 0 2px; }
 .feed-h:first-of-type { margin-top: 0; }
-.feed-h[hidden] { display: none; }
 .kills .drops { display: block; color: var(--muted); font-size: 13px; }
 
-footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(--muted); font-size: 13px; }
+footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: var(--muted); font-size: 13px; }
 
 .pfx { position: fixed; pointer-events: none; image-rendering: pixelated; z-index: 10; }
 
@@ -477,6 +557,8 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
    and below rather than make the tile taller. */
 .item.worn .icon.gun { width: 192px; height: 112px; object-fit: cover; }
 @media (max-width: 520px) { .item.worn .icon.gun { width: 128px; height: 76px; } }
+/* A gun's name goes under it (worn and in hover cards), not squeezed beside it. */
+.item.worn:has(.icon.gun) .item-head { flex-direction: column; align-items: flex-start; gap: 4px; }
 
 /* Pets bob about: two whole-pixel steps, so they move like a sprite. */
 .icon.pet { animation: petbob 0.9s steps(1) infinite; }
@@ -533,8 +615,8 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .item .lines .unique { color: var(--rc); font-weight: 600; }
 .item .lines .unique small { display: block; padding-left: 1.1em; font-size: 12px; font-weight: 400; color: var(--muted); }
 .feed .special-tag { color: var(--special); font-weight: 700; }
-.dmg.double { color: #ffdf4d; font-size: 20px; }
-.dmg.thunder { color: #8fd8ff; font-size: 20px; }
+.dmg.double { color: #ffdf4d; }
+.dmg.thunder { color: #8fd8ff; }
 
 /* Hit points, experience and boss attacks (9 Dec 2026). */
 .bar.life span {
@@ -544,7 +626,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .bar.life.hurt { animation: hurt 0.45s steps(3) 1; }
 @keyframes hurt { 33% { transform: translateX(-3px); filter: brightness(1.8) hue-rotate(-90deg); } 66% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .bar.life.hurt { animation: none; } }
-.bar.xp { height: 10px; }
+.bar.xp { height: 10px; margin: 11px 0 7px; } /* thinner, so its text lines up with the others */
 .bar.xp span {
     background: linear-gradient(180deg, #a8e4ff, #3a8fd8 55%, #1d4f86);
     box-shadow: 0 0 6px rgb(58 143 216 / 0.5);
@@ -564,7 +646,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 
 .player-list .plife { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: 2px 0; }
 .player-list .plevel { font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); flex: none; }
-.player-list .php { font-variant-numeric: tabular-nums; flex: none; min-width: 2.5em; }
+.player-list .php { flex: none; min-width: 2.5em; }
 .player-list .pko { color: var(--hp); font-weight: 700; }
 .mini { flex: 1; max-width: 120px; height: 6px; background: var(--bar-bg); border: 1px solid var(--bevel-lo); }
 .mini span { display: block; height: 100%; background: #3fbf4a; }
@@ -584,19 +666,21 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .top-list { --top-row: calc(1.45em + 9px); }
 
 /* Damage per character on weapons. */
-.dpc { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; cursor: help; white-space: nowrap; }
+.dpc { color: var(--accent); white-space: nowrap; }
 .dpc-line { margin: 2px 0; }
 
-/* The help link: small, in the top-right corner. */
+/* The help link: a bevelled control beside Log out. */
 .help-link {
-    position: absolute; top: 4px; right: 16px; z-index: 5;
-    font-size: 12px; color: var(--muted); text-decoration: none; padding: 2px 6px;
+    padding: 4px 12px; font: 12px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--ink); text-decoration: none; background: var(--panel);
+    border: 1px solid; border-color: var(--bevel-hi) var(--bevel-lo) var(--bevel-lo) var(--bevel-hi);
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
 }
-.help-link:hover { color: var(--accent); text-decoration: underline; }
-.layout[hidden], .help[hidden] { display: none; }
+.help-link:hover { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+@media (pointer: coarse) { .help-link { min-height: 34px; padding: 8px 14px; } }
 
 /* The help page: a contents card, then a card per section. */
-.help { max-width: 1180px; margin: 0 auto; padding: 12px 16px; display: grid; gap: 12px; }
+.help { max-width: var(--page); margin: 0 auto; padding: 12px 16px; display: grid; gap: 12px; }
 #help-body { display: grid; gap: 12px; }
 .help-index ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .help-section { scroll-margin-top: 12px; line-height: 1.5; }
@@ -614,10 +698,28 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .help-table td:first-child { font-weight: 700; white-space: nowrap; }
 .help-table tr:last-child td { border-bottom: 0; }
 .help-table td.wrap { font-variant-numeric: normal; }
+.help-table td.num { font: 17px/1.1 "VT323", "Silkscreen", monospace; letter-spacing: 0.02em; }
 .help-table th:last-child, .help-table td:last-child { padding-right: 0; }
+/* A table still wider than its card scrolls sideways: a shadow on the right says so. */
+.help-table-wrap.scrolls { box-shadow: inset -12px 0 10px -10px rgb(0 0 0 / 0.5); }
 @media (max-width: 520px) {
-    .help-table td.wrap { min-width: 9em; }
-    .help-table th, .help-table td { padding-right: 10px; }
+    .help-table td.wrap { min-width: 7.5em; }
+    .help-table th, .help-table td { padding-right: 8px; }
+    .help-table td:first-child { white-space: normal; }
+}
+/* Wide screens: the contents pinned on the left (where Players sits in the
+   game), and from 1500 px the sections in two columns. */
+@media (min-width: 1100px) {
+    .help { grid-template-columns: 250px minmax(0, 1fr); align-items: start; }
+    .help-index { position: sticky; top: 12px; }
+    .help-index ul { flex-direction: column; gap: 8px; }
+    .help-index .card-head { flex-direction: column; gap: 2px; }
+    .help-index .tag { text-align: left; }
+}
+@media (min-width: 1500px) {
+    .help { grid-template-columns: 290px minmax(0, 1fr); }
+    #help-body { display: block; columns: 2; column-gap: 12px; }
+    .help-section { break-inside: avoid; margin-bottom: 12px; }
 }
 
 /* Tooltips (power-up chips): a small HUD panel floating over the page. */
@@ -627,11 +729,12 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
     background: var(--panel-solid); border: 1px solid var(--accent);
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); pointer-events: none;
 }
-.tip[hidden] { display: none; }
 [data-tip] { cursor: help; }
 /* A player's weapon card in the tip box: the card is its own frame. */
 .tip.card-tip { max-width: none; width: 280px; padding: 0; border: 0; background: var(--panel-solid); }
 .tip.card-tip .item { margin: 0; }
+/* Low rarities have no glow, so give the floating card an edge. */
+.tip.card-tip > .item:not(.r6, .r7, .r8, .r9, .cursed) { border-color: var(--accent); }
 .pweapon[data-tip] { cursor: pointer; }
 /* Every weapon's hover card is one size, slots column or not, with the gun
    drawn as on the worn weapon tile. */
@@ -643,7 +746,6 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .slotbar[data-tip] { cursor: pointer; }
 .tip.card-tip:has(.slot-tip) { width: auto; }
 .slot-tip { padding: 8px 10px; border: 1px solid var(--accent); }
-.slot-tip .vhead { display: block; margin-bottom: 4px; font-family: "Silkscreen", monospace; font-size: 9px; color: var(--accent-2); letter-spacing: .06em; text-transform: uppercase; }
 .slot-tip .chips { flex-direction: column; flex-wrap: nowrap; gap: 3px; margin-top: 0; }
 .slot-tip .chip { width: 96px; }
 .slotbar { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
@@ -658,7 +760,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .finds h3 .sub { color: var(--muted); text-transform: none; letter-spacing: 0; }
 .finds ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .finds li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.finds .n { color: var(--muted); font-size: 11px; }
+.finds .n { color: var(--muted); }
 
 /* Logged out there's no Your boss card, so the raid takes the full width:
    the boss on the left, top damage beside it. */
@@ -690,7 +792,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .bag-mini li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .bag-mini span[class^="r"] { color: var(--rc); font-weight: 600; }
 .bag-mini .icon { width: 32px; height: 32px; }
-.bag-mini .count { color: var(--accent); font-family: "Silkscreen", monospace; font-size: 11px; }
+.bag-mini .count { color: var(--accent); }
 .bag-mini .cursed-tag { color: var(--hp); font-size: 12px; }
 
 /* Numbers are in VT323: a terminal pixel font whose digits stay clear at
@@ -703,7 +805,9 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .player-list .dealt, .top-list li span.n { font-size: 20px; line-height: 1; }
 .top-list li::before { font-size: 17px; line-height: 1.3; }
 .feed .n, .finds .n { font-size: 15px; }
-.item .count, .bag-mini .count { font-family: "VT323", "Silkscreen", monospace; font-size: 16px; }
+.item .count, .bag-mini .count { font-size: 16px; }
+/* Numbers inside labels and buttons (nums() in app.js), sized to Silkscreen's caps. */
+.num { font: 400 1.45em/1 "VT323", "Silkscreen", monospace; letter-spacing: 0.02em; }
 .dpc { font-size: 18px; }
 .player-list .php { font-size: 16px; }
 .who .coins { font-size: 17px; }
@@ -720,15 +824,36 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 
 /* The worn weapon's power-up slots: a column down the right on wider
    screens, the usual row of chips underneath on narrow ones. */
-.vhead { display: none; }
+.vhead {
+    display: none; margin-bottom: 4px; font-family: "Silkscreen", monospace; font-size: 9px;
+    color: var(--accent-2); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.slot-tip .vhead { display: block; }
 @media (min-width: 701px) {
     .item.vs { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
     .item.vs > .vmain { min-width: 0; }
     .item.vs > .vcol { padding-left: 10px; border-left: 1px solid color-mix(in srgb, var(--rc) 40%, var(--line)); }
-    .item.vs .vhead {
-        display: block; margin-bottom: 4px; font-family: "Silkscreen", monospace; font-size: 9px;
-        color: var(--accent-2); letter-spacing: 0.06em; text-transform: uppercase;
-    }
+    .item.vs .vhead { display: block; }
     .item.vs .vcol .chips { flex-direction: column; flex-wrap: nowrap; gap: 3px; margin-top: 0; }
     .item.vs .vcol .chip { width: 96px; }
+}
+
+/* Phones: bag tiles two to a row, sprite above the name; the worn weapon's
+   chips back above its button. */
+@media (max-width: 520px) {
+    #bag .bag { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    #bag .bag .item { padding: 8px; }
+    #bag .bag .item-head { flex-direction: column; align-items: flex-start; gap: 2px; }
+    #bag .bag .item-head .icon { width: 48px; height: 48px; }
+    #bag .bag .item-head .icon.gun { width: 64px; height: 32px; object-fit: cover; }
+    #bag .bag .item-name { font-size: 14px; line-height: 1.25; }
+    #bag .bag .item .lines, #bag .bag .item .source { font-size: 12px; }
+    #bag .bag .item-actions { gap: 6px; }
+    #bag .bag .item-actions button { padding: 6px 9px; }
+}
+@media (max-width: 700px) {
+    .item.vs { display: flex; flex-direction: column; }
+    .item.vs > .vmain { display: contents; }
+    .item.vs > .vcol { order: 1; }
+    .item.vs .item-actions { order: 2; }
 }

@@ -17,14 +17,19 @@
 </head>
 <body>
 <header class="top">
-  <a class="help-link" id="help-link" href="#help">Help</a>
   <h1><img class="logo" src="/title.png" alt="Slopmaster" width="520" height="120"></h1>
-  <div id="who" class="who"></div>
+  <div class="who-row">
+    <a class="help-link" id="help-link" href="#help">Help</a>
+    <div id="who" class="who"></div>
+  </div>
 </header>
 
 <p id="notice" class="notice" hidden></p>
 
 <div class="layout">
+  <nav class="jump" aria-label="Jump to">
+    <a href="#raid">Raid</a><a href="#you" data-me>You</a><a href="#gear" data-me>Gear</a><a href="#bag-title" data-me>Bag</a><a href="#shop" data-me>Shop</a><a href="#feed">Recent</a><a href="#players-title">Players</a>
+  </nav>
   <main>
     <section class="card boss-card" id="raid" aria-labelledby="raid-title">
       <div class="card-head">
@@ -116,12 +121,14 @@
       <div class="card-head">
         <h2 id="feed-title">Recent</h2>
       </div>
-      <h3 class="feed-h" id="events-h">Boss attacks</h3>
-      <ul id="events" class="feed events"></ul>
-      <h3 class="feed-h" id="kills-h">Kills</h3>
-      <ul id="kills" class="feed kills"></ul>
-      <h3 class="feed-h">Chat</h3>
-      <ul id="hits" class="feed"></ul>
+      <div class="feed-body">
+        <h3 class="feed-h" id="events-h">Boss attacks</h3>
+        <ul id="events" class="feed events"></ul>
+        <h3 class="feed-h" id="kills-h">Kills</h3>
+        <ul id="kills" class="feed kills"></ul>
+        <h3 class="feed-h">Chat</h3>
+        <ul id="hits" class="feed"></ul>
+      </div>
     </section>
   </div>
 
