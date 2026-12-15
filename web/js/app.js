@@ -614,6 +614,11 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         main.append(...[...box.childNodes].filter((n) => n !== slotChips));
         const col = el('div', 'vcol');
         col.append(nums(el('div', 'vhead'), `Slots ${(it.powerups || []).length}/${slots}`), slotChips);
+        // More than 10 slots: two equal columns, filled top to bottom.
+        if (slots > 10) {
+            col.classList.add('two');
+            slotChips.style.setProperty('--rows', Math.ceil(slots / 2));
+        }
         box.append(main, col);
         box.classList.add('vs');
     }

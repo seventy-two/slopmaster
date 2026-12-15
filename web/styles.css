@@ -958,6 +958,10 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .item.vs .vhead { display: block; }
     .item.vs .vcol .chips { flex-direction: column; flex-wrap: nowrap; gap: 3px; margin-top: 0; }
     .item.vs .vcol .chip { width: 96px; }
+    .item.vs .vcol.two .chips {
+        display: grid; grid-template-columns: repeat(2, 96px); grid-template-rows: repeat(var(--rows), auto);
+        grid-auto-flow: column; gap: 3px 6px;
+    }
     /* The worn weapon across the whole card: picture, text, slots. */
     .item.wide.vs { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 18px; }
     .item.wide .vart { align-self: start; padding-top: 18px; }
