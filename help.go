@@ -85,7 +85,24 @@ func thingName(id string) string {
 
 // Help is the whole help page.
 func Help() []HelpSection {
-	return []HelpSection{helpBasics(), helpWeapons(), helpBosses(), helpDrops(), helpCoins()}
+	return []HelpSection{helpBasics(), helpWeapons(), helpBosses(), helpDrops(), helpCoins(), helpExchange()}
+}
+
+func helpExchange() HelpSection {
+	hours := make([]string, len(ListingHours))
+	for i, h := range ListingHours {
+		hours[i] = fmt.Sprint(h)
+	}
+	return HelpSection{ID: "exchange", Title: "The Slop Exchange", Blocks: []HelpBlock{
+		p("Players auction Weapons of Power to each other for slopcoin. Press Sell on one in your bag and choose Auction it."),
+		list(
+			fmt.Sprintf("Listing: set a minimum bid, an optional buy-now price and a length (%s hours). The weapon leaves your bag until the auction ends, and Evelyn posts it in Discord. It has to have been worn once, so buyers can see what it is. Up to %d auctions at once.", strings.Join(hours, ", "), MaxListings),
+			"Bidding: the least you can bid is the minimum, then 5% over the top bid. Your bid is taken straight away and handed back if someone outbids you. A bid in the last 2 minutes keeps the auction open 2 more minutes.",
+			"Buy now: pays the buy-now price and ends the auction at once. A bid at or over it does the same.",
+			"Ending early: the seller can accept the top bid at any time, or take the weapon back if nobody has bid.",
+			"At the end: the top bidder gets the weapon and the seller the slopcoin. With no bids, it goes back to the seller's bag.",
+		),
+	}}
 }
 
 func helpBasics() HelpSection {

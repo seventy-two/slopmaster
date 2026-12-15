@@ -70,6 +70,8 @@ type ItemView struct {
 	Why string `json:"why,omitempty"`
 	// Sell is what it sells for in slopcoin (0: it can't be sold now).
 	Sell int64 `json:"sell,omitempty"`
+	// Listable: Sell offers the Slop Exchange as well (an identified Weapon of Power).
+	Listable bool `json:"listable,omitempty"`
 	// DPC is an identified weapon's damage per character (game.Weapon.DPC).
 	DPC float64 `json:"dpc,omitempty"`
 	// VorpalDry is, on a worn weapon with Vorpal, the wearer's messages
@@ -244,6 +246,10 @@ type State struct {
 	Threat  RaidThreat   `json:"threat"`
 	Events  []EventView  `json:"events"`
 	Shop    []ShopView   `json:"shop"`
+	// Exchange is the Slop Exchange's running auctions.
+	Exchange []ListingView `json:"exchange"`
+	// ExchangeNews is the newest listings and sales, for the Exchange panel.
+	ExchangeNews []EventView `json:"exchange_news"`
 }
 
 // State reads the game for the page; user is the logged-in player or "".
@@ -258,7 +264,13 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if step := game.Step(raid.HP, dmg) + 1; step < 100/game.AttackEvery {
 		st.Threat.NextPct = game.StepPct(step)
 	}
-	if st.Events, err = s.events(`ORDER BY id DESC LIMIT 12`); err != nil {
+	if st.Events, err = s.events(`WHERE kind != 'exchange' ORDER BY id DESC LIMIT 12`); err != nil {
+		return nil, err
+	}
+	if st.Exchange, err = s.exchange(user, now); err != nil {
+		return nil, err
+	}
+	if st.ExchangeNews, err = s.events(`WHERE kind = 'exchange' ORDER BY id DESC LIMIT 4`); err != nil {
 		return nil, err
 	}
 	for _, sh := range game.Shop {
@@ -430,6 +442,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit)
 		if !it.Equipped {
 			v.Sell = game.SellValue(it.Item)
+			v.Listable = Listable(it) == ""
 		}
 		m.Items = append(m.Items, v)
 	}

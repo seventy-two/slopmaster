@@ -182,15 +182,16 @@ a:focus-visible, [data-tip]:focus-visible, .bag-toggle:focus-visible { outline: 
     scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
 }
 main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; align-content: start; }
-.layout > .players { grid-column: 1; grid-row: 1 / span 3; }
+.layout > .players { grid-column: 1; grid-row: 1 / span 4; }
 .layout > main { grid-column: 2; grid-row: 1; }
 /* The shop and Recent: under the game until there's room for a column. */
 .side { display: contents; }
 .side > #shop { grid-column: 2; grid-row: 2; }
-.side > #feed { grid-column: 2; grid-row: 3; }
+.side > #exchange { grid-column: 2; grid-row: 3; }
+.side > #feed { grid-column: 2; grid-row: 4; }
 @media (max-width: 960px) {
     .layout { grid-template-columns: 1fr; }
-    .layout > .players, .layout > main, .side > #shop, .side > #feed { grid-column: auto; grid-row: auto; }
+    .layout > .players, .layout > main, .side > #shop, .side > #exchange, .side > #feed { grid-column: auto; grid-row: auto; }
     .players .player-list { flex: none; overflow: visible; margin-right: 0; padding-right: 0; }
 }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
@@ -207,13 +208,20 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; a
         display: flex; flex-direction: column; gap: 12px;
         position: sticky; top: 12px; max-height: calc(100vh - 24px);
     }
-    .side > #feed { order: -1; flex: 0 1 auto; min-height: 220px; display: flex; flex-direction: column; }
+    .side > #feed { order: -1; flex: 0 2 auto; min-height: 220px; display: flex; flex-direction: column; }
     .side > #feed .feed-body {
         flex: 0 1 auto; min-height: 0; overflow: auto;
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
     }
     .side > #shop { flex: none; }
+    /* The Exchange under the shop: its auctions scroll inside when the column runs out. */
+    .side > #exchange { flex: 0 1 auto; min-height: 160px; display: flex; flex-direction: column; }
+    .side > #exchange .exchange-body {
+        flex: 0 1 auto; min-height: 0; overflow: auto;
+        margin-right: -10px; padding-right: 10px;
+        scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
+    }
     /* Shop rows: sprite, name and a one-line blurb (all of it on hover), Buy on the right. */
     .side .shop { grid-template-columns: 1fr; gap: 4px; }
     .side .shop .item {
@@ -451,6 +459,60 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .item-actions .why { order: -1; flex-basis: 100%; font-size: 12px; color: var(--muted); }
 .item-actions .sell { color: var(--muted); }
 .item-actions .sell.armed { color: #1d1b22; background: #e8b931; }
+
+/* The Slop Exchange: an auction a row, the gun and its name (its card on
+   hover), the price and clock, who's selling and winning, then bid or buy. */
+.listings { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; }
+.side .listings, .listings:only-child { grid-template-columns: 1fr; }
+@media (min-width: 1260px) { .listings { grid-template-columns: 1fr; } }
+.listing { padding: 6px 8px; }
+.listing .item-head { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; }
+.listing .item-head .icon.gun { width: 64px; height: 24px; object-fit: cover; flex: none; }
+.listing .item-name { font-size: 14px; line-height: 1.2; }
+.listing .price { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; font-size: 13px; }
+.listing .price .bid { color: var(--coin); font-weight: 700; font-size: 15px; }
+.listing .price .left { margin-left: auto; color: var(--accent-2); font-family: "VT323", "Silkscreen", monospace; font-size: 17px; white-space: nowrap; }
+.listing .muted, .sell-dialog .muted { color: var(--muted); }
+.listing .who-line { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listing .who-line .lead { color: var(--ok, #3fbf6a); font-weight: 700; }
+.listing.leading { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok, #3fbf6a) 60%, transparent); }
+.listing .item-actions { margin-top: 5px; flex-wrap: nowrap; gap: 6px; }
+.listing .item-actions .buy-now { margin-left: auto; }
+.listing .item-actions .armed, .sell-dialog .armed { color: #1d1b22; background: #e8b931; }
+.bid-input, .sell-dialog input, .sell-dialog select {
+    font: inherit; font-family: "VT323", "Silkscreen", monospace; font-size: 17px; color: var(--ink);
+    background: var(--inset); border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+    padding: 1px 6px; min-width: 0;
+}
+.bid-input { width: 84px; height: 24px; }
+@media (pointer: coarse) { .bid-input { height: 34px; } }
+.exchange-empty { margin: 4px 0; color: var(--muted); font-size: 13px; }
+.exchange-news { margin-top: 8px; font-size: 12px; }
+.exchange-news:empty { display: none; }
+.exchange-news li { color: var(--muted); }
+
+/* Selling a Weapon of Power: now, or on the Exchange. */
+.sell-dialog {
+    width: min(380px, calc(100vw - 24px)); padding: 14px 16px; color: var(--ink);
+    background: var(--panel-solid); border: 1px solid var(--line);
+    box-shadow: 0 0 0 1px var(--bevel-lo), 0 12px 40px rgb(0 0 0 / 0.5);
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+.sell-dialog::backdrop { background: rgb(5 6 8 / 0.6); }
+.sell-dialog h2 { margin: 0 0 8px; font-family: "Silkscreen", monospace; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.sell-dialog .item-head { display: flex; align-items: center; gap: 10px; }
+.sell-dialog .icon.gun { width: 96px; height: 36px; object-fit: cover; }
+.sell-dialog p { font-size: 13px; margin: 10px 0; }
+.sell-choices { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.sell-choices button { flex: 1 1 auto; }
+.sell-dialog button.primary { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sell-dialog button.quiet { margin-top: 8px; color: var(--muted); }
+.sell-choices button.quiet { margin-top: 0; flex: 0 0 auto; }
+.list-form { display: grid; gap: 10px; margin-top: 12px; }
+.list-form label { display: grid; gap: 3px; font-size: 13px; }
+.list-form label > span { font-family: "Silkscreen", monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-2); }
+.list-form small { font-size: 12px; }
+.list-form input, .list-form select { height: 30px; }
 /* Phones: buttons big enough to tap, and further apart. */
 @media (pointer: coarse) {
     button { min-height: 34px; padding: 6px 14px; }

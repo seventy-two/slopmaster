@@ -81,6 +81,14 @@ func main() {
 			} else if n > 0 {
 				hub.Notify()
 			}
+			mu.Lock()
+			settled, serr := store.SettleExchange(time.Now())
+			mu.Unlock()
+			if serr != nil {
+				log.Printf("exchange: %v", serr)
+			} else if settled > 0 {
+				hub.Notify()
+			}
 			if err != nil || info.Size() == lastSize {
 				continue
 			}

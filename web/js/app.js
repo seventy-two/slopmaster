@@ -629,9 +629,14 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
 let sellArmed = null;
 const SELL_CONFIRM_MS = 4000;
 
-/** sellButton sells an item for slopcoin: the first tap asks, the second sells. */
+/** sellButton sells an item for slopcoin: the first tap asks, the second sells.
+ * A Weapon of Power asks instead whether to sell it now or auction it. */
 function sellButton(it) {
     const b = el('button', 'sell', 'Sell');
+    if (it.listable) {
+        b.addEventListener('click', () => sellDialog(it));
+        return b;
+    }
     const show = () => {
         const on = sellArmed?.id === it.id && Date.now() < sellArmed.until;
         nums(b, on ? `Sell for ${fmt(it.sell)}?` : 'Sell');
@@ -823,6 +828,212 @@ function drawShop(st, me) {
         li.append(box);
         ul.append(li);
     }
+}
+
+/* ---- The Slop Exchange ---- */
+
+/** Auction lengths a seller can pick, in hours (matching ListingHours). */
+const LISTING_HOURS = [1, 6, 12, 24, 48];
+
+/** Bids being typed, by listing, so a redraw (anyone's message) keeps them. */
+const bidDrafts = new Map();
+
+/** Each listing's countdown and when it ends, ticked once a second. */
+let auctionClocks = [];
+setInterval(() => {
+    for (const c of auctionClocks) c.e.textContent = auctionLeft(Math.max(0, (c.ends - Date.now()) / 1000));
+}, 1000);
+
+/** auctionLeft is "2 h 5 min", "12 min" or, at the very end, "45 s". */
+function auctionLeft(secs) {
+    if (secs <= 0) return 'ending';
+    return secs < 60 ? `${Math.ceil(secs)} s` : timeLeft(secs);
+}
+
+/** drawExchange lists the running auctions, ending soonest first, and the newest sales. */
+function drawExchange(st, me) {
+    const ls = st.exchange || [];
+    nums($('#exchange-count'), ls.length ? `${ls.length} for sale` : '');
+    $('#exchange-empty').hidden = ls.length > 0;
+    const ul = $('#listings');
+    ul.replaceChildren();
+    auctionClocks = [];
+    for (const l of ls) {
+        const it = l.item;
+        const box = el('div', `item listing r${it.rarity}${it.cursed ? ' cursed' : ''}${l.mine ? ' mine' : ''}${l.leading ? ' leading' : ''}`);
+        // The weapon: sprite and name, its whole card on hover.
+        const head = tipCard(el('div', 'item-head'), () => itemCard(it, { column: true }));
+        const i = icon(it);
+        if (i) head.append(i);
+        head.append(el('div', 'item-name', it.name));
+        box.append(head);
+
+        const price = el('div', 'price');
+        if (l.bid) {
+            price.append(nums(el('span', 'bid'), `${fmt(l.bid)}`), nums(el('span', 'muted'), ` · ${l.bids} bid${l.bids === 1 ? '' : 's'}`));
+        } else {
+            price.append(nums(el('span', 'muted'), `From ${fmt(l.min)} · no bids`));
+        }
+        const clock = el('span', 'left');
+        auctionClocks.push({ e: clock, ends: Date.now() + l.left * 1000 });
+        clock.textContent = auctionLeft(l.left);
+        price.append(clock);
+        box.append(price);
+
+        const who = el('div', 'who-line');
+        who.append(`${l.mine ? 'Yours' : l.seller}`);
+        if (l.leading) who.append(' · ', el('span', 'lead', 'you’re the top bidder'));
+        else if (l.bidder) who.append(` · top bid ${l.bidder}`);
+        if (l.buyout) who.append(' · ', nums(el('span', ''), `buy now ${fmt(l.buyout)}`));
+        box.append(who);
+
+        if (me) box.append(listingActions(l, me));
+        const li = el('li');
+        li.append(box);
+        ul.append(li);
+    }
+    const news = $('#exchange-news');
+    news.replaceChildren(...(st.exchange_news || []).map((e) => {
+        const li = el('li');
+        li.append(el('span', '', e.text.replace(/^🏷️\s*/, '')), el('span', 'n', ago(e.at)));
+        return li;
+    }));
+}
+
+/** listingActions: the seller can end it now; others bid or buy it outright. */
+function listingActions(l, me) {
+    const row = el('div', 'item-actions');
+    if (l.mine) {
+        const b = nums(el('button'), l.bid ? `Accept · ${fmt(l.bid)}` : 'Take back');
+        b.title = l.bid ? `End it now and sell to ${l.bidder} for ${fmt(l.bid)} slopcoin` : 'End it now and put it back in your bag';
+        b.addEventListener('click', () => confirmTwice(b, l.bid ? `Sell for ${fmt(l.bid)}?` : 'Take it back?', () => act('/api/exchange/accept', { id: l.id }, b)));
+        row.append(b);
+        return row;
+    }
+    if (!l.leading) {
+        const input = el('input', 'bid-input');
+        input.type = 'number';
+        input.min = l.next_bid;
+        input.step = 1;
+        input.inputMode = 'numeric';
+        input.setAttribute('aria-label', `Your bid on the ${l.item.name}`);
+        const draft = bidDrafts.get(l.id);
+        input.value = draft && draft >= l.next_bid ? draft : l.next_bid;
+        input.addEventListener('input', () => bidDrafts.set(l.id, Number(input.value)));
+        const b = el('button', '', 'Bid');
+        const send = () => {
+            bidDrafts.delete(l.id);
+            act('/api/exchange/bid', { id: l.id, amount: Math.floor(Number(input.value)) }, b);
+        };
+        b.addEventListener('click', send);
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+        b.disabled = me.slopcoin < l.next_bid;
+        if (b.disabled) b.title = `The least you can bid is ${fmt(l.next_bid)} slopcoin`;
+        row.append(input, b);
+    }
+    if (l.buyout) {
+        const b = nums(el('button', 'buy-now'), `Buy · ${fmt(l.buyout)}`);
+        b.disabled = me.slopcoin + (l.leading ? l.bid : 0) < l.buyout;
+        if (b.disabled) b.title = `Costs ${fmt(l.buyout)} slopcoin`;
+        b.addEventListener('click', () => confirmTwice(b, `Pay ${fmt(l.buyout)}?`, () => act('/api/exchange/buy', { id: l.id }, b)));
+        row.append(b);
+    }
+    return row;
+}
+
+/** confirmTwice: the first press asks (the button shows `ask`), a second within 4 s does it. */
+function confirmTwice(b, ask, go) {
+    if (b.classList.contains('armed')) {
+        go();
+        return;
+    }
+    const was = b.textContent;
+    b.classList.add('armed');
+    nums(b, ask);
+    setTimeout(() => {
+        b.classList.remove('armed');
+        nums(b, was);
+    }, SELL_CONFIRM_MS);
+}
+
+/** sellDialog asks how to sell a Weapon of Power: for slopcoin now, or on the Exchange. */
+function sellDialog(it) {
+    const d = $('#sell-dialog');
+    d.replaceChildren();
+    const card = el('div', `item r${it.rarity}`);
+    const head = el('div', 'item-head');
+    const i = icon(it);
+    if (i) head.append(i);
+    head.append(el('div', 'item-name', it.name));
+    card.append(head);
+    d.append(el('h2', '', 'Sell'), card);
+
+    const choose = el('div', 'sell-choices');
+    const now = nums(el('button'), `Sell now · ${fmt(it.sell)}`);
+    now.addEventListener('click', () => {
+        d.close();
+        act('/api/sell', { id: it.id });
+    });
+    const list = el('button', 'primary', 'Auction it');
+    choose.append(now, list);
+    const blurb = el('p', 'muted', 'Sell it to the game now, or put it on the Slop Exchange for other players to bid on. Evelyn posts new auctions in Discord.');
+    const cancel = el('button', 'quiet', 'Cancel');
+    cancel.addEventListener('click', () => d.close());
+    d.append(blurb, choose, cancel);
+
+    list.addEventListener('click', () => {
+        const form = el('form', 'list-form');
+        form.method = 'dialog';
+        const field = (label, input, hint) => {
+            const l = el('label', '');
+            l.append(el('span', '', label), input);
+            if (hint) l.append(el('small', 'muted', hint));
+            return l;
+        };
+        const min = el('input');
+        Object.assign(min, { type: 'number', min: 1, step: 1, required: true, value: Math.max(1, it.sell) });
+        min.inputMode = 'numeric';
+        const buyout = el('input');
+        Object.assign(buyout, { type: 'number', min: 2, step: 1, placeholder: 'none' });
+        buyout.inputMode = 'numeric';
+        const hours = el('select');
+        for (const h of LISTING_HOURS) {
+            const o = el('option', '', `${h} hour${h === 1 ? '' : 's'}`);
+            o.value = h;
+            o.selected = h === 24;
+            hours.append(o);
+        }
+        form.append(
+            field('Minimum bid', min, `The game would pay ${fmt(it.sell)}.`),
+            field('Buy-now price', buyout, 'Optional: anyone paying this gets it at once.'),
+            field('Length', hours),
+        );
+        const go = el('button', 'primary', 'List it');
+        go.type = 'submit';
+        const back = el('button', 'quiet', 'Cancel');
+        back.type = 'button';
+        back.addEventListener('click', () => d.close());
+        const row = el('div', 'sell-choices');
+        row.append(go, back);
+        form.append(row);
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const b = Number(buyout.value) || 0;
+            if (b && b <= Number(min.value)) {
+                buyout.setCustomValidity('More than the minimum bid, or leave it empty.');
+                buyout.reportValidity();
+                return;
+            }
+            d.close();
+            act('/api/exchange/list', { id: it.id, min: Math.floor(Number(min.value)), buyout: Math.floor(b), hours: Number(hours.value) });
+        });
+        buyout.addEventListener('input', () => buyout.setCustomValidity(''));
+        blurb.replaceWith(form);
+        choose.remove();
+        cancel.remove();
+        min.focus();
+    });
+    d.showModal();
 }
 
 function drawAdrenaline(me) {
@@ -1069,6 +1280,9 @@ function render(st) {
         if (changed('gear', me.items)) drawGear(me);
         if (changed('shop', [st.shop, me.slopcoin])) drawShop(st, me);
     }
+    // Redrawn only when an auction changes (not as its clock runs), so a bid being typed survives.
+    const auctions = (st.exchange || []).map(({ left, ...l }) => l);
+    if (changed('exchange', [auctions, st.exchange_news, me?.id, me?.slopcoin])) drawExchange(st, me);
     drawThreat(st);
     drawFeed(st);
 
@@ -1097,7 +1311,8 @@ async function poll() {
 /** act takes an action on the page and shows what happened. */
 async function act(path, body, from) {
     // Where it was pressed and what on, noted now: the bag is rebuilt when the answer comes back.
-    const used = state?.me?.items.find((i) => i.id === body.id);
+    // (Only bag actions: an Exchange call's id is a listing's, not an item's.)
+    const used = /^\/api\/(use|sell)$/.test(path) ? state?.me?.items.find((i) => i.id === body.id) : null;
     const tile = from?.closest('.item');
     const spot = tile ? pin($('.icon', tile) || tile, [0.5, 1]) : null;
     const r = await fetch(path, {
@@ -1137,7 +1352,7 @@ async function act(path, body, from) {
     // Spending slopcoin: a "picked up" burst on the row you bought, in slopcoin gold.
     if (/^Bought/.test(msg) && spot) play('pickups/collect-burst', spot, { px: 1.5, palette: ramp('#e8b931') });
     // A chest's contents, a purchase: the effect above says it, effects() mustn't announce them again.
-    quietLoot = /^Bought| held: /.test(msg);
+    quietLoot = /^Bought| held: |back in your bag/.test(msg);
     render(data);
     quietLoot = false;
     // After the redraw: the chip that was just filled flashes in the power-up's colour.

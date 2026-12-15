@@ -28,7 +28,7 @@
 
 <div class="layout">
   <nav class="jump" aria-label="Jump to">
-    <a href="#raid">Raid</a><a href="#you" data-me>You</a><a href="#gear" data-me>Gear</a><a href="#bag-title" data-me>Bag</a><a href="#shop" data-me>Shop</a><a href="#feed">Recent</a><a href="#players-title">Players</a>
+    <a href="#raid">Raid</a><a href="#you" data-me>You</a><a href="#gear" data-me>Gear</a><a href="#bag-title" data-me>Bag</a><a href="#shop" data-me>Shop</a><a href="#exchange">Exchange</a><a href="#feed">Recent</a><a href="#players-title">Players</a>
   </nav>
   <main>
     <section class="card boss-card" id="raid" aria-labelledby="raid-title">
@@ -117,6 +117,17 @@
       </div>
       <ul id="shop-list" class="bag shop"></ul>
     </section>
+    <section class="card" id="exchange" aria-labelledby="exchange-title">
+      <div class="card-head">
+        <h2 id="exchange-title">Slop Exchange</h2>
+        <span class="tag" id="exchange-count"></span>
+      </div>
+      <div class="exchange-body">
+        <ul id="listings" class="listings"></ul>
+        <p class="exchange-empty" id="exchange-empty" hidden>Nothing for sale. Sell a Weapon of Power from your bag to auction it here.</p>
+        <ul id="exchange-news" class="feed exchange-news"></ul>
+      </div>
+    </section>
     <section class="card" id="feed" aria-labelledby="feed-title">
       <div class="card-head">
         <h2 id="feed-title">Recent</h2>
@@ -131,6 +142,8 @@
       </div>
     </section>
   </div>
+
+  <dialog id="sell-dialog" class="sell-dialog" aria-labelledby="sell-title"></dialog>
 
   <aside class="card players" aria-labelledby="players-title">
     <div class="card-head">

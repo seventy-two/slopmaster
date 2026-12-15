@@ -275,6 +275,26 @@ var migrations = []string{
 	`UPDATE items SET kind = 'artefact', data = replace(data, '"kind":"arti' || 'fact"', '"kind":"artefact"') WHERE kind = 'arti' || 'fact';
 	 UPDATE kills SET drops = replace(drops, '"kind":"arti' || 'fact"', '"kind":"artefact"');
 	 UPDATE finds SET kind = 'artefact' WHERE kind = 'arti' || 'fact';`,
+	// 14: the Slop Exchange (15 Dec 2026, the user's design): auctions of
+	// Weapons of Power. The weapon leaves the bag while listed (data is its
+	// item JSON); bids are taken from the bidder at once and handed back
+	// when outbid. status: open, sold, unsold or withdrawn.
+	`CREATE TABLE listings (
+		id INTEGER PRIMARY KEY,
+		seller TEXT NOT NULL,
+		data TEXT NOT NULL,
+		source TEXT NOT NULL,
+		min_price INTEGER NOT NULL,
+		buyout INTEGER NOT NULL DEFAULT 0,
+		bid INTEGER NOT NULL DEFAULT 0,
+		bidder TEXT NOT NULL DEFAULT '',
+		bids INTEGER NOT NULL DEFAULT 0,
+		started INTEGER NOT NULL,
+		ends INTEGER NOT NULL,
+		status TEXT NOT NULL DEFAULT 'open',
+		closed INTEGER NOT NULL DEFAULT 0
+	 );
+	 CREATE INDEX listings_open ON listings (status, ends);`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

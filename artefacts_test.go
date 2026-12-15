@@ -167,7 +167,7 @@ func TestArtefactSpelling(t *testing.T) {
 	_, err := s.db.Exec(`INSERT INTO items (user, slot, rarity, name, affixes, kind, data, source, at) VALUES ('a', '', 0, 'Double Damage', '[]', ?, ?, 'test', 0)`,
 		old, `{"id":0,"kind":"`+old+`","thing":"dd"}`)
 	require.NoError(t, err)
-	_, err = s.db.Exec(migrations[len(migrations)-1])
+	_, err = s.db.Exec(migrations[12]) // migration 13
 	require.NoError(t, err)
 	me := mine(t, s, "a")
 	require.Len(t, me.Items, 1)
