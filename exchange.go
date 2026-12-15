@@ -71,6 +71,20 @@ type listing struct {
 	Status   string
 }
 
+// ExchangeSource is the source of a weapon bought on the Slop Exchange. Such
+// weapons sell to the game for nothing (15 Dec 2026, the user: no buying
+// cheap to sell dear) but can be listed again.
+const ExchangeSource = "the Slop Exchange"
+
+// sellValue is what the game pays for an item: nothing for one bought on the
+// Exchange.
+func sellValue(it StoredItem) int64 {
+	if it.Source == ExchangeSource {
+		return 0
+	}
+	return game.SellValue(it.Item)
+}
+
 const listingCols = `id, seller, data, source, min_price, buyout, bid, bidder, bids, started, ends, status`
 
 func scanListing(row interface{ Scan(...any) error }) (listing, error) {
@@ -320,7 +334,7 @@ func settle(tx *sql.Tx, l listing, now time.Time) error {
 		}
 		return addEvent(tx, "exchange", fmt.Sprintf("🏷️ No bids for %s's %s; it's back in their bag.", seller, name), false, now)
 	}
-	if _, err := addItem(tx, l.Bidder, l.Item, "the Slop Exchange", now); err != nil {
+	if _, err := addItem(tx, l.Bidder, l.Item, ExchangeSource, now); err != nil {
 		return err
 	}
 	if err := addCoins(tx, l.Seller, l.Bid); err != nil {

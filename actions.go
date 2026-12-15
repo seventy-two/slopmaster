@@ -303,8 +303,8 @@ func (s *Store) Sell(user string, itemID int64) (string, error) {
 	if it.Equipped {
 		return "", refuse("Take the %s off before selling it.", it.Name())
 	}
-	coins := game.SellValue(it.Item)
-	if coins <= 0 {
+	coins := sellValue(it)
+	if coins <= 0 && it.Source != ExchangeSource {
 		return "", refuse("Pets aren't for sale.")
 	}
 	if err := deleteItem(tx, it.ID); err != nil {
@@ -316,6 +316,9 @@ func (s *Store) Sell(user string, itemID int64) (string, error) {
 	}
 	if err := tx.Commit(); err != nil {
 		return "", err
+	}
+	if coins == 0 {
+		return fmt.Sprintf("Got rid of the %s: bought on the Slop Exchange, it's worth nothing to the game.", it.Name()), nil
 	}
 	return fmt.Sprintf("Sold the %s for %d slopcoin (%d in all).", it.Name(), coins, total), nil
 }

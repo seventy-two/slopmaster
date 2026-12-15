@@ -183,6 +183,22 @@ func TestBuyNowAndAccept(t *testing.T) {
 	assert.EqualValues(t, 500, coins(t, s, "c"))
 	assert.EqualValues(t, 500, coins(t, s, "a"))
 
+	// A bought weapon is worth nothing to the game, but can go back on sale.
+	st, err := s.State("c", t0)
+	require.NoError(t, err)
+	var bought ItemView
+	for _, it := range st.Me.Items {
+		if it.Kind == game.KindWeapon {
+			bought = it
+		}
+	}
+	assert.Zero(t, bought.Sell)
+	assert.True(t, bought.Listable)
+	msg, err = s.Sell("c", bought.ID)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "worth nothing to the game")
+	assert.EqualValues(t, 500, coins(t, s, "c"), "no slopcoin for it")
+
 	two := list(300)
 	_, err = s.Bid("b", two, 120, t0)
 	require.NoError(t, err)

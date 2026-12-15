@@ -444,7 +444,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		}
 		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit)
 		if !it.Equipped {
-			v.Sell = game.SellValue(it.Item)
+			v.Sell = sellValue(it)
 			v.Listable = Listable(it) == ""
 		}
 		m.Items = append(m.Items, v)

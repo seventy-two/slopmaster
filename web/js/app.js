@@ -600,10 +600,10 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
             else act('/api/use', { id: it.id }, b);
         });
         row.append(b);
-        if (it.sell) row.append(sellButton(it));
+        if (it.sell || it.listable) row.append(sellButton(it));
         if (it.why) row.append(el('span', 'why', it.why));
         box.append(row);
-    } else if (it.sell) {
+    } else if (it.sell || it.listable) {
         const row = el('div', 'item-actions');
         row.append(sellButton(it));
         box.append(row);
@@ -1090,7 +1090,7 @@ function sellDialog(it) {
             hours.append(o);
         }
         form.append(
-            field('Minimum bid', min, `The game would pay ${fmt(it.sell)}.`),
+            field('Minimum bid', min, it.sell ? `The game would pay ${fmt(it.sell)}.` : 'Bought on the Exchange: the game pays nothing for it.'),
             field('Buy-now price', buyout, 'Optional: anyone paying this gets it at once.'),
             field('Length', hours),
         );
