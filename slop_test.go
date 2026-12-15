@@ -172,6 +172,9 @@ func TestIngestMissingLog(t *testing.T) {
 }
 
 func openTestStore(t *testing.T) *Store {
+	// Neutral bosses: weaknesses and resistances are random and would move
+	// every damage figure. TestBossTraits turns them on.
+	rollTraits = func(game.RNG) game.Traits { return game.Traits{} }
 	s, err := OpenStore(filepath.Join(t.TempDir(), "test.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
@@ -1462,4 +1465,41 @@ func TestMegaVorpal(t *testing.T) {
 		assert.GreaterOrEqual(t, rd, raidHP/2, "half the raid boss")
 	}
 	assert.Positive(t, procs, "1 in 300 over 1,500 messages")
+}
+
+// TestBossTraits: a boss weak to poison takes double poison, one resisting
+// it half; new bosses roll their own traits.
+func TestBossTraits(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "poisonp")) // 100% of each hit as poison
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	poisonFor := func(traits game.Traits, msg uint64) int64 {
+		_, err := s.db.Exec(`UPDATE raids SET traits = ? WHERE ended IS NULL`, traits.Encode())
+		require.NoError(t, err)
+		_, err = s.db.Exec(`UPDATE users SET ladder_traits = ? WHERE id = 'a'`, game.Traits{}.Encode())
+		require.NoError(t, err)
+		_, err = s.db.Exec(`DELETE FROM poison`)
+		require.NoError(t, err)
+		require.NoError(t, s.Apply([]Hit{hit(msg, "a", 30)}, Cursor{}))
+		var p int64
+		require.NoError(t, s.db.QueryRow(`SELECT COALESCE(SUM(raid), 0) FROM poison`).Scan(&p))
+		return p
+	}
+	plain := poisonFor(game.Traits{}, 3)
+	require.Positive(t, plain)
+	assert.InDelta(t, plain*2, poisonFor(game.Traits{Weak: []game.Trait{game.TraitPoison}}, 4), 2)
+	assert.InDelta(t, plain/2, poisonFor(game.Traits{Resist: []game.Trait{game.TraitPoison}}, 5), 2)
+
+	st, err := s.State("a", t0)
+	require.NoError(t, err)
+	assert.Equal(t, "Resists poison", st.Raid.ResistText)
+
+	// New ladder bosses roll their own.
+	rollTraits = func(r game.RNG) game.Traits { return game.RollTraits(r) }
+	defer func() { rollTraits = func(game.RNG) game.Traits { return game.Traits{} } }()
+	require.NoError(t, s.Apply([]Hit{hit(6, "a", 300)}, Cursor{}))
+	var traits string
+	require.NoError(t, s.db.QueryRow(`SELECT ladder_traits FROM users WHERE id = 'a'`).Scan(&traits))
+	assert.Contains(t, traits, "|", "rolled")
 }

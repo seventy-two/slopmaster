@@ -34,42 +34,6 @@ func (m Msg) IsShort() bool { return m.Chars < ShortMax }
 // IsLong says whether the message counts as long.
 func (m Msg) IsLong() bool { return m.Chars >= LongMin }
 
-// Weakness is what a boss takes double damage from.
-type Weakness string
-
-const (
-	WeakNone    Weakness = ""
-	WeakReplies Weakness = "replies"
-	WeakShort   Weakness = "short"
-	WeakLong    Weakness = "long"
-)
-
-// Describe is the weakness in words for the page.
-func (w Weakness) Describe() string {
-	switch w {
-	case WeakReplies:
-		return "Weak to replies"
-	case WeakShort:
-		return fmt.Sprintf("Weak to messages under %d characters", ShortMax)
-	case WeakLong:
-		return fmt.Sprintf("Weak to messages of %d+ characters", LongMin)
-	}
-	return ""
-}
-
-// Matches says whether the message hits the weakness.
-func (w Weakness) Matches(m Msg) bool {
-	switch w {
-	case WeakReplies:
-		return m.Reply
-	case WeakShort:
-		return m.IsShort()
-	case WeakLong:
-		return m.IsLong()
-	}
-	return false
-}
-
 // Crits: every hit has BaseCrit % chance to do BaseCritDamage % damage.
 const (
 	BaseCrit       = 5
@@ -89,16 +53,16 @@ func CritChance(lo Loadout) float64 {
 	return math.Min(100, c)
 }
 
-// Damage is what a message does to a boss with weakness weak, given the
-// player's loadout and any artefact boost (1, 2 or 3). critRoll (0..1)
-// decides a crit, so the raid and ladder hits of one message crit together.
-func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg int64, crit bool) {
+// Damage is what a message does to a boss, given the player's loadout and
+// any artefact boost (1, 2 or 3). critRoll (0..1) decides a crit, so the
+// raid and ladder hits of one message crit together. critMult scales what a
+// crit adds (the boss's weakness to or resistance of crits; 0 counts as 1).
+func Damage(m Msg, lo Loadout, critMult float64, critRoll float64, boost int) (dmg int64, crit bool) {
 	if m.Chars <= 0 {
 		return 0, false
 	}
 	pct := max(10, 100+lo.DamagePct) // a cursed weapon never takes it below 10%
-	// Padding counts a short message as longer; weaknesses still see its
-	// real length.
+	// Padding counts a short message as longer.
 	d := float64(max(m.Chars, lo.MinChars)) * float64(pct) / 100
 	if lo.LevelMult > 0 {
 		d *= lo.LevelMult
@@ -106,16 +70,13 @@ func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg 
 	if lo.TierMult > 0 {
 		d *= lo.TierMult
 	}
-	if weak.Matches(m) {
-		if lo.Weakspot {
-			d *= 3
-		} else {
-			d *= 2
-		}
-	}
 	if lo.AlwaysCrit || critRoll*100 < CritChance(lo) {
 		crit = true
-		d = d * float64(BaseCritDamage+lo.CritDmgPct) / 100
+		if critMult <= 0 {
+			critMult = 1
+		}
+		extra := float64(BaseCritDamage+lo.CritDmgPct-100) * critMult
+		d = d * (100 + extra) / 100
 	}
 	d *= float64(max(1, boost))
 	dmg = int64(math.Round(d))
@@ -128,14 +89,14 @@ func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg 
 // Boss is one boss as it stands: who it is, its hit points and weakness,
 // and the variant it spawned as.
 type Boss struct {
-	ID      string   `json:"id"` // names its sprite
-	Name    string   `json:"name"`
-	HP      int64    `json:"hp"`
-	Weak    Weakness `json:"weak"`
-	Blurb   string   `json:"blurb,omitempty"`
-	Variant Variant  `json:"variant,omitempty"`
-	Luck    float64  `json:"-"` // extra drop luck (variants)
-	Pet     *PetDef  `json:"-"` // the pet only this boss drops, if any
+	ID      string  `json:"id"` // names its sprite
+	Name    string  `json:"name"`
+	HP      int64   `json:"hp"`
+	Traits  Traits  `json:"traits"` // rolled each spawn
+	Blurb   string  `json:"blurb,omitempty"`
+	Variant Variant `json:"variant,omitempty"`
+	Luck    float64 `json:"-"` // extra drop luck (variants)
+	Pet     *PetDef `json:"-"` // the pet only this boss drops, if any
 }
 
 // PetDef is a boss's pet: a cosmetic only that boss drops, very rarely.
@@ -148,11 +109,10 @@ type PetDef struct {
 // BossDef is a roster entry: who a boss is. Hit points come from where it
 // stands on the ladder or in the raids, not from the roster.
 type BossDef struct {
-	ID    string   `json:"id"`
-	Name  string   `json:"name"` // "%d" is replaced with the boss's number
-	Weak  Weakness `json:"weak"`
-	Blurb string   `json:"blurb,omitempty"`
-	Pet   *PetDef  `json:"pet,omitempty"`
+	ID    string  `json:"id"`
+	Name  string  `json:"name"` // "%d" is replaced with the boss's number
+	Blurb string  `json:"blurb,omitempty"`
+	Pet   *PetDef `json:"pet,omitempty"`
 }
 
 // Roster is who the bosses are: everyone's own line in order (repeating
@@ -166,15 +126,15 @@ type Roster struct {
 // (see SetRoster) and kept out of the repository.
 var DefaultRoster = Roster{
 	Ladder: []BossDef{
-		{ID: "boss", Name: "Boss %d"}, {ID: "boss", Name: "Boss %d", Weak: WeakShort},
-		{ID: "boss", Name: "Boss %d", Weak: WeakReplies}, {ID: "boss", Name: "Boss %d", Weak: WeakLong},
-		{ID: "boss", Name: "Boss %d"}, {ID: "boss", Name: "Boss %d", Weak: WeakShort},
-		{ID: "boss", Name: "Boss %d", Weak: WeakReplies}, {ID: "boss", Name: "Boss %d", Weak: WeakLong},
-		{ID: "boss", Name: "Boss %d", Weak: WeakShort}, {ID: "boss", Name: "Boss %d", Weak: WeakReplies},
+		{ID: "boss", Name: "Boss %d"}, {ID: "boss", Name: "Boss %d"},
+		{ID: "boss", Name: "Boss %d"}, {ID: "boss", Name: "Boss %d"},
+		{ID: "boss", Name: "Boss %d"}, {ID: "boss", Name: "Boss %d"},
+		{ID: "boss", Name: "Boss %d"}, {ID: "boss", Name: "Boss %d"},
+		{ID: "boss", Name: "Boss %d"}, {ID: "boss", Name: "Boss %d"},
 	},
 	Raid: []BossDef{
-		{ID: "raid", Name: "Raid boss %d", Weak: WeakReplies}, {ID: "raid", Name: "Raid boss %d", Weak: WeakLong},
-		{ID: "raid", Name: "Raid boss %d"}, {ID: "raid", Name: "Raid boss %d", Weak: WeakShort},
+		{ID: "raid", Name: "Raid boss %d"}, {ID: "raid", Name: "Raid boss %d"},
+		{ID: "raid", Name: "Raid boss %d"}, {ID: "raid", Name: "Raid boss %d"},
 	},
 }
 
@@ -188,11 +148,6 @@ func SetRoster(r Roster) error {
 	for _, d := range append(append([]BossDef{}, r.Ladder...), r.Raid...) {
 		if d.ID == "" || d.Name == "" {
 			return fmt.Errorf("every boss needs an id and a name")
-		}
-		switch d.Weak {
-		case WeakNone, WeakReplies, WeakShort, WeakLong:
-		default:
-			return fmt.Errorf("%s: unknown weakness %q", d.ID, d.Weak)
 		}
 	}
 	roster = r
@@ -236,7 +191,7 @@ func Ladder(n int) Boss {
 		}
 		hp = roundLadderHP(h)
 	}
-	return Boss{ID: d.ID, Name: named(d, n), HP: hp, Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet}
+	return Boss{ID: d.ID, Name: named(d, n), HP: hp, Blurb: d.Blurb, Pet: d.Pet}
 }
 
 // RaidGrowth is how much tougher each raid boss is than the last.
@@ -249,7 +204,7 @@ const RaidBaseHP = 3000
 // Raid is raid boss n (from 0), shared by the whole channel, before any variant.
 func Raid(n int) Boss {
 	d := roster.Raid[n%len(roster.Raid)]
-	return Boss{ID: d.ID, Name: named(d, n), Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet,
+	return Boss{ID: d.ID, Name: named(d, n), Blurb: d.Blurb, Pet: d.Pet,
 		HP: roundHP(RaidBaseHP * math.Pow(RaidGrowth, float64(n)))}
 }
 

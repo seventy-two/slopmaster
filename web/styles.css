@@ -363,6 +363,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 }
 .weak { color: var(--muted); font-size: 13px; min-height: 1.45em; margin-top: 2px; }
 .weak .weak-tag { color: var(--weak); font-weight: 700; }
+.weak .resist-tag { color: var(--muted); font-weight: 700; }
 
 /* Segmented bars, like an old HUD's health readout. */
 .bar {

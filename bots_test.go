@@ -24,7 +24,11 @@ func TestBotsThatPlay(t *testing.T) {
 		line(2, "evelyn", "$599 in the US", isBot),
 		// A slash command's card reply counts by its embed text; a long one doesn't.
 		line(5, "evelyn", "", func(r map[string]any) { r["bot"] = true; r["type"] = 20; r["embed_text"] = "Weather\nRain, 9°" }),
-		line(6, "evelyn", "", func(r map[string]any) { r["bot"] = true; r["type"] = 20; r["embed_text"] = strings.Repeat("words ", 80) }),
+		line(6, "evelyn", "", func(r map[string]any) {
+			r["bot"] = true
+			r["type"] = 20
+			r["embed_text"] = strings.Repeat("words ", 80)
+		}),
 		line(3, "evelyn", "🏷️ dk listed their gun", func(r map[string]any) { r["bot"] = true; r["slop"] = true }),
 		line(4, "f1bot", "lights out", isBot),
 	)

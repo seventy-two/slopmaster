@@ -158,11 +158,9 @@ func TestEffectsInMessages(t *testing.T) {
 // its real length.
 func TestPadding(t *testing.T) {
 	lo := game.Loadout{MinChars: game.PaddingChars}
-	d, _ := game.Damage(game.Msg{Chars: 3}, lo, game.WeakNone, 1, 1)
+	d, _ := game.Damage(game.Msg{Chars: 3}, lo, 1, 1, 1)
 	assert.Equal(t, int64(20), d)
-	d, _ = game.Damage(game.Msg{Chars: 3}, lo, game.WeakShort, 1, 1)
-	assert.Equal(t, int64(40), d, "still a short message")
-	d, _ = game.Damage(game.Msg{Chars: 50}, lo, game.WeakNone, 1, 1)
+	d, _ = game.Damage(game.Msg{Chars: 50}, lo, 1, 1, 1)
 	assert.Equal(t, int64(50), d)
 }
 

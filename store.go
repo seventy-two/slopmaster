@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	mrand "math/rand/v2"
 	"strconv"
 	"time"
 
@@ -121,6 +122,10 @@ func OpenStore(path string) (*Store, error) {
 		return nil, err
 	}
 	st := &Store{db: db}
+	if err := rollMissingTraits(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if _, ok, err := getMeta(db, "db_id"); err != nil || !ok {
 		b := make([]byte, 8)
 		rand.Read(b)
@@ -312,6 +317,10 @@ var migrations = []string{
 	// 18: a short form of each boss attack for the page's feed (15 Dec 2026,
 	// the user); the full text stays for Discord.
 	`ALTER TABLE events ADD COLUMN short TEXT NOT NULL DEFAULT '';`,
+	// 19: weaknesses and resistances rolled per boss (15 Dec 2026, the
+	// user's design); "" = not rolled yet (rollMissingTraits).
+	`ALTER TABLE users ADD COLUMN ladder_traits TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE raids ADD COLUMN traits TEXT NOT NULL DEFAULT '';`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via
@@ -493,4 +502,35 @@ func (s *Store) EndSession(token string) error {
 func hashToken(t string) string {
 	h := sha256.Sum256([]byte(t))
 	return hex.EncodeToString(h[:])
+}
+
+// rollMissingTraits gives every current boss without weaknesses and
+// resistances its roll: bosses from before traits, and the first raid boss.
+func rollMissingTraits(db *sql.DB) error {
+	rng := mrand.New(mrand.NewPCG(uint64(time.Now().UnixNano()), 19))
+	for _, q := range []struct{ sel, upd string }{
+		{`SELECT id FROM users WHERE ladder_traits = ''`, `UPDATE users SET ladder_traits = ? WHERE id = ?`},
+		{`SELECT CAST(idx AS TEXT) FROM raids WHERE traits = '' AND ended IS NULL`, `UPDATE raids SET traits = ? WHERE idx = ?`},
+	} {
+		rows, err := db.Query(q.sel)
+		if err != nil {
+			return err
+		}
+		var ids []string
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return err
+			}
+			ids = append(ids, id)
+		}
+		rows.Close()
+		for _, id := range ids {
+			if _, err := db.Exec(q.upd, rollTraits(rng).Encode(), id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

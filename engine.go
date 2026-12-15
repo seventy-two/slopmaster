@@ -76,6 +76,7 @@ type player struct {
 	id, name   string
 	ladder     int
 	variant    game.Variant // of the current ladder boss
+	traits     game.Traits  // of the current ladder boss
 	ladderDmg  int64
 	adrenaline float64
 	boost      int
@@ -84,13 +85,19 @@ type player struct {
 
 func loadPlayer(q querier, id string) (player, error) {
 	p := player{id: id}
-	err := q.QueryRow(`SELECT name, ladder, ladder_variant, ladder_dmg, adrenaline, boost, boost_until FROM users WHERE id = ?`, id).
-		Scan(&p.name, &p.ladder, &p.variant, &p.ladderDmg, &p.adrenaline, &p.boost, &p.boostUntil)
+	var traits string
+	err := q.QueryRow(`SELECT name, ladder, ladder_variant, ladder_traits, ladder_dmg, adrenaline, boost, boost_until FROM users WHERE id = ?`, id).
+		Scan(&p.name, &p.ladder, &p.variant, &traits, &p.ladderDmg, &p.adrenaline, &p.boost, &p.boostUntil)
+	p.traits = game.ParseTraits(traits)
 	return p, err
 }
 
 // boss is the player's current ladder boss, as it spawned.
-func (p player) boss() game.Boss { return game.Ladder(p.ladder).With(p.variant) }
+func (p player) boss() game.Boss {
+	b := game.Ladder(p.ladder).With(p.variant)
+	b.Traits = p.traits
+	return b
+}
 
 // boostAt is the player's artefact multiplier at a time.
 func (p player) boostAt(at time.Time) int {
@@ -157,8 +164,13 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		lo.CritChanceMult = game.FocusMult
 	}
 	lo.AlwaysCrit = fx[game.EffectDeadeye] > 0
-	rd, crit := game.Damage(m, lo, raidBoss.Weak, critRoll, boost)
-	ld, _ := game.Damage(m, lo, p.boss().Weak, critRoll, boost)
+	// Weaknesses and resistances (rolled per boss): x2 (x3 with Weakspot)
+	// or x0.5 on crits, echoes, poison and the Vorpal chance.
+	rt, lt := raidBoss.Traits, p.traits
+	rm := func(x game.Trait) float64 { return rt.Mult(x, lo.Weakspot) }
+	lm := func(x game.Trait) float64 { return lt.Mult(x, lo.Weakspot) }
+	rd, crit := game.Damage(m, lo, rm(game.TraitCrit), critRoll, boost)
+	ld, _ := game.Damage(m, lo, lm(game.TraitCrit), critRoll, boost)
 
 	// Unique effects (Mythic and better weapons). Their rolls only happen
 	// for weapons that have them, so other players' hits roll as before.
@@ -203,17 +215,28 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if fx[game.EffectVorpal] > 0 {
 		vorpalChance += game.VorpalEdgeChance
 	}
-	vorpal := vorpalChance > 0 && rng.Float64() < vorpalChance
+	// One roll each, checked against each boss's own chance.
+	vr := rng.Float64()
+	raidVorpal := vorpalChance > 0 && vr < vorpalChance*rm(game.TraitVorpal)
+	ladderVorpal := vorpalChance > 0 && vr < vorpalChance*lm(game.TraitVorpal)
+	vorpal := raidVorpal || ladderVorpal
 	// Mega Vorpal: four of your bosses and half the raid boss.
-	megaVorpal := lo.MegaVorpal && rng.Float64() < game.MegaVorpalChance
-	switch {
-	case megaVorpal:
+	mr := 2.0
+	if lo.MegaVorpal {
+		mr = rng.Float64()
+	}
+	raidMega := mr < game.MegaVorpalChance*rm(game.TraitVorpal)
+	megaVorpal := mr < game.MegaVorpalChance*lm(game.TraitVorpal)
+	if raidMega {
 		rd += raidBoss.HP * game.MegaVorpalRaidPct / 100
-		ld = max(ld, p.boss().HP-p.ladderDmg)
-		special = append(special, "megavorpal")
-	case vorpal:
+	} else if raidVorpal {
 		rd += raidBoss.HP / 10
+	}
+	if megaVorpal || ladderVorpal {
 		ld = max(ld, p.boss().HP-p.ladderDmg)
+	}
+	if megaVorpal || raidMega {
+		special = append(special, "megavorpal")
 	}
 
 	// Echo (the artefact and the power-ups): the message may echo for
@@ -226,16 +249,16 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if echoChance > 0 {
 		for i := 0; i < game.EchoMax && rng.Float64() < echoChance; i++ {
 			share := 0.01 + 0.99*rng.Float64()
-			rd += int64(float64(lineRd) * share)
-			ld += int64(float64(lineLd) * share)
+			rd += int64(float64(lineRd) * share * rm(game.TraitEcho))
+			ld += int64(float64(lineLd) * share * lm(game.TraitEcho))
 			special = append(special, "echo")
 		}
 	}
 
 	// Critical Echo: a crit echoes in full.
 	if crit && lo.CritEcho {
-		rd += lineRd
-		ld += lineLd
+		rd += int64(float64(lineRd) * rm(game.TraitEcho))
+		ld += int64(float64(lineLd) * lm(game.TraitEcho))
 		special = append(special, "echo")
 	}
 
@@ -264,7 +287,8 @@ func applyHit(tx *sql.Tx, h Hit) error {
 
 	// Poison ticks later for a share of the hit.
 	if lo.PoisonPct > 0 {
-		pr, pl := rd*int64(lo.PoisonPct)/100, ld*int64(lo.PoisonPct)/100
+		pr := int64(float64(rd*int64(lo.PoisonPct)/100) * rm(game.TraitPoison))
+		pl := int64(float64(ld*int64(lo.PoisonPct)/100) * lm(game.TraitPoison))
 		for i := int64(1); i <= PoisonTicks; i++ {
 			tr, tl := pr/PoisonTicks, pl/PoisonTicks
 			if i == PoisonTicks { // the remainder on the last tick
@@ -346,7 +370,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 func applyVoice(tx *sql.Tx, h Hit, lo game.Loadout, raidBoss game.Boss, vit vitals, boost int) error {
 	rng := rand.New(rand.NewPCG(h.MsgID, rngSalt))
 	m := game.Msg{Chars: h.Chars}
-	rd, _ := game.Damage(m, lo, game.WeakNone, 1, boost)
+	rd, _ := game.Damage(m, lo, 1, 1, boost)
 	ld := rd
 	if vit.out {
 		rd = 0
@@ -482,9 +506,10 @@ func dealLadder(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time
 			return err
 		}
 		p.ladder, p.ladderDmg, p.variant = p.ladder+1, 0, game.RollVariant(rng)
+		p.traits = rollTraits(rng)
 	}
-	_, err = tx.Exec(`UPDATE users SET ladder = ?, ladder_variant = ?, ladder_dmg = ?, dealt = dealt + ? WHERE id = ?`,
-		p.ladder, p.variant, p.ladderDmg, dmg, user)
+	_, err = tx.Exec(`UPDATE users SET ladder = ?, ladder_variant = ?, ladder_traits = ?, ladder_dmg = ?, dealt = dealt + ? WHERE id = ?`,
+		p.ladder, p.variant, p.traits.Encode(), p.ladderDmg, dmg, user)
 	return err
 }
 
@@ -513,8 +538,11 @@ func currentRaid(q querier) (int, int64, game.Boss, error) {
 	var dmg int64
 	var v game.Variant
 	var power float64
-	err := q.QueryRow(`SELECT idx, dmg, variant, power FROM raids WHERE ended IS NULL ORDER BY idx DESC LIMIT 1`).Scan(&idx, &dmg, &v, &power)
-	return idx, dmg, game.Raid(idx).With(v).Scaled(power), err
+	var traits string
+	err := q.QueryRow(`SELECT idx, dmg, variant, power, traits FROM raids WHERE ended IS NULL ORDER BY idx DESC LIMIT 1`).Scan(&idx, &dmg, &v, &power, &traits)
+	b := game.Raid(idx).With(v).Scaled(power)
+	b.Traits = game.ParseTraits(traits)
+	return idx, dmg, b, err
 }
 
 // tierOf is the weapon tier a player's drops get: the ladder boss they're on.
@@ -612,10 +640,13 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	// one (before this kill's XP); weapon tiers don't count (the user).
 	v := game.RollVariant(rng)
 	power := game.RaidPower(mults, dmgs)
-	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power) VALUES (?, ?, ?, ?)`, idx+1, at.Unix(), v, power); err != nil {
+	traits := rollTraits(rng)
+	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power, traits) VALUES (?, ?, ?, ?, ?)`, idx+1, at.Unix(), v, power, traits.Encode()); err != nil {
 		return game.Boss{}, err
 	}
-	return game.Raid(idx + 1).With(v).Scaled(power), addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, true, idx + 1, v}, at)
+	next := game.Raid(idx + 1).With(v).Scaled(power)
+	next.Traits = traits
+	return next, addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, true, idx + 1, v}, at)
 }
 
 // killLadder moves a player past their ladder boss with its loot. Ladder
@@ -723,3 +754,7 @@ func (s *Store) CatchUpLadders(now time.Time) (int, error) {
 	}
 	return len(due), tx.Commit()
 }
+
+// rollTraits rolls a new boss's weaknesses and resistances (a seam: tests
+// use neutral bosses unless they're testing traits).
+var rollTraits = func(r game.RNG) game.Traits { return game.RollTraits(r) }

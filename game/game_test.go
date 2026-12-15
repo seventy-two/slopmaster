@@ -12,57 +12,66 @@ import (
 const noCrit = 0.99
 
 func TestDamageIsCharacters(t *testing.T) {
-	d, crit := Damage(Msg{Chars: 120}, Loadout{}, WeakNone, noCrit, 1)
+	d, crit := Damage(Msg{Chars: 120}, Loadout{}, 1, noCrit, 1)
 	assert.Equal(t, int64(120), d)
 	assert.False(t, crit)
 
-	d, _ = Damage(Msg{Chars: 0}, Loadout{}, WeakNone, noCrit, 1)
+	d, _ = Damage(Msg{Chars: 0}, Loadout{}, 1, noCrit, 1)
 	assert.Zero(t, d)
 }
 
-func TestDamageWeakness(t *testing.T) {
-	cases := []struct {
-		name string
-		m    Msg
-		weak Weakness
-		want int64
-	}{
-		{"reply vs replies", Msg{Chars: 100, Reply: true}, WeakReplies, 200},
-		{"plain vs replies", Msg{Chars: 100}, WeakReplies, 100},
-		{"short vs short", Msg{Chars: 9}, WeakShort, 18},
-		{"10 is not short", Msg{Chars: 10}, WeakShort, 10},
-		{"long vs long", Msg{Chars: 80}, WeakLong, 160},
-		{"79 is not long", Msg{Chars: 79}, WeakLong, 79},
+func TestTraits(t *testing.T) {
+	tr := Traits{Weak: []Trait{TraitPoison, TraitCrit}, Resist: []Trait{TraitEcho}}
+	assert.Equal(t, 2.0, tr.Mult(TraitPoison, false))
+	assert.Equal(t, 3.0, tr.Mult(TraitCrit, true), "Weakspot")
+	assert.Equal(t, 0.5, tr.Mult(TraitEcho, true), "Weakspot doesn't touch resistances")
+	assert.Equal(t, 1.0, tr.Mult(TraitVorpal, false))
+	assert.Equal(t, "Weak to poison and crits", tr.WeakText())
+	assert.Equal(t, "Resists echoes", tr.ResistText())
+	assert.Equal(t, tr, ParseTraits(tr.Encode()))
+	assert.Equal(t, "|", Traits{}.Encode(), "an empty roll isn't \"\"")
+	assert.Equal(t, Traits{}, ParseTraits("|"))
+
+	// A crit against a crit-weak boss: x2 becomes x3 (the extra doubles).
+	d, crit := Damage(Msg{Chars: 100}, Loadout{}, 2, 0, 1)
+	assert.True(t, crit)
+	assert.Equal(t, int64(300), d)
+	d, _ = Damage(Msg{Chars: 100}, Loadout{}, 0.5, 0, 1)
+	assert.Equal(t, int64(150), d, "resisted: half the extra")
+
+	r := rand.New(rand.NewPCG(3, 4))
+	counts := map[int]int{}
+	for range 4000 {
+		x := RollTraits(r)
+		counts[len(x.Weak)]++
+		for _, w := range x.Weak {
+			assert.NotContains(t, x.Resist, w, "never both ways")
+		}
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			d, _ := Damage(c.m, Loadout{}, c.weak, noCrit, 1)
-			assert.Equal(t, c.want, d)
-		})
-	}
+	assert.InDelta(t, 2000, counts[1], 150, "one weakness half the time")
 }
 
 func TestDamageCritAndBoost(t *testing.T) {
-	d, crit := Damage(Msg{Chars: 100}, Loadout{}, WeakNone, 0.049, 1)
+	d, crit := Damage(Msg{Chars: 100}, Loadout{}, 1, 0.049, 1)
 	assert.True(t, crit)
 	assert.Equal(t, int64(200), d)
-	_, crit = Damage(Msg{Chars: 100}, Loadout{}, WeakNone, 0.05, 1)
+	_, crit = Damage(Msg{Chars: 100}, Loadout{}, 1, 0.05, 1)
 	assert.False(t, crit)
 
-	d, _ = Damage(Msg{Chars: 100}, Loadout{}, WeakNone, noCrit, 3)
+	d, _ = Damage(Msg{Chars: 100}, Loadout{}, 1, noCrit, 3)
 	assert.Equal(t, int64(300), d, "triple damage")
-	d, _ = Damage(Msg{Chars: 100}, Loadout{}, WeakNone, 0.01, 2)
+	d, _ = Damage(Msg{Chars: 100}, Loadout{}, 1, 0.01, 2)
 	assert.Equal(t, int64(400), d, "a crit under double damage")
 }
 
 func TestDamageLoadout(t *testing.T) {
-	d, _ := Damage(Msg{Chars: 100}, Loadout{DamagePct: 70}, WeakNone, noCrit, 1)
+	d, _ := Damage(Msg{Chars: 100}, Loadout{DamagePct: 70}, 1, noCrit, 1)
 	assert.Equal(t, int64(170), d)
-	d, _ = Damage(Msg{Chars: 100}, Loadout{DamagePct: -30}, WeakNone, noCrit, 1)
+	d, _ = Damage(Msg{Chars: 100}, Loadout{DamagePct: -30}, 1, noCrit, 1)
 	assert.Equal(t, int64(70), d, "cursed -3")
-	d, _ = Damage(Msg{Chars: 100}, Loadout{DamagePct: -500}, WeakNone, noCrit, 1)
+	d, _ = Damage(Msg{Chars: 100}, Loadout{DamagePct: -500}, 1, noCrit, 1)
 	assert.Equal(t, int64(10), d, "never below 10%")
-	d, _ = Damage(Msg{Chars: 1}, Loadout{DamagePct: -500}, WeakNone, noCrit, 1)
+	d, _ = Damage(Msg{Chars: 1}, Loadout{DamagePct: -500}, 1, noCrit, 1)
 	assert.Equal(t, int64(1), d, "at least 1")
 }
 
@@ -80,7 +89,6 @@ func TestLadderGrows(t *testing.T) {
 	assert.Equal(t, int64(5510), Ladder(7).HP, "boss 8: x1.05")
 	assert.Equal(t, int64(9900), Ladder(19).HP, "boss 20")
 	assert.Equal(t, int64(69700), Ladder(59).HP, "boss 60: still sane")
-	assert.Equal(t, WeakShort, Ladder(1).Weak)
 }
 
 func TestRaidGrows(t *testing.T) {
@@ -95,12 +103,11 @@ func TestRaidGrows(t *testing.T) {
 func TestRoster(t *testing.T) {
 	defer SetRoster(DefaultRoster)
 	assert.Error(t, SetRoster(Roster{}))
-	assert.Error(t, SetRoster(Roster{Ladder: []BossDef{{ID: "a", Name: "A", Weak: "wet"}}, Raid: []BossDef{{ID: "r", Name: "R"}}}))
 	require.NoError(t, SetRoster(Roster{
-		Ladder: []BossDef{{ID: "a", Name: "Alpha", Weak: WeakShort, Blurb: "first"}, {ID: "b", Name: "Beta"}},
-		Raid:   []BossDef{{ID: "x", Name: "Xerxes", Weak: WeakLong}, {ID: "y", Name: "Ymir"}},
+		Ladder: []BossDef{{ID: "a", Name: "Alpha", Blurb: "first"}, {ID: "b", Name: "Beta"}},
+		Raid:   []BossDef{{ID: "x", Name: "Xerxes"}, {ID: "y", Name: "Ymir"}},
 	}))
-	assert.Equal(t, Boss{ID: "a", Name: "Alpha", HP: 150, Weak: WeakShort, Blurb: "first"}, Ladder(0))
+	assert.Equal(t, Boss{ID: "a", Name: "Alpha", HP: 150, Blurb: "first"}, Ladder(0))
 	assert.Equal(t, "Beta", Ladder(1).Name)
 	assert.Equal(t, "Alpha", Ladder(2).Name, "no round number when the ladder comes back round")
 	assert.Equal(t, int64(500), Ladder(2).HP, "HP follows the place, not the boss")
@@ -431,8 +438,6 @@ func TestPets(t *testing.T) {
 }
 
 func TestDescribe(t *testing.T) {
-	assert.Equal(t, "Weak to replies", WeakReplies.Describe())
-	assert.Empty(t, WeakNone.Describe())
 	assert.Equal(t, "Legendary", Legendary.String())
 	assert.Equal(t, "Ultimate", Ultimate.String())
 }
@@ -476,10 +481,7 @@ func TestUniques(t *testing.T) {
 	assert.True(t, lo.DoubleTap && lo.Weakspot && lo.Midas)
 	assert.False(t, lo.Thunder || lo.Plunder || lo.Executioner)
 
-	d, _ := Damage(Msg{Chars: 100}, Loadout{Weakspot: true}, WeakLong, noCrit, 1)
-	assert.Equal(t, int64(300), d, "weakspot: triple")
-	d, _ = Damage(Msg{Chars: 50}, Loadout{Weakspot: true}, WeakLong, noCrit, 1)
-	assert.Equal(t, int64(50), d, "not long: no weakness")
+	assert.Equal(t, 3.0, Traits{Weak: []Trait{TraitPoison}}.Mult(TraitPoison, lo.Weakspot), "weakspot: triple")
 
 	it := Item{Kind: KindWeapon, Rarity: Mythic, Weapon: &Weapon{Gun: "Railgun", Level: 5, Power: true, Slots: 10, Uniques: []string{"thunder"}, Identified: true}}
 	assert.Contains(t, it.Lines(), "★ Thunderclap: 5% chance a message also deals 3% of the raid boss's HP")
@@ -496,7 +498,7 @@ func TestPlayerLevelDamage(t *testing.T) {
 
 	lo := LoadoutOf(&Weapon{Level: 2})
 	lo.LevelMult = LevelMult(11)
-	d, crit := Damage(Msg{Chars: 100}, lo, WeakNone, 0.99, 1)
+	d, crit := Damage(Msg{Chars: 100}, lo, 1, 0.99, 1)
 	require.False(t, crit)
 	assert.Equal(t, int64(280), d, "+40% weapon, x2 level")
 
@@ -511,7 +513,7 @@ func TestWeaponTiers(t *testing.T) {
 	assert.InDelta(t, 1.035, TierMult(2), 1e-9)
 
 	lo := LoadoutOf(&Weapon{Level: 2, Tier: 3})
-	d, _ := Damage(Msg{Chars: 1000}, lo, WeakNone, 0.99, 1)
+	d, _ := Damage(Msg{Chars: 1000}, lo, 1, 0.99, 1)
 	assert.Equal(t, int64(math.Round(1000*1.4*1.035*1.035)), d)
 
 	// The user's yardstick: a tier 20 Eternal (+4..5) about matches a tier
@@ -674,11 +676,11 @@ func TestCrits(t *testing.T) {
 	assert.Equal(t, 100.0, CritChance(lo), "Focus caps at every message")
 
 	// A crit at 0.3 rolls under 49% but not under 5%.
-	plain, _ := Damage(m, Loadout{}, WeakNone, 0.3, 1)
-	got, crit := Damage(m, Loadout{CritPct: 44, CritDmgPct: 50}, WeakNone, 0.3, 1)
+	plain, _ := Damage(m, Loadout{}, 1, 0.3, 1)
+	got, crit := Damage(m, Loadout{CritPct: 44, CritDmgPct: 50}, 1, 0.3, 1)
 	assert.True(t, crit)
 	assert.InDelta(t, float64(plain)*2.5, float64(got), 1)
-	_, crit = Damage(m, Loadout{AlwaysCrit: true}, WeakNone, 0.99, 1)
+	_, crit = Damage(m, Loadout{AlwaysCrit: true}, 1, 0.99, 1)
 	assert.True(t, crit, "Deadeye")
 
 	ok, _ := CanSlot(&Weapon{Power: true, Slots: 10, Identified: true, PowerUps: []string{"megacrit"}}, "megacrit")

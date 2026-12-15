@@ -16,16 +16,16 @@ import (
 
 // BossView is a boss and how hurt it is.
 type BossView struct {
-	Idx      int           `json:"idx"`
-	ID       string        `json:"id"`
-	Name     string        `json:"name"`
-	HP       int64         `json:"hp"`
-	Dmg      int64         `json:"dmg"`
-	Weak     game.Weakness `json:"weak"`
-	WeakText string        `json:"weak_text"`
-	Blurb    string        `json:"blurb,omitempty"`
-	Variant  game.Variant  `json:"variant,omitempty"`
-	Sprite   string        `json:"sprite,omitempty"` // "" for the placeholder
+	Idx        int          `json:"idx"`
+	ID         string       `json:"id"`
+	Name       string       `json:"name"`
+	HP         int64        `json:"hp"`
+	Dmg        int64        `json:"dmg"`
+	WeakText   string       `json:"weak_text"`
+	ResistText string       `json:"resist_text"`
+	Blurb      string       `json:"blurb,omitempty"`
+	Variant    game.Variant `json:"variant,omitempty"`
+	Sprite     string       `json:"sprite,omitempty"` // "" for the placeholder
 }
 
 // BossSprite says where a boss's picture is ("" for none); main sets it
@@ -37,7 +37,7 @@ var BossSprite = func(id string, v game.Variant) string { return "" }
 var PetSprite = func(id string) string { return "" }
 
 func bossView(idx int, b game.Boss, dmg int64) BossView {
-	return BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, Weak: b.Weak, WeakText: b.Weak.Describe(),
+	return BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, WeakText: b.Traits.WeakText(), ResistText: b.Traits.ResistText(),
 		Blurb: b.Blurb, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant)}
 }
 
@@ -391,15 +391,18 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	var ladder int
 	var ladderDmg, until, vorpalDry int64
 	var v game.Variant
-	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_dmg, raid_dealt, xp, messages, crits, adrenaline, slopcoin, boost, boost_until, vorpal_dry FROM users WHERE id = ?`, user).
-		Scan(&m.Name, &ladder, &v, &ladderDmg, &m.Dealt, &m.XP, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until, &vorpalDry)
+	var traits string
+	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_traits, ladder_dmg, raid_dealt, xp, messages, crits, adrenaline, slopcoin, boost, boost_until, vorpal_dry FROM users WHERE id = ?`, user).
+		Scan(&m.Name, &ladder, &v, &traits, &ladderDmg, &m.Dealt, &m.XP, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until, &vorpalDry)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	m.Boss = bossView(ladder, game.Ladder(ladder).With(v), ladderDmg)
+	lb := game.Ladder(ladder).With(v)
+	lb.Traits = game.ParseTraits(traits)
+	m.Boss = bossView(ladder, lb, ladderDmg)
 	vit, err := loadVitals(s.db, user, now)
 	if err != nil {
 		return nil, err

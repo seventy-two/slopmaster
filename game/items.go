@@ -97,7 +97,7 @@ type Unique struct {
 var Uniques = map[string]Unique{
 	"doubletap":   {"Double Tap", "10% chance a message hits twice"},
 	"executioner": {"Executioner", "+50% damage to a boss under 25% HP"},
-	"weakspot":    {"Weakspot", "weaknesses do triple damage instead of double"},
+	"weakspot":    {"Weakspot", "weaknesses are tripled instead of doubled"},
 	"thunder":     {"Thunderclap", "5% chance a message also deals 3% of the raid boss's HP"},
 	"plunder":     {"Plunder", "your own boss kills drop an extra item"},
 	"midas":       {"Midas", "your own boss kills pay slopcoin (10 x the boss's number)"},

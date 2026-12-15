@@ -267,7 +267,9 @@ function drawBoss(card, b, mult) {
     const weak = $('[data-weak]', card);
     weak.replaceChildren();
     if (b.blurb) weak.append(el('div', 'blurb', b.blurb));
-    weak.append(el('div', b.weak_text ? 'weak-tag' : '', b.weak_text ? `${b.weak_text} ×${mult}` : 'No weakness'));
+    if (b.weak_text) weak.append(el('div', 'weak-tag', `${b.weak_text} ×${mult}`));
+    if (b.resist_text) weak.append(el('div', 'resist-tag', `${b.resist_text} ×½`));
+    if (!b.weak_text && !b.resist_text) weak.append(el('div', '', 'No weaknesses'));
     const left = Math.max(0, b.hp - b.dmg);
     const bar = $('[data-bar]', card);
     bar.setAttribute('aria-valuemax', b.hp);
