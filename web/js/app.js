@@ -677,21 +677,26 @@ function miniItem(it, count) {
 function drawGear(me) {
     const slots = $('#slots');
     slots.replaceChildren();
-    for (const [slot, label] of [['weapon', 'Weapon'], ['pet', 'Pet']]) {
-        const it = me.items.find((i) => i.equipped && i.kind === slot);
-        if (!it) {
-            const empty = el('div', 'item empty-slot');
-            empty.append(el('div', 'slot-name', label), el('div', '', slot === 'weapon'
-                ? 'Empty: your messages hit at +0. Wear a weapon from your bag.'
-                : 'Empty'));
-            slots.append(empty);
-            continue;
+    // The worn weapon, the whole width: its picture on the left, the text
+    // beside it, the slots in a column on the right.
+    const weapon = me.items.find((i) => i.equipped && i.kind === 'weapon');
+    if (!weapon) {
+        const empty = el('div', 'item empty-slot');
+        empty.append(el('div', 'slot-name', 'Weapon'), el('div', '', 'Empty: your messages hit at +0. Wear a weapon from your bag.'));
+        slots.append(empty);
+    } else {
+        const card = itemCard(weapon, { column: true });
+        const art = $('.item-head .icon', card);
+        if (art) {
+            const side = el('div', 'vart');
+            side.append(art);
+            card.prepend(side);
         }
-        const card = itemCard(it, { column: slot === 'weapon' });
-        ($('.vmain', card) || card).prepend(el('div', 'slot-name', label));
-        card.classList.add('worn');
+        ($('.vmain', card) || card).prepend(el('div', 'slot-name', 'Weapon'));
+        card.classList.add('worn', 'wide');
         slots.append(card);
     }
+    drawPet(me);
 
     const bag = $('#bag');
     bag.replaceChildren();
@@ -736,6 +741,31 @@ function drawGear(me) {
         group.append(ul, mini);
         bag.append(group);
     }
+}
+
+/** drawPet shows the worn pet, small, in the You card. */
+function drawPet(me) {
+    const box = $('#you-pet');
+    box.replaceChildren(el('h3', '', 'Pet'));
+    const pet = me.items.find((i) => i.equipped && i.kind === 'pet');
+    if (!pet) {
+        box.append(el('div', 'hp', 'None: pets drop from bosses, very rarely.'));
+        return;
+    }
+    const row = el('div', 'pet-row');
+    const i = icon(pet, 1.5);
+    if (i) row.append(i);
+    const text = el('div', 'pet-text');
+    const name = tip(el('div', 'pet-name', pet.name), (pet.lines || []).join(' '));
+    name.style.color = `var(--r${pet.rarity})`;
+    text.append(name);
+    if (pet.action) {
+        const b = el('button', '', pet.action);
+        b.addEventListener('click', () => act('/api/unequip', { slot: 'pet' }));
+        text.append(b);
+    }
+    row.append(text);
+    box.append(row);
 }
 
 /** drawFinds lists the player's lucky finds in the last 30 minutes, newest first. */

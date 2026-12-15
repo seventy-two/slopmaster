@@ -414,8 +414,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .empty { color: var(--muted); font-size: 14px; }
 
 /* Gear: the weapon and the pet, then the bag. Items are inset slots. */
-.slots { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
-@media (max-width: 520px) { .slots { grid-template-columns: 1fr; } }
+.slots { display: grid; grid-template-columns: 1fr; gap: 8px; }
 /* A tile's colour (its rarity, or a power-up's own) is a gradient that
    fades into the inset from the top left. */
 .item {
@@ -750,7 +749,13 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .shop .item-head .icon { width: 48px; height: 48px; }
 
 /* The You panel: hit points, level and adrenaline side by side. */
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr) minmax(150px, auto); gap: 16px; }
+/* The worn pet, small, beside the bars. */
+.you-pet .pet-row { display: flex; align-items: center; gap: 8px; }
+.you-pet .icon { width: 48px; height: 48px; }
+.you-pet .pet-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.you-pet .pet-name { font-weight: 600; line-height: 1.2; }
+.you-pet button { padding: 3px 8px; font-size: 10px; }
 .stats h3 { margin-top: 0; }
 @media (max-width: 700px) { .stats { grid-template-columns: 1fr; gap: 4px; } }
 
@@ -930,6 +935,13 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .item.vs .vhead { display: block; }
     .item.vs .vcol .chips { flex-direction: column; flex-wrap: nowrap; gap: 3px; margin-top: 0; }
     .item.vs .vcol .chip { width: 96px; }
+    /* The worn weapon across the whole card: picture, text, slots. */
+    .item.wide.vs { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 18px; }
+    .item.wide .vart { align-self: start; padding-top: 18px; }
+}
+/* Mid widths: a smaller gun so the text keeps its room. */
+@media (min-width: 701px) and (max-width: 1499px) {
+    .item.wide .vart .icon.gun { width: 144px; height: 84px; }
 }
 
 /* Phones: bag tiles two to a row, sprite above the name; the worn weapon's
@@ -949,6 +961,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .item.vs { display: flex; flex-direction: column; }
     .item.vs > .vmain { display: contents; }
     .item.vs > .vcol { order: 1; }
+    .item.wide > .vart { order: -1; }
     .item.vs .item-actions { order: 2; }
 }
 
