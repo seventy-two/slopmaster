@@ -951,3 +951,13 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .item.vs > .vcol { order: 1; }
     .item.vs .item-actions { order: 2; }
 }
+
+/* Battery: the looping decorations above (variant bosses, low HP, pets, rarity
+   shine) keep the browser drawing every frame. They pause while the page is
+   idle (no input for a while), the window isn't focused or the tab is hidden
+   (html.still, set in app.js); one-off effects (hits, damage numbers, loot)
+   still play. */
+html.still :is(.v-nuclear .boss-art, .v-void .boss-art, .bar.low span, .icon.pet,
+    .item.r7, .item.r8, .item.r9, .item-name, .pline .r8, .pline .r9),
+html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after,
+html.still :is(.item.r8, .item.r9)::before { animation-play-state: paused; }

@@ -1521,9 +1521,37 @@ function showTab() {
 window.addEventListener('hashchange', showTab);
 showTab();
 
+// Battery: while the tab is hidden nothing is fetched or redrawn (a chat
+// message anywhere in the server would otherwise refetch the whole state);
+// coming back fetches once. Looping decorations pause when idle (html.still).
+let stale = false;
+function live() { return document.visibilityState === 'visible'; }
 poll();
-setInterval(poll, POLL_MS);
-document.addEventListener('visibilitychange', poll);
+setInterval(() => { if (live()) poll(); }, POLL_MS);
+document.addEventListener('visibilitychange', () => {
+    if (live() && stale) {
+        stale = false;
+        refresh();
+    }
+    settle();
+});
 if ('EventSource' in window) {
-    new EventSource('/api/events').onmessage = () => refresh();
+    new EventSource('/api/events').onmessage = () => {
+        if (live()) refresh();
+        else stale = true;
+    };
 }
+
+/** IDLE_MS of no input (or an unfocused window, or a hidden tab) stills the loops. */
+const IDLE_MS = 20000;
+let idleTimer;
+function settle() {
+    clearTimeout(idleTimer);
+    const awake = live() && document.hasFocus();
+    document.documentElement.classList.toggle('still', !awake);
+    if (awake) idleTimer = setTimeout(() => document.documentElement.classList.add('still'), IDLE_MS);
+}
+for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart', 'focus', 'blur']) {
+    window.addEventListener(e, settle, { passive: true });
+}
+settle();
