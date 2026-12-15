@@ -758,7 +758,13 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .you-pet .pet-name { font-weight: 600; line-height: 1.2; }
 .you-pet button { padding: 3px 8px; font-size: 10px; }
 .stats h3 { margin-top: 0; }
-@media (max-width: 700px) { .stats { grid-template-columns: 1fr; gap: 4px; } }
+@media (max-width: 700px) {
+    .stats { grid-template-columns: 1fr; gap: 4px; }
+    .you-pet { text-align: left; }
+    .you-pet h3 { justify-content: flex-start; }
+    .you-pet .pet-row { justify-content: flex-start; }
+    .you-pet .pet-text { align-items: flex-start; }
+}
 
 /* The raid's top damage shows three rows and scrolls for the rest, so the
    raid card doesn't stretch the Your boss card beside it. */
@@ -892,6 +898,15 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .bag-mini li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .bag-mini span[class^="r"] { color: var(--rc); font-weight: 600; }
 .bag-mini .icon { width: 32px; height: 32px; }
+.bag-mini li.mini { cursor: pointer; border-radius: 3px; padding: 1px 4px; margin: -1px -4px; }
+.bag-mini li.mini:hover, .bag-mini li.mini[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* A folded item's card, pinned open with its buttons. */
+.pin-card {
+    position: fixed; z-index: 60; width: min(300px, calc(100vw - 16px));
+    background: var(--panel-solid); box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+.pin-card .item { margin: 0; }
+.pin-card:has(.icon.gun) { width: min(420px, calc(100vw - 16px)); }
 .bag-mini .count { color: var(--accent); }
 .bag-mini .cursed-tag { color: var(--hp); font-size: 12px; }
 

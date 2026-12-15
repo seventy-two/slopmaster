@@ -349,7 +349,7 @@ func TestWeaponChangesDamage(t *testing.T) {
 	assert.Equal(t, int64(300), st.Hits[0].Raid)
 	me := find(st.Me, id)
 	assert.True(t, me.Equipped)
-	assert.Equal(t, "Take off", me.Action)
+	assert.Equal(t, "Unequip", me.Action)
 
 	// The side bar shows it.
 	require.Len(t, st.Players, 1)

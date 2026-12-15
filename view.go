@@ -64,7 +64,7 @@ type ItemView struct {
 	Source     string        `json:"source,omitempty"`
 	Cursed     bool          `json:"cursed,omitempty"`
 	PowerUps   []PowerUpView `json:"powerups,omitempty"`
-	// Action is the button: Wear, Take off, Slot in, Use, Open, Activate.
+	// Action is the button: Wear, Unequip, Slot in, Use, Open, Activate.
 	Action string `json:"action,omitempty"`
 	// Why says why the action can't be done now ("" if it can).
 	Why string `json:"why,omitempty"`
@@ -461,9 +461,9 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 	case game.KindWeapon, game.KindPet:
 		if it.Equipped {
 			if it.Weapon.Cursed() {
-				return "Take off", "Cursed: use a Repair Kit"
+				return "Unequip", "Cursed: use a Repair Kit"
 			}
-			return "Take off", ""
+			return "Unequip", ""
 		}
 		if it.Kind == game.KindWeapon && weapon.Cursed() {
 			return "Wear", "Your weapon is cursed"

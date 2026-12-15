@@ -374,6 +374,7 @@ function tipCard(e, draw) {
 }
 
 function showTip(e) {
+    if (pinned?.li === e) return; // its card is already open
     const draw = tipCards.get(e);
     tipBox.classList.toggle('card-tip', !!draw);
     if (draw) tipBox.replaceChildren(draw());
@@ -596,7 +597,7 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         b.disabled = !!it.why;
         if (it.why) b.title = it.why;
         b.addEventListener('click', () => {
-            if (it.action === 'Take off') act('/api/unequip', { slot: it.kind });
+            if (it.action === 'Unequip') act('/api/unequip', { slot: it.kind });
             else act('/api/use', { id: it.id }, b);
         });
         row.append(b);
@@ -660,8 +661,50 @@ const CLOSED_KEY = 'slop:bag-closed';
 const closedGroups = new Set((localStorage.getItem(CLOSED_KEY) || '').split(',').filter(Boolean));
 
 /** miniItem is a folded bag group's line for an item: sprite, name, count. */
+/**
+ * The card a folded bag item pins open when clicked: the full tile with its
+ * Use/Sell buttons, until a click elsewhere, Escape or the bag redrawing.
+ */
+let pinned = null;
+
+function pinCard(li, it, count) {
+    closePin();
+    hideTip();
+    const box = el('div', 'pin-card');
+    box.append(itemCard(it, { count }));
+    document.body.append(box);
+    const r = li.getBoundingClientRect(), t = box.getBoundingClientRect();
+    const x = Math.min(innerWidth - t.width - 8, Math.max(8, r.left));
+    const below = r.bottom + 6;
+    box.style.left = `${x}px`;
+    box.style.top = `${below + t.height <= innerHeight - 8 ? below : Math.max(8, r.top - t.height - 6)}px`;
+    pinned = { box, li };
+    li.setAttribute('aria-expanded', 'true');
+}
+
+function closePin() {
+    if (!pinned) return;
+    pinned.li.setAttribute('aria-expanded', 'false');
+    pinned.box.remove();
+    pinned = null;
+}
+
+document.addEventListener('pointerdown', (ev) => {
+    if (pinned && !pinned.box.contains(ev.target) && !pinned.li.contains(ev.target)) closePin();
+});
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closePin(); });
+addEventListener('scroll', () => closePin(), { passive: true });
+
+/** miniItem is a folded bag group's line for an item: its full card on
+ * hover, pinned open (with Use and Sell) on a click. */
 function miniItem(it, count) {
-    const li = el('li');
+    const li = tipCard(el('li', 'mini'), () => itemCard(it, { count }));
+    li.setAttribute('role', 'button');
+    li.setAttribute('aria-expanded', 'false');
+    li.addEventListener('click', () => (pinned?.li === li ? closePin() : pinCard(li, it, count)));
+    li.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); li.click(); }
+    });
     const i = icon(it, 1);
     if (i) li.append(i);
     const nm = it.kind === 'powerup' ? el('span', '', it.name) : named(it);
@@ -673,6 +716,7 @@ function miniItem(it, count) {
 }
 
 function drawGear(me) {
+    closePin(); // its item may have changed or gone
     const slots = $('#slots');
     slots.replaceChildren();
     // The worn weapon, the whole width: its picture on the left, the text
@@ -748,9 +792,9 @@ function drawPet(me) {
     const pet = me.items.find((i) => i.equipped && i.kind === 'pet');
     box.hidden = !pet; // only shown when you have one
     if (!pet) return;
+    // Text on the left, the sprite on the right, against the card's edge.
     const row = el('div', 'pet-row');
     const i = icon(pet, 1.5);
-    if (i) row.append(i);
     const text = el('div', 'pet-text');
     const name = tip(el('div', 'pet-name', pet.name), (pet.lines || []).join(' '));
     name.style.color = `var(--r${pet.rarity})`;
@@ -761,6 +805,7 @@ function drawPet(me) {
         text.append(b);
     }
     row.append(text);
+    if (i) row.append(i);
     box.append(row);
 }
 
