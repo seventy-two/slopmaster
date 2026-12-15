@@ -309,6 +309,9 @@ var migrations = []string{
 	// 17: bots that play (Evelyn and Rosamund, 15 Dec 2026): set on their
 	// first counted message; their gear runs on autopilot (bots.go).
 	`ALTER TABLE users ADD COLUMN bot INTEGER NOT NULL DEFAULT 0;`,
+	// 18: a short form of each boss attack for the page's feed (15 Dec 2026,
+	// the user); the full text stays for Discord.
+	`ALTER TABLE events ADD COLUMN short TEXT NOT NULL DEFAULT '';`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

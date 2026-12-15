@@ -1155,7 +1155,7 @@ function drawFeed(st) {
     $('#events-h').hidden = !shown.length;
     for (const e of shown) {
         const li = el('li', `ev-${e.kind}`);
-        li.append(el('span', '', e.text), el('span', 'n', ago(e.at)));
+        li.append(el('span', '', e.short || e.text), el('span', 'n', ago(e.at)));
         events.append(li);
     }
     const kills = $('#kills');

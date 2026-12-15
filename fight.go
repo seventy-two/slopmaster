@@ -76,7 +76,13 @@ func heal(q querier, user string, amount float64, now time.Time) error {
 // addEvent records a boss attack, rage or knockout. post: Evelyn says it in
 // the channel.
 func addEvent(q querier, kind, text string, post bool, at time.Time) error {
-	_, err := q.Exec(`INSERT INTO events (kind, text, post, at) VALUES (?, ?, ?, ?)`, kind, text, boolInt(post), at.Unix())
+	return addEventShort(q, kind, text, "", post, at)
+}
+
+// addEventShort records an event with a short form for the page's feed
+// (the full text is what Evelyn posts).
+func addEventShort(q querier, kind, text, short string, post bool, at time.Time) error {
+	_, err := q.Exec(`INSERT INTO events (kind, text, short, post, at) VALUES (?, ?, ?, ?, ?)`, kind, text, short, boolInt(post), at.Unix())
 	return err
 }
 
@@ -123,7 +129,8 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 			if err != nil {
 				return err
 			}
-			return addEvent(tx, "rage", fmt.Sprintf("💢 %s flies into a rage and goes for %s, but their Shield takes it.", boss.Name, t.name), true, at)
+			return addEventShort(tx, "rage", fmt.Sprintf("💢 %s flies into a rage and goes for %s, but their Shield takes it.", boss.Name, t.name),
+				fmt.Sprintf("💢 Rage at %s, blocked by a Shield", t.name), true, at)
 		}
 		v, err := loadVitals(tx, t.id, at)
 		if err != nil {
@@ -135,7 +142,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 			return err
 		}
 		text := fmt.Sprintf("💢 %s flies into a rage and goes for %s: %d damage. %s is out of the raid.", boss.Name, t.name, int(math.Ceil(v.hp)), t.name)
-		return addEvent(tx, "rage", text, true, at)
+		return addEventShort(tx, "rage", text, fmt.Sprintf("💢 Rage: %s knocked out", t.name), true, at)
 	}
 
 	var downed, shielded, hit []string
@@ -163,20 +170,24 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 		who = hit[0]
 	}
 	text := fmt.Sprintf("%s hits back at %d%%: %d damage to %s.", boss.Name, pct, int(dmg), who)
+	short := fmt.Sprintf("%d%%: %d damage to %s", pct, int(dmg), who)
 	if len(shielded) > 0 {
 		text += fmt.Sprintf(" %s blocked it with a Shield.", andList(shielded))
+		short += fmt.Sprintf(" (%s blocked)", andList(shielded))
 		if len(hit) == 0 {
 			text = fmt.Sprintf("%s hits back at %d%%, but %s blocked it with a Shield.", boss.Name, pct, andList(shielded))
+			short = fmt.Sprintf("%d%%: %s blocked it", pct, andList(shielded))
 		}
 	}
-	if err := addEvent(tx, "attack", text, false, at); err != nil {
+	if err := addEventShort(tx, "attack", text, short, false, at); err != nil {
 		return err
 	}
 	if len(downed) == 0 {
 		return nil
 	}
 	verb := knockVerbs[rng.IntN(len(knockVerbs))]
-	return addEvent(tx, "knockout", fmt.Sprintf("☠️ %s %s %s.", boss.Name, verb, andList(downed)), true, at)
+	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s %s.", boss.Name, verb, andList(downed)),
+		fmt.Sprintf("☠️ %s knocked out", andList(downed)), true, at)
 }
 
 // knockVerbs vary Evelyn's knockout lines.
@@ -274,14 +285,15 @@ func (s *Store) News(after int64) ([]EventView, error) {
 
 // EventView is a boss attack, rage or knockout.
 type EventView struct {
-	ID   int64  `json:"id"`
-	Kind string `json:"kind"`
-	Text string `json:"text"`
-	At   int64  `json:"at"`
+	ID    int64  `json:"id"`
+	Kind  string `json:"kind"`
+	Text  string `json:"text"`
+	Short string `json:"short,omitempty"` // the page's feed line, if it has one
+	At    int64  `json:"at"`
 }
 
 func (s *Store) events(tail string, args ...any) ([]EventView, error) {
-	rows, err := s.db.Query(`SELECT id, kind, text, at FROM events `+tail, args...)
+	rows, err := s.db.Query(`SELECT id, kind, text, short, at FROM events `+tail, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +301,7 @@ func (s *Store) events(tail string, args ...any) ([]EventView, error) {
 	out := []EventView{}
 	for rows.Next() {
 		var e EventView
-		if err := rows.Scan(&e.ID, &e.Kind, &e.Text, &e.At); err != nil {
+		if err := rows.Scan(&e.ID, &e.Kind, &e.Text, &e.Short, &e.At); err != nil {
 			return nil, err
 		}
 		out = append(out, e)
