@@ -4,6 +4,7 @@
    in Petrov Sans. Dark by default; a brushed-steel light version for light
    mode. */
 :root {
+    --num-font: "Rajdhani", "Petrov Sans", system-ui, sans-serif;
     --bg: #c9ced6;
     --bg-grid: rgb(0 0 0 / 0.05);
     --panel: linear-gradient(180deg, #e9ecf0, #d5dae1);
@@ -471,7 +472,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .listing .item-name { font-size: 14px; line-height: 1.2; }
 .listing .price { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; font-size: 13px; }
 .listing .price .bid { color: var(--coin); font-weight: 700; font-size: 15px; }
-.listing .price .left { margin-left: auto; color: var(--accent-2); font-family: "VT323", "Silkscreen", monospace; font-size: 17px; white-space: nowrap; }
+.listing .price .left { margin-left: auto; color: var(--accent-2); font-family: var(--num-font); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .listing .muted, .sell-dialog .muted { color: var(--muted); }
 .listing .who-line { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .listing .who-line .lead { color: var(--ok, #3fbf6a); font-weight: 700; }
@@ -480,7 +481,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .listing .item-actions .buy-now { margin-left: auto; }
 .listing .item-actions .armed, .sell-dialog .armed { color: #1d1b22; background: #e8b931; }
 .bid-input, .sell-dialog input, .sell-dialog select {
-    font: inherit; font-family: "VT323", "Silkscreen", monospace; font-size: 17px; color: var(--ink);
+    font: inherit; font-family: var(--num-font); font-weight: 600; font-size: 14px; color: var(--ink);
     background: var(--inset); border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
     padding: 1px 6px; min-width: 0;
 }
@@ -613,7 +614,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .feed .sub { color: var(--muted); font-size: 13px; }
 .dmg.poison { color: #7cff5a; }
 .dmg.vorpal { color: var(--hp-hi); }
-.dmg.echo { color: #5fd3ff; font-size: 18px; }
+.dmg.echo { color: #5fd3ff; font-size: 15px; }
 /* Reduced motion: damage numbers fade where they are instead of floating up. */
 @media (prefers-reduced-motion: reduce) {
     .dmg { animation-name: dmgfade; }
@@ -627,7 +628,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .feed li.chat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
 .feed li.chat .cname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .feed li.chat .raid, .feed li.chat .n { justify-self: end; }
-.feed li.chat .raid { font: 18px/1 "VT323", "Silkscreen", monospace; color: var(--ink); white-space: nowrap; }
+.feed li.chat .raid { font: 600 15px/1 var(--num-font); color: var(--ink); white-space: nowrap; }
 .feed li.chat .raid.none { color: var(--muted); }
 .feed li.chat .what { font-size: 13px; color: var(--muted); }
 .feed li.chat .what > span { white-space: nowrap; }
@@ -791,7 +792,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .help-table td:first-child { font-weight: 700; white-space: nowrap; }
 .help-table tr:last-child td { border-bottom: 0; }
 .help-table td.wrap { font-variant-numeric: normal; }
-.help-table td.num { font: 17px/1.1 "VT323", "Silkscreen", monospace; letter-spacing: 0.02em; }
+.help-table td.num { font: 600 14px/1.1 var(--num-font); font-variant-numeric: tabular-nums; }
 .help-table th:last-child, .help-table td:last-child { padding-right: 0; }
 /* A table still wider than its card scrolls sideways: a shadow on the right says so. */
 .help-table-wrap.scrolls { box-shadow: inset -12px 0 10px -10px rgb(0 0 0 / 0.5); }
@@ -845,7 +846,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .slotbar .seg { display: flex; gap: 2px; flex: 1; }
 .slotbar .seg i { flex: 1; height: 10px; max-width: 22px; background: var(--pc); border: 1px solid color-mix(in srgb, var(--pc), #000 30%); }
 .slotbar .seg i.empty { background: transparent; border: 1px dashed var(--line); }
-.slotbar .n { font-family: "VT323", "Silkscreen", monospace; font-size: 15px; color: var(--muted); flex: none; }
+.slotbar .n { font-family: var(--num-font); font-weight: 600; font-size: 13px; color: var(--muted); flex: none; }
 
 /* Lucky finds on the You panel: small chips with the item's sprite. */
 .finds { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -888,26 +889,26 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .bag-mini .count { color: var(--accent); }
 .bag-mini .cursed-tag { color: var(--hp); font-size: 12px; }
 
-/* Numbers are in VT323: a terminal pixel font whose digits stay clear at
-   any size (Silkscreen's 6, 8 and 9 smear off its 8 px grid). It runs
-   small, so each size here is about a third bigger than the label beside it. */
+/* Numbers are in Rajdhani (--num-font; the user's pick on 15 Dec 2026, over
+   VT323, which was hard to read): narrow, techy and clear at small sizes.
+   Silkscreen's 6, 8 and 9 smear off its 8 px grid, so it's for labels only. */
 .hp, .dealt, .top-list .n, .feed .n, .dmg, .count, .dpc, .php, .who .coins, .finds .n, .top-list li::before {
-    font-family: "VT323", "Silkscreen", monospace; font-weight: 400; letter-spacing: 0.02em;
+    font-family: var(--num-font); font-weight: 600; font-variant-numeric: tabular-nums;
 }
-.hp { font-size: 17px; line-height: 1.1; }
-.player-list .dealt, .top-list li span.n { font-size: 20px; line-height: 1; }
-.top-list li::before { font-size: 17px; line-height: 1.3; }
-.feed .n, .finds .n { font-size: 15px; }
-.item .count, .bag-mini .count { font-size: 16px; }
+.hp { font-size: 14px; line-height: 1.1; }
+.player-list .dealt, .top-list li span.n { font-size: 17px; line-height: 1; }
+.top-list li::before { font-size: 14px; line-height: 1.3; }
+.feed .n, .finds .n { font-size: 13px; }
+.item .count, .bag-mini .count { font-size: 13px; }
 /* Numbers inside labels and buttons (nums() in app.js), sized to Silkscreen's caps. */
-.num { font: 400 1.45em/1 "VT323", "Silkscreen", monospace; letter-spacing: 0.02em; }
-.dpc { font-size: 18px; }
-.player-list .php { font-size: 16px; }
-.who .coins { font-size: 17px; }
-.dmg { font-size: 22px; }
-.dmg.crit, .dmg.double, .dmg.thunder { font-size: 27px; }
-.dmg.poison { font-size: 18px; }
-.dmg.vorpal { font-size: 30px; }
+.num { font: 600 1.2em/1 var(--num-font); font-variant-numeric: tabular-nums; }
+.dpc { font-size: 15px; }
+.player-list .php { font-size: 13px; }
+.who .coins { font-size: 14px; }
+.dmg { font-size: 18px; }
+.dmg.crit, .dmg.double, .dmg.thunder { font-size: 23px; }
+.dmg.poison { font-size: 15px; }
+.dmg.vorpal { font-size: 25px; }
 
 /* The players bar stays in view: as tall as the window at most, following
    the page as it scrolls, so the scoreboard is there beside a long bag. */

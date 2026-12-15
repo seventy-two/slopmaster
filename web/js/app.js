@@ -349,7 +349,7 @@ function tip(e, text) {
     return e;
 }
 
-/** nums fills e with text, its numbers in the number font (VT323). */
+/** nums fills e with text, its numbers in the number font (Rajdhani, --num-font). */
 function nums(e, text) {
     e.replaceChildren();
     for (const part of String(text).split(/(\d[\d,.]*)/)) {
