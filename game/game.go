@@ -195,17 +195,69 @@ func named(d BossDef, n int) string {
 
 // ladderHP is the first seven bosses' hit points: quick at first, then the
 // seventh about a day for #idiots' busiest chatters (2.5-3.5k characters a
-// day, about double that in damage). Past the table each boss is TierStep
-// tougher, matching weapon tiers, so a player whose weapon keeps up takes
-// about a day on each (11 Dec 2026, the user's target).
+// day, about double that in damage). Past the table: the ramp to RampEnd,
+// then TierStep a boss, matching weapon tiers (11 Dec 2026, the user's
+// target of about a day a boss).
 var ladderHP = []int64{300, 550, 1000, 1800, 3200, 5800, 10500}
+
+// The ramp (15 Dec 2026, the user's design): from the table's last boss to
+// boss RampEnd, each boss is tougher than the last by a step that grows
+// evenly from RampFirst to whatever lands boss RampEnd on the same HP as
+// TierStep a boss would (520,000). Before, every step was TierStep; the
+// middle of the ladder (bosses 9-16, about half their old HP now) outran the
+// weapons players had there, so only Vorpal got the top players through.
+// From RampEnd on it's TierStep a boss again, matching weapon tiers.
+const (
+	RampEnd   = 20
+	RampFirst = 1.15
+)
+
+// rampSteps are the steps onto bosses len(ladderHP)+1 .. RampEnd.
+var rampSteps = func() []float64 {
+	n := RampEnd - len(ladderHP)
+	target := float64(n) * math.Log(TierStep)
+	steps := func(last float64) []float64 {
+		s := make([]float64, n)
+		for i := range s {
+			s[i] = RampFirst + (last-RampFirst)*float64(i)/float64(n-1)
+		}
+		return s
+	}
+	lo, hi := RampFirst, 3.0
+	for range 100 { // the last step, by bisection
+		mid := (lo + hi) / 2
+		sum := 0.0
+		for _, s := range steps(mid) {
+			sum += math.Log(s)
+		}
+		if sum < target {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return steps(lo)
+}()
+
+// LadderStep is how much tougher ladder boss b (from 1) is than the one
+// before it, past the table.
+func LadderStep(b int) float64 {
+	if i := b - len(ladderHP) - 1; i >= 0 && i < len(rampSteps) {
+		return rampSteps[i]
+	}
+	return TierStep
+}
 
 // Ladder is ladder boss n (from 0), before any variant.
 func Ladder(n int) Boss {
 	d := roster.Ladder[n%len(roster.Ladder)]
 	hp := ladderHP[min(n, len(ladderHP)-1)]
 	if n >= len(ladderHP) {
-		hp = roundHP(float64(hp) * math.Pow(TierStep, float64(n-len(ladderHP)+1)))
+		h := float64(hp)
+		for b := len(ladderHP) + 1; b <= n+1; b++ {
+			h *= LadderStep(b)
+		}
+		hp = roundHP(h)
 	}
 	return Boss{ID: d.ID, Name: named(d, n), HP: hp, Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet}
 }

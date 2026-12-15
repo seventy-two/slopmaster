@@ -76,8 +76,10 @@ func TestLadderGrows(t *testing.T) {
 	}
 	assert.Equal(t, "Boss 11", Ladder(10).Name)
 	assert.Equal(t, int64(10500), Ladder(6).HP, "Kim stays a day")
-	assert.Equal(t, int64(14000), Ladder(7).HP)
-	assert.Equal(t, int64(35000), Ladder(10).HP)
+	assert.Equal(t, int64(12000), Ladder(7).HP, "boss 8: the ramp starts at x1.15")
+	assert.Equal(t, int64(50000), Ladder(13).HP, "boss 14")
+	assert.Equal(t, int64(520000), Ladder(RampEnd-1).HP, "boss 20: where x1.35 a boss from Kim would have put it")
+	assert.Equal(t, int64(700000), Ladder(RampEnd).HP, "then x1.35 a boss")
 	assert.Equal(t, WeakShort, Ladder(1).Weak)
 }
 
@@ -488,11 +490,11 @@ func TestWeaponTiers(t *testing.T) {
 	assert.InDelta(t, 1.35, TierMult(TierFree+1), 1e-9)
 	assert.InDelta(t, 1.35*1.35*1.35, TierMult(TierFree+3), 1e-9)
 
-	// A tier's multiplier keeps pace with the ladder: a weapon from the boss
-	// before does the same share of each boss from Kim on.
-	for n := 7; n < 20; n++ {
+	// From the end of the ramp a tier's multiplier keeps pace with the
+	// ladder: a weapon from the boss before does the same share of each boss.
+	for n := RampEnd; n < 35; n++ {
 		ratio := float64(Ladder(n).HP) / TierMult(n)
-		assert.InDelta(t, float64(Ladder(6).HP)/TierMult(6), ratio, ratio*0.05, "boss %d (HP keeps two significant figures)", n+1)
+		assert.InDelta(t, float64(Ladder(RampEnd-1).HP)/TierMult(RampEnd-1), ratio, ratio*0.05, "boss %d (HP keeps two significant figures)", n+1)
 	}
 
 	lo := LoadoutOf(&Weapon{Level: 2, Tier: TierFree + 2})
@@ -585,4 +587,20 @@ func TestStrongerPoison(t *testing.T) {
 		}
 	}
 	assert.Equal(t, int64(250), SellValue(Item{Kind: KindPowerUp, Thing: "poisonpp"}))
+}
+
+// TestLadderRamp: bosses 8 to 20 climb by steps rising evenly from
+// RampFirst, and land boss 20 where x1.35 a boss would have.
+func TestLadderRamp(t *testing.T) {
+	assert.InDelta(t, RampFirst, LadderStep(8), 1e-9)
+	prev := LadderStep(8)
+	for b := 9; b <= RampEnd; b++ {
+		assert.Greater(t, LadderStep(b), prev, "boss %d", b)
+		prev = LadderStep(b)
+	}
+	assert.InDelta(t, 1.56, LadderStep(RampEnd), 0.01)
+	assert.Equal(t, TierStep, LadderStep(RampEnd+1))
+	for n := 7; n < RampEnd-1; n++ {
+		assert.Less(t, Ladder(n).HP, int64(roundHP(10500*math.Pow(TierStep, float64(n-6)))), "boss %d: easier than before", n+1)
+	}
 }
