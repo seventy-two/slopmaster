@@ -210,15 +210,16 @@ func helpDrops() HelpSection {
 	for _, l := range luckCols {
 		cols = append(cols, pct(l)+" luck")
 	}
-	cols = append(cols, "Cursed", "Levels")
-	chances := make([][]float64, len(luckCols))
+	cols = append(cols, "Raid, 0% luck", "Raid, 100% luck", "Cursed", "Levels")
+	chances := make([][]float64, len(luckCols), len(luckCols)+2)
 	for i, l := range luckCols {
 		chances[i] = game.RarityChances(l)
 	}
+	chances = append(chances, game.RarityChancesBoosted(0, game.RaidRarityBoost), game.RarityChancesBoosted(1, game.RaidRarityBoost))
 	rarities := HelpBlock{Kind: "table", Cols: cols}
 	for r := game.Ultimate; r >= game.Junk; r-- {
 		row := []string{r.String()}
-		for i := range luckCols {
+		for i := range chances {
 			row = append(row, pct(chances[i][r]))
 		}
 		lo, hi := game.LevelRange(r)
@@ -254,9 +255,10 @@ func helpDrops() HelpSection {
 			"Variants add luck (see Bosses), and a Trophy power-up adds +25%.",
 		),
 		rarities,
-		p("Luck makes every rarer tier up to 2.5 times likelier at 100%%. Mythic or better drops are announced in Discord."),
-		p("Kills also often drop an extra: %s of ladder kills (Plunder adds another), and %s to %s of raid kills by your share of the damage. An extra is:",
-			pct(game.LadderExtraChance), pct(game.RaidExtraChance), pct(game.RaidExtraChance+game.RaidExtraShare)),
+		p("Luck makes every rarer tier up to 2.5 times likelier at 100%%. Raid weapons are %d times likelier again on top, so never below Superior. Mythic or better drops are announced in Discord.", game.RaidRarityBoost),
+		p("Ladder kills drop an extra %s of the time (Plunder adds another). Raid kills always drop %d to %d extras: a third %s to %s of the time and a fourth %s to %s, by your luck. An extra is:",
+			pct(game.LadderExtraChance), game.RaidExtrasMin, game.RaidExtrasMin+2,
+			pct(game.RaidThirdChance), pct(game.RaidThirdChance+game.RaidThirdLuck), pct(game.RaidFourthChance), pct(game.RaidFourthChance+game.RaidFourthLuck)),
 		table([]string{"Extra", "Chance", "While cursed"}, extras),
 		list(
 			"Chests need their key: an Artefact Chest holds an artefact (below); a Power-up Chest three power-ups; a Weapons Crate a weapon at 100% luck that's never cursed.",

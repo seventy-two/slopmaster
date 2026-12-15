@@ -713,13 +713,36 @@ func rollPet(r RNG, boss Boss, chance float64) (Item, bool) {
 	return PetOf(boss.Pet), true
 }
 
-// Extra drop odds: a ladder kill, LadderExtraChance; a raid kill,
-// RaidExtraChance plus RaidExtraShare times your share of the damage.
+// Extra drop odds: a ladder kill, LadderExtraChance. A raid kill always
+// drops RaidExtrasMin extras, plus one more at RaidThirdChance and another
+// at RaidFourthChance, each up by its ...Luck times the drop's luck (15 Dec
+// 2026, the user: raid bosses have far more HP, so 2-4 extras, by luck).
 const (
 	LadderExtraChance = 0.35
-	RaidExtraChance   = 0.4
-	RaidExtraShare    = 0.4
+	RaidExtrasMin     = 2
+	RaidThirdChance   = 0.25
+	RaidThirdLuck     = 0.5
+	RaidFourthChance  = 0.1
+	RaidFourthLuck    = 0.4
 )
+
+// RaidRarityBoost makes every rarer tier of a raid weapon this many times
+// likelier, on top of luck: at least Superior, Mythic or better 6% with no
+// luck and 15% with full luck (15 Dec 2026, the user's ask).
+const RaidRarityBoost = 4
+
+// RaidExtras is how many extras a raid kill drops at the given luck.
+func RaidExtras(r RNG, luck float64) int {
+	luck = math.Max(0, math.Min(1, luck))
+	n := RaidExtrasMin
+	if r.Float64() < RaidThirdChance+RaidThirdLuck*luck {
+		n++
+	}
+	if r.Float64() < RaidFourthChance+RaidFourthLuck*luck {
+		n++
+	}
+	return n
+}
 
 // LadderLuck is the drop luck of killing ladder boss n (from 0): a tenth
 // more each boss, full from the eleventh.
@@ -746,8 +769,9 @@ func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed, plunder bool) [
 // their part of the boss's damage: a bigger share, better luck. The weapon's
 // tier is the ladder boss the player is on.
 func RaidLoot(r RNG, share, trophy float64, boss Boss, cursed bool, tier int) []Item {
-	drops := []Item{RollWeapon(r, RollRarity(r, share+trophy+boss.Luck), WeaponOptions{Tier: tier})}
-	if r.Float64() < RaidExtraChance+RaidExtraShare*share {
+	luck := share + trophy + boss.Luck
+	drops := []Item{RollWeapon(r, RollRarityBoosted(r, luck, RaidRarityBoost), WeaponOptions{Tier: tier})}
+	for range RaidExtras(r, luck) {
 		drops = append(drops, RollExtra(r, true, cursed))
 	}
 	if pet, ok := rollPet(r, boss, PetRaidChance+PetRaidShare*share); ok {

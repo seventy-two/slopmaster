@@ -423,9 +423,12 @@ var rarityOdds = []struct {
 
 // RollRarity picks a rarity. luck (0..1) makes rarer ones likelier: at 1,
 // every rarity's odds are 2.5 times better (Mythic or better 3.75%).
-func RollRarity(r RNG, luck float64) Rarity {
-	luck = math.Max(0, math.Min(1, luck))
-	u := r.Float64() * (1 - 0.6*luck)
+func RollRarity(r RNG, luck float64) Rarity { return RollRarityBoosted(r, luck, 1) }
+
+// RollRarityBoosted is RollRarity with every rarer tier boost times likelier
+// on top of luck (raid bosses, RaidRarityBoost).
+func RollRarityBoosted(r RNG, luck, boost float64) Rarity {
+	u := r.Float64() * rarityScale(luck, boost)
 	for _, o := range rarityOdds {
 		if u < o.odds {
 			return o.r
@@ -436,9 +439,18 @@ func RollRarity(r RNG, luck float64) Rarity {
 
 // RarityChances is each rarity's chance (indexed by Rarity) of a roll with
 // the given luck, matching RollRarity.
-func RarityChances(luck float64) []float64 {
+func RarityChances(luck float64) []float64 { return RarityChancesBoosted(luck, 1) }
+
+// rarityScale is how much of the odds line a roll can land on: luck and a
+// boost shrink it towards the rare end.
+func rarityScale(luck, boost float64) float64 {
 	luck = math.Max(0, math.Min(1, luck))
-	scale := 1 - 0.6*luck
+	return (1 - 0.6*luck) / math.Max(1, boost)
+}
+
+// RarityChancesBoosted matches RollRarityBoosted.
+func RarityChancesBoosted(luck, boost float64) []float64 {
+	scale := rarityScale(luck, boost)
 	out := make([]float64, Ultimate+1)
 	below := 0.0
 	for _, o := range rarityOdds {

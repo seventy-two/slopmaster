@@ -616,3 +616,40 @@ func TestLadderRate(t *testing.T) {
 		assert.InDelta(t, LadderRate, ratio, 0.01, "boss %d", n+1)
 	}
 }
+
+// TestRaidLootBoost: raid weapons are RaidRarityBoost times likelier to be
+// rare (never below Superior) and raids always drop 2-4 extras, more with
+// luck.
+func TestRaidLootBoost(t *testing.T) {
+	ch := RarityChancesBoosted(0, RaidRarityBoost)
+	assert.Zero(t, ch[Junk])
+	assert.Zero(t, ch[Common])
+	assert.InDelta(t, 0.06, ch[Mythic]+ch[Ancient]+ch[Legendary]+ch[Ultimate], 1e-9)
+	full := RarityChancesBoosted(1, RaidRarityBoost)
+	assert.InDelta(t, 0.15, full[Mythic]+full[Ancient]+full[Legendary]+full[Ultimate], 1e-9)
+
+	r := rand.New(rand.NewPCG(3, 4))
+	counts := map[int]int{}
+	sum := func(luck float64) float64 {
+		total := 0
+		for range 20000 {
+			loot := RaidLoot(r, luck, 0, Raid(0), false, 1)
+			require.GreaterOrEqual(t, loot[0].Rarity, Superior)
+			extras := 0
+			for _, it := range loot[1:] {
+				if it.Kind != KindPet {
+					extras++
+				}
+			}
+			counts[extras]++
+			total += extras
+		}
+		return float64(total) / 20000
+	}
+	low, high := sum(0), sum(1)
+	assert.InDelta(t, 2.35, low, 0.03)
+	assert.InDelta(t, 3.25, high, 0.03)
+	for n := range counts {
+		assert.True(t, n >= 2 && n <= 4, "extras %d", n)
+	}
+}
