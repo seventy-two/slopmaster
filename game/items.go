@@ -327,7 +327,7 @@ var Things = map[string]Thing{
 	"td":      {Kind: KindArtefact, Name: "Triple Damage", Desc: "Spend 100 adrenaline: triple damage for an hour.", Cost: 100, Boost: 3, Effect: EffectDamage},
 	"qd":      {Kind: KindArtefact, Name: "Quad Damage", Desc: "Spend 150 adrenaline: quadruple damage for an hour. Needs Energy to hold that much.", Cost: 150, Boost: 4, Effect: EffectDamage},
 	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Spend 40 adrenaline: three times your chance to find things for an hour.", Cost: 40, Effect: EffectLuck},
-	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Spend 40 adrenaline: blocks the next raid boss attack or rage on you, within 2 hours.", Cost: 40, Effect: EffectShield},
+	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Spend 40 adrenaline: blocks every raid boss attack and rage on you for an hour.", Cost: 40, Effect: EffectShield},
 	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Spend 30 adrenaline: back to full HP, then three times the healing for an hour.", Cost: 30, Effect: EffectRegen},
 	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Spend 60 adrenaline: three times your poison for an hour.", Cost: 60, Effect: EffectVenom},
 	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Spend 100 adrenaline: +2% Vorpal chance a message for an hour, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
@@ -364,16 +364,9 @@ const (
 // ArtefactTimeSeconds is how long an artefact lasts.
 const ArtefactTimeSeconds = 3600 // an hour (10 minutes until 15 Dec 2026, the user)
 
-// ShieldSeconds is how long a Shield waits for an attack.
-const ShieldSeconds = 2 * 60 * 60
-
-// EffectSeconds is how long an artefact with an effect lasts.
-func EffectSeconds(e Effect) int64 {
-	if e == EffectShield {
-		return ShieldSeconds
-	}
-	return ArtefactTimeSeconds
-}
+// EffectSeconds is how long an artefact with an effect lasts: an hour, the
+// Shield too (it used to wait 2 hours for one attack).
+func EffectSeconds(Effect) int64 { return ArtefactTimeSeconds }
 
 // MaxAdrenaline is the most adrenaline a player can hold without Energy.
 const MaxAdrenaline = 100

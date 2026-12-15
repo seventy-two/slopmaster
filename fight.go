@@ -109,7 +109,6 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 	dmg := float64(game.AttackDamage(idx, boss.Variant))
 	if boss.CanRage() && rng.Float64() < game.RageChance {
 		t := pickByDamage(rng, ts)
-		dmg *= game.RageMult
 		if blocked, err := useShield(tx, t.id, at); err != nil || blocked {
 			if err != nil {
 				return err
@@ -120,13 +119,12 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 		if err != nil {
 			return err
 		}
-		if err := setHP(tx, t.id, v.hp-dmg, at); err != nil {
+		// A rage always knocks its target out (15 Dec 2026, the user: it
+		// makes the Shield worth having). It used to be 4x a normal attack.
+		if err := setHP(tx, t.id, 0, at); err != nil {
 			return err
 		}
-		text := fmt.Sprintf("💢 %s flies into a rage and goes for %s: %d damage.", boss.Name, t.name, int(dmg))
-		if v.hp-dmg <= 0 {
-			text += fmt.Sprintf(" %s is out of the raid.", t.name)
-		}
+		text := fmt.Sprintf("💢 %s flies into a rage and goes for %s: %d damage. %s is out of the raid.", boss.Name, t.name, int(math.Ceil(v.hp)), t.name)
 		return addEvent(tx, "rage", text, true, at)
 	}
 

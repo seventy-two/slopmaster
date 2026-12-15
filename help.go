@@ -184,8 +184,8 @@ func helpBosses() HelpSection {
 		p("The raid boss is shared. The first has %s hit points and each after it %d%% more, times how strong the players who killed the last one were (their level's damage multiplier, weighted by damage).", commas(game.RaidBaseHP), int(math.Round((game.RaidGrowth-1)*100))),
 		p("Any boss can spawn as a variant, with more hit points and better drops:"),
 		table([]string{"Variant", "Chance", "Hit points", "Drop luck"}, variants),
-		p("Raid bosses hit back. Each time one loses another %d%% of its hit points, it hits everyone who has hurt it for %d damage on the first raid boss, %g× more each raid after (variants hit harder). A variant raid boss sometimes (%s of the time) flies into a rage instead and hits one player, picked by damage, for %d× as much.",
-			game.AttackEvery, game.AttackBase, game.AttackGrowth, pct(game.RageChance), game.RageMult),
+		p("Raid bosses hit back. Each time one loses another %d%% of its hit points, it hits everyone who has hurt it for %d damage on the first raid boss, %g× more each raid after (variants hit harder). A variant raid boss sometimes (%s of the time) flies into a rage instead and knocks out one player, picked by damage, whatever their hit points. A Shield blocks attacks and rages.",
+			game.AttackEvery, game.AttackBase, game.AttackGrowth, pct(game.RageChance)),
 		list(
 			"Bosses never heal: damage on a raid boss or your own boss stays until it dies.",
 			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid kills: when a raid boss dies everyone who hit it gets %s XP, and the top %d by damage get double. Each level takes %s XP. You regenerate from nothing to full in %d hours, except while knocked out.",

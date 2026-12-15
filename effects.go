@@ -40,10 +40,9 @@ func startEffect(q querier, user string, e game.Effect, at time.Time) error {
 // useShield spends a player's Shield if they have one up, saying whether
 // it blocked.
 func useShield(q querier, user string, at time.Time) (bool, error) {
-	res, err := q.Exec(`DELETE FROM effects WHERE user = ? AND kind = ? AND until > ?`, user, game.EffectShield, at.Unix())
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
+	// A Shield blocks every attack and rage while it lasts (one attack, until
+	// 15 Dec 2026: the user).
+	var n int
+	err := q.QueryRow(`SELECT COUNT(*) FROM effects WHERE user = ? AND kind = ? AND until > ?`, user, game.EffectShield, at.Unix()).Scan(&n)
 	return n > 0, err
 }

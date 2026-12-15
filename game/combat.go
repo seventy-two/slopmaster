@@ -137,11 +137,9 @@ func AttackDamage(idx int, v Variant) int {
 }
 
 // Rage: at a threshold a variant raid boss (never a normal one) may instead
-// pick one player, likelier the more they've hurt it, and hit them hard.
-const (
-	RageChance = 0.10
-	RageMult   = 4
-)
+// pick one player, likelier the more they've hurt it, and knock them out
+// (a Shield blocks it).
+const RageChance = 0.10
 
 // CanRage says whether a boss can fly into a rage.
 func (b Boss) CanRage() bool { return b.Variant != Normal }

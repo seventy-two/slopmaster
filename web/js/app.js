@@ -90,13 +90,12 @@ function youEffects(prev, me, st) {
     if (!prev?.me || !me || prev.me.id !== me.id) return;
     const news = st.events.filter((e) => e.id > (lastEvent ?? Infinity));
     if (me.hp < prev.me.hp && !prev.me.out) {
-        // A rage aimed at you is four times a sweep: a bigger splash.
+        // A rage aimed at you knocks you out: a bigger splash.
         const raged = news.some((e) => e.kind === 'rage' && e.text.includes(me.name));
         play('impacts/crit-hit', life, { anchor: [0.5, 0.5], px: raged ? 2 : 1, height: 0, palette: BLOOD });
     }
-    // Your Shield took a hit for you: it was up, now it's spent, and the boss attacked.
-    const had = (fx) => (fx || []).some((e) => e.effect === 'shield');
-    if (had(prev.me.effects) && !had(me.effects) && news.some((e) => e.kind === 'attack' || e.kind === 'rage')) {
+    // Your Shield took a hit for you (it lasts an hour, so the attack's own text says so).
+    if (news.some((e) => (e.kind === 'attack' || e.kind === 'rage') && e.text.includes(me.name) && /Shield/.test(e.text))) {
         play('impacts/shield-block', life, { anchor: [0.5, 0.5], px: 1, must: true });
     }
     if (prev.me.out && !me.out) {

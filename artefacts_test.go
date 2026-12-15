@@ -45,7 +45,7 @@ func TestEnergyRaisesTheCap(t *testing.T) {
 	}
 }
 
-// TestShieldBlocksAnAttack: a Shield takes the next raid attack, once.
+// TestShieldBlocksAnAttack: a Shield blocks every raid attack while it lasts.
 func TestShieldBlocksAnAttack(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 100), hit(2, "b", 100)}, Cursor{}))
@@ -60,8 +60,31 @@ func TestShieldBlocksAnAttack(t *testing.T) {
 	es := eventsOf(t, s)
 	require.Len(t, es, 2)
 	assert.Contains(t, es[0].Text, "30 damage to Name b. Name a blocked it with a Shield.")
-	assert.Equal(t, 70.0, vitalsAt(t, s, "a", t0).hp, "only the second attack landed")
+	assert.Contains(t, es[1].Text, "Name a blocked it with a Shield.")
+	assert.Equal(t, 100.0, vitalsAt(t, s, "a", t0).hp, "both attacks blocked")
 	assert.Equal(t, 40.0, vitalsAt(t, s, "b", t0).hp)
+
+	// An hour later it has worn off.
+	later := t0.Add(61 * time.Minute)
+	tx, err = s.db.Begin()
+	require.NoError(t, err)
+	require.NoError(t, bossAttack(tx, idx, boss, 70, nil, later))
+	require.NoError(t, tx.Commit())
+	assert.Equal(t, 70.0, vitalsAt(t, s, "a", later).hp)
+}
+
+// TestWeakerDamageArtefactRefused: Double Damage can't replace Quad Damage.
+func TestWeakerDamageArtefactRefused(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 50)}, Cursor{}))
+	_, err := s.db.Exec(`UPDATE users SET adrenaline = 100, boost = 4, boost_until = ? WHERE id = 'a'`, t0.Add(30*time.Minute).Unix())
+	require.NoError(t, err)
+	dd := give(t, s, "a", thing("dd"))
+	_, err = s.Use("a", dd, t0)
+	refused(t, err, "Your 4× damage is still running for 30 more minutes; Double Damage would weaken it.")
+	// Once it has run out, it's fine.
+	_, err = s.Use("a", dd, t0.Add(31*time.Minute))
+	require.NoError(t, err)
 }
 
 // TestBoosterHealsAndSpeedsHealing: back to full, then healing ×3.

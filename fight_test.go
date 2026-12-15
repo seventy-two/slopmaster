@@ -135,7 +135,7 @@ func TestOnlyVariantsRage(t *testing.T) {
 		assert.InDelta(t, 100, rages, 30, "about one threshold in ten")
 		var text string
 		require.NoError(t, s.db.QueryRow(`SELECT text FROM events WHERE kind = 'rage' LIMIT 1`).Scan(&text))
-		assert.Regexp(t, `^💢 Void-.+ flies into a rage and goes for Name [abc]: 208 damage\. Name [abc] is out of the raid\.$`, text)
+		assert.Regexp(t, `^💢 Void-.+ flies into a rage and goes for Name [abc]: \d+ damage\. Name [abc] is out of the raid\.$`, text)
 	}
 }
 

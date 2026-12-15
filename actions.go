@@ -238,6 +238,11 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	var msg string
 	switch art.Effect {
 	case game.EffectDamage:
+		// A weaker damage artefact can't replace a stronger one still running.
+		if cur := p.boostAt(now); cur > art.Boost {
+			return "", refuse("Your %d× damage is still running for %d more minutes; %s would weaken it.",
+				cur, (p.boostUntil-now.Unix()+59)/60, art.Name)
+		}
 		until := now.Add(game.ArtefactTimeSeconds * time.Second).Unix()
 		if _, err := tx.Exec(`UPDATE users SET boost = ?, boost_until = ? WHERE id = ?`, art.Boost, until, user); err != nil {
 			return "", err
@@ -256,7 +261,7 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 		}
 		msg = fmt.Sprintf("Back to full HP, and healing %d× as fast for the next %d minutes.", game.RegenMult, mins)
 	case game.EffectShield:
-		msg = fmt.Sprintf("The next raid boss attack on you in the next %d hours is blocked.", game.ShieldSeconds/3600)
+		msg = fmt.Sprintf("Raid boss attacks and rages on you are blocked for the next %d minutes.", mins)
 	case game.EffectLuck:
 		msg = fmt.Sprintf("%d× the chance to find things for the next %d minutes.", game.CharmMult, mins)
 	case game.EffectVenom:
