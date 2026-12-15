@@ -756,7 +756,7 @@ function drawGear(me) {
         return;
     }
     for (const [kind, label] of KIND_ORDER) {
-        const these = loose.filter((i) => i.kind === kind);
+        const these = loose.filter((i) => i.kind === kind).sort(bagOrder);
         if (!these.length) continue;
         const group = el('div', `bag-group${closedGroups.has(kind) ? ' closed' : ''}`);
         const toggle = el('button', 'bag-toggle');
@@ -789,6 +789,16 @@ function drawGear(me) {
         group.append(ul, mini);
         bag.append(group);
     }
+}
+
+/**
+ * bagOrder sorts a bag group rarest first, so nothing moves when something
+ * else is used or sold: weapons and pets by rarity (then DPC), everything
+ * else by what it sells for (the rarer drops are worth more), then by name.
+ */
+function bagOrder(a, b) {
+    const rank = (i) => (i.kind === 'weapon' || i.kind === 'pet' ? i.rarity : i.sell || 0);
+    return rank(b) - rank(a) || (b.dpc || 0) - (a.dpc || 0) || a.name.localeCompare(b.name) || a.id - b.id;
 }
 
 /** drawPet shows the worn pet, small, in the You card. */
