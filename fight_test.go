@@ -69,7 +69,7 @@ func TestKnockedOutPlayersCantHitTheRaid(t *testing.T) {
 
 	_, before, _, _ := currentRaid(s.db)
 	st0, _ := s.State("a", t0)
-	require.NoError(t, s.Apply([]Hit{hit(4, "a", 100)}, Cursor{}))
+	require.NoError(t, s.Apply([]Hit{hit(4, "a", 30)}, Cursor{}))
 	_, after, _, _ := currentRaid(s.db)
 	st1, _ := s.State("a", t0)
 	assert.Equal(t, before, after, "the raid boss is out of reach")

@@ -196,63 +196,21 @@ func named(d BossDef, n int) string {
 	return d.Name
 }
 
-// ladderHP is the first seven bosses' hit points: quick at first, then the
-// seventh about a day for #idiots' busiest chatters (2.5-3.5k characters a
-// day, about double that in damage). Past the table: the ramp to RampEnd,
-// then LateStep a boss (11 Dec 2026, the user's target of about a day a
-// boss).
-var ladderHP = []int64{300, 550, 1000, 1800, 3200, 5800, 10500}
+// ladderHP is the first seven bosses' hit points, quick at first. Past the
+// table each boss is LadderRate tougher than the last.
+//
+// 15 Dec 2026, the user's design: the table halved and a flat x1.05 a boss
+// from boss 8 on (it was a ramp from x1.15 to x1.56 by boss 20, then x1.08).
+// Late bosses fall often: the late game is farming guns. HP stays sane (boss
+// 60 ~70k) because damage only grows with level and the slow weapon tiers.
+var ladderHP = []int64{150, 275, 500, 900, 1600, 2900, 5250}
 
-// The ramp (15 Dec 2026, the user's design): from the table's last boss to
-// boss RampEnd, each boss is tougher than the last by a step that grows
-// evenly from RampFirst to whatever lands boss RampEnd on the same HP as
-// x1.35 a boss would (520,000). Before, every step was x1.35 (the weapon
-// tier rate then); the middle of the ladder (bosses 9-16, about half their
-// old HP now) outran the weapons players had there, so only Vorpal got the
-// top players through. From RampEnd on each boss is LateStep tougher: damage
-// now grows with player level, a steady climb, not x1.35 a boss.
-const (
-	RampEnd   = 20
-	RampFirst = 1.15
-	rampRate  = 1.35 // the old step, which sets boss RampEnd's HP
-	LateStep  = 1.08
-)
-
-// rampSteps are the steps onto bosses len(ladderHP)+1 .. RampEnd.
-var rampSteps = func() []float64 {
-	n := RampEnd - len(ladderHP)
-	target := float64(n) * math.Log(rampRate)
-	steps := func(last float64) []float64 {
-		s := make([]float64, n)
-		for i := range s {
-			s[i] = RampFirst + (last-RampFirst)*float64(i)/float64(n-1)
-		}
-		return s
-	}
-	lo, hi := RampFirst, 3.0
-	for range 100 { // the last step, by bisection
-		mid := (lo + hi) / 2
-		sum := 0.0
-		for _, s := range steps(mid) {
-			sum += math.Log(s)
-		}
-		if sum < target {
-			lo = mid
-		} else {
-			hi = mid
-		}
-	}
-	return steps(lo)
-}()
+// LadderRate is how much tougher each ladder boss past the table is.
+const LadderRate = 1.05
 
 // LadderStep is how much tougher ladder boss b (from 1) is than the one
 // before it, past the table.
-func LadderStep(b int) float64 {
-	if i := b - len(ladderHP) - 1; i >= 0 && i < len(rampSteps) {
-		return rampSteps[i]
-	}
-	return LateStep
-}
+func LadderStep(b int) float64 { return LadderRate }
 
 // Ladder is ladder boss n (from 0), before any variant.
 func Ladder(n int) Boss {
@@ -263,7 +221,7 @@ func Ladder(n int) Boss {
 		for b := len(ladderHP) + 1; b <= n+1; b++ {
 			h *= LadderStep(b)
 		}
-		hp = roundHP(h)
+		hp = roundLadderHP(h)
 	}
 	return Boss{ID: d.ID, Name: named(d, n), HP: hp, Weak: d.Weak, Blurb: d.Blurb, Pet: d.Pet}
 }
@@ -370,6 +328,13 @@ func RaidPower(mults []float64, dmg []int64) float64 {
 }
 
 // roundHP keeps two significant figures, so hit points read cleanly.
+// roundLadderHP rounds to three significant figures: at x1.05 a boss, two
+// would give neighbouring bosses the same HP.
+func roundLadderHP(hp float64) int64 {
+	mag := math.Pow(10, math.Floor(math.Log10(hp))-2)
+	return int64(math.Round(hp/mag) * mag)
+}
+
 func roundHP(hp float64) int64 {
 	if hp < 100 {
 		return int64(math.Round(hp))

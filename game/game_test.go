@@ -75,11 +75,11 @@ func TestLadderGrows(t *testing.T) {
 		prev = b.HP
 	}
 	assert.Equal(t, "Boss 11", Ladder(10).Name)
-	assert.Equal(t, int64(10500), Ladder(6).HP, "Kim stays a day")
-	assert.Equal(t, int64(12000), Ladder(7).HP, "boss 8: the ramp starts at x1.15")
-	assert.Equal(t, int64(50000), Ladder(13).HP, "boss 14")
-	assert.Equal(t, int64(520000), Ladder(RampEnd-1).HP, "boss 20: where x1.35 a boss from Kim would have put it")
-	assert.Equal(t, int64(560000), Ladder(RampEnd).HP, "then x1.08 a boss")
+	assert.Equal(t, int64(150), Ladder(0).HP, "boss 1")
+	assert.Equal(t, int64(5250), Ladder(6).HP, "boss 7: the table's last")
+	assert.Equal(t, int64(5510), Ladder(7).HP, "boss 8: x1.05")
+	assert.Equal(t, int64(9900), Ladder(19).HP, "boss 20")
+	assert.Equal(t, int64(69700), Ladder(59).HP, "boss 60: still sane")
 	assert.Equal(t, WeakShort, Ladder(1).Weak)
 }
 
@@ -100,10 +100,10 @@ func TestRoster(t *testing.T) {
 		Ladder: []BossDef{{ID: "a", Name: "Alpha", Weak: WeakShort, Blurb: "first"}, {ID: "b", Name: "Beta"}},
 		Raid:   []BossDef{{ID: "x", Name: "Xerxes", Weak: WeakLong}, {ID: "y", Name: "Ymir"}},
 	}))
-	assert.Equal(t, Boss{ID: "a", Name: "Alpha", HP: 300, Weak: WeakShort, Blurb: "first"}, Ladder(0))
+	assert.Equal(t, Boss{ID: "a", Name: "Alpha", HP: 150, Weak: WeakShort, Blurb: "first"}, Ladder(0))
 	assert.Equal(t, "Beta", Ladder(1).Name)
 	assert.Equal(t, "Alpha", Ladder(2).Name, "no round number when the ladder comes back round")
-	assert.Equal(t, int64(1000), Ladder(2).HP, "HP follows the place, not the boss")
+	assert.Equal(t, int64(500), Ladder(2).HP, "HP follows the place, not the boss")
 	assert.Equal(t, "Ymir", Raid(1).Name)
 	assert.Equal(t, "Xerxes", Raid(2).Name)
 	assert.Equal(t, int64(3000), Raid(0).HP)
@@ -112,7 +112,7 @@ func TestRoster(t *testing.T) {
 func TestVariants(t *testing.T) {
 	b := Ladder(3).With(Mecha)
 	assert.Equal(t, "Mecha-Boss 4", b.Name)
-	assert.Equal(t, int64(3600), b.HP)
+	assert.Equal(t, int64(1800), b.HP)
 	assert.Equal(t, Mecha, b.Variant)
 	assert.InDelta(t, 0.3, b.Luck, 1e-9)
 	assert.Equal(t, Ladder(3), Ladder(3).With(Normal))
@@ -609,18 +609,10 @@ func TestStrongerPoison(t *testing.T) {
 	assert.Equal(t, int64(250), SellValue(Item{Kind: KindPowerUp, Thing: "poisonpp"}))
 }
 
-// TestLadderRamp: bosses 8 to 20 climb by steps rising evenly from
-// RampFirst, and land boss 20 where x1.35 a boss would have.
-func TestLadderRamp(t *testing.T) {
-	assert.InDelta(t, RampFirst, LadderStep(8), 1e-9)
-	prev := LadderStep(8)
-	for b := 9; b <= RampEnd; b++ {
-		assert.Greater(t, LadderStep(b), prev, "boss %d", b)
-		prev = LadderStep(b)
-	}
-	assert.InDelta(t, 1.56, LadderStep(RampEnd), 0.01)
-	assert.Equal(t, LateStep, LadderStep(RampEnd+1))
-	for n := 7; n < RampEnd-1; n++ {
-		assert.Less(t, Ladder(n).HP, int64(roundHP(10500*math.Pow(rampRate, float64(n-6)))), "boss %d: easier than before", n+1)
+// TestLadderRate: every boss past the table is LadderRate tougher.
+func TestLadderRate(t *testing.T) {
+	for n := 7; n < 60; n++ {
+		ratio := float64(Ladder(n).HP) / float64(Ladder(n-1).HP)
+		assert.InDelta(t, LadderRate, ratio, 0.01, "boss %d", n+1)
 	}
 }

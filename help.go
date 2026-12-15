@@ -179,7 +179,7 @@ func helpBosses() HelpSection {
 		variants = append(variants, []string{v.Prefix, pct(v.Chance), fmt.Sprintf("×%g", v.HP), "+" + pct(v.Luck)})
 	}
 	return HelpSection{ID: "bosses", Title: "Bosses", Blocks: []HelpBlock{
-		p("Your ladder is your own endless line of bosses. The first six are quick. From the seventh each has more hit points than the last: %d%% more at first, rising to %d%% by boss %d, and %d%% from then on.", int(math.Round((game.LadderStep(8)-1)*100)), int(math.Round((game.LadderStep(game.RampEnd)-1)*100)), game.RampEnd, int(math.Round((game.LateStep-1)*100))),
+		p("Your ladder is your own endless line of bosses. The first seven are quick. From then on each has %d%% more hit points than the last, so late bosses fall often: farm them for guns.", int(math.Round((game.LadderRate-1)*100))),
 		table([]string{"Ladder boss", "Hit points", "Drop luck"}, ladder),
 		p("The raid boss is shared. The first has %s hit points and each after it %d%% more, times how strong the players who killed the last one were (their level's damage multiplier, weighted by damage).", commas(game.RaidBaseHP), int(math.Round((game.RaidGrowth-1)*100))),
 		p("Any boss can spawn as a variant, with more hit points and better drops:"),
