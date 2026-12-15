@@ -176,14 +176,30 @@ a:focus-visible, [data-tip]:focus-visible, .bag-toggle:focus-visible { outline: 
     scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
 }
 main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; align-content: start; }
-.layout > .players { grid-column: 1; grid-row: 1; }
+.layout > .players { grid-column: 1; grid-row: 1 / span 2; }
 .layout > main { grid-column: 2; grid-row: 1; }
+.layout > #feed { grid-column: 2; grid-row: 2; }
 @media (max-width: 960px) {
     .layout { grid-template-columns: 1fr; }
-    .layout > .players, .layout > main { grid-column: auto; grid-row: auto; }
+    .layout > .players, .layout > main, .layout > #feed { grid-column: auto; grid-row: auto; }
     .players .player-list { flex: none; overflow: visible; margin-right: 0; padding-right: 0; }
 }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
+
+/* Wide screens: Recent becomes a third column on the right, pinned like the
+   players bar, instead of sitting under the shop. The game column keeps
+   about the width it has at 1180px. */
+@media (min-width: 1500px) {
+    .top, .layout, footer { max-width: 1520px; }
+    .notice { max-width: 1488px; }
+    .layout { grid-template-columns: 270px 1fr 300px; }
+    .layout > .players { grid-row: 1; }
+    .layout > #feed {
+        grid-column: 3; grid-row: 1; align-self: start;
+        position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto;
+        scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
+    }
+}
 
 /* HUD panels: bevelled gunmetal with notched corners and an orange strip
    along the top. */
@@ -201,7 +217,7 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; a
     background: linear-gradient(90deg, var(--accent), transparent 70%);
     clip-path: polygon(0 14px, 14px 0, 100% 0, 100% 3px, 15.24px 3px, 0 18.24px);
 }
-#you, #gear, #shop, #feed { grid-column: 1 / -1; }
+#you, #gear, #shop { grid-column: 1 / -1; }
 .card-head {
     display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
     margin: -2px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
