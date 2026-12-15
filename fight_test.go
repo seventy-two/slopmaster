@@ -215,3 +215,16 @@ func TestNewsForEvelyn(t *testing.T) {
 	require.Len(t, es, 1)
 	assert.Equal(t, "☠️ loud", es[0].Text)
 }
+
+// TestKnockoutEndsArtefacts: a knocked-out player loses every artefact running.
+func TestKnockoutEndsArtefacts(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 50)}, Cursor{}))
+	require.NoError(t, startEffect(s.db, "a", game.EffectLuck, t0))
+	_, err := s.db.Exec(`UPDATE users SET boost = 4, boost_until = ? WHERE id = 'a'`, t0.Add(time.Hour).Unix())
+	require.NoError(t, err)
+	require.NoError(t, setHP(s.db, "a", 0, t0))
+	me := mine(t, s, "a")
+	assert.Equal(t, 1, me.Boost)
+	assert.Empty(t, me.Effects)
+}

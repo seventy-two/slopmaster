@@ -47,7 +47,17 @@ func vitalsOf(xp int64, hp float64, hpAt int64, out bool, boostTo int64, now tim
 // from there). At 0 they're knocked out.
 func setHP(q querier, user string, hp float64, now time.Time) error {
 	out := hp <= 0
-	_, err := q.Exec(`UPDATE users SET hp = ?, hp_at = ?, out = ? WHERE id = ?`, math.Max(0, hp), now.Unix(), boolInt(out), user)
+	if _, err := q.Exec(`UPDATE users SET hp = ?, hp_at = ?, out = ? WHERE id = ?`, math.Max(0, hp), now.Unix(), boolInt(out), user); err != nil {
+		return err
+	}
+	if !out {
+		return nil
+	}
+	// Knocked out: every artefact running stops (15 Dec 2026, the user).
+	if _, err := q.Exec(`DELETE FROM effects WHERE user = ?`, user); err != nil {
+		return err
+	}
+	_, err := q.Exec(`UPDATE users SET boost = 1, boost_until = 0 WHERE id = ?`, user)
 	return err
 }
 

@@ -113,7 +113,8 @@ func TestBoosterHealsAndSpeedsHealing(t *testing.T) {
 func TestEffectsInMessages(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.TouchUser("a", "Name a"))
-	for _, e := range []game.Effect{game.EffectMidas, game.EffectEcho, game.EffectVorpal} {
+	// The Shield keeps the raid boss's attacks off: a knockout would end them all.
+	for _, e := range []game.Effect{game.EffectMidas, game.EffectEcho, game.EffectVorpal, game.EffectShield} {
 		require.NoError(t, startEffect(s.db, "a", e, t0))
 	}
 	var hits []Hit
@@ -123,7 +124,7 @@ func TestEffectsInMessages(t *testing.T) {
 	require.NoError(t, s.Apply(hits, Cursor{}))
 	me := mine(t, s, "a")
 	assert.Equal(t, int64(800), me.Slopcoin, "2 slopcoin a 25-character message")
-	assert.Len(t, me.Effects, 3)
+	assert.Len(t, me.Effects, 4)
 	var echoes, vorpals int
 	rows, err := s.db.Query(`SELECT special, vorpal FROM hits WHERE kind = 'hit'`)
 	require.NoError(t, err)
