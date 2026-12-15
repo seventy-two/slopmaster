@@ -114,7 +114,7 @@ func helpBasics() HelpSection {
 			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage.", game.BaseCrit, multiple(game.BaseCritDamage)),
 			fmt.Sprintf("Weaknesses: a boss may take double damage from replies, from short messages (under %d characters) or from long ones (%d or more).", game.ShortMax, game.LongMin),
 			fmt.Sprintf("Voice: talking in a voice channel with at least one other person (both unmuted and undeafened) deals about %s damage an hour, times your DPC. It's plain damage: no crits, weaknesses, weapon effects, poison, finds or adrenaline.", commas(VoicePerHour)),
-			fmt.Sprintf("Adrenaline: every %d characters of chat makes 1 adrenaline, up to %d. Energy makes it fill faster and hold more by the same amount: +20%% means 20%% faster and 20 more. Artefacts spend it (see Drop rates); you can have one of each kind running, and a second damage artefact replaces the first.",
+			fmt.Sprintf("Adrenaline: every %d characters of chat makes 1 adrenaline, up to %d. Energy makes it fill faster and hold more by the same amount: +20%% means 20%% faster and 20 more. Energy is also Lucky for artefacts: each Energy power-up is +1%% chance a message to find one, and an Energy weapon +0.5%% a level. Artefacts spend it (see Drop rates); you can have one of each kind running, and a second damage artefact replaces the first.",
 				game.CharsPerAdrenaline, game.MaxAdrenaline),
 		),
 		p("DPC (damage per character) is your weapon's level, Damage power-ups and tier together, before crits, weaknesses and artefacts. No weapon is 1.00."),
@@ -127,7 +127,7 @@ func helpWeapons() HelpSection {
 	attrs := [][]string{}
 	below := 0.0
 	what := map[game.Attr]string{
-		game.AttrEnergy:  fmt.Sprintf("+%d%% damage, and adrenaline fills 20%% faster and holds 20 more, a level", game.DamagePerLevel),
+		game.AttrEnergy:  fmt.Sprintf("+%d%% damage, adrenaline fills 20%% faster and holds 20 more, and +0.5%% chance a message to find an artefact, a level", game.DamagePerLevel),
 		game.AttrLucky:   fmt.Sprintf("+%d%% damage, and +0.5%% chance a message finds something, a level", game.DamagePerLevel),
 		game.AttrPoison:  fmt.Sprintf("+%d%% damage, and 5%% of each hit again as poison, a level", game.DamagePerLevel),
 		game.AttrVampire: fmt.Sprintf("+%d%% damage, and heals %d%% of your raid damage, a level", game.DamagePerLevel, game.VampirePerLevel),

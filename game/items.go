@@ -235,7 +235,8 @@ func (it Item) Lines() []string {
 		out := []string{fmt.Sprintf("%+d%% damage", levelDamage(w.Level))}
 		switch w.Attr {
 		case AttrEnergy:
-			out = append(out, fmt.Sprintf("%+d%% adrenaline", 20*w.Level))
+			out = append(out, fmt.Sprintf("%+d%% adrenaline", 20*w.Level),
+				fmt.Sprintf("%+.1f%% chance a message to find an artefact", 0.5*float64(w.Level)))
 		case AttrLucky:
 			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something", 0.5*float64(w.Level)))
 		case AttrPoison:
@@ -296,7 +297,7 @@ var Things = map[string]Thing{
 	"vorpal":     {Kind: KindPowerUp, Name: "Vorpal", Desc: "1 message in 200 kills your boss outright and takes 10% off the raid boss. One per weapon.", Color: "#9aa3b5", Cap: 1},
 	"lucky":      {Kind: KindPowerUp, Name: "Lucky", Desc: "+1% chance a message to find something. Up to 3.", Color: "#f08a24", Cap: 3},
 	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message to find something, chests included. One per weapon.", Color: "#ffb347", Cap: 1},
-	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "Adrenaline fills 20% faster and holds 20 more. Up to 5.", Color: "#c0c6d0", Cap: 5},
+	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "Adrenaline fills 20% faster and holds 20 more, and +1% chance a message to find an artefact. Up to 5.", Color: "#c0c6d0", Cap: 5},
 	"trophy":     {Kind: KindPowerUp, Name: "Trophy", Desc: "Better odds on boss drops. One per weapon.", Color: "#e8c547", Cap: 1},
 	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 5% of your damage to the raid boss. Up to 4.", Color: "#c8283c", Cap: 4},
 	// Very rare, added 14 Dec 2026 (the user's designs).
@@ -390,7 +391,10 @@ type Loadout struct {
 	FindPct    float64 // % chance a message finds something
 	SuperLucky bool    // finds can be chests
 	EnergyPct  int     // +% adrenaline
-	Trophy     float64 // extra luck on boss drops
+	// ArtefactPct is the % chance a message finds an artefact: Energy is
+	// Lucky for artefacts (15 Dec 2026, the user).
+	ArtefactPct float64
+	Trophy      float64 // extra luck on boss drops
 	// LifestealPct is the % of each raid hit healed back as HP.
 	LifestealPct int
 	// EchoPct is the % chance a message (or an echo) echoes.
@@ -413,6 +417,7 @@ func LoadoutOf(w *Weapon) Loadout {
 	switch w.Attr {
 	case AttrEnergy:
 		lo.EnergyPct += 20 * w.Level
+		lo.ArtefactPct += 0.5 * float64(w.Level)
 	case AttrLucky:
 		lo.FindPct += 0.5 * float64(w.Level)
 	case AttrPoison:
@@ -459,6 +464,7 @@ func LoadoutOf(w *Weapon) Loadout {
 			lo.SuperLucky = true
 		case "energy":
 			lo.EnergyPct += 20
+			lo.ArtefactPct++
 		case "trophy":
 			lo.Trophy += 0.25
 		case "vampire":

@@ -236,17 +236,29 @@ func applyHit(tx *sql.Tx, h Hit) error {
 
 	// A lucky find.
 	found := ""
-	if lo.FindPct > 0 && rng.Float64()*100 < lo.FindPct {
-		it := game.RollExtra(rng, lo.SuperLucky, weapon.Cursed())
-		if _, err := addItem(tx, h.UserID, it, "a lucky find", h.At); err != nil {
+	addFind := func(it game.Item, source string) error {
+		if _, err := addItem(tx, h.UserID, it, source, h.At); err != nil {
 			return err
 		}
-		found = it.Name()
+		if found != "" {
+			found += ", "
+		}
+		found += it.Name()
 		if _, err := tx.Exec(`INSERT INTO finds (user, kind, thing, name, at) VALUES (?, ?, ?, ?, ?)`,
-			h.UserID, it.Kind, it.Thing, found, h.At.Unix()); err != nil {
+			h.UserID, it.Kind, it.Thing, it.Name(), h.At.Unix()); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`DELETE FROM finds WHERE at < ?`, h.At.Add(-keepFinds).Unix()); err != nil {
+		_, err := tx.Exec(`DELETE FROM finds WHERE at < ?`, h.At.Add(-keepFinds).Unix())
+		return err
+	}
+	if lo.FindPct > 0 && rng.Float64()*100 < lo.FindPct {
+		if err := addFind(game.RollExtra(rng, lo.SuperLucky, weapon.Cursed()), "a lucky find"); err != nil {
+			return err
+		}
+	}
+	// Energy: the same kind of chance, for an artefact.
+	if lo.ArtefactPct > 0 && rng.Float64()*100 < lo.ArtefactPct {
+		if err := addFind(game.RollArtefact(rng), "a surge of energy"); err != nil {
 			return err
 		}
 	}

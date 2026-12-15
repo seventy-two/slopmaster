@@ -1392,3 +1392,29 @@ func TestCatchUpLadders(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, n, "nothing left to catch up")
 }
+
+// TestEnergyFindsArtefacts: Energy is Lucky for artefacts. Five Energy
+// power-ups and an Energy weapon at +10 are 10% a message.
+func TestEnergyFindsArtefacts(t *testing.T) {
+	s := openTestStore(t)
+	w := weapon(10, true, "energy", "energy", "energy", "energy", "energy")
+	w.Weapon.Attr = game.AttrEnergy
+	id := give(t, s, "a", w)
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+
+	var hits []Hit
+	for i := range 1000 {
+		h := hit(uint64(5000+i), "a", 5)
+		h.At = t0.Add(time.Duration(i) * time.Second)
+		hits = append(hits, h)
+	}
+	require.NoError(t, s.Apply(hits, Cursor{}))
+
+	var n, other int
+	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM items WHERE user = 'a' AND source = 'a surge of energy' AND kind = 'artefact'`).Scan(&n))
+	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM items WHERE user = 'a' AND source = 'a surge of energy' AND kind != 'artefact'`).Scan(&other))
+	assert.InDelta(t, 100, n, 35, "about 1 message in 10")
+	assert.Zero(t, other, "only artefacts")
+	assert.InDelta(t, 10, game.LoadoutOf(w.Weapon).ArtefactPct, 1e-9)
+}
