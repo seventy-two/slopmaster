@@ -1401,7 +1401,11 @@ async function act(path, body, from) {
     // (Only bag actions: an Exchange call's id is a listing's, not an item's.)
     const used = /^\/api\/(use|sell)$/.test(path) ? state?.me?.items.find((i) => i.id === body.id) : null;
     const tile = from?.closest('.item');
-    const spot = tile ? pin($('.icon', tile) || tile, [0.5, 1]) : null;
+    // The last of something takes its tile (sometimes its whole bag group)
+    // away and the page shrinks under the pin: play those mid-window instead.
+    const last = used && (used.kind === 'weapon' || used.kind === 'pet'
+        || state.me.items.filter((i) => !i.equipped && i.kind === used.kind && i.thing === used.thing).length <= 1);
+    const spot = !tile ? null : last ? { x: innerWidth / 2, y: innerHeight * 0.55 } : pin($('.icon', tile) || tile, [0.5, 1]);
     const r = await fetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
