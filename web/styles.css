@@ -532,6 +532,10 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     background: color-mix(in srgb, var(--pc, transparent) 14%, transparent);
 }
 .chip.empty { --pc: var(--line); color: var(--muted); border-style: dashed; }
+/* In the bag (and a bag item's pinned card), an empty slot is a small square
+   with no text; the worn weapon's slot column keeps its labelled chips. */
+#bag .chip.empty, .pin-card .chip.empty { font-size: 0; padding: 0; width: 14px; height: 14px; align-self: center; }
+#bag .chips, .pin-card .chips { align-items: center; }
 /* On light steel a pale power-up colour (Energy, Trophy) would leave no outline. */
 @media (prefers-color-scheme: light) {
     .chip { border-color: color-mix(in srgb, var(--pc, var(--line)), var(--ink) 35%); }
