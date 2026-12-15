@@ -75,10 +75,9 @@ func TestLadderGrows(t *testing.T) {
 		prev = b.HP
 	}
 	assert.Equal(t, "Boss 11", Ladder(10).Name)
-	assert.Equal(t, int64(150), Ladder(0).HP)
-	assert.Equal(t, int64(270), Ladder(6).HP, "150 x 1.1^6")
-	assert.Equal(t, int64(290), Ladder(7).HP)
-	assert.Equal(t, int64(420), Ladder(10).HP, "boss 11: x1.2 from here")
+	assert.Equal(t, int64(10500), Ladder(6).HP, "Kim stays a day")
+	assert.Equal(t, int64(14000), Ladder(7).HP)
+	assert.Equal(t, int64(35000), Ladder(10).HP)
 	assert.Equal(t, WeakShort, Ladder(1).Weak)
 }
 
@@ -99,10 +98,10 @@ func TestRoster(t *testing.T) {
 		Ladder: []BossDef{{ID: "a", Name: "Alpha", Weak: WeakShort, Blurb: "first"}, {ID: "b", Name: "Beta"}},
 		Raid:   []BossDef{{ID: "x", Name: "Xerxes", Weak: WeakLong}, {ID: "y", Name: "Ymir"}},
 	}))
-	assert.Equal(t, Boss{ID: "a", Name: "Alpha", HP: 150, Weak: WeakShort, Blurb: "first"}, Ladder(0))
+	assert.Equal(t, Boss{ID: "a", Name: "Alpha", HP: 300, Weak: WeakShort, Blurb: "first"}, Ladder(0))
 	assert.Equal(t, "Beta", Ladder(1).Name)
 	assert.Equal(t, "Alpha", Ladder(2).Name, "no round number when the ladder comes back round")
-	assert.Equal(t, int64(180), Ladder(2).HP, "HP follows the place, not the boss")
+	assert.Equal(t, int64(1000), Ladder(2).HP, "HP follows the place, not the boss")
 	assert.Equal(t, "Ymir", Raid(1).Name)
 	assert.Equal(t, "Xerxes", Raid(2).Name)
 	assert.Equal(t, int64(3000), Raid(0).HP)
@@ -111,7 +110,7 @@ func TestRoster(t *testing.T) {
 func TestVariants(t *testing.T) {
 	b := Ladder(3).With(Mecha)
 	assert.Equal(t, "Mecha-Boss 4", b.Name)
-	assert.Equal(t, int64(400), b.HP, "boss 4 (200) x2")
+	assert.Equal(t, int64(3600), b.HP)
 	assert.Equal(t, Mecha, b.Variant)
 	assert.InDelta(t, 0.3, b.Luck, 1e-9)
 	assert.Equal(t, Ladder(3), Ladder(3).With(Normal))
@@ -489,17 +488,11 @@ func TestWeaponTiers(t *testing.T) {
 	assert.InDelta(t, 1.35, TierMult(TierFree+1), 1e-9)
 	assert.InDelta(t, 1.35*1.35*1.35, TierMult(TierFree+3), 1e-9)
 
-	// Each ladder boss is LadderStep tougher (to two significant figures):
-	// x1.1 to boss 10, x1.2 to 20, x1.3 after. Tiers grow faster, so from
-	// tier 7 on a weapon from the boss before takes less time on each boss.
-	assert.EqualValues(t, 150, Ladder(0).HP)
-	assert.EqualValues(t, 350, Ladder(9).HP, "boss 10: 150 x 1.1^9")
-	assert.EqualValues(t, 2200, Ladder(19).HP, "boss 20: then x 1.2^10")
-	assert.EqualValues(t, 30000, Ladder(29).HP, "boss 30: then x 1.3^10")
-	for n := 1; n < 40; n++ {
-		ratio := float64(Ladder(n).HP) / float64(Ladder(n-1).HP)
-		assert.InDelta(t, LadderStep(n+1), ratio, 0.12, "boss %d", n+1)
-		assert.Less(t, LadderStep(n+1), TierStep, "boss %d", n+1)
+	// A tier's multiplier keeps pace with the ladder: a weapon from the boss
+	// before does the same share of each boss from Kim on.
+	for n := 7; n < 20; n++ {
+		ratio := float64(Ladder(n).HP) / TierMult(n)
+		assert.InDelta(t, float64(Ladder(6).HP)/TierMult(6), ratio, ratio*0.05, "boss %d (HP keeps two significant figures)", n+1)
 	}
 
 	lo := LoadoutOf(&Weapon{Level: 2, Tier: TierFree + 2})

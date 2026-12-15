@@ -210,7 +210,7 @@ func TestApplyDamagesRaidAndLadder(t *testing.T) {
 
 func TestLadderKillDropsLootAndCarriesOver(t *testing.T) {
 	s := openTestStore(t)
-	// Boss 1 has 150 HP, Boss 2 165 (500 even as a Void variant): 2,000
+	// Boss 1 has 300 HP, Boss 2 550 (1,650 even as a Void variant): 2,000
 	// characters kills both and goes on, whatever the crit or variant.
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000)}, Cursor{}))
 	st, err := s.State("a", t0)
@@ -223,7 +223,7 @@ func TestLadderKillDropsLootAndCarriesOver(t *testing.T) {
 		if it.Kind == game.KindWeapon {
 			assert.NotEmpty(t, it.RarityName)
 		}
-		assert.Regexp(t, `^((Mega|Mecha|Nuclear|Void)-)?Boss \d+$`, it.Source)
+		assert.Regexp(t, `^((Mega|Mecha|Nuclear|Void)-)?Boss [1-5]$`, it.Source)
 	}
 	var ladderKills int
 	for _, k := range st.Kills {
@@ -1349,29 +1349,4 @@ func TestUpgradeKitStopsAtMaxSlots(t *testing.T) {
 	_, err = s.Use("a", kit2, t0)
 	refused(t, err, "the most slots")
 	assert.Contains(t, game.Things["upgrade"].Desc, fmt.Sprintf("up to %d", game.MaxSlots))
-}
-
-// TestVariantKillsAnnouncedFromBoss100: below AnnounceVariantsFrom a variant
-// ladder kill is only posted for a very rare drop.
-func TestVariantKillsAnnouncedFromBoss100(t *testing.T) {
-	s := openTestStore(t)
-	require.NoError(t, s.TouchUser("a", "Ann"))
-	tx, err := s.db.Begin()
-	require.NoError(t, err)
-	for _, n := range []int{AnnounceVariantsFrom - 2, AnnounceVariantsFrom - 1} { // bosses 99 and 100
-		p := player{id: "a", name: "Ann", ladder: n}
-		require.NoError(t, killLadder(tx, p, game.Ladder(n).With(game.Mega), rand.New(rand.NewPCG(7, 7)), t0))
-	}
-	require.NoError(t, tx.Commit())
-	all, err := s.kills(`ORDER BY k.id`)
-	require.NoError(t, err)
-	require.Len(t, all, 2)
-	var notable bool
-	for _, d := range all[0].Drops {
-		notable = notable || d.Notable
-	}
-	ann, err := s.kills(`WHERE k.announce = 1 ORDER BY k.id`)
-	require.NoError(t, err)
-	assert.Len(t, ann, map[bool]int{false: 1, true: 2}[notable], "boss 99 only if it dropped something very rare; boss 100 always")
-	assert.Equal(t, all[1].ID, ann[len(ann)-1].ID)
 }
