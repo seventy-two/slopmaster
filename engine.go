@@ -104,6 +104,11 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if err := touchUser(tx, h.UserID, h.Name); err != nil {
 		return err
 	}
+	if h.Bot {
+		if _, err := tx.Exec(`UPDATE users SET bot = 1 WHERE id = ? AND bot = 0`, h.UserID); err != nil {
+			return err
+		}
+	}
 	p, err := loadPlayer(tx, h.UserID)
 	if err != nil {
 		return err
@@ -480,7 +485,7 @@ func loadout(q querier, user string) (game.Loadout, bool, error) {
 // the damage (a variant's luck on top), and the next boss arrives, perhaps
 // as a variant. It returns the next boss.
 func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time) (game.Boss, error) {
-	rows, err := tx.Query(`SELECT r.user, u.name, r.dmg FROM raid_dmg r JOIN users u ON u.id = r.user
+	rows, err := tx.Query(`SELECT r.user, u.name, r.dmg, u.bot FROM raid_dmg r JOIN users u ON u.id = r.user
 		WHERE r.raid = ? ORDER BY r.dmg DESC, r.user`, idx)
 	if err != nil {
 		return game.Boss{}, err
@@ -488,12 +493,13 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	type hitter struct {
 		id, name string
 		dmg      int64
+		bot      bool
 	}
 	var hitters []hitter
 	var total int64
 	for rows.Next() {
 		var h hitter
-		if err := rows.Scan(&h.id, &h.name, &h.dmg); err != nil {
+		if err := rows.Scan(&h.id, &h.name, &h.dmg, &h.bot); err != nil {
 			rows.Close()
 			return game.Boss{}, err
 		}
@@ -506,6 +512,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	var drops []Drop
 	var mults []float64
 	var dmgs []int64
+	rank := 0 // among people: a bot never takes a top-three bonus from one
 	for i, h := range hitters {
 		if i < 3 {
 			top = append(top, TopHit{h.name, h.dmg})
@@ -519,8 +526,14 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 			return game.Boss{}, err
 		}
 		mults, dmgs = append(mults, lo.LevelMult), append(dmgs, h.dmg)
-		// Everyone who hit it gets the same XP, the top hitters double.
-		if _, err := tx.Exec(`UPDATE users SET xp = xp + ? WHERE id = ?`, game.KillXP(i), h.id); err != nil {
+		// Everyone who hit it gets the same XP, the top three people double.
+		xp := game.KillXP(rank)
+		if h.bot {
+			xp = game.RaidKillXP
+		} else {
+			rank++
+		}
+		if _, err := tx.Exec(`UPDATE users SET xp = xp + ? WHERE id = ?`, xp, h.id); err != nil {
 			return game.Boss{}, err
 		}
 		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), lo.Trophy, boss, cursed, tier) {

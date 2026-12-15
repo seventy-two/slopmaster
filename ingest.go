@@ -63,6 +63,8 @@ type logRecord struct {
 	Stickers    int `json:"stickers"`
 	// VoiceSeconds is set on voice ticks (from 11 Dec 2026).
 	VoiceSeconds int `json:"voice_seconds"`
+	// Slop marks Evelyn's own Slopmaster posts (from 15 Dec 2026): never chat.
+	Slop bool `json:"slop"`
 }
 
 // Voice ticks (11 Dec 2026, the user's design): time talking in a voice
@@ -90,6 +92,8 @@ type Hit struct {
 	// Voice marks a voice tick: plain damage, without a message's crits,
 	// effects, finds, poison or adrenaline.
 	Voice bool
+	// Bot marks a playing bot's message (Ingester.Bots).
+	Bot bool
 }
 
 var (
@@ -128,6 +132,8 @@ type Ingester struct {
 	GuildID string
 	// ChannelID limits the game to one channel; "" counts the whole server.
 	ChannelID string
+	// Bots are the bots that play (Discord user IDs); other bots never count.
+	Bots map[string]bool
 }
 
 // Cursor is where the ingester has read up to.
@@ -203,7 +209,12 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 	if len(line) == 0 || json.Unmarshal(line, &r) != nil {
 		return Hit{}, false
 	}
-	if r.GuildID != in.GuildID || r.Bot {
+	if r.GuildID != in.GuildID {
+		return Hit{}, false
+	}
+	// Bots play only if they're on the list (Evelyn and Rosamund, 15 Dec
+	// 2026, the user's ask), and Evelyn's own Slopmaster posts never count.
+	if r.Bot && (!in.Bots[r.AuthorID] || r.Slop) {
 		return Hit{}, false
 	}
 	if r.Type == messageTypeVoice {
@@ -242,5 +253,6 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 		Chars:  chars,
 		Reply:  r.ReplyTo != "" || r.Type == messageTypeReply,
 		At:     r.Timestamp,
+		Bot:    r.Bot,
 	}, true
 }

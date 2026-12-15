@@ -1,0 +1,262 @@
+package main
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/seventy-two/slopmaster/game"
+)
+
+// Bots that play (Evelyn and Rosamund, 15 Dec 2026, the user's design) chat
+// like anyone else, but can't use the page, so their gear runs on autopilot:
+// RunBots plays each bot's bag through the same actions a player has, so
+// every rule still applies. They sell spare Mythic+ weapons on the Exchange
+// and never buy.
+
+// BotAutopilotEvery is how often the bots look at their bags.
+const BotAutopilotEvery = 2 * time.Minute
+
+// botMaxActions caps one bot's actions a run, in case two rules ever undo
+// each other.
+const botMaxActions = 60
+
+// botPowerUps is the order a bot slots power-ups: damage first.
+var botPowerUps = []string{"damage5", "damage", "poisonpp", "poisonp", "poison5", "poison", "vorpal",
+	"superecho", "echop", "padding", "vampire", "trophy", "superlucky", "lucky", "energy"}
+
+// botArtefacts is the order a bot activates artefacts: the strongest damage
+// first (a weaker one is refused while it runs), then the rest.
+var botArtefacts = []string{"qd", "td", "dd", "echo", "vedge", "venom", "midas", "charm"}
+
+// botListMult is a bot's minimum bid on the Exchange: the game's price times this.
+const botListMult = 2
+
+// RunBots runs the autopilot for every bot that plays. It returns how many
+// things the bots did.
+func (s *Store) RunBots(now time.Time) (int, error) {
+	if _, err := s.db.Exec(`UPDATE users SET joined = 1 WHERE bot = 1 AND joined = 0`); err != nil {
+		return 0, err
+	}
+	rows, err := s.db.Query(`SELECT id FROM users WHERE bot = 1`)
+	if err != nil {
+		return 0, err
+	}
+	var bots []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		bots = append(bots, id)
+	}
+	rows.Close()
+	total := 0
+	for _, id := range bots {
+		n, err := s.runBot(id, now)
+		total += n
+		if err != nil {
+			return total, fmt.Errorf("bot %s: %w", id, err)
+		}
+	}
+	return total, nil
+}
+
+// runBot takes one action at a time, rereading the bag after each, until
+// there's nothing left worth doing.
+func (s *Store) runBot(id string, now time.Time) (int, error) {
+	n := 0
+	for ; n < botMaxActions; n++ {
+		st, err := s.State(id, now)
+		if err != nil {
+			return n, err
+		}
+		did, err := s.botStep(id, st, now)
+		if err != nil {
+			if _, ok := isRefused(err); ok {
+				return n, nil // a rule said no: try again next run
+			}
+			return n, err
+		}
+		if !did {
+			return n, nil
+		}
+	}
+	return n, nil
+}
+
+// botStep does the most useful thing in the bot's bag, if there is one.
+func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
+	me := st.Me
+	if me == nil {
+		return false, nil
+	}
+	use := func(it ItemView) (bool, error) {
+		_, err := s.Use(id, it.ID, now)
+		return err == nil, err
+	}
+	loose := func(kind game.Kind) []ItemView {
+		var out []ItemView
+		for _, it := range me.Items {
+			if it.Kind == kind && !it.Equipped {
+				out = append(out, it)
+			}
+		}
+		return out
+	}
+	var worn, pet *ItemView
+	for i, it := range me.Items {
+		if it.Equipped && it.Kind == game.KindWeapon {
+			worn = &me.Items[i]
+		}
+		if it.Equipped && it.Kind == game.KindPet {
+			pet = &me.Items[i]
+		}
+	}
+
+	// Knocked out: a Medkit.
+	if me.Out {
+		for _, it := range loose(game.KindKit) {
+			if it.Thing == "medkit" && it.Why == "" {
+				return use(it)
+			}
+		}
+	}
+
+	// Kits on the worn weapon: lift a curse, make it a Weapon of Power, add slots.
+	for _, kit := range []string{"repair", "gold", "upgrade"} {
+		for _, it := range loose(game.KindKit) {
+			if it.Thing == kit && it.Why == "" {
+				return use(it)
+			}
+		}
+	}
+
+	// Weapons: try on anything unidentified (wearing it is the only way to
+	// see it), then wear the best.
+	weapons := loose(game.KindWeapon)
+	repairKit := false
+	for _, it := range loose(game.KindKit) {
+		repairKit = repairKit || it.Thing == "repair"
+	}
+	if worn == nil || !worn.Cursed {
+		// Only one that can't be cursed, or with a Repair Kit in hand.
+		for _, it := range weapons {
+			if it.DPC == 0 && it.Why == "" && (game.CursedChance(it.Rarity) == 0 || repairKit) {
+				return use(it)
+			}
+		}
+		best := worn
+		for i, it := range weapons {
+			if it.Why == "" && it.DPC > 0 && (best == nil || it.DPC > best.DPC) {
+				best = &weapons[i]
+			}
+		}
+		if best != nil && best != worn {
+			return use(*best)
+		}
+	}
+	if pet == nil {
+		pets := loose(game.KindPet)
+		slices.SortFunc(pets, func(a, b ItemView) int { return int(b.Rarity) - int(a.Rarity) })
+		for _, it := range pets {
+			if it.Why == "" {
+				return use(it)
+			}
+		}
+	}
+
+	// Power-ups into the worn weapon, damage first.
+	pus := loose(game.KindPowerUp)
+	for _, want := range botPowerUps {
+		for _, it := range pus {
+			if it.Thing == want && it.Why == "" {
+				return use(it)
+			}
+		}
+	}
+
+	// Chests it has the key for.
+	for _, it := range loose(game.KindChest) {
+		if it.Why == "" {
+			return use(it)
+		}
+	}
+
+	// Artefacts, when there's adrenaline: a Shield or Booster when hurt,
+	// otherwise the strongest damage, then the rest. Never one already running.
+	running := map[string]bool{}
+	for _, e := range me.Effects {
+		running[string(e.Effect)] = true
+	}
+	arts := loose(game.KindArtefact)
+	try := func(thing string) (bool, error) {
+		eff := game.Things[thing].Effect
+		if eff == game.EffectDamage && me.BoostLeft > 0 || eff != game.EffectDamage && running[string(eff)] {
+			return false, nil
+		}
+		for _, it := range arts {
+			if it.Thing == thing && it.Why == "" {
+				return use(it)
+			}
+		}
+		return false, nil
+	}
+	if !me.Out && me.HP*2 < me.MaxHP {
+		for _, thing := range []string{"shield", "booster"} {
+			if did, err := try(thing); did || err != nil {
+				return did, err
+			}
+		}
+	}
+	for _, thing := range botArtefacts {
+		if did, err := try(thing); did || err != nil {
+			return did, err
+		}
+	}
+
+	// Spare weapons: Mythic and better go on the Exchange, the rest are sold.
+	open, err := s.openListings(id)
+	if err != nil {
+		return false, err
+	}
+	for _, it := range weapons {
+		if it.DPC == 0 && it.Rarity <= game.Common && !repairKit && it.Sell > 0 {
+			_, err := s.Sell(id, it.ID) // cheap and maybe cursed: not worth the risk
+			return err == nil, err
+		}
+		if it.DPC == 0 || it.Why != "" && !strings.HasPrefix(it.Why, "Your weapon is cursed") {
+			continue // unidentified (waiting for a Repair Kit), or not wearable for some other reason: keep
+		}
+		if it.Rarity >= game.Mythic && it.Listable {
+			if open >= MaxListings {
+				continue // wait for a slot
+			}
+			_, err := s.List(id, it.ID, max(1, it.Sell*botListMult), 0, 24, now)
+			return err == nil, err
+		}
+		if it.Sell > 0 {
+			_, err := s.Sell(id, it.ID)
+			return err == nil, err
+		}
+	}
+	// Power-ups the worn Weapon of Power has no room for (slots full, or at
+	// that power-up's cap). Without a Weapon of Power they're kept: a Gold
+	// Upgrade Kit may turn up.
+	for _, it := range pus {
+		if (strings.Contains(it.Why, "slots are all full") || strings.Contains(it.Why, "as many")) && it.Sell > 0 {
+			_, err := s.Sell(id, it.ID)
+			return err == nil, err
+		}
+	}
+	return false, nil
+}
+
+// openListings is how many auctions a player has running.
+func (s *Store) openListings(user string) (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT count(*) FROM listings WHERE seller = ? AND status = 'open'`, user).Scan(&n)
+	return n, err
+}

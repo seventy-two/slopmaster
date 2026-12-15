@@ -306,6 +306,9 @@ var migrations = []string{
 	// 16: a Welcome Pack for every player (the user's gift, 15 Dec 2026).
 	`INSERT INTO items (user, slot, rarity, name, affixes, kind, data, source, at)
 	 SELECT id, '', 0, 'Welcome Pack', '[]', 'chest', '{"id":0,"kind":"chest","rarity":0,"thing":"welcome"}', 'a gift', strftime('%s', 'now') FROM users;`,
+	// 17: bots that play (Evelyn and Rosamund, 15 Dec 2026): set on their
+	// first counted message; their gear runs on autopilot (bots.go).
+	`ALTER TABLE users ADD COLUMN bot INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

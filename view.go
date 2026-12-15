@@ -156,6 +156,7 @@ type PlayerView struct {
 	HP      int       `json:"hp"`
 	MaxHP   int       `json:"max_hp"`
 	Out     bool      `json:"out,omitempty"` // knocked out of the raid
+	Bot     bool      `json:"bot,omitempty"` // a bot playing on autopilot
 }
 
 // MeView is the logged-in player.
@@ -331,7 +332,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 
 // players is everyone who has chatted, most damage first, with their gear.
 func (s *Store) players(now time.Time) ([]PlayerView, error) {
-	rows, err := s.db.Query(`SELECT id, name, raid_dealt, xp, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out, vorpal_dry,
+	rows, err := s.db.Query(`SELECT id, name, raid_dealt, xp, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out, vorpal_dry, bot,
 		COALESCE((SELECT until FROM effects WHERE user = users.id AND kind = ?), 0) FROM users
 		WHERE messages > 0 ORDER BY raid_dealt DESC, name`, game.EffectRegen)
 	if err != nil {
@@ -346,7 +347,7 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		var v game.Variant
 		var hp float64
 		var hpAt, vd, boostTo, xp int64
-		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &xp, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out, &vd, &boostTo); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &xp, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out, &vd, &p.Bot, &boostTo); err != nil {
 			rows.Close()
 			return nil, err
 		}

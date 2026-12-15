@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,13 +37,15 @@ func main() {
 		debug        = os.Getenv("SLOPMASTER_DEBUG") == "1"
 		rosterPath   = os.Getenv("SLOPMASTER_ROSTER")   // JSON game.Roster; placeholders if unset
 		bossDir      = os.Getenv("SLOPMASTER_BOSS_DIR") // <id>.png and <id>-mecha.png sprites
+		// Bots that play, by Discord user ID, comma-separated (Evelyn and Rosamund).
+		bots = botSet(os.Getenv("SLOPMASTER_BOTS"))
 	)
 	ChannelName = channelName
 	if channelID == "all" { // the whole server (9 Dec 2026, the user's ask)
 		channelID = ""
 	}
 	if len(os.Args) > 1 && os.Args[1] == "seed" {
-		seedMain(dbPath, &Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID}, os.Args[2:])
+		seedMain(dbPath, &Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID, Bots: bots}, os.Args[2:])
 		return
 	}
 	if linkKey == "" {
@@ -66,7 +69,7 @@ func main() {
 
 	mu := &sync.Mutex{}
 	hub := NewHub()
-	in := &Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID}
+	in := &Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID, Bots: bots}
 	if _, err := ingest(store, in, mu); err != nil {
 		log.Fatalf("ingesting %s: %v", logPath, err)
 	}
@@ -110,6 +113,21 @@ func main() {
 		}
 	}()
 
+	// The bots' gear, on autopilot.
+	go func() {
+		for range time.Tick(BotAutopilotEvery) {
+			mu.Lock()
+			n, err := store.RunBots(time.Now())
+			mu.Unlock()
+			if err != nil {
+				log.Printf("bots: %v", err)
+			}
+			if n > 0 {
+				hub.Notify()
+			}
+		}
+	}()
+
 	go func() {
 		internal := &Internal{Store: store, Mu: mu, Hub: hub, Now: time.Now, AllowDebug: debug}
 		log.Printf("internal API on %s (debug %v)", internalAddr, debug)
@@ -119,6 +137,17 @@ func main() {
 	srv := NewServer(&Server{Store: store, LinkKey: []byte(linkKey), Mu: mu, Hub: hub, BossDir: bossDir})
 	log.Printf("serving on %s, channel %s", addr, channelID)
 	log.Fatal(http.ListenAndServe(addr, srv))
+}
+
+// botSet reads a comma-separated list of bot user IDs.
+func botSet(s string) map[string]bool {
+	out := map[string]bool{}
+	for _, id := range strings.Split(s, ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			out[id] = true
+		}
+	}
+	return out
 }
 
 // loadRoster reads who the bosses are from a JSON file.

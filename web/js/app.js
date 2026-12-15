@@ -424,7 +424,9 @@ function drawPlayers(players, meId) {
     for (const p of players) {
         const li = el('li', p.id === meId ? 'me' : '');
         const row = el('div', 'row');
-        row.append(el('span', 'pname', p.name), el('span', 'dealt', fmt(p.dealt)));
+        const pname = el('span', 'pname', p.name);
+        if (p.bot) pname.append(tip(el('span', 'bot-tag', 'BOT'), 'A bot: it plays on autopilot.'));
+        row.append(pname, el('span', 'dealt', fmt(p.dealt)));
         li.append(row);
         // Level and hit points: a small bar, or knocked out.
         const life = el('div', 'plife');
