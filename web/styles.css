@@ -305,6 +305,10 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .sprite .boss-art { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .sprite svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
 @media (max-width: 520px) { .sprite { width: 96px; height: 96px; } }
+/* Light theme: the sprite sits in a dark well, so effects' glow (made for dark) still shows. */
+@media (prefers-color-scheme: light) {
+    .sprite { background: radial-gradient(circle at 50% 70%, rgb(0 119 163 / 0.18), transparent 65%), #1d2229; }
+}
 
 /* Variants: Mega is bigger with a crown, Mecha has its own picture (or the
    normal one in metal), Nuclear glows green, Void is black and purple. The
@@ -518,6 +522,21 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     box-shadow: 0 0 20px rgb(0 0 0 / 0.5), 0 0 12px var(--glow);
 }
 .toast.bad { border-color: var(--hp); background: linear-gradient(100deg, #3a1210, #10141a 50%); }
+/* "You got ...": a HUD pickup line, each thing with its sprite and in its own colour. */
+.toast.pickup { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-weight: 600; }
+.toast.pickup .icon { width: 32px; height: 32px; }
+.toast.pickup span[class^="r"] { color: var(--rc); }
+@media (max-width: 520px) { .toast.pickup { width: calc(100vw - 24px); max-width: none; } }
+
+/* A Mythic+ chest result, centre stage: the page dims a little and the names show under the loot. */
+.loot-dim { position: fixed; inset: 0; z-index: 9; pointer-events: none; background: radial-gradient(60% 50% at 50% 50%, rgb(5 6 8 / 0.82), rgb(5 6 8 / 0.35) 70%, transparent); animation: lootdim 0.2s ease-out; transition: opacity 0.4s; }
+.loot-dim.off { opacity: 0; }
+@keyframes lootdim { from { opacity: 0; } }
+.loot-banner { position: fixed; left: 50%; transform: translateX(-50%); z-index: 11; pointer-events: none; text-align: center; width: max-content; max-width: calc(100vw - 24px); }
+.loot-banner .lb-title { font-family: Silkscreen, monospace; font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: #ff9a1f; text-shadow: 0 0 10px rgb(255 154 31 / 0.5), 2px 2px 0 #000; }
+.loot-banner .lb-names { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; margin-top: 6px; font-weight: 700; font-size: 17px; text-shadow: 2px 2px 0 #000, 0 0 12px currentColor; opacity: 0; transform: translateY(6px); transition: opacity 0.15s, transform 0.15s; }
+.loot-banner.on .lb-names { opacity: 1; transform: none; }
+@media (prefers-color-scheme: light) { .loot-banner .lb-names span { filter: brightness(1.6) saturate(1.2); } }
 
 .feed { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .feed li { padding: 5px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; justify-content: space-between; }
@@ -530,6 +549,16 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .feed .sub { color: var(--muted); font-size: 13px; }
 .dmg.poison { color: #7cff5a; }
 .dmg.vorpal { color: var(--hp-hi); }
+.dmg.echo { color: #5fd3ff; font-size: 18px; }
+/* Reduced motion: damage numbers fade where they are instead of floating up. */
+@media (prefers-reduced-motion: reduce) {
+    .dmg { animation-name: dmgfade; }
+}
+@keyframes dmgfade { to { opacity: 0; } }
+/* A slot just filled (or added), an artefact just started: one flash. */
+.chip.slotted, .boost.slotted { animation: slotted 0.9s steps(6) 1; }
+@keyframes slotted { 0%, 50% { box-shadow: 0 0 0 2px var(--pc, #fff), 0 0 14px var(--pc, #fff); filter: brightness(1.8); } }
+@media (prefers-reduced-motion: reduce) { .chip.slotted, .boost.slotted { animation: none; } }
 /* Chat rows: who and their raid damage on top, what happened and when underneath. */
 .feed li.chat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
 .feed li.chat .cname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

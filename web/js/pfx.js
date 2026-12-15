@@ -15,7 +15,7 @@
 
 const mods = new Map();
 
-/** At most this many effects play at once; more are dropped. */
+/** At most this many effects play at once; more are dropped, except `must` ones. */
 export const MAX_LIVE = 8;
 let live = 0;
 
@@ -61,16 +61,70 @@ function pointOf(at, anchor = [0.5, 0.5]) {
  * the handle play returns is stopped: `stop()` lets it fade out, as does its
  * element going away. Held effects don't count towards MAX_LIVE.
  */
-export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed = 1, hold = false, ...options } = {}) {
+const sprites = new Map();
+
+/**
+ * sprite loads one of the page's pictures as pixels (size x size, nearest
+ * neighbour) for effects that draw the game's own sprites.
+ */
+export function sprite(src, size = 32) {
+    const key = `${src}@${size}`;
+    if (!sprites.has(key)) {
+        sprites.set(key, new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+                const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
+                const ctx = c.getContext('2d');
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(img, 0, 0, size, size);
+                resolve({ w: size, h: size, px: new Uint32Array(ctx.getImageData(0, 0, size, size).data.buffer) });
+            };
+            img.onerror = reject;
+            img.src = src;
+        }));
+    }
+    return sprites.get(key);
+}
+
+/**
+ * pin marks a spot on the page (`anchor` fractions of `el`'s box, as it is
+ * now) that outlives the element: the bag is rebuilt after every action, and
+ * an effect anchored on a tile that has gone would not play. The pin scrolls
+ * with the page and removes itself.
+ */
+export function pin(el, anchor = [0.5, 0.5]) {
+    const r = el.getBoundingClientRect();
+    const i = document.createElement('i');
+    i.className = 'pfx-pin';
+    Object.assign(i.style, { position: 'absolute', width: '1px', height: '1px', pointerEvents: 'none',
+        left: `${r.left + r.width * anchor[0] + scrollX}px`, top: `${r.top + r.height * anchor[1] + scrollY}px` });
+    document.body.append(i);
+    setTimeout(() => i.remove(), 10000);
+    return i;
+}
+
+/**
+ * `must: true` plays past the MAX_LIVE cap (arrivals, kills, loot: the rare
+ * moments, which would otherwise lose out to a burst of plain hits).
+ * `keep: true` keeps the canvas inside the window.
+ * One-shots that would start well outside the window don't play at all.
+ */
+export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed = 1, hold = false, keep = false, must = false, ...options } = {}) {
     const handle = { stopped: false, stop() { this.stopped = true; } };
     if (reduced() || !at) return handle;
     setTimeout(() => load(id).then(([mod, core]) => {
         const p = pointOf(at, anchor);
-        if (!p || handle.stopped || (!hold && live >= MAX_LIVE)) return;
-        if (!hold) live++;
+        if (!p || handle.stopped || (!hold && !must && live >= MAX_LIVE)) return;
         const { meta } = mod;
         const [W, H] = meta.size, [OX, OY] = meta.origin;
-        const fx = core.createFx(mod, { x: OX, y: OY, ...(meta.actor ? { actor: NO_ACTOR } : {}), ...options });
+        if (!hold && (p.y < -H * px || p.y > innerHeight + H * px)) return; // nobody would see it
+        if (!hold) live++;
+        // keep: the canvas stays inside the window, so a wide effect isn't cut off at a phone's edge
+        const inX = (x) => (keep ? Math.max(4, Math.min(innerWidth - W * px - 4, x)) : x);
+        const inY = (y) => (keep ? Math.max(4, y) : y);
+        // how far the edge pushed it (effect pixels): an effect that takes `nudge` keeps its subject on the anchor
+        const want = p.x + dx - OX * px, nudge = Math.round((want - inX(want)) / px);
+        const fx = core.createFx(mod, { x: OX, y: OY, ...(meta.actor ? { actor: NO_ACTOR } : {}), ...(keep ? { nudge } : {}), ...options });
         const frame = core.createFrame(W, H);
         const canvas = document.createElement('canvas');
         canvas.className = 'pfx';
@@ -80,12 +134,12 @@ export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed 
         canvas.height = H;
         Object.assign(canvas.style, {
             width: `${W * px}px`, height: `${H * px}px`,
-            left: `${p.x + dx - OX * px}px`, top: `${p.y + dy - OY * px}px`,
+            left: `${inX(p.x + dx - OX * px)}px`, top: `${inY(p.y + dy - OY * px)}px`,
         });
         document.body.append(canvas);
         const ctx = canvas.getContext('2d');
         const img = ctx.createImageData(W, H);
-        let last = performance.now(), age = 0, stopping = false;
+        let last = performance.now(), age = 0, stopping = false, at0 = '';
         const tick = (now) => {
             if (handle.stopped && !stopping) {
                 stopping = true;
@@ -95,8 +149,12 @@ export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed 
             // rebuilt), a one-shot plays out where it was; a held one fades.
             const q = at instanceof Element ? pointOf(at, anchor) : null;
             if (q) {
-                canvas.style.left = `${q.x + dx - OX * px}px`;
-                canvas.style.top = `${q.y + dy - OY * px}px`;
+                const left = `${inX(q.x + dx - OX * px)}px`, top = `${inY(q.y + dy - OY * px)}px`;
+                if (left + top !== at0) { // only when it moved: saves a style change a frame
+                    at0 = left + top;
+                    canvas.style.left = left;
+                    canvas.style.top = top;
+                }
             } else if (hold && at instanceof Element) {
                 handle.stopped = true;
             }

@@ -4,7 +4,7 @@
  * poison tick, Vorpal kill, boss kill and drop. The server pushes a notice
  * the moment there are new hits (/api/events); polling is only a fallback.
  */
-import { play, preload } from './pfx.js';
+import { play, preload, sprite, pin, reduced } from './pfx.js';
 import { bossSVG } from './sprite.js';
 
 const POLL_MS = 15000;
@@ -32,8 +32,27 @@ const HIT_FX = [
     { id: 'melee/uppercut', dx: -20, dy: 60 },
 ];
 
-preload(...HIT_FX.map((f) => f.id), 'impacts/crit-hit', 'melee/double-slash', 'spawn/poof', 'spawn/coin-drop',
-    'explosions/firework-burst', 'spawn/spawn-portal', 'status/rage', 'ui/level-up');
+preload(...HIT_FX.map((f) => f.id), 'impacts/crit-hit', 'melee/double-slash', 'spawn/poof', 'slop/chest-loot',
+    'explosions/firework-burst', 'spawn/spawn-portal', 'status/rage', 'ui/level-up', 'pickups/collect-burst');
+
+/** Hits older than this when they first show (a tab coming back) play no effect. */
+const FRESH_S = 30;
+
+/** inView says whether an element is (mostly) on screen. */
+function inView(e) {
+    const r = e?.getBoundingClientRect();
+    return !!r && r.height > 0 && r.bottom > 40 && r.top < innerHeight - 40;
+}
+
+/**
+ * ramp is an 8-colour palette for an effect from one colour: dark shades of
+ * it, the colour, then towards white.
+ */
+function ramp(c) {
+    const rgb = (c.trim().match(/^#?([\da-f]{6})$/i) ? c.trim().replace('#', '') : 'ffe066').match(/../g).map((h) => parseInt(h, 16));
+    const mix = (to, p) => `#${rgb.map((v) => Math.round(v + (to - v) * p).toString(16).padStart(2, '0')).join('')}`;
+    return [mix(0, 0.88), mix(0, 0.72), mix(0, 0.5), mix(0, 0.25), mix(0, 0), mix(255, 0.35), mix(255, 0.7), '#ffffff'];
+}
 
 /**
  * standIn is an invisible body w x h effect pixels with its feet on the
@@ -60,22 +79,129 @@ const BLOOD = ['#1a0206', '#3d0710', '#6b0d18', '#a3142a', '#d42a2a', '#ff5a4a',
 
 /** arrival plays a new boss turning up: a portal for a variant, else a puff. */
 function arrival(sprite, boss, delay = 0) {
-    if (boss?.variant) play('spawn/spawn-portal', sprite, { anchor: [0.5, 0.95], delay });
-    else play('spawn/poof', sprite, { anchor: [0.5, 0.9], delay });
+    const px = sprite.offsetWidth / 128 > 1.5 ? 4 : 2;
+    if (boss?.variant) play('spawn/spawn-portal', sprite, { anchor: [0.5, 0.95], delay, px, must: true });
+    else play('spawn/poof', sprite, { anchor: [0.5, 0.9], delay, px, must: true });
 }
 
 /** youEffects plays what happened to you: hit back, back on your feet, levelled up. */
-function youEffects(prev, me) {
+function youEffects(prev, me, st) {
     const life = $('#life');
     if (!prev?.me || !me || prev.me.id !== me.id) return;
+    const news = st.events.filter((e) => e.id > (lastEvent ?? Infinity));
     if (me.hp < prev.me.hp && !prev.me.out) {
-        play('impacts/crit-hit', life, { anchor: [0.5, 0.5], px: 1, height: 0, palette: BLOOD });
+        // A rage aimed at you is four times a sweep: a bigger splash.
+        const raged = news.some((e) => e.kind === 'rage' && e.text.includes(me.name));
+        play('impacts/crit-hit', life, { anchor: [0.5, 0.5], px: raged ? 2 : 1, height: 0, palette: BLOOD });
+    }
+    // Your Shield took a hit for you: it was up, now it's spent, and the boss attacked.
+    const had = (fx) => (fx || []).some((e) => e.effect === 'shield');
+    if (had(prev.me.effects) && !had(me.effects) && news.some((e) => e.kind === 'attack' || e.kind === 'rage')) {
+        play('impacts/shield-block', life, { anchor: [0.5, 0.5], px: 1, must: true });
     }
     if (prev.me.out && !me.out) {
-        play('holy/resurrection', life, { anchor: [0.5, 0.9], actor: standIn(60, 24) });
+        play('holy/resurrection', life, { anchor: [0.5, 0.9], actor: standIn(60, 24), must: true });
     }
-    if (me.level > prev.me.level) play('ui/level-up', life, { anchor: [0.5, 0.9], delay: 300 });
+    if (me.level > prev.me.level) play('ui/level-up', $('#xp'), { anchor: [0.5, 0.9], delay: 300, must: true });
 }
+
+/**
+ * Each chest's key, where the key's working end is in its sprite, and the
+ * colour of the light that comes out (dark to bright).
+ */
+const CHESTS = {
+    crate: { key: 'crowbar', keyTip: [5, 5], palette: ['#10140a', '#2a3314', '#4d5c24', '#7d8f3a', '#b4c458', '#e2ee8a', '#f8ffd0', '#ffffff'] },
+    pupchest: { key: 'orangekey', keyTip: [19, 29], palette: ['#1e0e04', '#4a2208', '#86400c', '#c46a12', '#f09424', '#ffc866', '#ffeec4', '#ffffff'] },
+    artchest: { key: 'redkey', keyTip: [29, 26], keyFlip: true, palette: ['#1e0606', '#4a0c0c', '#861414', '#c42222', '#f04a3a', '#ff9a80', '#ffe0d0', '#ffffff'] },
+};
+
+/** chestEffect opens `chest` at `at` and shows what came out of it, each thing in its own colour. */
+async function chestEffect(chest, got, at) { // eslint-disable-line no-param-reassign
+    const k = CHESTS[chest.thing];
+    if (!k || reduced()) return;
+    const css = getComputedStyle(document.documentElement);
+    const load = (src, size) => (src ? sprite(src, size).catch(() => null) : null);
+    const [box, key, ...pics] = await Promise.all([load(spriteOf(chest)), load(`/sprites/items/${k.key}.png`),
+        ...got.map((i) => load(spriteOf(i), i.kind === 'weapon' ? 64 : 32))]);
+    // A Mythic or better weapon out of it: centre stage, bigger, with the names underneath.
+    const stage = got.some((i) => i.kind === 'weapon' && i.rarity >= 6), big = stage && innerWidth >= 700 ? 3 : 2;
+    if (stage) {
+        at = { x: innerWidth / 2, y: Math.round(innerHeight * 0.58) };
+        lootBanner(chest, got, at.y + 14);
+    }
+    play('slop/chest-loot', at, {
+        px: big, keep: true, must: true, chest: box, key, keyTip: k.keyTip, keyFlip: !!k.keyFlip, palette: k.palette,
+        plate: css.getPropertyValue('--inset').trim(),
+        items: got.map((i, n) => ({
+            sprite: pics[n],
+            color: i.color || (i.kind === 'weapon' ? css.getPropertyValue(`--r${i.rarity}`).trim() : k.palette[5]),
+            rare: i.kind === 'weapon' && i.rarity >= 6,
+        })),
+    });
+}
+
+/** What an item glows: a power-up's own colour, a weapon's rarity, otherwise `other`. */
+function glowOf(i, other) {
+    return i.color || (i.kind === 'weapon' || i.kind === 'pet'
+        ? getComputedStyle(document.documentElement).getPropertyValue(`--r${i.rarity}`).trim() : other);
+}
+
+/** lootEffect pops new loot out of `at` (a boss sprite): each thing hangs over it in its own colour. */
+async function lootEffect(got, at, delay = 0) {
+    if (reduced() || !at) return;
+    const css = getComputedStyle(document.documentElement);
+    const pics = await Promise.all(got.map((i) => {
+        const src = spriteOf(i);
+        return src ? sprite(src, i.kind === 'weapon' ? 64 : 32).catch(() => null) : null;
+    }));
+    play('slop/chest-loot', at, {
+        anchor: [0.5, 0.95], delay, keep: true, must: true, chest: false, plate: css.getPropertyValue('--inset').trim(),
+        items: got.map((i, n) => ({ sprite: pics[n], color: glowOf(i, '#ffe066'), rare: i.kind === 'weapon' && i.rarity >= 6 })),
+    });
+}
+
+/** lootToast says what you just picked up, with its picture, like a pickup line on the HUD. */
+function lootToast(got) {
+    const t = $('#toast');
+    t.replaceChildren('You got ');
+    got.slice(0, 3).forEach((it, n) => {
+        if (n) t.append(', ');
+        const i = icon(it, 1);
+        if (i) t.append(i, ' ');
+        t.append(named(it));
+    });
+    if (got.length > 3) t.append(` and ${got.length - 3} more`);
+    t.classList.remove('bad');
+    t.classList.add('pickup');
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; t.classList.remove('pickup'); }, 5000);
+}
+
+/**
+ * lootBanner (design B) dims the page a little behind the chest and names
+ * what came out, each in its own colour, once the loot is hanging there.
+ */
+function lootBanner(chest, got, y) {
+    const dim = el('div', 'loot-dim');
+    const b = el('div', 'loot-banner');
+    b.style.top = `${y + 6}px`;
+    b.append(el('div', 'lb-title', chest.name));
+    const names = el('div', 'lb-names');
+    got.forEach((it) => {
+        const n = named(it);
+        n.style.color = glowOf(it, '#e8eaee');
+        names.append(n);
+    });
+    b.append(names);
+    document.body.append(dim, b);
+    setTimeout(() => b.classList.add('on'), 1250);
+    setTimeout(() => { b.classList.remove('on'); dim.classList.add('off'); }, 2900);
+    setTimeout(() => { b.remove(); dim.remove(); }, 3400);
+}
+
+/** Set while act() draws its own result, so effects() doesn't also announce the same items as new loot. */
+let quietLoot = false;
 
 /** el makes an element with a class and text. */
 function el(tag, cls, text) {
@@ -98,6 +224,7 @@ function toast(text, bad = false) {
     const t = $('#toast');
     t.textContent = text;
     t.classList.toggle('bad', bad);
+    t.classList.remove('pickup');
     t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { t.hidden = true; }, 5000);
@@ -472,7 +599,7 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         if (it.why) b.title = it.why;
         b.addEventListener('click', () => {
             if (it.action === 'Take off') act('/api/unequip', { slot: it.kind });
-            else act('/api/use', { id: it.id });
+            else act('/api/use', { id: it.id }, b);
         });
         row.append(b);
         if (it.sell) row.append(sellButton(it));
@@ -689,7 +816,7 @@ function drawShop(st, me) {
         const b = nums(el('button'), `Buy · ${fmt(s.price)}`);
         b.disabled = me.slopcoin < s.price;
         if (b.disabled) b.title = `Costs ${fmt(s.price)} slopcoin`;
-        b.addEventListener('click', () => act('/api/buy', { thing: s.thing }));
+        b.addEventListener('click', () => act('/api/buy', { thing: s.thing }, b));
         row.append(b);
         box.append(row);
         const li = el('li');
@@ -794,7 +921,7 @@ const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execut
 
 /** floatDamage puts a damage number over a sprite. */
 function floatDamage(sprite, n, kind) {
-    const label = { crit: `Crit ${fmt(n)}`, vorpal: 'Vorpal!', double: `Double ${fmt(n)}`, thunder: `Thunder ${fmt(n)}` }[kind] || fmt(n);
+    const label = { crit: `Crit ${fmt(n)}`, vorpal: 'Vorpal!', double: `Double ${fmt(n)}`, thunder: `Thunder ${fmt(n)}`, echo: 'Echo' }[kind] || fmt(n);
     const d = el('div', `dmg ${kind}`.trim(), label);
     sprite.append(d);
     d.addEventListener('animationend', () => d.remove());
@@ -810,6 +937,8 @@ function shake(sprite) {
 /** hitEffect plays one hit (or poison tick) on a boss sprite. */
 function hitEffect(sprite, h, n, delay) {
     const sp = h.special || [];
+    // Effects are tuned for the 128 px sprite: scale offsets (and, for the big guest sprite, pixels) with it.
+    const k = sprite.offsetWidth / 128 || 1;
     const kind = h.vorpal ? 'vorpal' : sp.includes('thunder') ? 'thunder' : sp.includes('double') ? 'double'
         : h.kind === 'poison' ? 'poison' : h.crit ? 'crit' : '';
     setTimeout(() => {
@@ -821,40 +950,68 @@ function hitEffect(sprite, h, n, delay) {
     const { id, ...place } = special
         ? { id: special, ...(kind === 'double' ? { dx: -45, dy: 10 } : kind === 'poison' ? TOXIC : {}) }
         : HIT_FX[Math.floor(Math.random() * HIT_FX.length)];
-    play(id, sprite, { delay, anchor: [0.5, 0.6], seed: h.id, ...place });
+    play(id, sprite, { delay, anchor: [0.5, 0.6], seed: h.id, ...place,
+        px: k > 1.5 ? 4 : 2, dx: (place.dx || 0) * k, dy: (place.dy || 0) * k });
+    // An echo: a smaller repeat of a plain hit just after, in Echo's colour.
+    if (sp.includes('echo')) {
+        const e = HIT_FX[(h.id + 1) % HIT_FX.length];
+        play(e.id, sprite, { delay: delay + 150, anchor: [0.5, 0.6], seed: h.id + 1, px: k > 1.5 ? 3 : 1.5,
+            dx: (e.dx || 0) * k * 0.75, dy: (e.dy || 0) * k * 0.75 });
+        setTimeout(() => floatDamage(sprite, 0, 'echo'), delay + 150);
+    }
 }
 
 /** effects plays what changed since the last update: hits, kills, rages, arrivals and new loot. */
 function effects(prev, st) {
     const raidSprite = $('#raid [data-sprite]');
     const mineSprite = $('#mine [data-sprite]');
-    const fresh = st.hits.filter((h) => h.id > lastHit).reverse().slice(-6);
-    fresh.forEach((h, i) => {
+    const now = Date.now() / 1000;
+    // Only hits from the last half minute (a tab coming back doesn't replay old ones),
+    // and of a burst only the newest few plain ones; crits, Vorpals and specials always.
+    const fresh = st.hits.filter((h) => h.id > lastHit && now - h.at < FRESH_S).reverse();
+    const notable = (h) => h.crit || h.vorpal || (h.special || []).length;
+    const plainKeep = new Set(fresh.filter((h) => !notable(h)).slice(-4));
+    const shown = fresh.filter((h) => notable(h) || plainKeep.has(h)).slice(-8);
+    // The killing blow would land on the next boss, already drawn: skip hits on a boss that just died.
+    const raidDied = prev && st.raid.idx > prev.raid.idx;
+    const mineDied = prev?.me && st.me && st.me.boss.idx > prev.me.boss.idx;
+    shown.forEach((h, i) => {
         const delay = i * 350;
         // A knocked-out player's message misses the raid boss: no hit on it.
-        if (h.raid > 0) hitEffect(raidSprite, h, h.raid, delay);
-        if (st.me && h.user === st.me.id) hitEffect(mineSprite, h, h.ladder, delay);
+        if (h.raid > 0 && !raidDied) hitEffect(raidSprite, h, h.raid, delay);
+        if (st.me && h.user === st.me.id && !mineDied) hitEffect(mineSprite, h, h.ladder, delay);
+        // Your own Vorpal: a glint on your gun, if it's in view.
+        const gun = $('#slots .icon.gun');
+        if (st.me && h.user === st.me.id && h.vorpal && inView(gun)) {
+            play('pickups/collect-burst', gun, { delay, px: 1, palette: ramp('#ff9a3c'), must: true });
+        }
     });
     // The raid boss dies: fireworks, then the next one turns up.
-    if (prev && st.raid.idx > prev.raid.idx) {
-        play('explosions/firework-burst', raidSprite, { anchor: [0.5, 0.95] });
+    if (raidDied) {
+        const k = raidSprite.offsetWidth / 128 || 1;
+        play('explosions/firework-burst', raidSprite, { anchor: [0.5, 0.6], px: k > 1.5 ? 4 : 2, must: true });
         arrival(raidSprite, st.raid, 900);
     }
-    if (prev?.me && st.me && st.me.boss.idx > prev.me.boss.idx) arrival(mineSprite, st.me.boss);
+    if (mineDied) arrival(mineSprite, st.me.boss);
     // A raid boss flying into a rage seethes for a few seconds.
     for (const e of st.events.filter((e) => e.id > lastEvent && e.kind === 'rage').slice(0, 1)) {
         const fit = play('status/rage', raidSprite, { anchor: [0.5, 0.95], hold: true, actor: standIn(48, 56) });
-        setTimeout(() => fit.stop(), 3000);
+        setTimeout(() => fit.stop(), 6000);
     }
-    if (knownItems && st.me) {
-        const fresh = st.me.items.filter((i) => !knownItems.has(i.id));
-        if (fresh.length) play('spawn/coin-drop', $('#bag-title'), { anchor: [0.5, 1], delay: 500 });
-        // Mythic and better, or any pet: confetti, and fireworks for a Mythic+ weapon.
-        if (fresh.some((i) => i.kind === 'pet' || (i.kind === 'weapon' && i.rarity >= 6))) {
-            play('ui/confetti', $('#bag-title'), { anchor: [0.5, 1], delay: 900, px: 3 });
-        }
-        if (fresh.some((i) => i.kind === 'weapon' && i.rarity >= 6)) {
-            play('explosions/firework-burst', $('#bag-title'), { anchor: [0.5, 1], delay: 600, px: 1.5 });
+    if (knownItems && st.me && !quietLoot) {
+        const got = st.me.items.filter((i) => !knownItems.has(i.id));
+        if (got.length) {
+            lootToast(got); // shown with reduced motion too: the only notice then
+            // Out of whichever boss dropped it: the raid boss for its kills, otherwise
+            // yours (your own kills, and lucky finds while you hit it). Not for loot
+            // that turned up while the tab was away.
+            const old = st.hits.length && now - st.hits[0].at > FRESH_S;
+            const at = prev && got.some((i) => i.source === prev.raid.name) ? raidSprite : mineSprite;
+            const big = got.some((i) => i.kind === 'weapon' && i.rarity >= 6);
+            // Mythic and better, or any pet: fireworks first (so they're under the loot), then confetti.
+            if (!old && big) play('explosions/firework-burst', at, { anchor: [0.5, 0.2], delay: 700, px: 1.5, must: true });
+            if (!old) lootEffect(got.slice(0, 3), at, 450);
+            if (!old && (big || got.some((i) => i.kind === 'pet'))) play('ui/confetti', at, { anchor: [0.5, 0.95], delay: 900, px: 2, keep: true, must: true });
         }
     }
 }
@@ -917,7 +1074,7 @@ function render(st) {
 
     if (lastHit !== null) {
         effects(prev, st);
-        youEffects(prev, me);
+        youEffects(prev, me, st);
     }
     lastHit = st.hits.length ? st.hits[0].id : 0;
     lastEvent = st.events.length ? st.events[0].id : 0;
@@ -938,7 +1095,11 @@ async function poll() {
 }
 
 /** act takes an action on the page and shows what happened. */
-async function act(path, body) {
+async function act(path, body, from) {
+    // Where it was pressed and what on, noted now: the bag is rebuilt when the answer comes back.
+    const used = state?.me?.items.find((i) => i.id === body.id);
+    const tile = from?.closest('.item');
+    const spot = tile ? pin($('.icon', tile) || tile, [0.5, 1]) : null;
     const r = await fetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -951,15 +1112,72 @@ async function act(path, body) {
     }
     const msg = data.message || '';
     toast(msg, /cursed!/i.test(msg));
-    if (/ held: /.test(msg)) play('pickups/chest-open', $('#bag-title'), { anchor: [0.5, 1] });
-    if (/Damage!/.test(msg)) play('ui/level-up', $('#mine [data-sprite]'), { anchor: [0.5, 0.95] });
-    if (/slotted into/.test(msg)) play('spawn/coin-drop', $('#slots'), { anchor: [0.3, 0.5] });
+    // Each effect plays on what it's about if that's in view, otherwise where you pressed.
+    const where = (target) => (inView(target) ? target : spot);
+    // A "picked up" burst: small on a chip in view, bigger on the tile you pressed.
+    const burst = (target, colour, must = true) => {
+        const at = where(target);
+        play('pickups/collect-burst', at, { px: at === spot ? 2 : 1, palette: ramp(colour), must });
+    };
+    const life = $('#life'), gear = $('#slots');
+    const thing = used?.thing || body.thing;
+    if (/ held: /.test(msg) && used && spot) {
+        chestEffect(used, (data.me?.items || []).filter((i) => !knownItems?.has(i.id)), spot);
+    }
+    if (used?.kind === 'artefact') artefactEffect(thing, where, spot);
     // #slots stays put while render() rebuilds the cards inside it; the weapon is its left half.
-    if (/It's cursed!/.test(msg)) play('shadow/curse', $('#slots'), { anchor: [0.25, 0.8], actor: standIn(40, 40) });
-    if (/^The curse lifts/.test(msg)) play('holy/feather-burst', $('#slots'), { anchor: [0.25, 0.5], px: 1.5 });
-    if (/^Patched up/.test(msg)) play('holy/heal', $('#life'), { anchor: [0.5, 0.9], actor: standIn(60, 24) });
-    if (/^Bought/.test(msg)) play('spawn/coin-drop', $('#shop-title'), { anchor: [0.5, 1] });
+    if (/It's cursed!/.test(msg)) play('shadow/curse', where(gear), { anchor: [0.25, 0.8], actor: standIn(40, 40) });
+    if (/^The curse lifts/.test(msg)) play('holy/feather-burst', where(gear), { anchor: [0.25, 0.5], px: 1.5 });
+    if (thing === 'gold' && /^Your .* is now a /.test(msg)) {
+        play('holy/feather-burst', where(gear), { anchor: [0.25, 0.5], px: 1.5, glow: '#ffd166', palette: ['#5c4a12', '#8a6e1c', '#c49a2a', '#e8c24a', '#ffe27a', '#fff6cc'] });
+    }
+    if (thing === 'medkit') {
+        play('holy/heal', where(life), { anchor: [0.5, 0.9], actor: standIn(60, 24) });
+    }
+    // Spending slopcoin: a "picked up" burst on the row you bought, in slopcoin gold.
+    if (/^Bought/.test(msg) && spot) play('pickups/collect-burst', spot, { px: 1.5, palette: ramp('#e8b931') });
+    // A chest's contents, a purchase: the effect above says it, effects() mustn't announce them again.
+    quietLoot = /^Bought| held: /.test(msg);
     render(data);
+    quietLoot = false;
+    // After the redraw: the chip that was just filled flashes in the power-up's colour.
+    if (/slotted into/.test(msg) && used) {
+        const chip = [...document.querySelectorAll('#slots .chip:not(.empty)')].filter((c) => c.textContent === used.name).pop();
+        if (chip) {
+            chip.classList.add('slotted');
+            burst(chip, used.color || '#ffe066');
+        }
+    }
+    // An Upgrade Kit: the new empty slot flashes.
+    if (thing === 'upgrade' && /power-up slots\.$/.test(msg)) {
+        const slot = [...document.querySelectorAll('#slots .chip.empty')].pop();
+        if (slot) {
+            slot.classList.add('slotted');
+            burst(slot, '#c66cff');
+        }
+    }
+}
+
+/** What each artefact plays when it's used, and on what. */
+const ARTEFACT_FX = {
+    dd: { text: '2X DAMAGE!' }, td: { text: '3X DAMAGE!' }, qd: { text: 'QUAD DAMAGE!' },
+    shield: { colour: '#5fb4ff' }, booster: { colour: '#5fe0d0' }, charm: { colour: '#7cff8a' },
+    venom: { colour: '#b07cff' }, vedge: { colour: '#ff7a6a' }, midas: { colour: '#ffd166' }, echo: { colour: '#5fd3ff' },
+};
+const PURPLE = ['#1a0826', '#3a0f55', '#5e1a8a', '#8a2fc2', '#b85cf0', '#d99cff', '#f2dcff', '#ffffff'];
+
+/** artefactEffect plays an artefact being used. */
+function artefactEffect(thing, where, spot) {
+    const a = ARTEFACT_FX[thing];
+    if (!a) return;
+    const life = $('#life');
+    // Damage: the announcer over your boss.
+    if (a.text) play('ui/level-up', where($('#mine [data-sprite]')), { anchor: [0.5, 0.95], text: a.text, palette: PURPLE, must: true });
+    else if (thing === 'shield') play('holy/divine-shield', where(life), { anchor: [0.5, 0.9], px: 1, palette: ramp(a.colour), must: true });
+    else if (thing === 'booster') play('holy/blessing', where(life), { anchor: [0.5, 0.9], px: 1, actor: standIn(60, 24), must: true });
+    else play('pickups/collect-burst', spot || life, { px: 2, palette: ramp(a.colour), must: true });
+    // The chip for it in the You panel flashes once it's drawn.
+    setTimeout(() => $(`#effects .fx-${{ shield: 'shield', booster: 'regen', charm: 'luck', venom: 'venom', vedge: 'vorpal', midas: 'midas', echo: 'echo' }[thing]}`)?.classList.add('slotted'), 0);
 }
 
 async function logout() {
