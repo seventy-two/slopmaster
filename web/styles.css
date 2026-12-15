@@ -187,12 +187,12 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; a
 @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
 
 /* Wide screens: Recent becomes a third column on the right, pinned like the
-   players bar, instead of sitting under the shop. The game column keeps
-   about the width it has at 1180px. */
+   players bar, instead of sitting under the shop, and the page grows with
+   the window (up to 2200px) so big monitors aren't half empty. */
 @media (min-width: 1500px) {
-    .top, .layout, footer { max-width: 1520px; }
-    .notice { max-width: 1488px; }
-    .layout { grid-template-columns: 270px 1fr 300px; }
+    .top, .layout, footer { max-width: 2200px; }
+    .notice { max-width: 2168px; margin-left: 16px; margin-right: 16px; }
+    .layout { grid-template-columns: 290px 1fr 330px; }
     .layout > .players { grid-row: 1; }
     .layout > #feed {
         grid-column: 3; grid-row: 1; align-self: start;
@@ -624,8 +624,10 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
 .tip.card-tip { max-width: none; width: 280px; padding: 0; border: 0; background: var(--panel-solid); }
 .tip.card-tip .item { margin: 0; }
 .pweapon[data-tip] { cursor: pointer; }
-/* With the slots column beside it (wide screens), the hover card needs room. */
-@media (min-width: 701px) { .tip.card-tip:has(.item.vs) { width: min(400px, calc(100vw - 16px)); } }
+/* Every weapon's hover card is one size, slots column or not, with the gun
+   drawn as on the worn weapon tile. */
+.tip.card-tip:has(.icon.gun) { width: min(420px, calc(100vw - 16px)); }
+.tip.card-tip .icon.gun { width: 128px; height: 76px; object-fit: cover; }
 
 /* The scoreboard's slot bar: a segment per slot, in its power-up's colour. */
 .slotbar[data-tip] { cursor: pointer; }
