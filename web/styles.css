@@ -586,6 +586,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .boost.fx { background: var(--fx, #9aa3b5); }
 .fx-luck { --fx: #7cff8a; } .fx-shield { --fx: #5fb4ff; } .fx-regen { --fx: #5fe0d0; }
 .fx-venom { --fx: #b07cff; } .fx-vorpal { --fx: #ff7a6a; } .fx-midas { --fx: #ffd166; } .fx-echo { --fx: #5fd3ff; }
+.fx-focus { --fx: #ff5a3c; } .fx-deadeye { --fx: #ff2a2a; }
 
 .toast {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 40;

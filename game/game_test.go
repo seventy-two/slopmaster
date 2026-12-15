@@ -274,7 +274,7 @@ func TestJunkIsAScratchCard(t *testing.T) {
 	assert.InDelta(t, 50000, cursed, 700)
 	assert.InDelta(t, 40000, plain, 700)
 	assert.InDelta(t, 10000, jackpot, 400, "one in ten")
-	assert.InDelta(t, 5700, attr, 300, "jackpots roll attributes like any weapon")
+	assert.InDelta(t, 6900, attr, 300, "jackpots roll attributes like any weapon")
 }
 
 func TestNames(t *testing.T) {
@@ -598,7 +598,8 @@ func TestStrongerPoison(t *testing.T) {
 	for _, o := range PowerUpOdds() {
 		odds[o.ID] = o.P
 	}
-	veryRare := map[string]bool{"echop": true, "superecho": true, "padding": true} // as rare (added 14 Dec 2026)
+	// As rare (added 14 Dec 2026), or rarer (the crit set, 15 Dec 2026).
+	veryRare := map[string]bool{"echop": true, "superecho": true, "padding": true, "supercrit": true, "megacrit": true, "megacritdmg": true}
 	for id, p := range odds {
 		if veryRare[id] {
 			assert.LessOrEqual(t, p, odds["poisonp"], id)
@@ -657,4 +658,29 @@ func TestRaidLootBoost(t *testing.T) {
 	for n := range counts {
 		assert.True(t, n >= 2 && n <= 4, "extras %d", n)
 	}
+}
+
+// TestCrits: the crit set (15 Dec 2026) raises the chance and the size.
+func TestCrits(t *testing.T) {
+	m := Msg{Chars: 100}
+	assert.Equal(t, 5.0, CritChance(Loadout{}))
+	w := &Weapon{Power: true, Level: 5, Attr: AttrKeen, Identified: true,
+		PowerUps: []string{"crit", "crit", "critdmg", "supercrit", "megacrit", "megacritdmg"},
+		Uniques:  []string{"overkill"}}
+	lo := LoadoutOf(w)
+	assert.Equal(t, 5+10+4+10+20, int(CritChance(lo)), "base + Keen +5 + 2 Crit + Super + Mega")
+	assert.Equal(t, 50+100+200+OverkillPct, lo.CritDmgPct)
+	lo.CritChanceMult = FocusMult
+	assert.Equal(t, 100.0, CritChance(lo), "Focus caps at every message")
+
+	// A crit at 0.3 rolls under 49% but not under 5%.
+	plain, _ := Damage(m, Loadout{}, WeakNone, 0.3, 1)
+	got, crit := Damage(m, Loadout{CritPct: 44, CritDmgPct: 50}, WeakNone, 0.3, 1)
+	assert.True(t, crit)
+	assert.InDelta(t, float64(plain)*2.5, float64(got), 1)
+	_, crit = Damage(m, Loadout{AlwaysCrit: true}, WeakNone, 0.99, 1)
+	assert.True(t, crit, "Deadeye")
+
+	ok, _ := CanSlot(&Weapon{Power: true, Slots: 10, Identified: true, PowerUps: []string{"megacrit"}}, "megacrit")
+	assert.False(t, ok, "one Mega Crit a weapon")
 }

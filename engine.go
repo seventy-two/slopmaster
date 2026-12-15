@@ -153,6 +153,10 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if fx[game.EffectVenom] > 0 {
 		lo.PoisonPct *= game.VenomMult
 	}
+	if fx[game.EffectFocus] > 0 {
+		lo.CritChanceMult = game.FocusMult
+	}
+	lo.AlwaysCrit = fx[game.EffectDeadeye] > 0
 	rd, crit := game.Damage(m, lo, raidBoss.Weak, critRoll, boost)
 	ld, _ := game.Damage(m, lo, p.boss().Weak, critRoll, boost)
 
@@ -175,6 +179,13 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		}
 		if executed {
 			special = append(special, "execute")
+		}
+	}
+	// Chain Crit: a crit may crit again, and again.
+	if crit && lo.ChainCrit {
+		for i := 0; i < game.ChainCritMax && rng.Float64() < game.ChainCritOdds; i++ {
+			rd, ld = rd*2, ld*2
+			special = append(special, "chain")
 		}
 	}
 	if lo.DoubleTap && rng.Float64() < game.DoubleTapChance {
@@ -212,6 +223,13 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			ld += int64(float64(lineLd) * share)
 			special = append(special, "echo")
 		}
+	}
+
+	// Critical Echo: a crit echoes in full.
+	if crit && lo.CritEcho {
+		rd += lineRd
+		ld += lineLd
+		special = append(special, "echo")
 	}
 
 	// Knocked out: the raid boss is out of reach until it dies (or a

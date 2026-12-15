@@ -1216,11 +1216,11 @@ function drawFeed(st) {
 }
 
 /** SPECIAL names the unique effects in the feed. */
-const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo' };
+const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo', chain: 'chain crit' };
 
 /** floatDamage puts a damage number over a sprite. */
 function floatDamage(sprite, n, kind) {
-    const label = { crit: `Crit ${fmt(n)}`, vorpal: 'Vorpal!', double: `Double ${fmt(n)}`, thunder: `Thunder ${fmt(n)}`, echo: 'Echo' }[kind] || fmt(n);
+    const label = { crit: `Crit ${fmt(n)}`, chain: `Chain crit ${fmt(n)}`, vorpal: 'Vorpal!', double: `Double ${fmt(n)}`, thunder: `Thunder ${fmt(n)}`, echo: 'Echo' }[kind] || fmt(n);
     const d = el('div', `dmg ${kind}`.trim(), label);
     sprite.append(d);
     d.addEventListener('animationend', () => d.remove());
@@ -1239,12 +1239,12 @@ function hitEffect(sprite, h, n, delay) {
     // Effects are tuned for the 128 px sprite: scale offsets (and, for the big guest sprite, pixels) with it.
     const k = sprite.offsetWidth / 128 || 1;
     const kind = h.vorpal ? 'vorpal' : sp.includes('thunder') ? 'thunder' : sp.includes('double') ? 'double'
-        : h.kind === 'poison' ? 'poison' : h.crit ? 'crit' : '';
+        : h.kind === 'poison' ? 'poison' : sp.includes('chain') ? 'chain' : h.crit ? 'crit' : '';
     setTimeout(() => {
         shake(sprite);
         floatDamage(sprite, n, kind);
     }, delay);
-    const special = { vorpal: 'melee/scythe-reap', poison: 'impacts/blunt-hit', crit: 'impacts/crit-hit',
+    const special = { vorpal: 'melee/scythe-reap', poison: 'impacts/blunt-hit', crit: 'impacts/crit-hit', chain: 'impacts/crit-hit',
         double: 'melee/double-slash', thunder: 'lightning/zap-hit' }[kind];
     const { id, ...place } = special
         ? { id: special, ...(kind === 'double' ? { dx: -45, dy: 10 } : kind === 'poison' ? TOXIC : {}) }
@@ -1470,6 +1470,7 @@ const ARTEFACT_FX = {
     dd: { text: '2X DAMAGE!' }, td: { text: '3X DAMAGE!' }, qd: { text: 'QUAD DAMAGE!' },
     shield: { colour: '#5fb4ff' }, booster: { colour: '#5fe0d0' }, charm: { colour: '#7cff8a' },
     venom: { colour: '#b07cff' }, vedge: { colour: '#ff7a6a' }, midas: { colour: '#ffd166' }, echo: { colour: '#5fd3ff' },
+    focus: { colour: '#ff5a3c' }, deadeye: { text: 'DEADEYE!' },
 };
 const PURPLE = ['#1a0826', '#3a0f55', '#5e1a8a', '#8a2fc2', '#b85cf0', '#d99cff', '#f2dcff', '#ffffff'];
 
@@ -1484,7 +1485,7 @@ function artefactEffect(thing, where, spot) {
     else if (thing === 'booster') play('holy/blessing', where(life), { anchor: [0.5, 0.9], px: 1, actor: standIn(60, 24), must: true });
     else play('pickups/collect-burst', spot || life, { px: 2, palette: ramp(a.colour), must: true });
     // The chip for it in the You panel flashes once it's drawn.
-    setTimeout(() => $(`#effects .fx-${{ shield: 'shield', booster: 'regen', charm: 'luck', venom: 'venom', vedge: 'vorpal', midas: 'midas', echo: 'echo' }[thing]}`)?.classList.add('slotted'), 0);
+    setTimeout(() => $(`#effects .fx-${{ shield: 'shield', booster: 'regen', charm: 'luck', venom: 'venom', vedge: 'vorpal', midas: 'midas', echo: 'echo', focus: 'focus', deadeye: 'deadeye' }[thing]}`)?.classList.add('slotted'), 0);
 }
 
 async function logout() {

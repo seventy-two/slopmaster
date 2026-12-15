@@ -111,7 +111,7 @@ func helpBasics() HelpSection {
 		list(
 			fmt.Sprintf("Links, uploads (images, video, files) and stickers count as %d characters each. Mentions and custom emoji count for nothing, and runs of spaces count as one.", MediaChars),
 			fmt.Sprintf("Messages over %d characters or %d lines do nothing: they're nearly always pasted walls of text. Rows inside a ``` code block don't count as lines (a short table is fine), and colour codes count for nothing. Bot commands (starting ! or /) don't count either.", MaxMessageChars, MaxLines),
-			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage.", game.BaseCrit, multiple(game.BaseCritDamage)),
+			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage. Crit and Super Crit power-ups and Keen weapons raise the chance, Crit Damage power-ups and Overkill make crits hit harder, and the Focus and Deadeye artefacts multiply the chance or make every message crit.", game.BaseCrit, multiple(game.BaseCritDamage)),
 			fmt.Sprintf("Weaknesses: a boss may take double damage from replies, from short messages (under %d characters) or from long ones (%d or more).", game.ShortMax, game.LongMin),
 			"Bots: Evelyn and Rosamund play too (BOT in the Players list), by the same rules: their chat hits like anyone's, but never Evelyn's Slopmaster posts. Their bags run on autopilot every couple of minutes: they wear their best weapon, slot power-ups (damage first), open chests, use kits and artefacts, sell what they don't need, and put spare Mythic and better weapons on the Slop Exchange. They never bid, and never take a top-three bonus from a person.",
 			fmt.Sprintf("Voice: talking in a voice channel with at least one other person (both unmuted and undeafened) deals about %s damage an hour, times your DPC. It's plain damage: no crits, weaknesses, weapon effects, poison, finds or adrenaline.", commas(VoicePerHour)),
@@ -132,8 +132,9 @@ func helpWeapons() HelpSection {
 		game.AttrLucky:   fmt.Sprintf("+%d%% damage, and +0.5%% chance a message finds something, a level", game.DamagePerLevel),
 		game.AttrPoison:  fmt.Sprintf("+%d%% damage, and 5%% of each hit again as poison, a level", game.DamagePerLevel),
 		game.AttrVampire: fmt.Sprintf("+%d%% damage, and heals %d%% of your raid damage, a level", game.DamagePerLevel, game.VampirePerLevel),
+		game.AttrKeen:    fmt.Sprintf("+%d%% damage, and +%d%% crit chance, a level", game.DamagePerLevel, game.KeenPerLevel),
 	}
-	names := map[game.Attr]string{game.AttrEnergy: "Energy", game.AttrLucky: "Lucky", game.AttrPoison: "Poison", game.AttrVampire: "Vampiric"}
+	names := map[game.Attr]string{game.AttrEnergy: "Energy", game.AttrLucky: "Lucky", game.AttrPoison: "Poison", game.AttrVampire: "Vampiric", game.AttrKeen: "Keen"}
 	for _, a := range game.AttrOdds {
 		attrs = append(attrs, []string{names[a.Attr], pct(a.Below - below), what[a.Attr]})
 		below = a.Below
@@ -141,7 +142,7 @@ func helpWeapons() HelpSection {
 	attrs = append(attrs, []string{"None (plain)", pct(1 - below), fmt.Sprintf("+%d%% damage a level", game.DamagePerLevel)})
 
 	uniques := []string{}
-	for _, id := range []string{"doubletap", "executioner", "weakspot", "thunder", "plunder", "midas"} {
+	for _, id := range game.UniqueOrder() {
 		u := game.Uniques[id]
 		uniques = append(uniques, fmt.Sprintf("%s: %s", u.Name, u.Desc))
 	}

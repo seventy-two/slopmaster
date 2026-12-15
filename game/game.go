@@ -76,6 +76,19 @@ const (
 	BaseCritDamage = 200
 )
 
+// CritChance is the % chance a message crits: the base, crit power-ups and
+// Keen, times Focus while it runs. Deadeye (AlwaysCrit) makes it every one.
+func CritChance(lo Loadout) float64 {
+	c := float64(BaseCrit + lo.CritPct)
+	if lo.CritChanceMult > 0 {
+		c *= lo.CritChanceMult
+	}
+	if lo.AlwaysCrit {
+		return 100
+	}
+	return math.Min(100, c)
+}
+
 // Damage is what a message does to a boss with weakness weak, given the
 // player's loadout and any artefact boost (1, 2 or 3). critRoll (0..1)
 // decides a crit, so the raid and ladder hits of one message crit together.
@@ -100,9 +113,9 @@ func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg 
 			d *= 2
 		}
 	}
-	if critRoll*100 < BaseCrit {
+	if lo.AlwaysCrit || critRoll*100 < CritChance(lo) {
 		crit = true
-		d = d * BaseCritDamage / 100
+		d = d * float64(BaseCritDamage+lo.CritDmgPct) / 100
 	}
 	d *= float64(max(1, boost))
 	dmg = int64(math.Round(d))

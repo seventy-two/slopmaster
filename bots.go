@@ -23,12 +23,13 @@ const BotAutopilotEvery = 2 * time.Minute
 const botMaxActions = 60
 
 // botPowerUps is the order a bot slots power-ups: damage first.
-var botPowerUps = []string{"damage5", "damage", "poisonpp", "poisonp", "poison5", "poison", "vorpal",
+var botPowerUps = []string{"damage5", "damage", "megacritdmg", "megacrit", "supercrit", "critdmg", "crit",
+	"poisonpp", "poisonp", "poison5", "poison", "vorpal",
 	"superecho", "echop", "padding", "vampire", "trophy", "superlucky", "lucky", "energy"}
 
 // botArtefacts is the order a bot activates artefacts: the strongest damage
 // first (a weaker one is refused while it runs), then the rest.
-var botArtefacts = []string{"qd", "td", "dd", "echo", "vedge", "venom", "midas", "charm"}
+var botArtefacts = []string{"qd", "td", "dd", "deadeye", "focus", "echo", "vedge", "venom", "midas", "charm"}
 
 // botListMult is a bot's minimum bid on the Exchange: the game's price times this.
 const botListMult = 2

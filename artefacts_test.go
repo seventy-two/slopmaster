@@ -201,3 +201,48 @@ func TestArtefactSpelling(t *testing.T) {
 	assert.Equal(t, game.KindArtefact, me.Items[0].Kind)
 	assert.Equal(t, "Activate", me.Items[0].Action)
 }
+
+// TestCritUniquesInHits: with Deadeye every message crits, so Critical Echo
+// echoes every one and Chain Crit chains about half of them.
+func TestCritUniquesInHits(t *testing.T) {
+	s := openTestStore(t)
+	it := weapon(0, true)
+	it.Rarity = game.Ultimate
+	it.Weapon.Uniques = []string{"chaincrit", "critecho"}
+	id := give(t, s, "a", it)
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	for _, e := range []game.Effect{game.EffectDeadeye, game.EffectShield} {
+		require.NoError(t, startEffect(s.db, "a", e, t0))
+	}
+	var hits []Hit
+	for i := 1; i <= 200; i++ {
+		hits = append(hits, hit(uint64(i), "a", 25))
+	}
+	require.NoError(t, s.Apply(hits, Cursor{}))
+	var n, crits, echoes, chains int
+	rows, err := s.db.Query(`SELECT crit, special FROM hits WHERE kind = 'hit'`)
+	require.NoError(t, err)
+	for rows.Next() {
+		var c bool
+		var sp string
+		require.NoError(t, rows.Scan(&c, &sp))
+		n++
+		if c {
+			crits++
+		}
+		for _, x := range strings.Split(sp, ",") {
+			switch x {
+			case "echo":
+				echoes++
+			case "chain":
+				chains++
+			}
+		}
+	}
+	require.NoError(t, rows.Err())
+	require.Positive(t, crits)
+	assert.Equal(t, n, crits, "Deadeye: every message crits")
+	assert.Equal(t, crits, echoes, "Critical Echo on every crit")
+	assert.InDelta(t, crits, chains, float64(crits)/2, "Chain Crit: 0.5+0.25+0.125 a crit")
+}

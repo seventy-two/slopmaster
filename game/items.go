@@ -37,6 +37,8 @@ const (
 	AttrPoison Attr = "poison" // 5% of each hit again as poison, a level
 	// Added 9 Dec 2026 with boss attacks: heals 3% of each raid hit, a level.
 	AttrVampire Attr = "vampire"
+	// AttrKeen: +2% crit chance a level (15 Dec 2026, with the crit set).
+	AttrKeen Attr = "keen"
 )
 
 // Weapon is a magic weapon. Its level and attribute are hidden until it's
@@ -99,6 +101,10 @@ var Uniques = map[string]Unique{
 	"thunder":     {"Thunderclap", "5% chance a message also deals 3% of the raid boss's HP"},
 	"plunder":     {"Plunder", "your own boss kills drop an extra item"},
 	"midas":       {"Midas", "your own boss kills pay slopcoin (10 x the boss's number)"},
+	// Crits, 15 Dec 2026.
+	"overkill":  {"Overkill", "crits do triple damage instead of double"},
+	"chaincrit": {"Chain Crit", "a crit has a 50% chance to crit again (up to 3 times)"},
+	"critecho":  {"Critical Echo", "every crit also echoes for 100% of the hit"},
 }
 
 // UniqueCount is how many unique effects a weapon of a rarity rolls.
@@ -115,7 +121,10 @@ func UniqueCount(r Rarity) int {
 }
 
 // uniqueOrder fixes the order uniques are drawn in, so rolls are repeatable.
-var uniqueOrder = []string{"doubletap", "executioner", "weakspot", "thunder", "plunder", "midas"}
+var uniqueOrder = []string{"doubletap", "executioner", "weakspot", "thunder", "plunder", "midas", "overkill", "chaincrit", "critecho"}
+
+// UniqueOrder is every unique, in roll order (for the Help tab).
+func UniqueOrder() []string { return append([]string(nil), uniqueOrder...) }
 
 // Unique effects' numbers.
 const (
@@ -217,7 +226,7 @@ func (it Item) Notable() bool {
 	return it.Kind == KindPet || (it.Kind == KindWeapon && it.Rarity.Notable())
 }
 
-var attrNames = map[Attr]string{AttrEnergy: "Energy", AttrLucky: "Lucky", AttrPoison: "Poison", AttrVampire: "Vampiric"}
+var attrNames = map[Attr]string{AttrEnergy: "Energy", AttrLucky: "Lucky", AttrPoison: "Poison", AttrVampire: "Vampiric", AttrKeen: "Keen"}
 
 // Lines describe an item for the page.
 func (it Item) Lines() []string {
@@ -243,6 +252,8 @@ func (it Item) Lines() []string {
 			out = append(out, fmt.Sprintf("%d%% of each hit again as poison", 5*w.Level))
 		case AttrVampire:
 			out = append(out, fmt.Sprintf("Heals %d%% of your damage to the raid boss", VampirePerLevel*w.Level))
+		case AttrKeen:
+			out = append(out, fmt.Sprintf("%+d%% crit chance", KeenPerLevel*w.Level))
 		}
 		if w.Cursed() {
 			out = append(out, "Cursed: stuck in your hand until you use a Repair Kit")
@@ -304,6 +315,12 @@ var Things = map[string]Thing{
 	"echop":     {Kind: KindPowerUp, Name: "Echo", Desc: "+10% chance a message echoes for 1-100% of its damage, and an echo can echo. Up to 3.", Color: "#5fd3ff", Cap: 3},
 	"superecho": {Kind: KindPowerUp, Name: "Super Echo", Desc: "+30% chance a message echoes for 1-100% of its damage, and an echo can echo. One per weapon.", Color: "#7c5cff", Cap: 1},
 	"padding":   {Kind: KindPowerUp, Name: "Padding", Desc: "Every message counts as at least 20 characters. One per weapon.", Color: "#e88fc0", Cap: 1},
+	// Crits, added 15 Dec 2026 (the user's ask; the Megas are the user's).
+	"crit":        {Kind: KindPowerUp, Name: "Crit", Desc: "+2% crit chance. Up to 5.", Color: "#ff5a3c", Cap: 5},
+	"critdmg":     {Kind: KindPowerUp, Name: "Crit Damage", Desc: "+50% crit damage. Up to 4.", Color: "#ff8f3c", Cap: 4},
+	"supercrit":   {Kind: KindPowerUp, Name: "Super Crit", Desc: "+10% crit chance and +100% crit damage. One per weapon.", Color: "#ff3c8f", Cap: 1},
+	"megacrit":    {Kind: KindPowerUp, Name: "Mega Crit", Desc: "+20% crit chance. One per weapon.", Color: "#ff2a2a", Cap: 1},
+	"megacritdmg": {Kind: KindPowerUp, Name: "Mega Crit Damage", Desc: "+200% crit damage. One per weapon.", Color: "#ffd23c", Cap: 1},
 
 	// Kits: used on the weapon you're wearing.
 	"repair":  {Kind: KindKit, Name: "Repair Kit", Desc: "Lifts the curse from the weapon you're wearing (it becomes +0)."},
@@ -334,6 +351,9 @@ var Things = map[string]Thing{
 	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Spend 100 adrenaline: +2% Vorpal chance a message for an hour, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
 	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Spend 50 adrenaline: 1 slopcoin for every 10 characters you type for an hour.", Cost: 50, Effect: EffectMidas},
 	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Spend 60 adrenaline: for an hour each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
+	// Crit artefacts, 15 Dec 2026.
+	"focus":   {Kind: KindArtefact, Name: "Focus", Desc: "Spend 50 adrenaline: four times your crit chance for an hour.", Cost: 50, Effect: EffectFocus},
+	"deadeye": {Kind: KindArtefact, Name: "Deadeye", Desc: "Spend 150 adrenaline: every message crits for an hour. Needs Energy to hold that much.", Cost: 150, Effect: EffectDeadeye},
 }
 
 // Effect is what an artefact does while it runs. A player can have one of
@@ -341,14 +361,16 @@ var Things = map[string]Thing{
 type Effect string
 
 const (
-	EffectDamage Effect = "damage" // ×Boost damage (users.boost)
-	EffectLuck   Effect = "luck"
-	EffectShield Effect = "shield"
-	EffectRegen  Effect = "regen"
-	EffectVenom  Effect = "venom"
-	EffectVorpal Effect = "vorpal"
-	EffectMidas  Effect = "midas"
-	EffectEcho   Effect = "echo"
+	EffectDamage  Effect = "damage" // ×Boost damage (users.boost)
+	EffectLuck    Effect = "luck"
+	EffectShield  Effect = "shield"
+	EffectRegen   Effect = "regen"
+	EffectVenom   Effect = "venom"
+	EffectVorpal  Effect = "vorpal"
+	EffectMidas   Effect = "midas"
+	EffectEcho    Effect = "echo"
+	EffectFocus   Effect = "focus"
+	EffectDeadeye Effect = "deadeye"
 )
 
 // Artefact effect sizes.
@@ -401,8 +423,15 @@ type Loadout struct {
 	EchoPct float64
 	// MinChars is the fewest characters a message counts as (Padding).
 	MinChars int
+	// Crits (15 Dec 2026, the user's ask): +% crit chance, +% crit damage
+	// (on top of BaseCritDamage), and while Focus or Deadeye runs, a
+	// multiplier on the chance or a crit every message.
+	CritPct, CritDmgPct int
+	CritChanceMult      float64
+	AlwaysCrit          bool
 	// Unique effects (Mythic and better).
 	DoubleTap, Executioner, Weakspot, Thunder, Plunder, Midas bool
+	ChainCrit, CritEcho                                       bool
 }
 
 // LoadoutOf adds up a weapon's level, attribute and power-ups. No weapon is
@@ -424,6 +453,8 @@ func LoadoutOf(w *Weapon) Loadout {
 		lo.PoisonPct += 5 * w.Level
 	case AttrVampire:
 		lo.LifestealPct += VampirePerLevel * w.Level
+	case AttrKeen:
+		lo.CritPct += KeenPerLevel * w.Level
 	}
 	for _, u := range w.Uniques {
 		switch u {
@@ -439,6 +470,12 @@ func LoadoutOf(w *Weapon) Loadout {
 			lo.Plunder = true
 		case "midas":
 			lo.Midas = true
+		case "overkill":
+			lo.CritDmgPct += OverkillPct
+		case "chaincrit":
+			lo.ChainCrit = true
+		case "critecho":
+			lo.CritEcho = true
 		}
 	}
 	for _, p := range w.PowerUps {
@@ -475,10 +512,30 @@ func LoadoutOf(w *Weapon) Loadout {
 			lo.EchoPct += 30
 		case "padding":
 			lo.MinChars = PaddingChars
+		case "crit":
+			lo.CritPct += 2
+		case "critdmg":
+			lo.CritDmgPct += 50
+		case "supercrit":
+			lo.CritPct += 10
+			lo.CritDmgPct += 100
+		case "megacrit":
+			lo.CritPct += 20
+		case "megacritdmg":
+			lo.CritDmgPct += 200
 		}
 	}
 	return lo
 }
+
+// Crit sizes. A crit does BaseCritDamage% (×2) plus CritDmgPct.
+const (
+	OverkillPct   = 100 // Overkill: +100% crit damage (×3 crits)
+	ChainCritOdds = 0.5 // Chain Crit: chance a crit crits again (×2)
+	ChainCritMax  = 3   // Chain Crit: most extra crits a message (×16 at most)
+	FocusMult     = 4   // Focus: × crit chance
+	KeenPerLevel  = 2   // Keen: +% crit chance a level
+)
 
 // PaddingChars is what Padding makes a shorter message count as.
 const PaddingChars = 20
@@ -532,11 +589,11 @@ var GunRenames = [][2]string{
 
 // AttrOdds is how a weapon with a positive level gets an attribute: one
 // roll, the first band it falls under (so Energy 15%, Lucky 15%, Poison
-// 15%, Vampiric 12%, and the rest, 43%, plain damage).
+// 15%, Vampiric 12%, Keen 12%, and the rest, 31%, plain damage).
 var AttrOdds = []struct {
 	Attr  Attr
 	Below float64
-}{{AttrEnergy, 0.15}, {AttrLucky, 0.30}, {AttrPoison, 0.45}, {AttrVampire, 0.57}}
+}{{AttrEnergy, 0.15}, {AttrLucky, 0.30}, {AttrPoison, 0.45}, {AttrVampire, 0.57}, {AttrKeen, 0.69}}
 
 // CursedChance is a rarity's chance that its weapon is cursed.
 func CursedChance(r Rarity) float64 { return cursedChance[r] }
@@ -624,12 +681,17 @@ func pick(r RNG, table []weighted) string {
 	return table[len(table)-1].id
 }
 
+// Weights were x4 on 15 Dec 2026 so the Megas could be a quarter of the
+// rarest before them; everything else kept its odds against the rest.
 var powerUpTable = []weighted{
-	{"damage", 30}, {"poison", 15}, {"lucky", 15}, {"energy", 15},
-	{"trophy", 6}, {"vorpal", 6}, {"damage5", 5}, {"poison5", 4}, {"superlucky", 4},
-	{"poisonp", 2}, {"poisonpp", 1},
-	{"vampire", 10},
-	{"echop", 2}, {"superecho", 1}, {"padding", 1},
+	{"damage", 120}, {"poison", 60}, {"lucky", 60}, {"energy", 60},
+	{"trophy", 24}, {"vorpal", 24}, {"damage5", 20}, {"poison5", 16}, {"superlucky", 16},
+	{"poisonp", 8}, {"poisonpp", 4},
+	{"vampire", 40},
+	{"echop", 8}, {"superecho", 4}, {"padding", 4},
+	// Crits (15 Dec 2026): Crit about as common as Poison; the Megas
+	// extremely rare (the user's ask).
+	{"crit", 60}, {"critdmg", 32}, {"supercrit", 4}, {"megacrit", 1}, {"megacritdmg", 1},
 }
 
 // extraTable is a boss's extra drop, and a lucky find: power-ups mostly,
@@ -649,6 +711,7 @@ var artefactTable = []weighted{
 	{"dd", 25}, {"td", 12}, {"qd", 5},
 	{"charm", 12}, {"shield", 12}, {"booster", 12},
 	{"venom", 8}, {"vedge", 5}, {"midas", 8}, {"echo", 6},
+	{"focus", 8}, {"deadeye", 4}, // crits, 15 Dec 2026
 }
 
 // RollArtefact gives a random artefact.
@@ -821,11 +884,13 @@ var thingCoins = map[string]int64{
 	"damage": 15, "poison": 15, "lucky": 15, "energy": 15,
 	"trophy": 40, "vampire": 20, "damage5": 60, "poison5": 60, "superlucky": 60, "vorpal": 60,
 	"poisonp": 120, "poisonpp": 250, "echop": 120, "superecho": 250, "padding": 250,
+	"crit": 15, "critdmg": 25, "supercrit": 250, "megacrit": 1000, "megacritdmg": 1000,
 	"repair": 25, "upgrade": 40, "gold": 100, "medkit": 20,
 	"redkey": 20, "orangekey": 20, "crowbar": 20,
 	"artchest": 30, "pupchest": 30, "crate": 30, "welcome": 50,
 	"dd": 50, "td": 100, "qd": 150,
 	"charm": 40, "shield": 40, "booster": 30, "venom": 60, "vedge": 100, "midas": 50, "echo": 60,
+	"focus": 50, "deadeye": 150,
 }
 
 // PowerUpCoins is what each power-up slotted into a weapon adds to its price.
