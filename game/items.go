@@ -321,16 +321,16 @@ var Things = map[string]Thing{
 
 	// Artefacts: spend adrenaline for a boost. More added 14 Dec 2026 (the
 	// user's picks; Echo is the user's own design).
-	"dd":      {Kind: KindArtefact, Name: "Double Damage", Desc: "Spend 50 adrenaline: double damage for 10 minutes.", Cost: 50, Boost: 2, Effect: EffectDamage},
-	"td":      {Kind: KindArtefact, Name: "Triple Damage", Desc: "Spend 100 adrenaline: triple damage for 10 minutes.", Cost: 100, Boost: 3, Effect: EffectDamage},
-	"qd":      {Kind: KindArtefact, Name: "Quad Damage", Desc: "Spend 150 adrenaline: quadruple damage for 10 minutes. Needs Energy to hold that much.", Cost: 150, Boost: 4, Effect: EffectDamage},
-	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Spend 40 adrenaline: three times your chance to find things for 10 minutes.", Cost: 40, Effect: EffectLuck},
+	"dd":      {Kind: KindArtefact, Name: "Double Damage", Desc: "Spend 50 adrenaline: double damage for an hour.", Cost: 50, Boost: 2, Effect: EffectDamage},
+	"td":      {Kind: KindArtefact, Name: "Triple Damage", Desc: "Spend 100 adrenaline: triple damage for an hour.", Cost: 100, Boost: 3, Effect: EffectDamage},
+	"qd":      {Kind: KindArtefact, Name: "Quad Damage", Desc: "Spend 150 adrenaline: quadruple damage for an hour. Needs Energy to hold that much.", Cost: 150, Boost: 4, Effect: EffectDamage},
+	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Spend 40 adrenaline: three times your chance to find things for an hour.", Cost: 40, Effect: EffectLuck},
 	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Spend 40 adrenaline: blocks the next raid boss attack or rage on you, within 2 hours.", Cost: 40, Effect: EffectShield},
-	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Spend 30 adrenaline: back to full HP, then three times the healing for 10 minutes.", Cost: 30, Effect: EffectRegen},
-	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Spend 60 adrenaline: three times your poison for 10 minutes.", Cost: 60, Effect: EffectVenom},
-	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Spend 100 adrenaline: +2% Vorpal chance a message for 10 minutes, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
-	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Spend 50 adrenaline: 1 slopcoin for every 10 characters you type for 10 minutes.", Cost: 50, Effect: EffectMidas},
-	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Spend 60 adrenaline: for 10 minutes each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
+	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Spend 30 adrenaline: back to full HP, then three times the healing for an hour.", Cost: 30, Effect: EffectRegen},
+	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Spend 60 adrenaline: three times your poison for an hour.", Cost: 60, Effect: EffectVenom},
+	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Spend 100 adrenaline: +2% Vorpal chance a message for an hour, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
+	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Spend 50 adrenaline: 1 slopcoin for every 10 characters you type for an hour.", Cost: 50, Effect: EffectMidas},
+	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Spend 60 adrenaline: for an hour each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
 }
 
 // Effect is what an artefact does while it runs. A player can have one of
@@ -360,7 +360,7 @@ const (
 )
 
 // ArtefactTimeSeconds is how long an artefact lasts.
-const ArtefactTimeSeconds = 600
+const ArtefactTimeSeconds = 3600 // an hour (10 minutes until 15 Dec 2026, the user)
 
 // ShieldSeconds is how long a Shield waits for an attack.
 const ShieldSeconds = 2 * 60 * 60

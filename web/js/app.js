@@ -746,10 +746,8 @@ function drawPet(me) {
     const box = $('#you-pet');
     box.replaceChildren(el('h3', '', 'Pet'));
     const pet = me.items.find((i) => i.equipped && i.kind === 'pet');
-    if (!pet) {
-        box.append(el('div', 'hp', 'None: pets drop from bosses, very rarely.'));
-        return;
-    }
+    box.hidden = !pet; // only shown when you have one
+    if (!pet) return;
     const row = el('div', 'pet-row');
     const i = icon(pet, 1.5);
     if (i) row.append(i);

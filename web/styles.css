@@ -750,6 +750,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 
 /* The You panel: hit points, level and adrenaline side by side. */
 .stats { display: grid; grid-template-columns: repeat(3, 1fr) minmax(150px, auto); gap: 16px; }
+@media (min-width: 701px) { .stats:has(> .you-pet[hidden]) { grid-template-columns: repeat(3, 1fr); } }
 /* The worn pet, small, beside the bars. */
 .you-pet .pet-row { display: flex; align-items: center; gap: 8px; }
 .you-pet .icon { width: 48px; height: 48px; }

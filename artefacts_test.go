@@ -80,7 +80,9 @@ func TestBoosterHealsAndSpeedsHealing(t *testing.T) {
 	require.NoError(t, setHP(s.db, "a", 10, t0.Add(time.Minute)))
 	// 9 minutes of a 3-hour regen, tripled: 15% of 100 HP.
 	assert.InDelta(t, 25, vitalsAt(t, s, "a", t0.Add(10*time.Minute)).hp, 0.01)
-	assert.InDelta(t, 30, vitalsAt(t, s, "a", t0.Add(19*time.Minute)).hp, 0.01, "plain healing once it ends")
+	// Once it ends (after an hour), plain healing: 9 minutes is 5%.
+	require.NoError(t, setHP(s.db, "a", 10, t0.Add(61*time.Minute)))
+	assert.InDelta(t, 15, vitalsAt(t, s, "a", t0.Add(70*time.Minute)).hp, 0.01, "plain healing once it ends")
 }
 
 // TestEffectsInMessages: Lucky Charm, Venom, Vorpal Edge, Midas and Echo
@@ -120,9 +122,9 @@ func TestEffectsInMessages(t *testing.T) {
 	assert.InDelta(t, 200, echoes, 60)
 	assert.Positive(t, vorpals, "2% a message: about 4 in 200")
 
-	// Worn off after 10 minutes.
+	// Worn off after an hour.
 	h := hit(1000, "a", 25)
-	h.At = t0.Add(11 * time.Minute)
+	h.At = t0.Add(61 * time.Minute)
 	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
 	assert.Equal(t, int64(800), mine(t, s, "a").Slopcoin)
 }
