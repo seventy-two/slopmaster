@@ -204,7 +204,14 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		vorpalChance += game.VorpalEdgeChance
 	}
 	vorpal := vorpalChance > 0 && rng.Float64() < vorpalChance
-	if vorpal {
+	// Mega Vorpal: four of your bosses and half the raid boss.
+	megaVorpal := lo.MegaVorpal && rng.Float64() < game.MegaVorpalChance
+	switch {
+	case megaVorpal:
+		rd += raidBoss.HP * game.MegaVorpalRaidPct / 100
+		ld = max(ld, p.boss().HP-p.ladderDmg)
+		special = append(special, "megavorpal")
+	case vorpal:
 		rd += raidBoss.HP / 10
 		ld = max(ld, p.boss().HP-p.ladderDmg)
 	}
@@ -245,6 +252,14 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	}
 	if err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
 		return err
+	}
+	if megaVorpal {
+		// The first kill was the hit above; three more go down outright.
+		extra, err := forceLadderKills(tx, h.UserID, game.MegaVorpalKills-1, rng, h.At)
+		if err != nil {
+			return err
+		}
+		ld += extra
 	}
 
 	// Poison ticks later for a share of the hit.
@@ -320,7 +335,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		}
 	}
 	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, vorpal, found, special, kind, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'hit', ?)`,
-		h.UserID, h.Name, rd, ld, boolInt(crit), boolInt(vorpal), found, strings.Join(special, ","), h.At.Unix())
+		h.UserID, h.Name, rd, ld, boolInt(crit), boolInt(vorpal || megaVorpal), found, strings.Join(special, ","), h.At.Unix())
 	return err
 }
 
@@ -471,6 +486,24 @@ func dealLadder(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time
 	_, err = tx.Exec(`UPDATE users SET ladder = ?, ladder_variant = ?, ladder_dmg = ?, dealt = dealt + ? WHERE id = ?`,
 		p.ladder, p.variant, p.ladderDmg, dmg, user)
 	return err
+}
+
+// forceLadderKills kills a player's next n ladder bosses outright (Mega
+// Vorpal), loot and all, and returns the HP they had left.
+func forceLadderKills(tx *sql.Tx, user string, n int, rng *rand.Rand, at time.Time) (int64, error) {
+	var total int64
+	for range n {
+		p, err := loadPlayer(tx, user)
+		if err != nil {
+			return 0, err
+		}
+		left := max(0, p.boss().HP-p.ladderDmg)
+		if err := dealLadder(tx, user, left, rng, at); err != nil {
+			return 0, err
+		}
+		total += left
+	}
+	return total, nil
 }
 
 // currentRaid is the raid boss now: its number, the damage on it, and the

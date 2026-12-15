@@ -24,7 +24,7 @@ const botMaxActions = 60
 
 // botPowerUps is the order a bot slots power-ups: damage first.
 var botPowerUps = []string{"damage5", "damage", "megacritdmg", "megacrit", "supercrit", "critdmg", "crit",
-	"poisonpp", "poisonp", "poison5", "poison", "vorpal",
+	"megavorpal", "poisonpp", "poisonp", "poison5", "poison", "vorpal",
 	"superecho", "echop", "padding", "vampire", "trophy", "superlucky", "lucky", "energy"}
 
 // botArtefacts is the order a bot activates artefacts: the strongest damage

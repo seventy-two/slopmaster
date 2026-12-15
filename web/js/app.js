@@ -1216,11 +1216,11 @@ function drawFeed(st) {
 }
 
 /** SPECIAL names the unique effects in the feed. */
-const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo', chain: 'chain crit' };
+const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo', chain: 'chain crit', megavorpal: 'MEGA VORPAL' };
 
 /** floatDamage puts a damage number over a sprite. */
 function floatDamage(sprite, n, kind) {
-    const label = { crit: `Crit ${fmt(n)}`, chain: `Chain crit ${fmt(n)}`, vorpal: 'Vorpal!', double: `Double ${fmt(n)}`, thunder: `Thunder ${fmt(n)}`, echo: 'Echo' }[kind] || fmt(n);
+    const label = { crit: `Crit ${fmt(n)}`, chain: `Chain crit ${fmt(n)}`, vorpal: 'Vorpal!', megavorpal: 'MEGA VORPAL!', double: `Double ${fmt(n)}`, thunder: `Thunder ${fmt(n)}`, echo: 'Echo' }[kind] || fmt(n);
     const d = el('div', `dmg ${kind}`.trim(), label);
     sprite.append(d);
     d.addEventListener('animationend', () => d.remove());
@@ -1238,13 +1238,13 @@ function hitEffect(sprite, h, n, delay) {
     const sp = h.special || [];
     // Effects are tuned for the 128 px sprite: scale offsets (and, for the big guest sprite, pixels) with it.
     const k = sprite.offsetWidth / 128 || 1;
-    const kind = h.vorpal ? 'vorpal' : sp.includes('thunder') ? 'thunder' : sp.includes('double') ? 'double'
+    const kind = sp.includes('megavorpal') ? 'megavorpal' : h.vorpal ? 'vorpal' : sp.includes('thunder') ? 'thunder' : sp.includes('double') ? 'double'
         : h.kind === 'poison' ? 'poison' : sp.includes('chain') ? 'chain' : h.crit ? 'crit' : '';
     setTimeout(() => {
         shake(sprite);
         floatDamage(sprite, n, kind);
     }, delay);
-    const special = { vorpal: 'melee/scythe-reap', poison: 'impacts/blunt-hit', crit: 'impacts/crit-hit', chain: 'impacts/crit-hit',
+    const special = { vorpal: 'melee/scythe-reap', megavorpal: 'melee/scythe-reap', poison: 'impacts/blunt-hit', crit: 'impacts/crit-hit', chain: 'impacts/crit-hit',
         double: 'melee/double-slash', thunder: 'lightning/zap-hit' }[kind];
     const { id, ...place } = special
         ? { id: special, ...(kind === 'double' ? { dx: -45, dy: 10 } : kind === 'poison' ? TOXIC : {}) }

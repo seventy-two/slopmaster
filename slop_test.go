@@ -1431,3 +1431,35 @@ func TestCodeBlocks(t *testing.T) {
 	assert.Equal(t, 5, Lines("a\nb\nc\nd\ne"), "plain lines still count")
 	assert.Equal(t, 3, Lines("look:\n```\nx\ny\nz\n```\nthat's it"))
 }
+
+// TestMegaVorpal: each proc kills four ladder bosses and takes half the
+// raid boss (15 Dec 2026, the user's design).
+func TestMegaVorpal(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "megavorpal"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	// The Shield keeps the raid boss's attacks off.
+	require.NoError(t, startEffect(s.db, "a", game.EffectShield, t0))
+	procs, raidHP := 0, int64(0)
+	for i := 1; i <= 1500 && procs < 3; i++ {
+		_, _, before, err := currentRaid(s.db)
+		require.NoError(t, err)
+		var ladderBefore int
+		require.NoError(t, s.db.QueryRow(`SELECT ladder FROM users WHERE id = 'a'`).Scan(&ladderBefore))
+		require.NoError(t, s.Apply([]Hit{hit(uint64(i), "a", 1)}, Cursor{}))
+		var sp string
+		var rd int64
+		require.NoError(t, s.db.QueryRow(`SELECT special, raid FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&sp, &rd))
+		if !strings.Contains(sp, "megavorpal") {
+			continue
+		}
+		procs++
+		raidHP = before.HP
+		var ladder int
+		require.NoError(t, s.db.QueryRow(`SELECT ladder FROM users WHERE id = 'a'`).Scan(&ladder))
+		assert.Equal(t, ladderBefore+4, ladder, "four bosses down")
+		assert.GreaterOrEqual(t, rd, raidHP/2, "half the raid boss")
+	}
+	assert.Positive(t, procs, "1 in 300 over 1,500 messages")
+}

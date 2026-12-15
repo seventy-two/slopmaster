@@ -316,10 +316,12 @@ var Things = map[string]Thing{
 	"superecho": {Kind: KindPowerUp, Name: "Super Echo", Desc: "+30% chance a message echoes for 1-100% of its damage, and an echo can echo. One per weapon.", Color: "#7c5cff", Cap: 1},
 	"padding":   {Kind: KindPowerUp, Name: "Padding", Desc: "Every message counts as at least 20 characters. One per weapon.", Color: "#e88fc0", Cap: 1},
 	// Crits, added 15 Dec 2026 (the user's ask; the Megas are the user's).
-	"crit":        {Kind: KindPowerUp, Name: "Crit", Desc: "+2% crit chance. Up to 5.", Color: "#ff5a3c", Cap: 5},
-	"critdmg":     {Kind: KindPowerUp, Name: "Crit Damage", Desc: "+50% crit damage. Up to 4.", Color: "#ff8f3c", Cap: 4},
-	"supercrit":   {Kind: KindPowerUp, Name: "Super Crit", Desc: "+10% crit chance and +100% crit damage. One per weapon.", Color: "#ff3c8f", Cap: 1},
-	"megacrit":    {Kind: KindPowerUp, Name: "Mega Crit", Desc: "+20% crit chance. One per weapon.", Color: "#ff2a2a", Cap: 1},
+	"crit":      {Kind: KindPowerUp, Name: "Crit", Desc: "+2% crit chance. Up to 5.", Color: "#ff5a3c", Cap: 5},
+	"critdmg":   {Kind: KindPowerUp, Name: "Crit Damage", Desc: "+50% crit damage. Up to 4.", Color: "#ff8f3c", Cap: 4},
+	"supercrit": {Kind: KindPowerUp, Name: "Super Crit", Desc: "+10% crit chance and +100% crit damage. One per weapon.", Color: "#ff3c8f", Cap: 1},
+	"megacrit":  {Kind: KindPowerUp, Name: "Mega Crit", Desc: "+20% crit chance. One per weapon.", Color: "#ff2a2a", Cap: 1},
+	// Mega Vorpal (15 Dec 2026, the user's design): extremely rare.
+	"megavorpal":  {Kind: KindPowerUp, Name: "Mega Vorpal", Desc: "1 message in 300 blasts through 4 of your bosses and takes 50% off the raid boss. One per weapon.", Color: "#e0d0ff", Cap: 1},
 	"megacritdmg": {Kind: KindPowerUp, Name: "Mega Crit Damage", Desc: "+200% crit damage. One per weapon.", Color: "#ffd23c", Cap: 1},
 
 	// Kits: used on the weapon you're wearing.
@@ -410,6 +412,7 @@ type Loadout struct {
 	DamagePct  int     // +% damage
 	PoisonPct  int     // % of each hit again as poison
 	Vorpal     int     // vorpal power-ups
+	MegaVorpal bool    // Mega Vorpal slotted
 	FindPct    float64 // % chance a message finds something
 	SuperLucky bool    // finds can be chests
 	EnergyPct  int     // +% adrenaline
@@ -494,6 +497,8 @@ func LoadoutOf(w *Weapon) Loadout {
 			lo.PoisonPct += 200
 		case "vorpal":
 			lo.Vorpal++
+		case "megavorpal":
+			lo.MegaVorpal = true
 		case "lucky":
 			lo.FindPct++
 		case "superlucky":
@@ -546,6 +551,14 @@ const EchoChanceMax = 0.9
 
 // VorpalChance is each Vorpal power-up's chance a message.
 const VorpalChance = 0.005
+
+// Mega Vorpal: 1 message in 300 kills MegaVorpalKills ladder bosses (the one
+// you're on and the next three) and takes MegaVorpalRaidPct of the raid boss.
+const (
+	MegaVorpalChance  = 1.0 / 300
+	MegaVorpalKills   = 4
+	MegaVorpalRaidPct = 50
+)
 
 // Adrenaline is how much adrenaline a message of chars characters gives.
 func Adrenaline(chars int, lo Loadout) float64 {
@@ -692,6 +705,7 @@ var powerUpTable = []weighted{
 	// Crits (15 Dec 2026): Crit about as common as Poison; the Megas
 	// extremely rare (the user's ask).
 	{"crit", 60}, {"critdmg", 32}, {"supercrit", 4}, {"megacrit", 1}, {"megacritdmg", 1},
+	{"megavorpal", 1},
 }
 
 // extraTable is a boss's extra drop, and a lucky find: power-ups mostly,
@@ -884,7 +898,7 @@ var thingCoins = map[string]int64{
 	"damage": 15, "poison": 15, "lucky": 15, "energy": 15,
 	"trophy": 40, "vampire": 20, "damage5": 60, "poison5": 60, "superlucky": 60, "vorpal": 60,
 	"poisonp": 120, "poisonpp": 250, "echop": 120, "superecho": 250, "padding": 250,
-	"crit": 15, "critdmg": 25, "supercrit": 250, "megacrit": 1000, "megacritdmg": 1000,
+	"crit": 15, "critdmg": 25, "supercrit": 250, "megacrit": 1000, "megacritdmg": 1000, "megavorpal": 1000,
 	"repair": 25, "upgrade": 40, "gold": 100, "medkit": 20,
 	"redkey": 20, "orangekey": 20, "crowbar": 20,
 	"artchest": 30, "pupchest": 30, "crate": 30, "welcome": 50,

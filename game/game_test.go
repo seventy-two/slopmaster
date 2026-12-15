@@ -599,7 +599,7 @@ func TestStrongerPoison(t *testing.T) {
 		odds[o.ID] = o.P
 	}
 	// As rare (added 14 Dec 2026), or rarer (the crit set, 15 Dec 2026).
-	veryRare := map[string]bool{"echop": true, "superecho": true, "padding": true, "supercrit": true, "megacrit": true, "megacritdmg": true}
+	veryRare := map[string]bool{"echop": true, "superecho": true, "padding": true, "supercrit": true, "megacrit": true, "megacritdmg": true, "megavorpal": true}
 	for id, p := range odds {
 		if veryRare[id] {
 			assert.LessOrEqual(t, p, odds["poisonp"], id)
