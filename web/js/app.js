@@ -709,6 +709,7 @@ function miniItem(it, count) {
     if (i) li.append(i);
     const nm = it.kind === 'powerup' ? el('span', '', it.name) : named(it);
     if (it.kind === 'powerup') nm.style.color = `color-mix(in srgb, ${it.color}, var(--ink) var(--pc-ink))`;
+    nm.classList.add('fold-name');
     li.append(nm);
     if (count > 1) li.append(el('span', 'count', `×${count}`));
     if (it.cursed) li.append(el('span', 'cursed-tag', '(cursed)'));
