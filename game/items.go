@@ -345,7 +345,7 @@ var Things = map[string]Thing{
 	// user's picks; Echo is the user's own design).
 	"dd":      {Kind: KindArtefact, Name: "Double Damage", Desc: "Spend 50 adrenaline: double damage for an hour.", Cost: 50, Boost: 2, Effect: EffectDamage},
 	"td":      {Kind: KindArtefact, Name: "Triple Damage", Desc: "Spend 100 adrenaline: triple damage for an hour.", Cost: 100, Boost: 3, Effect: EffectDamage},
-	"qd":      {Kind: KindArtefact, Name: "Quad Damage", Desc: "Spend 150 adrenaline: quadruple damage for an hour. Needs Energy to hold that much.", Cost: 150, Boost: 4, Effect: EffectDamage},
+	"qd":      {Kind: KindArtefact, Name: "Quad Damage", Desc: "Spend 150 adrenaline: quadruple damage for an hour.", Cost: 150, Boost: 4, Effect: EffectDamage},
 	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Spend 40 adrenaline: three times your chance to find things for an hour.", Cost: 40, Effect: EffectLuck},
 	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Spend 40 adrenaline: blocks every raid boss attack and rage on you for an hour.", Cost: 40, Effect: EffectShield},
 	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Spend 30 adrenaline: back to full HP, then three times the healing for an hour.", Cost: 30, Effect: EffectRegen},
@@ -355,7 +355,7 @@ var Things = map[string]Thing{
 	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Spend 60 adrenaline: for an hour each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
 	// Crit artefacts, 15 Dec 2026.
 	"focus":   {Kind: KindArtefact, Name: "Focus", Desc: "Spend 50 adrenaline: four times your crit chance for an hour.", Cost: 50, Effect: EffectFocus},
-	"deadeye": {Kind: KindArtefact, Name: "Deadeye", Desc: "Spend 150 adrenaline: every message crits for an hour. Needs Energy to hold that much.", Cost: 150, Effect: EffectDeadeye},
+	"deadeye": {Kind: KindArtefact, Name: "Deadeye", Desc: "Spend 150 adrenaline: every message crits for an hour.", Cost: 150, Effect: EffectDeadeye},
 }
 
 // Effect is what an artefact does while it runs. A player can have one of

@@ -503,11 +503,9 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 		return "Open", ""
 	case game.KindArtefact:
 		cost := game.Things[it.Thing].Cost
-		if limit := game.AdrenalineCap(game.LoadoutOf(weapon)); float64(cost) > limit {
-			return "Activate", fmt.Sprintf("Needs %d adrenaline: Energy holds more than %d", cost, int(limit))
-		}
-		if adrenaline < float64(cost) {
-			return "Activate", fmt.Sprintf("Needs %d adrenaline", cost)
+		// Over the cap or not yet saved up: the same short reason (the user).
+		if adrenaline < float64(cost) || float64(cost) > game.AdrenalineCap(game.LoadoutOf(weapon)) {
+			return "Activate", "Not enough adrenaline"
 		}
 		return "Activate", ""
 	}

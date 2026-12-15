@@ -40,7 +40,7 @@ func TestEnergyRaisesTheCap(t *testing.T) {
 	require.NoError(t, s.Apply([]Hit{hit(100, "b", 290)}, Cursor{}))
 	for _, it := range mine(t, s, "b").Items {
 		if it.Thing == "qd" {
-			assert.Contains(t, it.Why, "Energy holds more than 100")
+			assert.Equal(t, "Not enough adrenaline", it.Why)
 		}
 	}
 }

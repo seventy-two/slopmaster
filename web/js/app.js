@@ -591,7 +591,7 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
     box.append(lines);
     const slotChips = slots ? chips(it.powerups, slots) : null;
     if (slotChips) box.append(slotChips);
-    if (it.source && !it.equipped) box.append(el('div', 'source', `From ${it.source}`));
+    if (it.source && !it.equipped && it.kind !== 'artefact') box.append(el('div', 'source', `From ${it.source}`));
     if (it.action) {
         const row = el('div', 'item-actions');
         const b = el('button', '', it.action);
@@ -603,7 +603,8 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         });
         row.append(b);
         if (it.sell || it.listable) row.append(sellButton(it));
-        if (it.why) row.append(el('span', 'why', it.why));
+        // An artefact's reason shows only on hover, on the button.
+        if (it.why && it.kind !== 'artefact') row.append(el('span', 'why', it.why));
         box.append(row);
     } else if (it.sell || it.listable) {
         const row = el('div', 'item-actions');
