@@ -18,6 +18,7 @@ import (
 const (
 	messageTypeDefault = 0
 	messageTypeReply   = 19
+	messageTypeCommand = 20 // a slash command's output
 	// messageTypeVoice is evelyn's voice tick (not a Discord type): a
 	// minute or so of someone talking in voice with company.
 	messageTypeVoice = 1000
@@ -65,6 +66,9 @@ type logRecord struct {
 	VoiceSeconds int `json:"voice_seconds"`
 	// Slop marks Evelyn's own Slopmaster posts (from 15 Dec 2026): never chat.
 	Slop bool `json:"slop"`
+	// EmbedText is the text of the message's embeds (from 15 Dec 2026):
+	// a bot's card replies count like chat.
+	EmbedText string `json:"embed_text"`
 }
 
 // Voice ticks (11 Dec 2026, the user's design): time talking in a voice
@@ -229,7 +233,9 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 	if in.ChannelID != "" && r.ChannelID != in.ChannelID {
 		return Hit{}, false
 	}
-	if r.Type != messageTypeDefault && r.Type != messageTypeReply {
+	// A slash command's output (type 20, from the bot that ran it) counts
+	// too (15 Dec 2026, the user).
+	if r.Type != messageTypeDefault && r.Type != messageTypeReply && r.Type != messageTypeCommand {
 		return Hit{}, false
 	}
 	if strings.HasPrefix(r.Content, "!") || strings.HasPrefix(r.Content, "/") {
@@ -242,7 +248,7 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 	if err != nil {
 		return Hit{}, false
 	}
-	chars := MessageChars(r.Content, r.Attachments, r.Stickers)
+	chars := MessageChars(r.Content, r.Attachments, r.Stickers) + CountChars(r.EmbedText)
 	if chars == 0 || chars > MaxMessageChars {
 		return Hit{}, false // nothing to count, or a pasted wall of text
 	}
