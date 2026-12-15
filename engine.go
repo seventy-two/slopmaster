@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"hash/fnv"
 	"math"
 	"math/rand/v2"
 	"strings"
@@ -408,14 +409,17 @@ func dealLadder(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time
 	if err != nil {
 		return err
 	}
-	for left := dmg; left > 0; {
+	// Damage already past the boss's HP (after a rebalance lowered it)
+	// kills it too and carries on, like the overflow of a big hit.
+	for left := dmg; ; {
 		boss := p.boss()
-		dealt := min(left, boss.HP-p.ladderDmg)
+		dealt := min(left, max(0, boss.HP-p.ladderDmg))
 		p.ladderDmg += dealt
 		left -= dealt
 		if p.ladderDmg < boss.HP {
 			break
 		}
+		left += p.ladderDmg - boss.HP
 		if err := killLadder(tx, p, boss, rng, at); err != nil {
 			return err
 		}
@@ -592,4 +596,47 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// CatchUpLadders kills, at once, every ladder boss a player has already
+// done more damage to than it has HP (after a rebalance lowers ladder HP),
+// rather than waiting for their next message. It returns how many players
+// moved.
+func (s *Store) CatchUpLadders(now time.Time) (int, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.Query(`SELECT id, ladder, ladder_variant, ladder_dmg FROM users WHERE ladder_dmg > 0`)
+	if err != nil {
+		return 0, err
+	}
+	var due []string
+	for rows.Next() {
+		var id string
+		var n int
+		var v game.Variant
+		var dmg int64
+		if err := rows.Scan(&id, &n, &v, &dmg); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if dmg >= game.Ladder(n).With(v).HP {
+			due = append(due, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, id := range due {
+		h := fnv.New64a()
+		h.Write([]byte(id))
+		rng := rand.New(rand.NewPCG(uint64(now.Unix()), h.Sum64()))
+		if err := dealLadder(tx, id, 0, rng, now); err != nil {
+			return 0, err
+		}
+	}
+	return len(due), tx.Commit()
 }

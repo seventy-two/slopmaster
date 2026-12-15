@@ -70,6 +70,11 @@ func main() {
 	if _, err := ingest(store, in, mu); err != nil {
 		log.Fatalf("ingesting %s: %v", logPath, err)
 	}
+	if n, err := store.CatchUpLadders(time.Now()); err != nil {
+		log.Fatalf("catching up ladders: %v", err)
+	} else if n > 0 {
+		log.Printf("caught up %d ladders", n)
+	}
 	// Check the log often (a stat is cheap) so hits reach the page while
 	// people are still chatting; read it only when it has changed size.
 	go func() {

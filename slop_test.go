@@ -1366,3 +1366,27 @@ func TestUpgradeKitStopsAtMaxSlots(t *testing.T) {
 	refused(t, err, "the most slots")
 	assert.Contains(t, game.Things["upgrade"].Desc, fmt.Sprintf("up to %d", game.MaxSlots))
 }
+
+// TestCatchUpLadders: damage already past a boss's HP (after a rebalance
+// lowered it) kills it straight away, carrying the rest up the ladder.
+func TestCatchUpLadders(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 20), hit(2, "b", 20)}, Cursor{}))
+	_, err := s.db.Exec(`UPDATE users SET ladder = 0, ladder_variant = '', ladder_dmg = ? WHERE id = 'a'`,
+		game.Ladder(0).HP+game.Ladder(1).HP+game.Ladder(2).HP+10)
+	require.NoError(t, err)
+	n, err := s.CatchUpLadders(t0)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n, "only a was past their boss")
+	var ladder int
+	var dmg int64
+	require.NoError(t, s.db.QueryRow(`SELECT ladder, ladder_dmg FROM users WHERE id = 'a'`).Scan(&ladder, &dmg))
+	assert.GreaterOrEqual(t, ladder, 1, "at least boss 1 died")
+	assert.Less(t, dmg, game.Ladder(ladder).HP*3, "the rest carried on")
+	var kills int
+	require.NoError(t, s.db.QueryRow(`SELECT count(*) FROM kills WHERE kind = 'ladder' AND user = 'a'`).Scan(&kills))
+	assert.Equal(t, ladder, kills)
+	n, err = s.CatchUpLadders(t0)
+	require.NoError(t, err)
+	assert.Zero(t, n, "nothing left to catch up")
+}
