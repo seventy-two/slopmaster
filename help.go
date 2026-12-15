@@ -255,7 +255,7 @@ func helpDrops() HelpSection {
 			"Variants add luck (see Bosses), and a Trophy power-up adds +25%.",
 		),
 		rarities,
-		p("Luck makes every rarer tier up to 2.5 times likelier at 100%%. Raid weapons are %d times likelier again on top, so never below Superior. Mythic or better drops are announced in Discord.", game.RaidRarityBoost),
+		p("Luck makes every rarer tier up to 2.5 times likelier at 100%%. Raid weapons are %d times likelier again on top, so never below Superior. Raid kills are posted in Discord with everyone's drops; your own ladder kills aren't.", game.RaidRarityBoost),
 		p("Ladder kills drop an extra %s of the time (Plunder adds another). Raid kills always drop %d to %d extras: a third %s to %s of the time and a fourth %s to %s, by your luck. An extra is:",
 			pct(game.LadderExtraChance), game.RaidExtrasMin, game.RaidExtrasMin+2,
 			pct(game.RaidThirdChance), pct(game.RaidThirdChance+game.RaidThirdLuck), pct(game.RaidFourthChance), pct(game.RaidFourthChance+game.RaidFourthLuck)),

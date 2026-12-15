@@ -534,8 +534,9 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	return game.Raid(idx + 1).With(v).Scaled(power), addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, true, idx + 1, v}, at)
 }
 
-// killLadder moves a player past their ladder boss with its loot. A variant
-// kill or a very rare drop is announced in Discord.
+// killLadder moves a player past their ladder boss with its loot. Ladder
+// kills are never announced in Discord (15 Dec 2026, the user: with x1.05 a
+// boss they come too often); raid kills still are.
 func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Time) error {
 	lo, cursed, err := loadout(tx, p.id)
 	if err != nil {
@@ -548,15 +549,13 @@ func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Ti
 		}
 	}
 	var drops []Drop
-	announce := boss.Variant != game.Normal
 	for _, it := range game.LadderLoot(rng, p.ladder, lo.Trophy, boss, cursed, lo.Plunder) {
 		if _, err := addItem(tx, p.id, it, boss.Name, at); err != nil {
 			return err
 		}
 		drops = append(drops, dropOf(p.name, it))
-		announce = announce || it.Notable()
 	}
-	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, announce, -1, ""}, at)
+	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, false, -1, ""}, at)
 }
 
 // kill is a boss kill to record. Next is the raid boss that came after a

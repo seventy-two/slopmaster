@@ -669,8 +669,7 @@ func TestVariantsSpawnAndAreAnnounced(t *testing.T) {
 		for _, d := range k.Drops {
 			notable = notable || d.Notable
 		}
-		variant := strings.Contains(k.Boss, "-")
-		assert.True(t, notable || variant, "ladder kill %s announced for nothing", k.Boss)
+		assert.Fail(t, "ladder kills aren't announced", "%s (notable drop: %v)", k.Boss, notable)
 	}
 
 	// The raid boss in the state carries its variant and name.
@@ -1145,7 +1144,7 @@ func TestIngestCountsHits(t *testing.T) {
 	assert.Equal(t, 2, n)
 }
 
-func TestOnlyVeryRareLadderDropsAreAnnounced(t *testing.T) {
+func TestLadderKillsAreNeverAnnounced(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.TouchUser("a", "Ann"))
 	tx, err := s.db.Begin()
@@ -1164,17 +1163,19 @@ func TestOnlyVeryRareLadderDropsAreAnnounced(t *testing.T) {
 	for _, k := range ann {
 		announced[k.ID] = true
 	}
+	notable := 0
 	for _, k := range all {
-		var notable bool
 		for _, d := range k.Drops {
-			notable = notable || d.Notable
+			if d.Notable {
+				notable++
+			}
 			assert.NotEmpty(t, d.RarityName)
 			assert.Regexp(t, `^#[0-9a-f]{6}$`, d.Color)
 		}
-		assert.Equal(t, notable, announced[k.ID], "kill %d: %+v", k.ID, k.Drops)
+		assert.False(t, announced[k.ID], "kill %d: %+v", k.ID, k.Drops)
 	}
-	// Mythic or better is 1.5%, 2.1% with this boss's luck: ~64 of 3,000.
-	assert.InDelta(t, 64, len(ann), 25)
+	assert.Positive(t, notable, "even with Mythic+ drops among them")
+	assert.Empty(t, ann)
 }
 
 func TestRaidScalesWithLevels(t *testing.T) {
