@@ -158,10 +158,6 @@ func Heal(dmg int64, lo Loadout) float64 {
 	return float64(dmg) * float64(max(0, lo.LifestealPct)) / 100
 }
 
-// MedkitPct is how much of a player's HP a Medkit restores. A knocked-out
-// player it gets back up comes back at full HP instead.
-const MedkitPct = 50
-
 // Shop is what slopcoin buys, in the order it's shown.
 var Shop = []struct {
 	Thing string

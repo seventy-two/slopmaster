@@ -215,10 +215,7 @@ func useMedkit(tx querier, user string, it StoredItem, now time.Time) (string, e
 	if !v.out && v.hp >= float64(v.max) {
 		return "", refuse("You're already at full health.")
 	}
-	hp := math.Min(float64(v.max), v.hp+float64(v.max*game.MedkitPct/100))
-	if v.out {
-		hp = float64(v.max)
-	}
+	hp := float64(v.max) // always to full (half, unless knocked out, until 15 Dec 2026)
 	if err := setHP(tx, user, hp, now); err != nil {
 		return "", err
 	}
@@ -228,7 +225,7 @@ func useMedkit(tx querier, user string, it StoredItem, now time.Time) (string, e
 	if v.out {
 		return fmt.Sprintf("Back on your feet at full health (%d HP). Your messages hit the raid boss again.", v.max), nil
 	}
-	return fmt.Sprintf("Patched up: %d of %d HP.", int(hp), v.max), nil
+	return fmt.Sprintf("Patched up: back to full health (%d HP).", v.max), nil
 }
 
 // Buy buys a thing from the shop with slopcoin.
