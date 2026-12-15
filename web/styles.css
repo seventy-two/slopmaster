@@ -176,12 +176,15 @@ a:focus-visible, [data-tip]:focus-visible, .bag-toggle:focus-visible { outline: 
     scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
 }
 main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; align-content: start; }
-.layout > .players { grid-column: 1; grid-row: 1 / span 2; }
+.layout > .players { grid-column: 1; grid-row: 1 / span 3; }
 .layout > main { grid-column: 2; grid-row: 1; }
-.layout > #feed { grid-column: 2; grid-row: 2; }
+/* The shop and Recent: under the game until there's room for a column. */
+.side { display: contents; }
+.side > #shop { grid-column: 2; grid-row: 2; }
+.side > #feed { grid-column: 2; grid-row: 3; }
 @media (max-width: 960px) {
     .layout { grid-template-columns: 1fr; }
-    .layout > .players, .layout > main, .layout > #feed { grid-column: auto; grid-row: auto; }
+    .layout > .players, .layout > main, .side > #shop, .side > #feed { grid-column: auto; grid-row: auto; }
     .players .player-list { flex: none; overflow: visible; margin-right: 0; padding-right: 0; }
 }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
@@ -194,11 +197,16 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; a
     .notice { max-width: 2168px; margin-left: 16px; margin-right: 16px; }
     .layout { grid-template-columns: 290px 1fr 330px; }
     .layout > .players { grid-row: 1; }
-    .layout > #feed {
+    /* Recent on top, the shop under it. Taller than the window, the column
+       scrolls with the page until its bottom shows, then stays put
+       (--side-top is set from its height in app.js). */
+    .side {
         grid-column: 3; grid-row: 1; align-self: start;
-        position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto;
-        scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
+        display: flex; flex-direction: column; gap: 12px;
+        position: sticky; top: var(--side-top, 12px);
     }
+    .side > #feed { order: -1; }
+    .side .shop { grid-template-columns: 1fr; }
 }
 
 /* HUD panels: bevelled gunmetal with notched corners and an orange strip
@@ -217,7 +225,7 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; a
     background: linear-gradient(90deg, var(--accent), transparent 70%);
     clip-path: polygon(0 14px, 14px 0, 100% 0, 100% 3px, 15.24px 3px, 0 18.24px);
 }
-#you, #gear, #shop { grid-column: 1 / -1; }
+#you, #gear { grid-column: 1 / -1; }
 .card-head {
     display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
     margin: -2px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
@@ -523,6 +531,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
     .item.r8 .item-name, .item.r9 .item-name, .pline .r8, .pline .r9 { animation: none; }
 }
 .item .lines .unique { color: var(--rc); font-weight: 600; }
+.item .lines .unique small { display: block; padding-left: 1.1em; font-size: 12px; font-weight: 400; color: var(--muted); }
 .feed .special-tag { color: var(--special); font-weight: 700; }
 .dmg.double { color: #ffdf4d; font-size: 20px; }
 .dmg.thunder { color: #8fd8ff; font-size: 20px; }
@@ -628,6 +637,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; color: var(-
    drawn as on the worn weapon tile. */
 .tip.card-tip:has(.icon.gun) { width: min(420px, calc(100vw - 16px)); }
 .tip.card-tip .icon.gun { width: 128px; height: 76px; object-fit: cover; }
+.tip.card-tip .item-head { flex-direction: column; align-items: flex-start; gap: 4px; }
 
 /* The scoreboard's slot bar: a segment per slot, in its power-up's colour. */
 .slotbar[data-tip] { cursor: pointer; }

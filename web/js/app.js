@@ -220,6 +220,16 @@ function tip(e, text) {
     return e;
 }
 
+/**
+ * The right-hand column (wide screens) is sticky. When it's taller than the
+ * window, its top goes negative by the overflow, so it scrolls with the page
+ * until its bottom is in view and then stays put.
+ */
+const side = $('.side');
+const fitSide = () => side.style.setProperty('--side-top', `${Math.min(12, innerHeight - side.offsetHeight - 12)}px`);
+new ResizeObserver(fitSide).observe(side);
+addEventListener('resize', fitSide);
+
 const tipBox = el('div', 'tip');
 tipBox.setAttribute('role', 'tooltip');
 tipBox.hidden = true;
@@ -388,6 +398,16 @@ function slotsOf(it) {
     return m ? Number(m[1]) : 0;
 }
 
+/** A unique effect's line: its name, with what it does in small underneath. */
+function uniqueLine(l) {
+    const d = el('div', 'unique');
+    const i = l.indexOf(': ');
+    if (i < 0) { d.textContent = l; return d; }
+    const what = l.slice(i + 2);
+    d.append(l.slice(0, i), el('small', '', what[0].toUpperCase() + what.slice(1)));
+    return d;
+}
+
 /**
  * itemCard draws an item with its button. `count` stacks identical things.
  * `column` puts a weapon's power-up slots in a column down the right (the
@@ -415,7 +435,7 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         box.append(d);
     }
     const lines = el('div', 'lines');
-    for (const l of it.lines) lines.append(el('div', l.startsWith('★') ? 'unique' : '', l));
+    for (const l of it.lines) lines.append(l.startsWith('★') ? uniqueLine(l) : el('div', '', l));
     if (it.vorpal_dry != null) lines.append(vorpalDry(it.vorpal_dry, it.vorpal_chance));
     box.append(lines);
     const slots = slotsOf(it);
