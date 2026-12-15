@@ -139,15 +139,6 @@ func helpWeapons() HelpSection {
 	}
 	attrs = append(attrs, []string{"None (plain)", pct(1 - below), fmt.Sprintf("+%d%% damage a level", game.DamagePerLevel)})
 
-	tiers := [][]string{}
-	for t := game.TierFree; t <= game.TierFree+10; t++ {
-		label := fmt.Sprint(t)
-		if t == game.TierFree {
-			label = fmt.Sprintf("1–%d", t)
-		}
-		tiers = append(tiers, []string{label, fmt.Sprintf("×%.2f", game.TierMult(t))})
-	}
-
 	uniques := []string{}
 	for _, id := range []string{"doubletap", "executioner", "weakspot", "thunder", "plunder", "midas"} {
 		u := game.Uniques[id]
@@ -164,8 +155,7 @@ func helpWeapons() HelpSection {
 		p("Weapons drop unidentified: wear one to find out its level and attribute. A plain weapon's level is damage, +%d%% a level; a cursed weapon (a negative level) is -%d%% a level and stuck in your hand until you use a Repair Kit.", game.DamagePerLevel, game.CursePerLevel),
 		p("A weapon with a positive level may also roll an attribute, which takes its level instead of damage:"),
 		table([]string{"Attribute", "Chance", "Each level gives"}, attrs),
-		p("Every weapon also has a tier: the number of the ladder boss it dropped from (raid drops and crates take the boss you're on). Tiers 1 to %d do plain damage; each tier after that multiplies damage by %g, the rate ladder bosses get tougher from boss %d, so keeping your weapon up to date keeps each boss about as quick as the last.", game.TierFree, game.TierStep, game.RampEnd),
-		table([]string{"Tier", "Damage"}, tiers),
+		p("Your own level adds to whatever you wield: each level past 1 is +%d%% damage (level 11 doubles it). A weapon's DPC (damage per character) includes your level.", int(math.Round(game.DamagePerPlayerLevel*100))),
 		p("Mythic and better weapons are Weapons of Power: 5 power-up slots plus one a level, and special effects (Mythic and Ancient one, Legendary two, Ultimate three):"),
 		list(uniques...),
 		p("Power-ups go into a Weapon of Power's slots for good. When a power-up drops, it's:"),
@@ -189,17 +179,17 @@ func helpBosses() HelpSection {
 		variants = append(variants, []string{v.Prefix, pct(v.Chance), fmt.Sprintf("×%g", v.HP), "+" + pct(v.Luck)})
 	}
 	return HelpSection{ID: "bosses", Title: "Bosses", Blocks: []HelpBlock{
-		p("Your ladder is your own endless line of bosses. The first six are quick. From the seventh each has more hit points than the last: %d%% more at first, rising to %d%% by boss %d, and %d%% from then on, matching weapon tiers.", int(math.Round((game.LadderStep(8)-1)*100)), int(math.Round((game.LadderStep(game.RampEnd)-1)*100)), game.RampEnd, int(math.Round((game.TierStep-1)*100))),
+		p("Your ladder is your own endless line of bosses. The first six are quick. From the seventh each has more hit points than the last: %d%% more at first, rising to %d%% by boss %d, and %d%% from then on.", int(math.Round((game.LadderStep(8)-1)*100)), int(math.Round((game.LadderStep(game.RampEnd)-1)*100)), game.RampEnd, int(math.Round((game.LateStep-1)*100))),
 		table([]string{"Ladder boss", "Hit points", "Drop luck"}, ladder),
-		p("The raid boss is shared. The first has %s hit points and each after it %d%% more, times how strong the weapons of the players who killed the last one were (their tier multipliers, weighted by damage).", commas(game.RaidBaseHP), int(math.Round((game.RaidGrowth-1)*100))),
+		p("The raid boss is shared. The first has %s hit points and each after it %d%% more, times how strong the players who killed the last one were (their level's damage multiplier, weighted by damage).", commas(game.RaidBaseHP), int(math.Round((game.RaidGrowth-1)*100))),
 		p("Any boss can spawn as a variant, with more hit points and better drops:"),
 		table([]string{"Variant", "Chance", "Hit points", "Drop luck"}, variants),
 		p("Raid bosses hit back. Each time one loses another %d%% of its hit points, it hits everyone who has hurt it for %d damage on the first raid boss, %g× more each raid after (variants hit harder). A variant raid boss sometimes (%s of the time) flies into a rage instead and hits one player, picked by damage, for %d× as much.",
 			game.AttackEvery, game.AttackBase, game.AttackGrowth, pct(game.RageChance), game.RageMult),
 		list(
 			"Bosses never heal: damage on a raid boss or your own boss stays until it dies.",
-			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid damage (%s for level 2, then more each level). You regenerate from nothing to full in %d hours, except while knocked out.",
-				game.BaseHP, game.HPPerLevel, commas(game.LevelXP(2)), game.RegenSeconds/3600),
+			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid kills: when a raid boss dies everyone who hit it gets %s XP, and the top %d by damage get double. Each level takes %s XP. You regenerate from nothing to full in %d hours, except while knocked out.",
+				game.BaseHP, game.HPPerLevel, commas(game.RaidKillXP), game.TopHitters, commas(game.XPPerLevel), game.RegenSeconds/3600),
 			fmt.Sprintf("At 0 hit points you're knocked out: your messages still hit your own boss but not the raid, until the raid boss dies, you use a Medkit, or %d hours pass. Each way brings you back at full hit points.", game.KnockoutSeconds/3600),
 			"Vampiric weapons and Vampire power-ups heal you a share of your raid damage.",
 		),

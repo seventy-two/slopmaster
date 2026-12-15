@@ -677,9 +677,10 @@ func TestVariantsSpawnAndAreAnnounced(t *testing.T) {
 	st, err := s.State("", t0)
 	require.NoError(t, err)
 	var v string
-	require.NoError(t, s.db.QueryRow(`SELECT variant FROM raids WHERE ended IS NULL`).Scan(&v))
+	var power float64
+	require.NoError(t, s.db.QueryRow(`SELECT variant, power FROM raids WHERE ended IS NULL`).Scan(&v, &power))
 	assert.Equal(t, game.Variant(v), st.Raid.Variant)
-	assert.Equal(t, game.Raid(st.Raid.Idx).With(game.Variant(v)).HP, st.Raid.HP)
+	assert.Equal(t, game.Raid(st.Raid.Idx).With(game.Variant(v)).Scaled(power).HP, st.Raid.HP)
 }
 
 func TestBossSprites(t *testing.T) {
@@ -1176,25 +1177,20 @@ func TestOnlyVeryRareLadderDropsAreAnnounced(t *testing.T) {
 	assert.InDelta(t, 64, len(ann), 25)
 }
 
-func TestRaidScalesWithWeaponTiers(t *testing.T) {
+func TestRaidScalesWithLevels(t *testing.T) {
 	s := openTestStore(t)
-	w := weapon(0, false)
-	w.Weapon.Tier = 9
-	id := give(t, s, "a", w)
-	_, err := s.Use("a", id, t0)
+	// a is level 11 (x2 damage): alone it kills raid boss 1, so raid boss 2
+	// spawns twice as tough, and a gets the top-hitter XP.
+	_, err := s.db.Exec(`INSERT INTO users (id, name, xp) VALUES ('a', 'a', ?)`, game.LevelXP(11))
 	require.NoError(t, err)
-
-	// a alone kills raid boss 1 with a tier 9 weapon (x2.46), so raid boss 2
-	// spawns 2.46 times tougher.
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000)}, Cursor{}))
 	idx, _, b, err := currentRaid(s.db)
 	require.NoError(t, err)
 	require.Equal(t, 1, idx)
 	var v game.Variant
 	require.NoError(t, s.db.QueryRow(`SELECT variant FROM raids WHERE idx = 1`).Scan(&v))
-	want := game.Raid(1).With(v).Scaled(game.TierMult(9)).HP
+	want := game.Raid(1).With(v).Scaled(2).HP
 	assert.Equal(t, want, b.HP)
-	assert.Greater(t, b.HP, game.Raid(1).With(v).HP)
 
 	// The kill post shows the scaled boss too.
 	ann, err := s.Announcements(0)
@@ -1205,17 +1201,30 @@ func TestRaidScalesWithWeaponTiers(t *testing.T) {
 			assert.Equal(t, want, k.Next.HP)
 		}
 	}
-	// The raid drop's tier is the ladder boss a was on (the same message
-	// also climbed the ladder, so somewhere between the first and now).
-	var raidDrop *ItemView
-	for _, it := range mine(t, s, "a").Items {
-		if it.Source == "Raid boss 1" && it.Kind == game.KindWeapon {
-			raidDrop = &it
-		}
+	var xp int64
+	require.NoError(t, s.db.QueryRow(`SELECT xp FROM users WHERE id = 'a'`).Scan(&xp))
+	assert.Equal(t, game.LevelXP(11)+game.KillXP(0), xp)
+}
+
+// TestRaidKillXP: everyone who hit the raid boss gets the same XP, the top
+// three by damage double; damage itself gives none.
+func TestRaidKillXP(t *testing.T) {
+	s := openTestStore(t)
+	hp := game.Raid(0).HP
+	hits := []Hit{hit(1, "a", 10), hit(2, "b", 20), hit(3, "c", 30), hit(4, "d", 40)}
+	require.NoError(t, s.Apply(hits, Cursor{}))
+	xp := func(u string) int64 {
+		var n int64
+		require.NoError(t, s.db.QueryRow(`SELECT xp FROM users WHERE id = ?`, u).Scan(&n))
+		return n
 	}
-	require.NotNil(t, raidDrop)
-	tier := raidDrop.Lines[len(raidDrop.Lines)-1]
-	assert.Regexp(t, `^Tier [1-`+fmt.Sprint(ladderOf(t, s, "a"))+`]$`, tier)
+	assert.Zero(t, xp("a"), "no kill yet, no XP")
+	require.NoError(t, s.Apply([]Hit{hit(5, "e", int(hp))}, Cursor{}))
+	assert.Equal(t, int64(2*game.RaidKillXP), xp("e"))
+	assert.Equal(t, int64(2*game.RaidKillXP), xp("d"))
+	assert.Equal(t, int64(2*game.RaidKillXP), xp("c"))
+	assert.Equal(t, int64(game.RaidKillXP), xp("b"))
+	assert.Equal(t, int64(game.RaidKillXP), xp("a"))
 }
 
 func ladderOf(t *testing.T, s *Store, user string) int {
@@ -1266,12 +1275,14 @@ func TestIngestVoiceTicks(t *testing.T) {
 
 func TestVoiceIsPlainDamage(t *testing.T) {
 	s := openTestStore(t)
-	// A tier 9 +1 weapon with every effect that a message could roll.
-	w := game.Item{Kind: game.KindWeapon, Rarity: game.Ultimate, Weapon: &game.Weapon{Gun: "Railgun", Level: 1, Tier: 9,
+	// A level 9 player with a +1 weapon with every effect a message could roll.
+	_, err := s.db.Exec(`INSERT INTO users (id, name, xp) VALUES ('a', 'a', ?)`, game.LevelXP(9))
+	require.NoError(t, err)
+	w := game.Item{Kind: game.KindWeapon, Rarity: game.Ultimate, Weapon: &game.Weapon{Gun: "Railgun", Level: 1,
 		Power: true, Slots: 6, PowerUps: []string{"vorpal", "poison5", "superlucky"},
 		Uniques: []string{"doubletap", "thunder", "executioner"}}}
 	id := give(t, s, "a", w)
-	_, err := s.Use("a", id, t0)
+	_, err = s.Use("a", id, t0)
 	require.NoError(t, err)
 
 	var hits []Hit
@@ -1285,7 +1296,7 @@ func TestVoiceIsPlainDamage(t *testing.T) {
 
 	st, err := s.State("a", t0.Add(5*time.Minute))
 	require.NoError(t, err)
-	per := int64(math.Round(float64(VoiceChars(60)) * 1.2 * game.TierMult(9)))
+	per := int64(math.Round(float64(VoiceChars(60)) * 1.2 * game.LevelMult(9)))
 	assert.Equal(t, 5*per, st.Raid.Dmg, "no crits, procs or poison")
 	assert.Equal(t, 5*per, st.Me.Dealt)
 	assert.Zero(t, st.Me.Messages, "voice isn't messages")

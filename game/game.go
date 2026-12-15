@@ -87,8 +87,8 @@ func Damage(m Msg, lo Loadout, weak Weakness, critRoll float64, boost int) (dmg 
 	// Padding counts a short message as longer; weaknesses still see its
 	// real length.
 	d := float64(max(m.Chars, lo.MinChars)) * float64(pct) / 100
-	if lo.TierMult > 0 {
-		d *= lo.TierMult
+	if lo.LevelMult > 0 {
+		d *= lo.LevelMult
 	}
 	if weak.Matches(m) {
 		if lo.Weakspot {
@@ -196,26 +196,29 @@ func named(d BossDef, n int) string {
 // ladderHP is the first seven bosses' hit points: quick at first, then the
 // seventh about a day for #idiots' busiest chatters (2.5-3.5k characters a
 // day, about double that in damage). Past the table: the ramp to RampEnd,
-// then TierStep a boss, matching weapon tiers (11 Dec 2026, the user's
-// target of about a day a boss).
+// then LateStep a boss (11 Dec 2026, the user's target of about a day a
+// boss).
 var ladderHP = []int64{300, 550, 1000, 1800, 3200, 5800, 10500}
 
 // The ramp (15 Dec 2026, the user's design): from the table's last boss to
 // boss RampEnd, each boss is tougher than the last by a step that grows
 // evenly from RampFirst to whatever lands boss RampEnd on the same HP as
-// TierStep a boss would (520,000). Before, every step was TierStep; the
-// middle of the ladder (bosses 9-16, about half their old HP now) outran the
-// weapons players had there, so only Vorpal got the top players through.
-// From RampEnd on it's TierStep a boss again, matching weapon tiers.
+// x1.35 a boss would (520,000). Before, every step was x1.35 (the weapon
+// tier rate then); the middle of the ladder (bosses 9-16, about half their
+// old HP now) outran the weapons players had there, so only Vorpal got the
+// top players through. From RampEnd on each boss is LateStep tougher: damage
+// now grows with player level, a steady climb, not x1.35 a boss.
 const (
 	RampEnd   = 20
 	RampFirst = 1.15
+	rampRate  = 1.35 // the old step, which sets boss RampEnd's HP
+	LateStep  = 1.08
 )
 
 // rampSteps are the steps onto bosses len(ladderHP)+1 .. RampEnd.
 var rampSteps = func() []float64 {
 	n := RampEnd - len(ladderHP)
-	target := float64(n) * math.Log(TierStep)
+	target := float64(n) * math.Log(rampRate)
 	steps := func(last float64) []float64 {
 		s := make([]float64, n)
 		for i := range s {
@@ -245,7 +248,7 @@ func LadderStep(b int) float64 {
 	if i := b - len(ladderHP) - 1; i >= 0 && i < len(rampSteps) {
 		return rampSteps[i]
 	}
-	return TierStep
+	return LateStep
 }
 
 // Ladder is ladder boss n (from 0), before any variant.
@@ -348,8 +351,9 @@ func (b Boss) Scaled(m float64) Boss {
 }
 
 // RaidPower is how much tougher a raid boss spawns, from the last raid's
-// hitters: the average of their weapons' tier multipliers, weighted by the
-// damage each did (so a lurker's old weapon barely counts). At least 1.
+// hitters: the average of their level multipliers (weapon tiers until 15 Dec
+// 2026), weighted by the damage each did (so a lurker barely counts). At
+// least 1.
 func RaidPower(mults []float64, dmg []int64) float64 {
 	var sum, total float64
 	for i, m := range mults {

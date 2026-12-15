@@ -8,8 +8,8 @@ import (
 
 func TestLevels(t *testing.T) {
 	assert.Equal(t, 1, Level(0))
-	assert.Equal(t, 1, Level(149))
-	assert.Equal(t, 2, Level(150))
+	assert.Equal(t, 1, Level(299))
+	assert.Equal(t, 2, Level(300))
 	assert.Equal(t, 3, Level(600))
 	assert.Equal(t, 10, Level(LevelXP(10)))
 	assert.Equal(t, 100, MaxHP(1))

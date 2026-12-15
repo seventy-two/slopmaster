@@ -11,23 +11,44 @@ import (
 // shrug off attacks at the channel's usual pace but not a burst of chat,
 // which brings the thresholds round faster.
 
-// XPPerLevel sets the level curve: level L needs XPPerLevel x (L-1)^2 XP,
-// where XP is all the damage a player has done to raid bosses. The
-// busiest member of #idiots (about 1,400 characters a day) reaches level 10
-// in about two weeks.
-const XPPerLevel = 150
+// XP and levels (15 Dec 2026, the user's design): XP comes only from raid
+// kills. Every player who hit a raid boss gets RaidKillXP when it dies, the
+// top TopHitters by damage twice that. Each level is XPPerLevel more (a flat
+// line, so levels keep coming at the pace of raids). Before, XP was all
+// raid damage and level only set hit points; now each level is also
+// DamagePerPlayerLevel more damage (LevelMult), which replaced weapon tiers.
+const (
+	RaidKillXP           = 1000
+	TopHitters           = 3
+	XPPerLevel           = 300
+	DamagePerPlayerLevel = 0.10
+)
+
+// KillXP is the XP a raid kill gives the hitter in place rank (from 0, by damage).
+func KillXP(rank int) int64 {
+	if rank < TopHitters {
+		return 2 * RaidKillXP
+	}
+	return RaidKillXP
+}
 
 // Level is the level for an amount of XP (1 and up).
 func Level(xp int64) int {
 	if xp <= 0 {
 		return 1
 	}
-	return 1 + int(math.Sqrt(float64(xp)/XPPerLevel))
+	return 1 + int(xp/XPPerLevel)
 }
 
 // LevelXP is the XP a level starts at.
 func LevelXP(level int) int64 {
-	return int64(XPPerLevel * (level - 1) * (level - 1))
+	return int64(XPPerLevel * (level - 1))
+}
+
+// LevelMult is a player level's damage multiplier: x1 at level 1, then
+// DamagePerPlayerLevel more each level.
+func LevelMult(level int) float64 {
+	return 1 + DamagePerPlayerLevel*float64(max(0, level-1))
 }
 
 // Hit points: BaseHP at level 1, HPPerLevel more each level after.

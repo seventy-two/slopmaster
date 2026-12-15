@@ -404,13 +404,22 @@ func (s *Store) exchange(user string, now time.Time) ([]ListingView, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// Weapons show the DPC they'd have in the viewer's hands.
+	level := 1
+	if user != "" {
+		v, err := loadVitals(s.db, user, now)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		level = max(1, v.level)
+	}
 	out := []ListingView{}
 	for _, l := range ls {
 		seller, err := playerName(s.db, l.Seller)
 		if err != nil {
 			return nil, err
 		}
-		v := ListingView{ID: l.ID, Item: itemView(StoredItem{Item: l.Item, Source: l.Source}), Seller: seller,
+		v := ListingView{ID: l.ID, Item: itemView(StoredItem{Item: l.Item, Source: l.Source}, level), Seller: seller,
 			Min: l.MinPrice, Buyout: l.Buyout, Bid: l.Bid, Bids: l.Bids, NextBid: NextBid(l.MinPrice, l.Bid),
 			Left: l.Ends - now.Unix(), Mine: user != "" && l.Seller == user, Leading: user != "" && l.Bidder == user}
 		v.Item.ID = 0

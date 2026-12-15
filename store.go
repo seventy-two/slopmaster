@@ -295,6 +295,14 @@ var migrations = []string{
 		closed INTEGER NOT NULL DEFAULT 0
 	 );
 	 CREATE INDEX listings_open ON listings (status, ends);`,
+	// 15: XP from raid kills only (the user's design, 15 Dec 2026): each
+	// finished raid gives everyone who hit it game.RaidKillXP, the top three
+	// by damage double. Backfilled from raid_dmg. Weapon tiers stop counting
+	// (old weapons keep "tier" in their JSON, unread).
+	`ALTER TABLE users ADD COLUMN xp INTEGER NOT NULL DEFAULT 0;
+	 UPDATE users SET xp = COALESCE((SELECT SUM(CASE WHEN (SELECT COUNT(*) FROM raid_dmg o
+	     WHERE o.raid = r.raid AND (o.dmg > r.dmg OR (o.dmg = r.dmg AND o.user < r.user))) < 3 THEN 2000 ELSE 1000 END)
+	   FROM raid_dmg r JOIN raids ON raids.idx = r.raid WHERE raids.ended IS NOT NULL AND r.user = users.id), 0);`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

@@ -90,14 +90,16 @@ func (v *ItemView) withVorpalDry(w *game.Weapon, dry int64) {
 	}
 }
 
-func itemView(it StoredItem) ItemView {
+// itemView is an item for the page; a weapon's DPC is for a player of the
+// given level (its wearer, or whoever is looking).
+func itemView(it StoredItem, level int) ItemView {
 	v := ItemView{ID: it.ID, Kind: it.Kind, Thing: it.Thing, Rarity: it.Rarity, Name: it.Name(),
 		Lines: it.Lines(), Equipped: it.Equipped, Source: it.Source}
 	if v.Lines == nil {
 		v.Lines = []string{}
 	}
 	if w := it.Weapon; it.Kind == game.KindWeapon && w != nil && w.Identified {
-		v.DPC = w.DPC()
+		v.DPC = w.DPC(level)
 	}
 	if it.Kind == game.KindWeapon || it.Kind == game.KindPet {
 		v.RarityName = it.Rarity.String()
@@ -329,7 +331,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 
 // players is everyone who has chatted, most damage first, with their gear.
 func (s *Store) players(now time.Time) ([]PlayerView, error) {
-	rows, err := s.db.Query(`SELECT id, name, raid_dealt, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out, vorpal_dry,
+	rows, err := s.db.Query(`SELECT id, name, raid_dealt, xp, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out, vorpal_dry,
 		COALESCE((SELECT until FROM effects WHERE user = users.id AND kind = ?), 0) FROM users
 		WHERE messages > 0 ORDER BY raid_dealt DESC, name`, game.EffectRegen)
 	if err != nil {
@@ -343,13 +345,13 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		var until int64
 		var v game.Variant
 		var hp float64
-		var hpAt, vd, boostTo int64
-		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out, &vd, &boostTo); err != nil {
+		var hpAt, vd, boostTo, xp int64
+		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &xp, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out, &vd, &boostTo); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		dry[p.ID] = vd
-		vit := vitalsOf(p.Dealt, hp, hpAt, p.Out, boostTo, now)
+		vit := vitalsOf(xp, hp, hpAt, p.Out, boostTo, now)
 		p.Level, p.HP, p.MaxHP, p.Out = vit.level, int(vit.hp), vit.max, vit.out
 		p.Boss = game.Ladder(ladder).With(v).Name
 		if now.Unix() < until && boost > 1 {
@@ -370,7 +372,7 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 			if it == nil {
 				continue
 			}
-			v := itemView(*it)
+			v := itemView(*it, out[i].Level)
 			v.Source = ""
 			if slot == "weapon" {
 				v.withVorpalDry(it.Weapon, dry[out[i].ID])
@@ -388,8 +390,8 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	var ladder int
 	var ladderDmg, until, vorpalDry int64
 	var v game.Variant
-	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_dmg, raid_dealt, messages, crits, adrenaline, slopcoin, boost, boost_until, vorpal_dry FROM users WHERE id = ?`, user).
-		Scan(&m.Name, &ladder, &v, &ladderDmg, &m.Dealt, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until, &vorpalDry)
+	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_dmg, raid_dealt, xp, messages, crits, adrenaline, slopcoin, boost, boost_until, vorpal_dry FROM users WHERE id = ?`, user).
+		Scan(&m.Name, &ladder, &v, &ladderDmg, &m.Dealt, &m.XP, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until, &vorpalDry)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -402,7 +404,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		return nil, err
 	}
 	m.Level, m.HP, m.MaxHP, m.Out, m.BackIn = vit.level, int(vit.hp), vit.max, vit.out, vit.backIn
-	m.XP, m.LevelXP, m.NextXP = m.Dealt, game.LevelXP(vit.level), game.LevelXP(vit.level+1)
+	m.LevelXP, m.NextXP = game.LevelXP(vit.level), game.LevelXP(vit.level+1)
 	if !vit.out && vit.hp < float64(vit.max) {
 		m.FullIn = int64(math.Ceil((float64(vit.max) - vit.hp) / float64(vit.max) * game.RegenSeconds))
 	}
@@ -436,7 +438,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	}
 	slices.SortFunc(m.Effects, func(a, b EffectView) int { return cmp.Compare(a.Name, b.Name) })
 	for _, it := range its {
-		v := itemView(it)
+		v := itemView(it, vit.level)
 		if it.Equipped && it.Kind == game.KindWeapon {
 			v.withVorpalDry(it.Weapon, vorpalDry)
 		}

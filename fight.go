@@ -23,7 +23,7 @@ func loadVitals(q querier, user string, now time.Time) (vitals, error) {
 	var xp, hpAt, boostTo int64
 	var hp float64
 	var out bool
-	err := q.QueryRow(`SELECT raid_dealt, hp, hp_at, out, COALESCE((SELECT until FROM effects WHERE user = users.id AND kind = ?), 0) FROM users WHERE id = ?`,
+	err := q.QueryRow(`SELECT xp, hp, hp_at, out, COALESCE((SELECT until FROM effects WHERE user = users.id AND kind = ?), 0) FROM users WHERE id = ?`,
 		game.EffectRegen, user).Scan(&xp, &hp, &hpAt, &out, &boostTo)
 	if err != nil {
 		return vitals{}, err
