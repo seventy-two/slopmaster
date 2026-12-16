@@ -66,8 +66,15 @@ def background_mask(img, tol=48):
 
 
 def pixelate(path, size, colours, outline=True):
-    img = Image.open(path).convert("RGB").resize((WORK, WORK), Image.BOX)
-    bgm = background_mask(img)
+    src = Image.open(path)
+    if src.mode == "RGBA" and src.getextrema()[3][0] < 128:
+        # Already cut by hand: the alpha channel is the background.
+        a = src.getchannel("A").resize((WORK, WORK), Image.BOX).load()
+        img = src.convert("RGB").resize((WORK, WORK), Image.BOX)
+        bgm = [[a[x, y] < 128 for x in range(WORK)] for y in range(WORK)]
+    else:
+        img = src.convert("RGB").resize((WORK, WORK), Image.BOX)
+        bgm = background_mask(img)
     rgba = img.convert("RGBA")
     p = rgba.load()
     for y in range(WORK):
