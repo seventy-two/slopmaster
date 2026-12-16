@@ -160,7 +160,7 @@ func helpWeapons() HelpSection {
 		p("A weapon with a positive level may also roll an attribute, which adds its own bonus on top of the level's damage:"),
 		table([]string{"Attribute", "Chance", "Each level gives"}, attrs),
 		p("Your own level adds to whatever you wield: each level past 1 is +%d%% damage (level 11 doubles it). Weapons from later bosses hit harder too: %s%% a boss, which doubles about every %d bosses. A weapon's DPC (damage per character) includes both.", int(math.Round(game.DamagePerPlayerLevel*100)), fmt.Sprintf("%g", math.Round((game.TierStep-1)*1000)/10), int(math.Round(math.Log(2)/math.Log(game.TierStep)))),
-		p("All-in is a weapon's average damage per character with its own crits, Chain Crit, Double Tap, Executioner, echoes, Critical Echo and poison counted (not Vorpal, Thunderclap, Opener, artefacts or the boss's weaknesses). The bag compares every weapon with the one you're wearing by it, and \"Try on\" keeps a weapon on only if its all-in is better."),
+		p("Avg (under DPC) is a weapon's average damage per character with its own crits, Chain Crit, Double Tap, Executioner, echoes, Critical Echo and poison counted (not Vorpal, Thunderclap, Opener, artefacts or the boss's weaknesses). The bag compares every weapon with the one you're wearing by it, and \"Try on\" keeps a weapon on only if its average is better."),
 		p("Mythic and better weapons are Weapons of Power: 5 power-up slots plus one a level, and special effects (Mythic and Ancient one, Legendary two, Ultimate three):"),
 		list(uniques...),
 		p("Power-ups go into a Weapon of Power's slots for good. When a power-up drops, it's:"),

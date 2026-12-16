@@ -576,7 +576,7 @@ function dpc(n) {
 
 /** allIn shows a weapon's all-in figure: DPC with its crits, echoes and poison averaged in. */
 function allIn(n) {
-    const s = tip(el('span', 'allin', `${n >= 100 ? fmt(n) : n.toFixed(2)} all-in`),
+    const s = tip(el('span', 'allin', `Avg ${n >= 100 ? fmt(n) : n.toFixed(2)}`),
         'Average damage per character with this weapon\'s own crits, echoes and poison counted (not Vorpal, artefacts or weaknesses)');
     s.tabIndex = -1;
     return s;
@@ -586,9 +586,9 @@ function allIn(n) {
 function versus(it) {
     if (it.kind !== 'weapon' || it.equipped || !it.all_in || !wornAllIn) return null;
     const p = it.all_in / wornAllIn - 1;
-    const c = Math.abs(p) < 0.005 ? el('span', 'vs-chip same', '= worn')
-        : el('span', `vs-chip ${p > 0 ? 'up' : 'down'}`, `${p > 0 ? '▲' : '▼'} ${Math.abs(p) >= 10 ? `${Math.round(p + 1)}×` : `${Math.round(Math.abs(p) * 100)}%`}`);
-    tip(c, 'All-in damage compared with the weapon you\'re wearing').tabIndex = -1;
+    const c = Math.abs(p) < 0.005 ? el('span', 'vs-chip same', '= yours')
+        : el('span', `vs-chip ${p > 0 ? 'up' : 'down'}`, `${p > 0 ? '▲' : '▼'} ${Math.abs(p) >= 10 ? `${Math.round(p + 1)}×` : `${Math.round(Math.abs(p) * 100)}%`} vs yours`);
+    tip(c, 'Average damage compared with the weapon you\'re wearing').tabIndex = -1;
     return c;
 }
 
@@ -637,10 +637,16 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
     if (it.dpc) {
         const d = el('div', 'dpc-line');
         d.append(dpc(it.dpc));
-        if (it.all_in && Math.abs(it.all_in - it.dpc) >= 0.005) d.append(' · ', allIn(it.all_in));
-        const v = versus(it);
-        if (v) d.append(' ', v);
         box.append(d);
+        // Underneath, smaller: the average with crits, echoes and poison, and how it compares with yours.
+        const avg = it.all_in && Math.abs(it.all_in - it.dpc) >= 0.005 ? allIn(it.all_in) : null;
+        const v = versus(it);
+        if (avg || v) {
+            const s = el('div', 'dpc-sub');
+            if (avg) s.append(avg);
+            if (v) s.append(v);
+            box.append(s);
+        }
     }
     const lines = el('div', 'lines');
     const slots = slotsOf(it);
