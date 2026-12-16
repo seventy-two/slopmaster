@@ -174,9 +174,11 @@ async function lootEffect(got, at, delay = 0) {
     });
 }
 
-/** lootToast says what you just picked up, with its picture, like a pickup line on the HUD. */
+/** lootToast says what you just picked up, with its picture, in the You panel's heading
+ * (in place of your level line) for a few seconds. */
+let lootTimer = 0;
 function lootToast(got) {
-    const t = $('#toast');
+    const t = $('#you-loot');
     t.replaceChildren('You got ');
     got.slice(0, 3).forEach((it, n) => {
         if (n) t.append(', ');
@@ -185,11 +187,13 @@ function lootToast(got) {
         t.append(named(it));
     });
     if (got.length > 3) t.append(` and ${got.length - 3} more`);
-    t.classList.remove('bad');
-    t.classList.add('pickup');
     t.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; t.classList.remove('pickup'); }, 5000);
+    $('#you-level').hidden = true;
+    t.classList.remove('flash');
+    void t.offsetWidth; // restart the flash
+    t.classList.add('flash');
+    clearTimeout(lootTimer);
+    lootTimer = setTimeout(() => { t.hidden = true; $('#you-level').hidden = false; }, 6000);
 }
 
 /**
