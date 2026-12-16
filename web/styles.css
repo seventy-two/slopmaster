@@ -1065,3 +1065,4 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 .feed .events span:first-child { font-variant-emoji: text; }
 .item-actions .too-high { font-size: 12px; align-self: center; }
 .boss-name.has-history { cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 4px; }
+.weak .blurb { font-style: italic; margin-bottom: 2px; }

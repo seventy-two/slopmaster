@@ -93,8 +93,9 @@ type Boss struct {
 	ID      string  `json:"id"` // names its sprite
 	Name    string  `json:"name"`
 	HP      int64   `json:"hp"`
-	Traits  Traits  `json:"traits"` // rolled each spawn
-	Blurb   string  `json:"blurb,omitempty"`
+	Traits  Traits  `json:"traits"`            // rolled each spawn
+	Blurb   string  `json:"blurb,omitempty"`   // flavour: a joke at their expense, on the boss card
+	History string  `json:"history,omitempty"` // who they were, on hover
 	Variant Variant `json:"variant,omitempty"`
 	Luck    float64 `json:"-"` // extra drop luck (variants)
 	Pet     *PetDef `json:"-"` // the pet only this boss drops, if any
@@ -110,10 +111,11 @@ type PetDef struct {
 // BossDef is a roster entry: who a boss is. Hit points come from where it
 // stands on the ladder or in the raids, not from the roster.
 type BossDef struct {
-	ID    string  `json:"id"`
-	Name  string  `json:"name"` // "%d" is replaced with the boss's number
-	Blurb string  `json:"blurb,omitempty"`
-	Pet   *PetDef `json:"pet,omitempty"`
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`              // "%d" is replaced with the boss's number
+	Blurb   string  `json:"blurb,omitempty"`   // flavour text, shown on the boss card
+	History string  `json:"history,omitempty"` // why they're evil, shown on hover
+	Pet     *PetDef `json:"pet,omitempty"`
 }
 
 // Roster is who the bosses are: everyone's own line in order (repeating
@@ -225,7 +227,7 @@ func Ladder(n int) Boss {
 		}
 		hp = roundLadderHP(h)
 	}
-	return Boss{ID: d.ID, Name: named(d, n), HP: hp, Blurb: d.Blurb, Pet: d.Pet}
+	return Boss{ID: d.ID, Name: named(d, n), HP: hp, Blurb: d.Blurb, History: d.History, Pet: d.Pet}
 }
 
 // RaidGrowth is how much tougher each raid boss is than the last.
@@ -243,7 +245,7 @@ func Raid(n int) Boss {
 	} else {
 		d = roster.Raid[n%len(roster.Raid)]
 	}
-	return Boss{ID: d.ID, Name: named(d, n), Blurb: d.Blurb, Pet: d.Pet,
+	return Boss{ID: d.ID, Name: named(d, n), Blurb: d.Blurb, History: d.History, Pet: d.Pet,
 		HP: roundHP(RaidBaseHP * math.Pow(RaidGrowth, float64(n)))}
 }
 

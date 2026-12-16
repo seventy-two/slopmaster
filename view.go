@@ -23,7 +23,8 @@ type BossView struct {
 	Dmg        int64        `json:"dmg"`
 	WeakText   string       `json:"weak_text"`
 	ResistText string       `json:"resist_text"`
-	Blurb      string       `json:"blurb,omitempty"`
+	Blurb      string       `json:"blurb,omitempty"`   // flavour, on the card
+	History    string       `json:"history,omitempty"` // on hover
 	Variant    game.Variant `json:"variant,omitempty"`
 	Sprite     string       `json:"sprite,omitempty"` // "" for the placeholder
 }
@@ -38,7 +39,7 @@ var PetSprite = func(id string) string { return "" }
 
 func bossView(idx int, b game.Boss, dmg int64) BossView {
 	return BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, WeakText: b.Traits.WeakText(), ResistText: b.Traits.ResistText(),
-		Blurb: b.Blurb, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant)}
+		Blurb: b.Blurb, History: b.History, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant)}
 }
 
 // PowerUpView is a power-up slotted into a weapon.
