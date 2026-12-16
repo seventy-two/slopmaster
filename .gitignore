@@ -5,3 +5,4 @@ CLAUDE.md
 *.jsonl
 *.log
 tools/sprites/raw/
+__pycache__/
