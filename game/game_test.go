@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"testing"
@@ -756,4 +757,46 @@ func TestLadderExtrasHalve(t *testing.T) {
 	}
 	assert.InDelta(t, 0.5, float64(counts[1])/n, 0.02, "half stop at one")
 	assert.InDelta(t, 0.375, float64(counts[2])/n, 0.02, "then 50% x 75%")
+}
+
+// TestPool: with a pool, the ladder and the raids each meet every boss once
+// a pass, in a fixed shuffled order, never the same boss twice running.
+func TestPool(t *testing.T) {
+	defer SetRoster(DefaultRoster)
+	var pool []BossDef
+	for i := range 7 {
+		pool = append(pool, BossDef{ID: fmt.Sprint(i), Name: fmt.Sprint("B", i)})
+	}
+	require.NoError(t, SetRoster(Roster{Pool: pool}))
+	for pass := range 5 {
+		seen := map[string]bool{}
+		for i := range 7 {
+			seen[Ladder(pass*7+i).ID] = true
+		}
+		assert.Len(t, seen, 7, "every boss once a pass")
+	}
+	for n := 1; n < 70; n++ {
+		assert.NotEqual(t, Ladder(n-1).ID, Ladder(n).ID)
+		assert.NotEqual(t, Raid(n-1).ID, Raid(n).ID)
+	}
+	assert.Equal(t, Ladder(12), Ladder(12), "fixed")
+	same := 0
+	for n := range 70 {
+		if Ladder(n).ID == Raid(n).ID {
+			same++
+		}
+	}
+	assert.Less(t, same, 30, "the ladder and the raids are shuffled apart")
+}
+
+// TestStrongRaids: every sixth raid boss is Mecha or better.
+func TestStrongRaids(t *testing.T) {
+	assert.False(t, StrongRaid(0))
+	assert.True(t, StrongRaid(5))
+	assert.True(t, StrongRaid(11))
+	r := rand.New(rand.NewPCG(1, 2))
+	for range 1000 {
+		v := RollStrongVariant(r)
+		assert.Contains(t, []Variant{Mecha, Nuclear, Void}, v)
+	}
 }

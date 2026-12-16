@@ -688,6 +688,9 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	// The next raid boss scales with the levels of those who killed this
 	// one (before this kill's XP); weapon tiers don't count (the user).
 	v := game.RollVariant(rng)
+	if game.StrongRaid(idx + 1) {
+		v = game.RollStrongVariant(rng)
+	}
 	power := game.RaidPower(mults, dmgs)
 	traits := rollTraits(rng)
 	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power, traits) VALUES (?, ?, ?, ?, ?)`, idx+1, at.Unix(), v, power, traits.Encode()); err != nil {

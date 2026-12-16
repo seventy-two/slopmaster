@@ -6,6 +6,7 @@ package game
 import (
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"strings"
 )
 
@@ -117,10 +118,38 @@ type BossDef struct {
 
 // Roster is who the bosses are: everyone's own line in order (repeating
 // after the end, harder each time round), and the raid bosses in rotation.
+//
+// Pool, if set, replaces both (16 Dec 2026, the user): ladder and raid
+// bosses alike are drawn from every boss in a shuffled order, a fresh
+// shuffle each time round (see poolPick).
 type Roster struct {
-	Ladder []BossDef `json:"ladder"`
-	Raid   []BossDef `json:"raid"`
+	Ladder []BossDef `json:"ladder,omitempty"`
+	Raid   []BossDef `json:"raid,omitempty"`
+	Pool   []BossDef `json:"pool,omitempty"`
 }
+
+// poolPick is the pool boss at place n of a line (salt tells the ladder and
+// the raids apart). Each pass through the pool is its own fixed shuffle, so
+// boss n is always the same one; a pass never starts with the boss the last
+// one ended on.
+func poolPick(pool []BossDef, salt uint64, n int) BossDef {
+	l := len(pool)
+	perm := func(cycle int) []int {
+		p := rand.New(rand.NewPCG(salt, uint64(cycle))).Perm(l)
+		return p
+	}
+	cycle, i := n/l, n%l
+	p := perm(cycle)
+	if cycle > 0 && l > 1 && p[0] == perm(cycle - 1)[l-1] {
+		p[0], p[1] = p[1], p[0]
+	}
+	return pool[p[i]]
+}
+
+const (
+	ladderSalt = 0x51a0d1ad
+	raidSalt   = 0x7a1d
+)
 
 // DefaultRoster is placeholder bosses. A real roster is loaded at start
 // (see SetRoster) and kept out of the repository.
@@ -142,10 +171,10 @@ var roster = DefaultRoster
 
 // SetRoster replaces who the bosses are.
 func SetRoster(r Roster) error {
-	if len(r.Ladder) == 0 || len(r.Raid) == 0 {
-		return fmt.Errorf("a roster needs ladder and raid bosses")
+	if len(r.Pool) == 0 && (len(r.Ladder) == 0 || len(r.Raid) == 0) {
+		return fmt.Errorf("a roster needs a pool, or ladder and raid bosses")
 	}
-	for _, d := range append(append([]BossDef{}, r.Ladder...), r.Raid...) {
+	for _, d := range append(append(append([]BossDef{}, r.Ladder...), r.Raid...), r.Pool...) {
 		if d.ID == "" || d.Name == "" {
 			return fmt.Errorf("every boss needs an id and a name")
 		}
@@ -182,7 +211,12 @@ func LadderStep(b int) float64 { return LadderRate }
 
 // Ladder is ladder boss n (from 0), before any variant.
 func Ladder(n int) Boss {
-	d := roster.Ladder[n%len(roster.Ladder)]
+	var d BossDef
+	if len(roster.Pool) > 0 {
+		d = poolPick(roster.Pool, ladderSalt, n)
+	} else {
+		d = roster.Ladder[n%len(roster.Ladder)]
+	}
 	hp := ladderHP[min(n, len(ladderHP)-1)]
 	if n >= len(ladderHP) {
 		h := float64(hp)
@@ -203,7 +237,12 @@ const RaidBaseHP = 3000
 
 // Raid is raid boss n (from 0), shared by the whole channel, before any variant.
 func Raid(n int) Boss {
-	d := roster.Raid[n%len(roster.Raid)]
+	var d BossDef
+	if len(roster.Pool) > 0 {
+		d = poolPick(roster.Pool, raidSalt, n)
+	} else {
+		d = roster.Raid[n%len(roster.Raid)]
+	}
 	return Boss{ID: d.ID, Name: named(d, n), Blurb: d.Blurb, Pet: d.Pet,
 		HP: roundHP(RaidBaseHP * math.Pow(RaidGrowth, float64(n)))}
 }
@@ -255,6 +294,34 @@ func RollVariant(r RNG) Variant {
 		u -= Variants[i].Chance
 	}
 	return Normal
+}
+
+// StrongEvery: every sixth raid boss spawns stronger than Mega, as Mecha,
+// Nuclear or Void (16 Dec 2026, the user).
+const StrongEvery = 6
+
+// StrongRaid says whether raid boss n (from 0) is one of those.
+func StrongRaid(n int) bool { return (n+1)%StrongEvery == 0 }
+
+// RollStrongVariant picks Mecha, Nuclear or Void, by their usual odds against each other.
+func RollStrongVariant(r RNG) Variant {
+	var total float64
+	for _, vi := range Variants {
+		if vi.Variant != Mega {
+			total += vi.Chance
+		}
+	}
+	u := r.Float64() * total
+	for i := len(Variants) - 1; i >= 0; i-- {
+		if Variants[i].Variant == Mega {
+			continue
+		}
+		if u < Variants[i].Chance {
+			return Variants[i].Variant
+		}
+		u -= Variants[i].Chance
+	}
+	return Mecha
 }
 
 // With is the boss as a variant: more hit points, better drops, a new name.

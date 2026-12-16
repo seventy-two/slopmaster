@@ -294,10 +294,14 @@ function drawBoss(card, b, mult) {
     }
     const name = $('[data-name]', card);
     name.textContent = b.name;
-    name.className = `boss-name${b.variant ? ` vn-${b.variant}` : ''}`;
+    name.className = `boss-name${b.variant ? ` vn-${b.variant}` : ''}${b.blurb ? ' has-history' : ''}`;
+    // Who they were and why they're here: on hover over the name or picture.
+    for (const e of [name, sprite]) {
+        if (b.blurb) tip(e, b.blurb);
+        else { delete e.dataset.tip; e.removeAttribute('tabindex'); }
+    }
     const weak = $('[data-weak]', card);
     weak.replaceChildren();
-    if (b.blurb) weak.append(el('div', 'blurb', b.blurb));
     if (b.weak_text) weak.append(el('div', 'weak-tag', `${b.weak_text} ×${mult}`));
     if (b.resist_text) weak.append(el('div', 'resist-tag', `${b.resist_text} ×½`));
     if (!b.weak_text && !b.resist_text) weak.append(el('div', '', 'No weaknesses'));
