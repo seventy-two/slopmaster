@@ -678,7 +678,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .item.r6::after, .item.r7::after, .item.r8::after, .item.r9::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.16) 48%, transparent 60%);
-    background-size: 250% 100%; animation: shimmer 120s linear infinite;
+    background-size: 250% 100%; background-repeat: no-repeat; animation: shimmer 120s linear infinite;
 }
 .item.r7, .item.r8 { animation: breathe 2.8s ease-in-out infinite; }
 .item.r8::before, .item.r9::before {
