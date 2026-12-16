@@ -502,7 +502,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .sell-dialog::backdrop { background: rgb(5 6 8 / 0.6); }
 .sell-dialog h2 { margin: 0 0 8px; font-family: "Silkscreen", monospace; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
 .sell-dialog .item-head { display: flex; align-items: center; gap: 10px; }
-.sell-dialog .icon.gun { width: 96px; height: 36px; object-fit: cover; }
+.sell-dialog .icon.gun { width: 64px; height: 50px; object-fit: cover; }
 .sell-dialog p { font-size: 13px; margin: 10px 0; }
 .sell-choices { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .sell-choices button { flex: 1 1 auto; }
@@ -662,10 +662,11 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .item-head { display: flex; align-items: center; gap: 10px; }
 .item-head .item-name { min-width: 0; }
 .item.worn .icon { width: 96px; height: 96px; } /* the worn pet at 3x */
-/* The worn gun at 3x. Guns are wide and flat, so crop the empty rows above
-   and below rather than make the tile taller. */
-.item.worn .icon.gun { width: 192px; height: 112px; object-fit: cover; }
-@media (max-width: 520px) { .item.worn .icon.gun { width: 128px; height: 76px; } }
+/* The worn gun at 3x. The three-quarter guns fill rows 7-57 of their 64 px
+   square, so the box is 64:50 at a whole-number scale: only the empty rows
+   above and below are cropped. */
+.item.worn .icon.gun { width: 192px; height: 150px; object-fit: cover; }
+@media (max-width: 520px) { .item.worn .icon.gun { width: 128px; height: 100px; } }
 /* A gun's name goes under it (worn and in hover cards), not squeezed beside it. */
 .item.worn:has(.icon.gun) .item-head { flex-direction: column; align-items: flex-start; gap: 4px; }
 
@@ -861,8 +862,8 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .pweapon[data-tip] { cursor: pointer; }
 /* Every weapon's hover card is one size, slots column or not, with the gun
    drawn as on the worn weapon tile. */
-.tip.card-tip:has(.icon.gun) { width: min(420px, calc(100vw - 16px)); }
-.tip.card-tip .icon.gun { width: 128px; height: 76px; object-fit: cover; }
+.tip.card-tip:has(.icon.gun) { width: min(480px, calc(100vw - 16px)); }
+.tip.card-tip .icon.gun { width: 128px; height: 100px; object-fit: cover; }
 .tip.card-tip .item-head { flex-direction: column; align-items: flex-start; gap: 4px; }
 
 /* The scoreboard's slot bar: a segment per slot, in its power-up's colour. */
@@ -930,7 +931,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     background: var(--panel-solid); box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
 }
 .pin-card .item { margin: 0; }
-.pin-card:has(.icon.gun) { width: min(420px, calc(100vw - 16px)); }
+.pin-card:has(.icon.gun) { width: min(480px, calc(100vw - 16px)); }
 .bag-mini .count { color: var(--accent); }
 .bag-mini .cursed-tag { color: var(--hp); font-size: 12px; }
 
@@ -985,7 +986,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 }
 /* Mid widths: a smaller gun so the text keeps its room. */
 @media (min-width: 701px) and (max-width: 1499px) {
-    .item.wide .vart .icon.gun { width: 144px; height: 84px; }
+    .item.wide .vart .icon.gun { width: 128px; height: 100px; }
 }
 
 /* Phones: bag tiles two to a row, sprite above the name; the worn weapon's
@@ -995,7 +996,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     #bag .bag .item { padding: 8px; }
     #bag .bag .item-head { flex-direction: column; align-items: flex-start; gap: 2px; }
     #bag .bag .item-head .icon { width: 48px; height: 48px; }
-    #bag .bag .item-head .icon.gun { width: 64px; height: 32px; object-fit: cover; }
+    #bag .bag .item-head .icon.gun { width: 64px; height: 50px; object-fit: cover; }
     #bag .bag .item-name { font-size: 14px; line-height: 1.25; }
     #bag .bag .item .lines, #bag .bag .item .source { font-size: 12px; }
     #bag .bag .item-actions { gap: 6px; }
