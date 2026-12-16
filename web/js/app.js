@@ -1640,11 +1640,11 @@ if ('EventSource' in window) {
     };
 }
 
-/** IDLE_MS of no input (or an unfocused window, or a hidden tab) stills the
+/** Five minutes with the window unfocused (or the tab hidden) stills the
     loops, but only on battery: a plugged-in machine (or a desktop, which
     reports itself as charging) keeps them running. Browsers without the
     Battery API (Firefox, Safari) keep the saver, as we can't tell. */
-const IDLE_MS = 20000;
+const IDLE_MS = 5 * 60 * 1000;
 let idleTimer;
 let onBattery = true;
 navigator.getBattery?.().then(b => {
@@ -1654,11 +1654,11 @@ navigator.getBattery?.().then(b => {
 }).catch(() => {});
 function settle() {
     clearTimeout(idleTimer);
-    const awake = !onBattery || (live() && document.hasFocus());
-    document.documentElement.classList.toggle('still', !awake);
-    if (awake) idleTimer = setTimeout(() => document.documentElement.classList.add('still'), IDLE_MS);
+    const away = onBattery && !(live() && document.hasFocus());
+    if (!away) document.documentElement.classList.remove('still');
+    else idleTimer = setTimeout(() => document.documentElement.classList.add('still'), IDLE_MS);
 }
-for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart', 'focus', 'blur']) {
+for (const e of ['pointerdown', 'keydown', 'focus', 'blur']) {
     window.addEventListener(e, settle, { passive: true });
 }
 settle();

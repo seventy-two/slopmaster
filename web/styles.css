@@ -678,7 +678,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .item.r6::after, .item.r7::after, .item.r8::after, .item.r9::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.16) 48%, transparent 60%);
-    background-size: 250% 100%; animation: shimmer 4.5s ease-in-out infinite;
+    background-size: 250% 100%; animation: shimmer 120s linear infinite;
 }
 .item.r7, .item.r8 { animation: breathe 2.8s ease-in-out infinite; }
 .item.r8::before, .item.r9::before {
@@ -705,7 +705,8 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     animation: spin 4s linear infinite;
     box-shadow: 0 0 16px rgb(255 92 200 / 0.45);
 }
-@keyframes shimmer { 0% { background-position: 150% 0; } 60%, 100% { background-position: -100% 0; } }
+/* One 2.7 s sweep, then still for the rest of the two minutes. */
+@keyframes shimmer { 0% { background-position: 150% 0; animation-timing-function: ease-in-out; } 2.25%, 100% { background-position: -100% 0; } }
 @keyframes breathe { 50% { box-shadow: 0 0 18px color-mix(in srgb, var(--rc) 65%, transparent); } }
 @keyframes twinkle { 50% { opacity: 0.2; } }
 @keyframes flow { to { background-position: -200% 0; } }
