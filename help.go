@@ -99,7 +99,7 @@ func helpExchange() HelpSection {
 			fmt.Sprintf("Listing: set a minimum bid, an optional buy-now price and a length (%s hours). The weapon leaves your bag until the auction ends. It has to have been worn once, so buyers can see what it is. Up to %d auctions at once.", strings.Join(hours, ", "), MaxListings),
 			"Bidding: the least you can bid is the minimum, then 5% over the top bid. Your bid is taken straight away and handed back if someone outbids you. A bid in the last 2 minutes keeps the auction open 2 more minutes.",
 			"Buy now: pays the buy-now price and ends the auction at once. A bid at or over it does the same.",
-			fmt.Sprintf("Tier limit: you can only bid on or buy a weapon up to %d tiers past your own boss (on boss 10, up to tier %d).", TierReach, 10+TierReach),
+			fmt.Sprintf("Tiers: a listed weapon shows no tier. Whoever buys it gets it at their own tier (their boss number), or its old tier if that's lower: a sale never raises a tier. The DPC shown is what it would do for you. A bought weapon can go back on the Exchange, and sells to the game for %d slopcoin.", ExchangeSellValue),
 			"Ending early: the seller can accept the top bid at any time, or take the weapon back if nobody has bid.",
 			"At the end: the top bidder gets the weapon and the seller the slopcoin. With no bids, it goes back to the seller's bag.",
 		),

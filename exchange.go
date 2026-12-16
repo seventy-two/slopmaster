@@ -72,15 +72,19 @@ type listing struct {
 }
 
 // ExchangeSource is the source of a weapon bought on the Slop Exchange. Such
-// weapons sell to the game for nothing (15 Dec 2026, the user: no buying
-// cheap to sell dear) but can be listed again.
+// a weapon can be listed again, sells to the game for ExchangeSellValue, and
+// a sale never raises its tier: the buyer gets it at their own tier or its
+// old one, whichever is lower (16 Dec 2026, the user).
 const ExchangeSource = "the Slop Exchange"
 
-// sellValue is what the game pays for an item: nothing for one bought on the
-// Exchange.
+// ExchangeSellValue is what the game pays for a weapon bought on the Exchange.
+const ExchangeSellValue = 50
+
+// sellValue is what the game pays for an item: ExchangeSellValue for one
+// bought on the Exchange.
 func sellValue(it StoredItem) int64 {
 	if it.Source == ExchangeSource {
-		return 0
+		return ExchangeSellValue
 	}
 	return game.SellValue(it.Item)
 }
@@ -186,11 +190,6 @@ func (s *Store) Bid(user string, id, amount int64, now time.Time) (string, error
 	case l.Bidder == user:
 		return "", refuse("You're already the top bidder.")
 	}
-	if why, err := tierRefusal(tx, user, l); err != nil {
-		return "", err
-	} else if why != "" {
-		return "", refuse("%s", why)
-	}
 	if l.Buyout > 0 && amount >= l.Buyout {
 		return s.buyNow(tx, user, l, now)
 	}
@@ -234,11 +233,6 @@ func (s *Store) BuyNow(user string, id int64, now time.Time) (string, error) {
 		return "", refuse("That auction has no buy-now price.")
 	case l.Seller == user:
 		return "", refuse("You can't buy your own weapon.")
-	}
-	if why, err := tierRefusal(tx, user, l); err != nil {
-		return "", err
-	} else if why != "" {
-		return "", refuse("%s", why)
 	}
 	return s.buyNow(tx, user, l, now)
 }
@@ -336,6 +330,12 @@ func settle(tx *sql.Tx, l listing, now time.Time) error {
 		}
 		return addEvent(tx, "exchange", fmt.Sprintf("🏷️ No bids for %s's %s; it's back in their bag.", seller, name), false, now)
 	}
+	// The buyer gets it at their own tier, unless its old one is lower.
+	tier, err := buyerTier(tx, l.Bidder)
+	if err != nil {
+		return err
+	}
+	l.Item = retiered(l.Item, tier)
 	if _, err := addItem(tx, l.Bidder, l.Item, ExchangeSource, now); err != nil {
 		return err
 	}
@@ -399,32 +399,26 @@ type ListingView struct {
 	Left    int64    `json:"left"` // seconds
 	Mine    bool     `json:"mine,omitempty"`
 	Leading bool     `json:"leading,omitempty"` // the viewer is the top bidder
-	// TooHigh says why the viewer can't bid on it: its tier is past their reach.
-	TooHigh string `json:"too_high,omitempty"`
 }
 
-// TierReach is how far past their own ladder boss a player can buy on the
-// Exchange: a tier up to their boss's number + TierReach (16 Dec 2026, the user).
-const TierReach = 15
-
-// tierRefusal says why user can't buy l ("" if they can).
-func tierRefusal(q querier, user string, l listing) (string, error) {
-	if l.Item.Weapon == nil {
-		return "", nil
+// retiered is it as a player on boss tier would get it from the Exchange:
+// at that tier, or its own if that's lower. A tier never goes up in a sale.
+func retiered(it game.Item, tier int) game.Item {
+	if it.Weapon != nil {
+		w := *it.Weapon
+		w.Tier = min(max(1, w.Tier), tier)
+		it.Weapon = &w
 	}
+	return it
+}
+
+// buyerTier is a player's tier on the Exchange: their ladder boss number.
+func buyerTier(q querier, user string) (int, error) {
 	var ladder int
 	if err := q.QueryRow(`SELECT ladder FROM users WHERE id = ?`, user).Scan(&ladder); err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", err
+		return 0, err
 	}
-	return tierTooHigh(max(1, l.Item.Weapon.Tier), ladder+1), nil
-}
-
-// tierTooHigh is the refusal for a tier-tier weapon to someone on boss boss.
-func tierTooHigh(tier, boss int) string {
-	if reach := boss + TierReach; tier > reach {
-		return fmt.Sprintf("It's tier %d: on boss %d you can buy up to tier %d.", tier, boss, reach)
-	}
-	return ""
+	return ladder + 1, nil
 }
 
 // exchange reads the running auctions, ending soonest first.
@@ -446,9 +440,13 @@ func (s *Store) exchange(user string, now time.Time) ([]ListingView, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	// Weapons show the DPC they'd have in the viewer's hands.
-	level := 1
+	// Weapons show the DPC they'd have in the viewer's hands, at the tier
+	// they'd get (see retiered; boss 1 logged out).
+	level, tier := 1, 1
 	if user != "" {
+		if tier, err = buyerTier(s.db, user); err != nil {
+			return nil, err
+		}
 		v, err := loadVitals(s.db, user, now)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
@@ -461,15 +459,10 @@ func (s *Store) exchange(user string, now time.Time) ([]ListingView, error) {
 		if err != nil {
 			return nil, err
 		}
-		v := ListingView{ID: l.ID, Item: itemView(StoredItem{Item: l.Item, Source: l.Source}, level), Seller: seller,
+		v := ListingView{ID: l.ID, Item: itemView(StoredItem{Item: retiered(l.Item, tier), Source: l.Source}, level), Seller: seller,
 			Min: l.MinPrice, Buyout: l.Buyout, Bid: l.Bid, Bids: l.Bids, NextBid: NextBid(l.MinPrice, l.Bid),
 			Left: l.Ends - now.Unix(), Mine: user != "" && l.Seller == user, Leading: user != "" && l.Bidder == user}
-		v.Item.ID = 0
-		if user != "" && !v.Mine {
-			if v.TooHigh, err = tierRefusal(s.db, user, l); err != nil {
-				return nil, err
-			}
-		}
+		v.Item.ID, v.Item.Tier = 0, 0 // listed weapons have no tier
 		if l.Bidder != "" {
 			if v.Bidder, err = playerName(s.db, l.Bidder); err != nil {
 				return nil, err

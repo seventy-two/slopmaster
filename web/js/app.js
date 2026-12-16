@@ -1191,10 +1191,6 @@ function listingActions(l, me) {
         row.append(b);
         return row;
     }
-    if (l.too_high) {
-        row.append(el('span', 'muted too-high', l.too_high));
-        return row;
-    }
     if (!l.leading) {
         const input = el('input', 'bid-input');
         input.type = 'number';

@@ -182,7 +182,7 @@ func TestBuyNowAndAccept(t *testing.T) {
 	assert.EqualValues(t, 500, coins(t, s, "c"))
 	assert.EqualValues(t, 500, coins(t, s, "a"))
 
-	// A bought weapon is worth nothing to the game, but can go back on sale.
+	// A bought weapon sells for 50 (and can go back on sale).
 	st, err := s.State("c", t0)
 	require.NoError(t, err)
 	var bought ItemView
@@ -191,12 +191,12 @@ func TestBuyNowAndAccept(t *testing.T) {
 			bought = it
 		}
 	}
-	assert.Zero(t, bought.Sell)
+	assert.EqualValues(t, ExchangeSellValue, bought.Sell)
 	assert.True(t, bought.Listable)
 	msg, err = s.Sell("c", bought.ID)
 	require.NoError(t, err)
-	assert.Contains(t, msg, "worth nothing to the game")
-	assert.EqualValues(t, 500, coins(t, s, "c"), "no slopcoin for it")
+	assert.Contains(t, msg, "for 50 slopcoin")
+	assert.EqualValues(t, 550, coins(t, s, "c"))
 
 	two := list(300)
 	_, err = s.Bid("b", two, 120, t0)
@@ -211,7 +211,7 @@ func TestBuyNowAndAccept(t *testing.T) {
 	three := list(300)
 	_, err = s.Bid("c", three, 450, t0)
 	require.NoError(t, err)
-	assert.EqualValues(t, 200, coins(t, s, "c"), "a bid over the buy-now price pays the price")
+	assert.EqualValues(t, 250, coins(t, s, "c"), "a bid over the buy-now price pays the price")
 
 	four := list(0)
 	_, err = s.BuyNow("b", four, t0)
@@ -260,27 +260,46 @@ func TestUnsoldComesBack(t *testing.T) {
 	assert.Contains(t, es[len(es)-1].Text, "No bids for Name a's")
 }
 
-// TestExchangeTierReach: a weapon more than TierReach tiers past the buyer's
-// boss can't be bid on or bought; one at the limit can.
-func TestExchangeTierReach(t *testing.T) {
+// TestExchangeRetiers: a listed weapon shows no tier and the DPC it would
+// have at the viewer's tier; a sale sets the lower of the buyer's tier and
+// its own, so relisting never raises it.
+func TestExchangeRetiers(t *testing.T) {
 	s := openTestStore(t)
 	hi := wop()
-	hi.Weapon.Tier = 1 + TierReach + 1 // boss 1 (ladder 0) reaches tier 16
+	hi.Weapon.Tier = 40
 	id := give(t, s, "a", hi)
 	setCoins(t, s, "b", 10000)
-	_, err := s.List("a", id, 100, 500, 6, t0)
+	_, err := s.db.Exec(`UPDATE users SET ladder = 4 WHERE id = 'b'`)
+	require.NoError(t, err)
+	_, err = s.List("a", id, 100, 500, 6, t0)
 	require.NoError(t, err)
 	ls := listingOf(t, s, "b", t0)
 	require.Len(t, ls, 1)
-	assert.Contains(t, ls[0].TooHigh, "tier 17")
-	_, err = s.Bid("b", ls[0].ID, 200, t0)
-	refused(t, err, "up to tier 16")
+	assert.Zero(t, ls[0].Item.Tier, "no tier on the Exchange")
 	_, err = s.BuyNow("b", ls[0].ID, t0)
-	refused(t, err, "up to tier 16")
-
-	_, err = s.db.Exec(`UPDATE users SET ladder = 1 WHERE id = 'b'`)
 	require.NoError(t, err)
-	assert.Empty(t, listingOf(t, s, "b", t0)[0].TooHigh, "boss 2 reaches tier 17")
-	_, err = s.Bid("b", ls[0].ID, 200, t0)
+	st, err := s.State("b", t0)
 	require.NoError(t, err)
+	for _, it := range st.Me.Items {
+		if it.Kind == game.KindWeapon {
+			assert.Equal(t, 5, it.Tier, "boss 5's tier")
+			assert.Equal(t, ls[0].Item.DPC, it.DPC, "the DPC it showed")
+			id = it.ID
+		}
+	}
+	// Relisted and bought by someone on boss 9: still tier 5.
+	_, err = s.List("b", id, 100, 500, 6, t0)
+	require.NoError(t, err)
+	setCoins(t, s, "c", 10000)
+	_, err = s.db.Exec(`UPDATE users SET ladder = 8 WHERE id = 'c'`)
+	require.NoError(t, err)
+	_, err = s.BuyNow("c", listingOf(t, s, "c", t0)[0].ID, t0)
+	require.NoError(t, err)
+	st, err = s.State("c", t0)
+	require.NoError(t, err)
+	for _, it := range st.Me.Items {
+		if it.Kind == game.KindWeapon {
+			assert.Equal(t, 5, it.Tier, "a sale never raises a tier")
+		}
+	}
 }

@@ -529,9 +529,6 @@ func (s *Store) Sell(user string, itemID int64) (string, error) {
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	if coins == 0 {
-		return fmt.Sprintf("Got rid of the %s: bought on the Slop Exchange, it's worth nothing to the game.", it.Name()), nil
-	}
 	return fmt.Sprintf("Sold the %s for %s slopcoin (%s in all).", it.Name(), commas(coins), commas(total)), nil
 }
 
