@@ -1024,7 +1024,7 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 .vs-chip.up { color: #3fbf6a; } .vs-chip.down { color: var(--hp); } .vs-chip.same { color: var(--muted); }
 @media (prefers-color-scheme: light) { .vs-chip.up { color: #1f7a3e; } }
 /* Try on all / Sell unidentified, under the Weapons heading. */
-.bag-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; align-items: center; }
+.bag-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0 0 8px; align-items: center; }
 .bag-tools:empty { display: none; }
 .bag-group.closed .bag-tools { display: none; }
 .bag-tools select { font: inherit; font-size: 13px; padding: 3px 4px; background: var(--inset); color: var(--ink); border: 1px solid var(--line); }
