@@ -178,7 +178,19 @@ func openTestStore(t *testing.T) *Store {
 	s, err := OpenStore(filepath.Join(t.TempDir(), "test.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })
+	// Test players are old hands: they've opened the page (so they're named
+	// in Discord) and had their Welcome Pack. newcomers turns this off.
+	_, err = s.db.Exec(`CREATE TRIGGER test_old_hands AFTER INSERT ON users BEGIN
+		UPDATE users SET joined = 1, welcomed = 1 WHERE id = NEW.id; END`)
+	require.NoError(t, err)
 	return s
+}
+
+// newcomers makes players arrive as they really do: not joined, no Welcome
+// Pack yet.
+func newcomers(t *testing.T, s *Store) {
+	_, err := s.db.Exec(`DROP TRIGGER test_old_hands`)
+	require.NoError(t, err)
 }
 
 var t0 = time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
@@ -796,6 +808,7 @@ func TestRaidKillRemembersTheNextBoss(t *testing.T) {
 
 func TestJoinedOnlyAfterLogin(t *testing.T) {
 	s := openTestStore(t)
+	newcomers(t, s)
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 10), hit(2, "b", 10)}, Cursor{}))
 	srv := NewServer(&Server{Store: s, LinkKey: []byte("k"), Now: func() time.Time { return t0 }})
 	tok := SignLink([]byte("k"), LinkClaims{User: "a", Name: "Name a", Expires: t0.Add(time.Minute).Unix()})

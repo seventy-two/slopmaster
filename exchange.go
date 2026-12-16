@@ -168,7 +168,12 @@ func (s *Store) List(user string, itemID, minPrice, buyout int64, hours int, now
 		text += fmt.Sprintf(", or %s to buy it now", commas(buyout))
 	}
 	text += fmt.Sprintf(". Ends in %d h.", hours)
-	if err := addEvent(tx, "exchange", text, true, now); err != nil {
+	// Bots and people on autopilot aren't posted (16 Dec 2026, the user).
+	quiet, err := isQuiet(tx, user)
+	if err != nil {
+		return "", err
+	}
+	if err := addEvent(tx, "exchange", text, !quiet, now); err != nil {
 		return "", err
 	}
 	if err := tx.Commit(); err != nil {
@@ -322,6 +327,8 @@ func settle(tx *sql.Tx, l listing, now time.Time) error {
 		status := "unsold"
 		if l.Ends > now.Unix() {
 			status = "withdrawn"
+		} else {
+			l.Item.Relists++ // a bot halves its price next time
 		}
 		if _, err := addItem(tx, l.Seller, l.Item, l.Source, now); err != nil {
 			return err

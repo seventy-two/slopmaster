@@ -11,71 +11,60 @@ gained in Old School RuneScape is the only way to fight.
 
 ## How it plays
 
-- **Damage** is the message's length. Each link, upload (image, video,
-  file) and sticker counts as 15 characters; custom emoji, mentions and
-  timestamps don't count, and runs of spaces count as one. Bots and `!`
-  commands are ignored, and so is any message of more than 4 lines (blank
-  lines included) or more than 300 characters: those are nearly always
-  pasted walls of AI-written text.
+The page's Help tab is the full, always-current rulebook (it's built from the
+game's own numbers). In short:
+
+- **Damage** is the message's length times your weapon's DPC. Each link,
+  upload (image, video, file) and sticker counts as 15 characters; custom
+  emoji, mentions and timestamps don't count, and runs of spaces count as
+  one. Messages of more than 4 lines or 300 characters do nothing (rows
+  inside a code block don't count as lines). Slash-command replies from the
+  bots that play count; other bots and `!` commands don't.
 - **Voice**: talking in a voice channel with at least one other person
-  (both unmuted and undeafened) deals about 1,000 damage an hour, before
-  your weapon: Evelyn logs a tick a minute. It's plain damage: no crits,
-  weaknesses, weapon effects, poison, finds or adrenaline.
-- **Crits**: 5% chance for double damage, before gear.
-- **Weaknesses**: some bosses take double damage from replies, from short
-  messages (under 10 characters) or from long ones (80+).
-- **Rarities** are [Wikidle](https://github.com/seventy-two/wikidle)'s ten
-  tiers and colours: Junk 45%, Common 25%, Superior 15%, Heroic 8%, Fabled 4%,
-  Eternal 1.5%, Mythic 0.8%, Ancient 0.4%, Legendary 0.2%, Ultimate 0.1%
-  (luckier for bigger raid shares and further up the ladder). A Mythic or
-  better drop is announced in the channel.
+  deals about 1,000 damage an hour, times your DPC (plain damage).
 - **Raid**: one boss for everyone. When it dies, everyone who hit it gets a
-  drop, with better odds for a bigger share of the damage. Each raid boss has
-  40% more HP than the last, times the average weapon tier multiplier of
-  whoever killed the one before (weighted by their damage).
-- **Ladder**: your own endless line of bosses with an item per kill (rarer
-  further up) and the odd pet. The first six are quick; from the seventh
-  each has 35% more HP than the last, the same rate as weapon tiers, so
-  with a weapon that keeps up each boss takes about a day of busy chat.
+  weapon (raid weapons are four times likelier to be rare), 2 to 4 extras
+  and XP; the top three by damage get double XP, and whoever landed the
+  killing blow one extra more. Each raid boss has 40% more HP than the last,
+  times how strong its killers were. Raid bosses hit back each time they
+  lose a tenth of their HP; at 0 HP you're knocked out of that raid.
+- **Ladder**: your own endless line of bosses with a weapon per kill (rarer
+  further up) and the odd pet. The first seven are quick; from then on each
+  has 5% more HP than the last.
+- **Levels** come only from raid kills; each is +10% damage and +10 HP.
+  Weapons from later ladder bosses also hit harder (3.5% a boss, hidden but
+  included in DPC).
+- **Bosses** roll their own weaknesses and resistances (poison, crits,
+  echoes, Vorpal) and can spawn as a **variant** with more HP and better
+  drops: Mega (x1.5), Mecha (x2), Nuclear (x2.5) or Void (x3).
+- **Rarities** are [Wikidle](https://github.com/seventy-two/wikidle)'s ten
+  tiers and colours, Junk to Ultimate. A Mythic or better raid drop is
+  announced in the channel.
 - **Loot** follows the Weapons of Power on the old Monster Madness UT2004
   RPG server:
-  - **Weapons** drop unidentified; wear one to find out its level (each +
-    is +20% damage, each - is -10%) and attribute (Energy, Lucky or Poison put the level
-    into adrenaline, finds or poison instead). Lower rarities can be
-    **cursed**: a negative level that sticks to your hand until you use a
-    Repair Kit. Every weapon also has a **tier**: the ladder boss it
-    dropped from (raid drops and crates: the boss you're on). Tiers 1-6 do
-    plain damage; each tier after multiplies it by 1.35 (tier 10 x3.3,
-    tier 15 x15). Junk is a scratch card: half are cursed, most of the rest
-    +0, but one in ten is a hidden +2 to +4. Repair Kits drop about once in 21 kills of your own boss,
-    and about once in 7 while you're stuck with a cursed weapon.
-  - Mythic and better weapons roll a **unique effect** (Legendary two,
-    Ultimate three):
-    Double Tap (10% chance to hit twice), Executioner (+50% to a boss under
-    25% HP), Weakspot (weaknesses triple instead of double), Thunderclap (5%
-    chance to also deal 3% of the raid boss's HP), Plunder (your boss kills
-    drop an extra item) or Midas (your boss kills pay slopcoin). They shine
-    on the page, more the rarer they are.
-  - Mythic and better are **Weapons of Power**, with 5 slots plus one a
-    level for **power-ups**, slotted in for good: Damage, Super Damage,
-    Poison, Super Poison, Poison+, Poison++, Vorpal (a tiny chance to kill
-    your boss outright), Lucky, Super Lucky, Energy, Trophy, Vampire.
-  - **Kits**: Repair Kit (lifts a curse), Upgrade Kit (+1 slot), Gold
-    Upgrade Kit (makes a Weapon of Power).
-  - **Adrenaline** fills as you chat; **artefacts** spend it: Double Damage
-    (50) and Triple Damage (100), each for 10 minutes.
-  - **Keys and chests**: Red Key and Artefact Chest, Orange Key and
-    Power-up Chest, Crowbar and Weapons Crate.
-  - Pets are cosmetic.
-  - Anything in the bag but pets can be **sold for slopcoin**: weapons by
-    rarity (Wikidle's coins per tier, 1 to 5,000, plus 10 a slotted
-    power-up), the rest at set prices. Nothing to spend it on yet.
-- The page's side bar shows everyone's gear and total damage.
+  - **Weapons** drop unidentified; wear one (or "Try on") to find out its
+    level (+20% damage a level, -10% a cursed level) and attribute (Energy,
+    Lucky, Poison, Vampiric or Keen, each adding its own bonus). Cursed
+    weapons stick to your hand until you use a Repair Kit.
+  - Mythic and better are **Weapons of Power**, with power-up slots and
+    unique effects (Double Tap, Executioner, Weakspot, Thunderclap, Plunder,
+    Midas, Overkill, Chain Crit, Critical Echo, Opportunist, Aftershock).
+  - **Power-ups** are slotted in for good (an Extractor can take one back
+    out): damage, poison, crits, echoes, Vorpal, finds, adrenaline,
+    lifesteal and a few very rare Megas.
+  - **Adrenaline** fills as you chat; **artefacts** spend it for an hour of
+    something: more damage, crits, echoes, poison, finds, a Shield, a Taunt
+    and more.
+  - **Kits, keys and chests**, and **pets** (cosmetic).
+  - **Slopcoin** comes from selling loot. It buys kits and keys in the shop,
+    one daily deal, and other players' Weapons of Power on the **Slop
+    Exchange**, an auction house.
+- **Bots that play** (listed in `SLOPMASTER_BOTS`) run their bags on
+  autopilot. Players who have never opened the page get a smaller autopilot
+  that only wears their best weapon that can't be cursed.
 - **Bosses** come from a roster (`SLOPMASTER_ROSTER`, a JSON file; this
   repository only has placeholders) with sprites in `SLOPMASTER_BOSS_DIR`
-  (`<id>.png`, and `<id>-mecha.png` for Mecha). Any boss can spawn as a
-  **variant** with more HP and better drops: Mega (15%, x1.5), Mecha (8%,
-  x2), Nuclear (5%, x2.5) or Void (2%, x3).
+  (`<id>.png`, and `<id>-mecha.png` for Mecha).
 
 Every roll is seeded by the message ID, so the same chat always plays out the
 same way.
@@ -123,12 +112,10 @@ On its first run it starts at the end of the log, so old chat doesn't count.
 
 ## Sprites
 
-Item sprites are 32 x 32 pixel art, shown at whole multiples like
-pixelfx's effects. They were generated with ComfyUI (SDXL base 1.0 and the
-Pixel Art XL LoRA by nerijs) in an early-2000s arena-shooter style, then
-cut down to real pixels by `tools/sprites/pixelate.py`; `gen.py` holds the
-prompts. The minigun is mirrored and the rocket launcher turned a quarter
-turn from their generated pictures.
+Item sprites are 64 x 64 pixel art, shown at whole multiples like
+pixelfx's effects: hand-drawn sheets cut down to real pixels by
+`tools/sprites/sheetcut.py` (`pixelate.py` and `gen.py` are the older
+ComfyUI pipeline). A few of the newest items use recoloured stand-ins.
 
 ## Credits
 

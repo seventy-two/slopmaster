@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"time"
 
@@ -161,6 +162,8 @@ func useKit(tx querier, user string, it StoredItem) (string, error) {
 			return "", refuse("Your %s already has the most slots a weapon can have (%d).", was, game.MaxSlots)
 		}
 		w.Weapon.Slots++
+	case "extractor":
+		return "", refuse("Pick the power-up to take out.")
 	case "gold":
 		switch {
 		case w.Weapon.Power:
@@ -239,15 +242,20 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	switch art.Effect {
 	case game.EffectDamage:
 		// A weaker damage artefact can't replace a stronger one still running.
-		if cur := p.boostAt(now); cur > art.Boost {
+		cur := p.boostAt(now)
+		if cur > art.Boost {
 			return "", refuse("Your %d× damage is still running for %d more minutes; %s would weaken it.",
 				cur, (p.boostUntil-now.Unix()+59)/60, art.Name)
 		}
-		until := now.Add(game.ArtefactTimeSeconds * time.Second).Unix()
+		until := now.Unix() + game.ArtefactTimeSeconds
+		if cur == art.Boost && art.Boost > 1 {
+			// The same again adds its hour, up to two (16 Dec 2026, review 3).
+			until = min(p.boostUntil+game.ArtefactTimeSeconds, now.Unix()+game.EffectMaxSeconds)
+		}
 		if _, err := tx.Exec(`UPDATE users SET boost = ?, boost_until = ? WHERE id = ?`, art.Boost, until, user); err != nil {
 			return "", err
 		}
-		msg = fmt.Sprintf("Your messages do %d× damage for the next %d minutes.", art.Boost, mins)
+		msg = fmt.Sprintf("Your messages do %d× damage for the next %d minutes.", art.Boost, (until-now.Unix()+59)/60)
 	case game.EffectRegen:
 		v, err := loadVitals(tx, user, now)
 		if err != nil {
@@ -276,10 +284,25 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 		msg = fmt.Sprintf("%d× your crit chance for the next %d minutes.", game.FocusMult, mins)
 	case game.EffectDeadeye:
 		msg = fmt.Sprintf("Every message crits for the next %d minutes.", mins)
+	case game.EffectAnalyse:
+		msg = fmt.Sprintf("Every boss counts as weak to everything you do for the next %d minutes.", mins)
+	case game.EffectTaunt:
+		msg = fmt.Sprintf("Raid attacks and rages land on you alone for the next %d minutes.", mins)
+	case game.EffectScavenge:
+		msg = fmt.Sprintf("Your own boss kills drop an extra for the next %d minutes.", mins)
+	case game.EffectHourglass:
+		n, err := lengthenAll(tx, user, now)
+		if err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return "", refuse("You have no artefacts running for the Hourglass to lengthen.")
+		}
+		msg = fmt.Sprintf("%d more minutes on your %d artefact%s running.", game.HourglassSeconds/60, n, plural(n))
 	default:
 		return "", refuse("Nothing happens.")
 	}
-	if art.Effect != game.EffectDamage {
+	if art.Effect != game.EffectDamage && art.Effect != game.EffectHourglass {
 		if err := startEffect(tx, user, art.Effect, now); err != nil {
 			return "", err
 		}
@@ -291,6 +314,191 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 		return "", err
 	}
 	return fmt.Sprintf("%s! %s", art.Name, msg), nil
+}
+
+// lengthenAll adds the Hourglass's time to every artefact a player has
+// running, the damage boost included, and says how many.
+func lengthenAll(tx querier, user string, now time.Time) (int, error) {
+	res, err := tx.Exec(`UPDATE effects SET until = until + ? WHERE user = ? AND until > ?`, game.HourglassSeconds, user, now.Unix())
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	res, err = tx.Exec(`UPDATE users SET boost_until = boost_until + ? WHERE id = ? AND boost > 1 AND boost_until > ?`, game.HourglassSeconds, user, now.Unix())
+	if err != nil {
+		return 0, err
+	}
+	m, _ := res.RowsAffected()
+	return int(n + m), nil
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
+}
+
+// Extract uses an Extractor on the worn Weapon of Power: the power-up in
+// slot (from 0) comes out and goes back in the bag (16 Dec 2026, review 3).
+func (s *Store) Extract(user string, itemID int64, slot int, now time.Time) (string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	it, err := item(tx, user, itemID)
+	if err != nil {
+		return "", err
+	}
+	if it.Kind != game.KindKit || it.Thing != "extractor" {
+		return "", refuse("That isn't an Extractor.")
+	}
+	w, err := worn(tx, user, "weapon")
+	if err != nil {
+		return "", err
+	}
+	if w == nil || !w.Weapon.Power || len(w.Weapon.PowerUps) == 0 {
+		return "", refuse("Wear a Weapon of Power with a power-up in it.")
+	}
+	if slot < 0 || slot >= len(w.Weapon.PowerUps) {
+		return "", refuse("Pick a power-up to take out.")
+	}
+	pu := w.Weapon.PowerUps[slot]
+	w.Weapon.PowerUps = append(w.Weapon.PowerUps[:slot:slot], w.Weapon.PowerUps[slot+1:]...)
+	if err := saveItem(tx, w.Item); err != nil {
+		return "", err
+	}
+	if _, err := addItem(tx, user, game.Item{Kind: game.KindPowerUp, Thing: pu}, "an Extractor", now); err != nil {
+		return "", err
+	}
+	if err := deleteItem(tx, it.ID); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("The %s comes out of your %s and goes in your bag.", game.Things[pu].Name, w.Name()), nil
+}
+
+// TryOn wears unidentified weapons to identify them (one, or with itemID 0
+// all of them) and puts the worn one back on unless the new one is better
+// (by the all-in figure) or cursed. A cursed one sticks, and ends a "try
+// on all" (16 Dec 2026, review 3).
+func (s *Store) TryOn(user string, itemID int64, now time.Time) (string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	var try []StoredItem
+	if itemID != 0 {
+		it, err := item(tx, user, itemID)
+		if err != nil {
+			return "", err
+		}
+		if it.Kind != game.KindWeapon || it.Weapon.Identified {
+			return "", refuse("Only unidentified weapons can be tried on.")
+		}
+		try = append(try, it)
+	} else {
+		all, err := items(tx, user, `AND kind = ? AND equipped = 0 AND json_extract(data, '$.weapon.identified') IS NOT 1`, game.KindWeapon)
+		if err != nil {
+			return "", err
+		}
+		slices.Reverse(all) // oldest first
+		try = all
+	}
+	if len(try) == 0 {
+		return "", refuse("You have no unidentified weapons.")
+	}
+	var level int
+	if v, err := loadVitals(tx, user, now); err != nil {
+		return "", err
+	} else {
+		level = v.level
+	}
+	var said []string
+	for _, it := range try {
+		old, err := worn(tx, user, "weapon")
+		if err != nil {
+			return "", err
+		}
+		if old != nil && old.Weapon.Cursed() {
+			return "", refuse("Your %s is cursed: you can't let go of it until you use a Repair Kit.", old.Name())
+		}
+		was := it.Name()
+		if _, err := wear(tx, user, it); err != nil {
+			return "", err
+		}
+		got, err := item(tx, user, it.ID)
+		if err != nil {
+			return "", err
+		}
+		w := got.Weapon
+		switch {
+		case w.Cursed():
+			said = append(said, fmt.Sprintf("The %s is a %s. It's cursed! It's stuck in your hand until you use a Repair Kit.", was, got.Name()))
+			if err := tx.Commit(); err != nil {
+				return "", err
+			}
+			return strings.Join(said, " "), nil
+		case old == nil || w.AllIn(level) > old.Weapon.AllIn(level):
+			said = append(said, fmt.Sprintf("The %s is a %s (%.1f DPC): better, so you keep it on.", was, got.Name(), w.DPC(level)))
+		default:
+			old.Equipped = false
+			if _, err := wear(tx, user, *old); err != nil {
+				return "", err
+			}
+			said = append(said, fmt.Sprintf("The %s is a %s (%.1f DPC): not better, back in the bag.", was, got.Name(), w.DPC(level)))
+		}
+	}
+	if len(said) > 4 {
+		said = append(said[:3], fmt.Sprintf("…and %d more.", len(said)-3))
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return strings.Join(said, " "), nil
+}
+
+// SellUnknown sells every unidentified weapon in the bag up to a rarity
+// (Eternal at most: Weapons of Power and Exchange buys are never touched),
+// for one total (16 Dec 2026, review 3).
+func (s *Store) SellUnknown(user string, upTo game.Rarity) (string, error) {
+	upTo = min(upTo, game.Eternal)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	all, err := items(tx, user, `AND kind = ? AND equipped = 0 AND json_extract(data, '$.weapon.identified') IS NOT 1`, game.KindWeapon)
+	if err != nil {
+		return "", err
+	}
+	var n int
+	var coins int64
+	for _, it := range all {
+		if it.Rarity > upTo || it.Source == ExchangeSource || it.Weapon.Power {
+			continue
+		}
+		if err := deleteItem(tx, it.ID); err != nil {
+			return "", err
+		}
+		n++
+		coins += sellValue(it)
+	}
+	if n == 0 {
+		return "", refuse("No unidentified weapons that rare or commoner to sell.")
+	}
+	var total int64
+	if err := tx.QueryRow(`UPDATE users SET slopcoin = slopcoin + ? WHERE id = ? RETURNING slopcoin`, coins, user).Scan(&total); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Sold %d unidentified weapon%s for %s slopcoin (%s in all).", n, plural(n), commas(coins), commas(total)), nil
 }
 
 // Sell sells an item from the bag for slopcoin.

@@ -81,13 +81,14 @@ type player struct {
 	adrenaline float64
 	boost      int
 	boostUntil int64
+	lastMsgAt  int64 // their last message (Opener)
 }
 
 func loadPlayer(q querier, id string) (player, error) {
 	p := player{id: id}
 	var traits string
-	err := q.QueryRow(`SELECT name, ladder, ladder_variant, ladder_traits, ladder_dmg, adrenaline, boost, boost_until FROM users WHERE id = ?`, id).
-		Scan(&p.name, &p.ladder, &p.variant, &traits, &p.ladderDmg, &p.adrenaline, &p.boost, &p.boostUntil)
+	err := q.QueryRow(`SELECT name, ladder, ladder_variant, ladder_traits, ladder_dmg, adrenaline, boost, boost_until, last_msg_at FROM users WHERE id = ?`, id).
+		Scan(&p.name, &p.ladder, &p.variant, &traits, &p.ladderDmg, &p.adrenaline, &p.boost, &p.boostUntil, &p.lastMsgAt)
 	p.traits = game.ParseTraits(traits)
 	return p, err
 }
@@ -112,16 +113,17 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		return err
 	}
 	if h.Bot {
-		res, err := tx.Exec(`UPDATE users SET bot = 1 WHERE id = ? AND bot = 0`, h.UserID)
-		if err != nil {
+		if _, err := tx.Exec(`UPDATE users SET bot = 1 WHERE id = ? AND bot = 0`, h.UserID); err != nil {
 			return err
 		}
-		// A bot's first counted message: a Welcome Pack, as every player got
-		// (15 Dec 2026, the user).
-		if n, _ := res.RowsAffected(); n > 0 {
-			if _, err := addItem(tx, h.UserID, game.Item{Kind: game.KindChest, Thing: "welcome"}, "a gift", h.At); err != nil {
-				return err
-			}
+	}
+	// Anyone's first counted message: a Welcome Pack, as every player of 15
+	// Dec 2026 got (bots that day; everyone new from 16 Dec, review 3).
+	if res, err := tx.Exec(`UPDATE users SET welcomed = 1 WHERE id = ? AND welcomed = 0`, h.UserID); err != nil {
+		return err
+	} else if n, _ := res.RowsAffected(); n > 0 {
+		if _, err := addItem(tx, h.UserID, game.Item{Kind: game.KindChest, Thing: "welcome"}, "a gift", h.At); err != nil {
+			return err
 		}
 	}
 	p, err := loadPlayer(tx, h.UserID)
@@ -164,17 +166,23 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		lo.CritChanceMult = game.FocusMult
 	}
 	lo.AlwaysCrit = fx[game.EffectDeadeye] > 0
+	lo.Analyser = fx[game.EffectAnalyse] > 0
 	// Weaknesses and resistances (rolled per boss): x2 (x3 with Weakspot)
 	// or x0.5 on crits, echoes, poison and the Vorpal chance.
 	rt, lt := raidBoss.Traits, p.traits
-	rm := func(x game.Trait) float64 { return rt.Mult(x, lo.Weakspot) }
-	lm := func(x game.Trait) float64 { return lt.Mult(x, lo.Weakspot) }
+	rm := func(x game.Trait) float64 { return rt.MultFor(x, lo) }
+	lm := func(x game.Trait) float64 { return lt.MultFor(x, lo) }
 	rd, crit := game.Damage(m, lo, rm(game.TraitCrit), critRoll, boost)
 	ld, _ := game.Damage(m, lo, lm(game.TraitCrit), critRoll, boost)
+	var special []string
+	// Opener: the first message after a quiet spell hits triple.
+	if lo.Opener && h.At.Unix()-p.lastMsgAt >= game.OpenerGapSecs {
+		rd, ld = rd*game.OpenerMult, ld*game.OpenerMult
+		special = append(special, "opener")
+	}
 
 	// Unique effects (Mythic and better weapons). Their rolls only happen
 	// for weapons that have them, so other players' hits roll as before.
-	var special []string
 	if lo.Executioner {
 		_, raidDmg, _, err := currentRaid(tx)
 		if err != nil {
@@ -205,8 +213,9 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		special = append(special, "double")
 	}
 	lineRd, lineLd := rd, ld // what an echo repeats a share of
+	var bites int64          // Thunderclap and Vorpal's slices of the raid boss
 	if lo.Thunder && rng.Float64() < game.ThunderChance {
-		rd += raidBoss.HP * game.ThunderPct / 100
+		bites += raidBoss.HP * game.ThunderPct / 100
 		special = append(special, "thunder")
 	}
 
@@ -228,9 +237,9 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	raidMega := mr < game.MegaVorpalChance*rm(game.TraitVorpal)
 	megaVorpal := mr < game.MegaVorpalChance*lm(game.TraitVorpal)
 	if raidMega {
-		rd += raidBoss.HP * game.MegaVorpalRaidPct / 100
+		bites += raidBoss.HP * game.MegaVorpalRaidPct / 100
 	} else if raidVorpal {
-		rd += raidBoss.HP / 10
+		bites += raidBoss.HP / 10
 	}
 	if megaVorpal || ladderVorpal {
 		ld = max(ld, p.boss().HP-p.ladderDmg)
@@ -249,6 +258,9 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if echoChance > 0 {
 		for i := 0; i < game.EchoMax && rng.Float64() < echoChance; i++ {
 			share := 0.01 + 0.99*rng.Float64()
+			if lo.MegaEcho {
+				share = 1
+			}
 			rd += int64(float64(lineRd) * share * rm(game.TraitEcho))
 			ld += int64(float64(lineLd) * share * lm(game.TraitEcho))
 			special = append(special, "echo")
@@ -264,8 +276,10 @@ func applyHit(tx *sql.Tx, h Hit) error {
 
 	// Knocked out: the raid boss is out of reach until it dies (or a
 	// Medkit); the player's own boss isn't.
+	plain := rd // the message's own damage (echoes in, bites out), for Aftershock
+	rd += bites
 	if vit.out {
-		rd = 0
+		rd, plain = 0, 0
 	}
 	if err := dealRaid(tx, h.UserID, rd, rng, h.At); err != nil {
 		return err
@@ -273,7 +287,8 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if err := heal(tx, h.UserID, game.Heal(rd, lo), h.At); err != nil {
 		return err
 	}
-	if err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
+	kills, err := dealLadder(tx, h.UserID, ld, rng, h.At)
+	if err != nil {
 		return err
 	}
 	if megaVorpal {
@@ -283,6 +298,17 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			return err
 		}
 		ld += extra
+	}
+	// Aftershock: killing your own boss hits the raid boss again.
+	if lo.Aftershock && kills > 0 && plain > 0 {
+		if err := dealRaid(tx, h.UserID, plain, rng, h.At); err != nil {
+			return err
+		}
+		if err := heal(tx, h.UserID, game.Heal(plain, lo), h.At); err != nil {
+			return err
+		}
+		rd += plain
+		special = append(special, "aftershock")
 	}
 
 	// Poison ticks later for a share of the hit.
@@ -322,8 +348,14 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		return err
 	}
 	if lo.FindPct > 0 && rng.Float64()*100 < lo.FindPct {
-		if err := addFind(game.RollExtra(rng, lo.SuperLucky, weapon.Cursed()), "a lucky find"); err != nil {
-			return err
+		n := 1
+		if lo.MegaLucky {
+			n = 2
+		}
+		for range n {
+			if err := addFind(game.RollExtra(rng, lo.SuperLucky, weapon.Cursed()), "a lucky find"); err != nil {
+				return err
+			}
 		}
 	}
 	// Energy: the same kind of chance, for an artefact.
@@ -344,8 +376,8 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if fx[game.EffectMidas] > 0 {
 		coins = chars / game.MidasCharsPerCoin
 	}
-	if _, err := tx.Exec(`UPDATE users SET adrenaline = ?, messages = messages + 1, crits = crits + ?, slopcoin = slopcoin + ? WHERE id = ?`,
-		adrenaline, boolInt(crit), coins, h.UserID); err != nil {
+	if _, err := tx.Exec(`UPDATE users SET adrenaline = ?, messages = messages + 1, crits = crits + ?, slopcoin = slopcoin + ?, last_msg_at = ? WHERE id = ?`,
+		adrenaline, boolInt(crit), coins, h.At.Unix(), h.UserID); err != nil {
 		return err
 	}
 	// The Vorpal dry streak: messages that rolled for it since the last one.
@@ -381,7 +413,7 @@ func applyVoice(tx *sql.Tx, h Hit, lo game.Loadout, raidBoss game.Boss, vit vita
 	if err := heal(tx, h.UserID, game.Heal(rd, lo), h.At); err != nil {
 		return err
 	}
-	if err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
+	if _, err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
 		return err
 	}
 	_, err := tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, 'voice', ?)`,
@@ -396,20 +428,20 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	rows, err := tx.Query(`SELECT p.id, p.user, u.name, p.raid, p.ladder FROM poison p JOIN users u ON u.id = p.user
+	rows, err := tx.Query(`SELECT p.id, p.user, u.name, p.raid, p.ladder, p.kind FROM poison p JOIN users u ON u.id = p.user
 		WHERE p.due <= ? ORDER BY p.due, p.id`, now.Unix())
 	if err != nil {
 		return 0, err
 	}
 	type tick struct {
-		id           int64
-		user, name   string
-		raid, ladder int64
+		id               int64
+		user, name, kind string
+		raid, ladder     int64
 	}
 	var ticks []tick
 	for rows.Next() {
 		var t tick
-		if err := rows.Scan(&t.id, &t.user, &t.name, &t.raid, &t.ladder); err != nil {
+		if err := rows.Scan(&t.id, &t.user, &t.name, &t.raid, &t.ladder, &t.kind); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -429,11 +461,11 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		if err := dealRaid(tx, t.user, t.raid, rng, now); err != nil {
 			return 0, err
 		}
-		if err := dealLadder(tx, t.user, t.ladder, rng, now); err != nil {
+		if _, err := dealLadder(tx, t.user, t.ladder, rng, now); err != nil {
 			return 0, err
 		}
-		if _, err := tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, 'poison', ?)`,
-			t.user, t.name, t.raid, t.ladder, now.Unix()); err != nil {
+		if _, err := tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, ?, ?)`,
+			t.user, t.name, t.raid, t.ladder, t.kind, now.Unix()); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec(`DELETE FROM poison WHERE id = ?`, t.id); err != nil {
@@ -476,7 +508,7 @@ func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) 
 			}
 			return nil
 		}
-		next, err := killRaid(tx, raidIdx, boss, rng, at)
+		next, err := killRaid(tx, raidIdx, boss, user, rng, at)
 		if err != nil {
 			return err
 		}
@@ -485,12 +517,14 @@ func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) 
 	return nil
 }
 
-// dealLadder hits the player's own boss, likewise.
-func dealLadder(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) error {
+// dealLadder hits the player's own boss, likewise, and says how many of
+// their bosses died.
+func dealLadder(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) (int, error) {
 	p, err := loadPlayer(tx, user)
 	if err != nil {
-		return err
+		return 0, err
 	}
+	kills := 0
 	// Damage already past the boss's HP (after a rebalance lowered it)
 	// kills it too and carries on, like the overflow of a big hit.
 	for left := dmg; ; {
@@ -503,14 +537,15 @@ func dealLadder(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time
 		}
 		left += p.ladderDmg - boss.HP
 		if err := killLadder(tx, p, boss, rng, at); err != nil {
-			return err
+			return kills, err
 		}
+		kills++
 		p.ladder, p.ladderDmg, p.variant = p.ladder+1, 0, game.RollVariant(rng)
 		p.traits = rollTraits(rng)
 	}
 	_, err = tx.Exec(`UPDATE users SET ladder = ?, ladder_variant = ?, ladder_traits = ?, ladder_dmg = ?, dealt = dealt + ? WHERE id = ?`,
 		p.ladder, p.variant, p.traits.Encode(), p.ladderDmg, dmg, user)
-	return err
+	return kills, err
 }
 
 // forceLadderKills kills a player's next n ladder bosses outright (Mega
@@ -523,7 +558,7 @@ func forceLadderKills(tx *sql.Tx, user string, n int, rng *rand.Rand, at time.Ti
 			return 0, err
 		}
 		left := max(0, p.boss().HP-p.ladderDmg)
-		if err := dealLadder(tx, user, left, rng, at); err != nil {
+		if _, err := dealLadder(tx, user, left, rng, at); err != nil {
 			return 0, err
 		}
 		total += left
@@ -569,9 +604,10 @@ func loadout(q querier, user string) (game.Loadout, bool, error) {
 }
 
 // killRaid ends raid idx: everyone who hit it rolls loot by their share of
-// the damage (a variant's luck on top), and the next boss arrives, perhaps
-// as a variant. It returns the next boss.
-func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time) (game.Boss, error) {
+// the damage (a variant's luck on top), the finisher (whose hit killed it)
+// gets one extra more, and the next boss arrives, perhaps as a variant. It
+// returns the next boss.
+func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Rand, at time.Time) (game.Boss, error) {
 	rows, err := tx.Query(`SELECT r.user, u.name, r.dmg, u.bot FROM raid_dmg r JOIN users u ON u.id = r.user
 		WHERE r.raid = ? ORDER BY r.dmg DESC, r.user`, idx)
 	if err != nil {
@@ -623,12 +659,25 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 		if _, err := tx.Exec(`UPDATE users SET xp = xp + ? WHERE id = ?`, xp, h.id); err != nil {
 			return game.Boss{}, err
 		}
-		for _, it := range game.RaidLoot(rng, float64(h.dmg)/float64(total), lo.Trophy, boss, cursed, tier) {
+		loot := game.RaidLoot(rng, float64(h.dmg)/float64(total), lo.Trophy, boss, cursed, tier)
+		if h.id == finisher {
+			// Finisher (16 Dec 2026, review 3): the killing blow, one extra more.
+			loot = append(loot, game.RollExtra(rng, true, cursed))
+		}
+		for _, it := range loot {
 			if _, err := addItem(tx, h.id, it, boss.Name, at); err != nil {
 				return game.Boss{}, err
 			}
 			drops = append(drops, dropOf(h.name, it))
 		}
+	}
+	// Named in the kill post, unless a bot or someone on autopilot (the user:
+	// they're only mentioned for Mythic+ raid loot).
+	finishedBy := ""
+	if q, err := isQuiet(tx, finisher); err != nil {
+		return game.Boss{}, err
+	} else if !q {
+		finishedBy, _ = playerName(tx, finisher)
 	}
 	if _, err := tx.Exec(`UPDATE raids SET dmg = ?, ended = ? WHERE idx = ?`, boss.HP, at.Unix(), idx); err != nil {
 		return game.Boss{}, err
@@ -646,7 +695,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, rng *rand.Rand, at time.Time)
 	}
 	next := game.Raid(idx + 1).With(v).Scaled(power)
 	next.Traits = traits
-	return next, addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, true, idx + 1, v}, at)
+	return next, addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, true, idx + 1, v, finishedBy}, at)
 }
 
 // killLadder moves a player past their ladder boss with its loot. Ladder
@@ -663,14 +712,22 @@ func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Ti
 			return err
 		}
 	}
+	fx, err := effects(tx, p.id, at)
+	if err != nil {
+		return err
+	}
+	// Second Wind is ready again after each of your own kills.
+	if _, err := tx.Exec(`UPDATE users SET second_wind = 0 WHERE id = ? AND second_wind != 0`, p.id); err != nil {
+		return err
+	}
 	var drops []Drop
-	for _, it := range game.LadderLoot(rng, p.ladder, lo.Trophy, boss, cursed, lo.Plunder) {
+	for _, it := range game.LadderLoot(rng, p.ladder, lo.Trophy, boss, cursed, boolInt(lo.Plunder)+boolInt(fx[game.EffectScavenge] > 0)) {
 		if _, err := addItem(tx, p.id, it, boss.Name, at); err != nil {
 			return err
 		}
 		drops = append(drops, dropOf(p.name, it))
 	}
-	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, false, -1, ""}, at)
+	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, false, -1, "", ""}, at)
 }
 
 // kill is a boss kill to record. Next is the raid boss that came after a
@@ -684,6 +741,7 @@ type kill struct {
 	announce    bool
 	nextIdx     int
 	nextVariant game.Variant
+	finisher    string // raid kills: who landed the killing blow ("" to leave unnamed)
 }
 
 func addKill(tx *sql.Tx, k kill, at time.Time) error {
@@ -699,9 +757,9 @@ func addKill(tx *sql.Tx, k kill, at time.Time) error {
 	if k.user != "" {
 		u = k.user
 	}
-	_, err := tx.Exec(`INSERT INTO kills (kind, boss_idx, boss, user, top, drops, announce, next_idx, next_variant, at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		k.kind, k.idx, k.boss, u, string(t), string(d), boolInt(k.announce), k.nextIdx, k.nextVariant, at.Unix())
+	_, err := tx.Exec(`INSERT INTO kills (kind, boss_idx, boss, user, top, drops, announce, next_idx, next_variant, finisher, at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		k.kind, k.idx, k.boss, u, string(t), string(d), boolInt(k.announce), k.nextIdx, k.nextVariant, k.finisher, at.Unix())
 	return err
 }
 
@@ -748,7 +806,7 @@ func (s *Store) CatchUpLadders(now time.Time) (int, error) {
 		h := fnv.New64a()
 		h.Write([]byte(id))
 		rng := rand.New(rand.NewPCG(uint64(now.Unix()), h.Sum64()))
-		if err := dealLadder(tx, id, 0, rng, now); err != nil {
+		if _, err := dealLadder(tx, id, 0, rng, now); err != nil {
 			return 0, err
 		}
 	}

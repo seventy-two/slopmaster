@@ -11,6 +11,21 @@ const POLL_MS = 15000;
 const $ = (sel, root = document) => root.querySelector(sel);
 const fmt = (n) => Math.round(Number(n)).toLocaleString('en-GB');
 
+/** short is a big number made compact: 9,500, 134k, 34.7M, 245M, 1.2B. */
+function short(n) {
+    const v = Math.round(Number(n)), a = Math.abs(v);
+    if (a < 10000) return fmt(v);
+    for (const [d, s] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'k']]) {
+        if (a < d) continue;
+        const x = v / d, ax = Math.abs(x);
+        return `${ax >= 100 ? Math.round(x) : ax >= 10 ? x.toFixed(1).replace(/\.0$/, '') : x.toFixed(2).replace(/\.?0+$/, '')}${s}`;
+    }
+    return fmt(v);
+}
+
+/** The worn weapon's all-in figure, for the ▲/▼ chips on other weapons. */
+let wornAllIn = 0;
+
 let state = null;
 let lastHit = null;   // newest hit already shown (null before the first load)
 let knownItems = null; // item IDs already seen, to mark new loot
@@ -277,7 +292,9 @@ function drawBoss(card, b, mult) {
     bar.setAttribute('aria-label', `${b.name} hit points`);
     bar.classList.toggle('low', left / b.hp < 0.25);
     $('[data-fill]', card).style.width = `${(100 * left) / b.hp}%`;
-    $('[data-hp]', card).textContent = `${fmt(left)} / ${fmt(b.hp)} HP`;
+    const hp = $('[data-hp]', card);
+    hp.textContent = `${short(left)} / ${short(b.hp)} HP`;
+    hp.title = `${fmt(left)} / ${fmt(b.hp)} HP`;
 }
 
 function drawTop(top, meName) {
@@ -289,7 +306,7 @@ function drawTop(top, meName) {
     }
     for (const t of top) {
         const li = el('li', t.name === meName ? 'me' : '');
-        li.append(el('span', '', t.name), el('span', 'n', fmt(t.dmg)));
+        li.append(el('span', '', t.name), el('span', 'n', short(t.dmg)));
         ol.append(li);
     }
 }
@@ -418,25 +435,41 @@ document.addEventListener('pointerdown', (ev) => {
 addEventListener('scroll', hideTip, { passive: true });
 
 /** drawPlayers fills the side bar: everyone, their gear and their damage. */
-function drawPlayers(players, meId) {
+function drawPlayers(players, meId, medkits = 0) {
     const ol = $('#players');
     ol.replaceChildren();
     if (!players.length) {
         ol.append(el('li', 'empty', 'Nobody has played yet.'));
         return;
     }
-    for (const p of players) {
+    // No weapon, or never opened the page (on autopilot): one line each, at the bottom.
+    const small = (p) => p.id !== meId && (!p.weapon || (!p.joined && !p.bot));
+    for (const p of players.filter(small).length ? [...players.filter((p) => !small(p)), ...players.filter(small)] : players) {
+        if (small(p)) {
+            const li = el('li', `compact${p.out ? ' out' : ''}`);
+            const name = el('span', 'pname', p.name);
+            if (!p.joined && p.weapon) tip(name, `On autopilot until they open the page: wearing ${p.weapon.name}`).tabIndex = -1;
+            li.append(name, nums(el('span', 'plevel'), `Lv ${p.level}`));
+            if (p.out) li.append(el('span', 'pko', 'KO'));
+            li.append(el('span', 'dealt', short(p.dealt)));
+            if (p.out && medkits && meId) li.append(reviveButton(p));
+            ol.append(li);
+            continue;
+        }
         const li = el('li', p.id === meId ? 'me' : '');
         const row = el('div', 'row');
         const pname = el('span', 'pname', p.name);
         if (p.bot) pname.append(tip(el('span', 'bot-tag', 'BOT'), 'A bot: it plays on autopilot.'));
-        row.append(pname, el('span', 'dealt', fmt(p.dealt)));
+        const dealt = el('span', 'dealt', short(p.dealt));
+        dealt.title = fmt(p.dealt);
+        row.append(pname, dealt);
         li.append(row);
         // Level and hit points: a small bar, or knocked out.
         const life = el('div', 'plife');
         life.append(nums(el('span', 'plevel'), `Lv ${p.level}`));
         if (p.out) {
             life.append(el('span', 'pko', 'Knocked out'));
+            if (medkits && meId && p.id !== meId) life.append(reviveButton(p));
         } else {
             const bar = el('span', `mini${p.hp / p.max_hp < 0.25 ? ' low' : ''}`);
             tip(bar, `${p.hp} / ${p.max_hp} HP`).tabIndex = -1;
@@ -481,9 +514,18 @@ function drawPlayers(players, meId) {
     }
 }
 
+/** reviveButton uses one of your Medkits on a knocked-out friend. */
+function reviveButton(p) {
+    const b = tip(el('button', 'revive', 'Medkit'), `Use one of your Medkits to get ${p.name} back up at full HP`);
+    b.addEventListener('click', () => confirmTwice(b, 'Use one?', () => act('/api/revive', { user: p.id }, b)));
+    return b;
+}
+
 /** Power-ups in a fixed order, so slot bars line up from player to player. */
 const PU_ORDER = ['Damage', 'Super Damage', 'Poison', 'Super Poison', 'Poison+', 'Poison++', 'Vampire',
-    'Vorpal', 'Lucky', 'Super Lucky', 'Energy', 'Echo', 'Super Echo', 'Padding', 'Trophy'];
+    'Crit', 'Crit Damage', 'Super Crit', 'Mega Crit', 'Mega Crit Damage',
+    'Vorpal', 'Mega Vorpal', 'Lucky', 'Super Lucky', 'Mega Lucky', 'Energy', 'Echo', 'Super Echo', 'Mega Echo',
+    'Opener', 'Thorns', 'Second Wind', 'Padding', 'Trophy'];
 const puRank = (n) => (PU_ORDER.indexOf(n) + PU_ORDER.length + 1) % (PU_ORDER.length + 1);
 
 /**
@@ -527,9 +569,27 @@ function vorpalDry(n, chance) {
 
 /** dpc shows a weapon's damage per character, explained on hover. */
 function dpc(n) {
-    const s = tip(el('span', 'dpc', `${n.toFixed(2)} DPC`), 'Damage per character of chat, before crits, weaknesses and artefacts');
+    const s = tip(el('span', 'dpc', `${n >= 100 ? fmt(n) : n.toFixed(2)} DPC`), 'Damage per character of chat, before crits, weaknesses and artefacts');
     s.tabIndex = -1;
     return s;
+}
+
+/** allIn shows a weapon's all-in figure: DPC with its crits, echoes and poison averaged in. */
+function allIn(n) {
+    const s = tip(el('span', 'allin', `${n >= 100 ? fmt(n) : n.toFixed(2)} all-in`),
+        'Average damage per character with this weapon\'s own crits, echoes and poison counted (not Vorpal, artefacts or weaknesses)');
+    s.tabIndex = -1;
+    return s;
+}
+
+/** versus is a ▲/▼ chip: how a weapon's all-in compares with the one you're wearing. */
+function versus(it) {
+    if (it.kind !== 'weapon' || it.equipped || !it.all_in || !wornAllIn) return null;
+    const p = it.all_in / wornAllIn - 1;
+    const c = Math.abs(p) < 0.005 ? el('span', 'vs-chip same', '= worn')
+        : el('span', `vs-chip ${p > 0 ? 'up' : 'down'}`, `${p > 0 ? '▲' : '▼'} ${Math.abs(p) >= 10 ? `${Math.round(p + 1)}×` : `${Math.round(Math.abs(p) * 100)}%`}`);
+    tip(c, 'All-in damage compared with the weapon you\'re wearing').tabIndex = -1;
+    return c;
 }
 
 const KIND_ORDER = [
@@ -577,6 +637,9 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
     if (it.dpc) {
         const d = el('div', 'dpc-line');
         d.append(dpc(it.dpc));
+        if (it.all_in && Math.abs(it.all_in - it.dpc) >= 0.005) d.append(' · ', allIn(it.all_in));
+        const v = versus(it);
+        if (v) d.append(' ', v);
         box.append(d);
     }
     const lines = el('div', 'lines');
@@ -603,9 +666,16 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         if (it.why) b.title = it.why;
         b.addEventListener('click', () => {
             if (it.action === 'Unequip') act('/api/unequip', { slot: it.kind });
+            else if (it.thing === 'extractor') extractDialog(it);
             else act('/api/use', { id: it.id }, b);
         });
         row.append(b);
+        // An unidentified weapon: try it on, and keep it on only if it's better.
+        if (it.kind === 'weapon' && !it.equipped && it.lines.some((l) => l.startsWith('Unidentified'))) {
+            const t = tip(el('button', '', 'Try on'), 'Wear it to see what it is, then put your old weapon back unless this one is better (all-in). Stops if it\'s cursed.');
+            t.addEventListener('click', () => act('/api/tryon', { id: it.id }, t));
+            row.append(t);
+        }
         if (it.sell || it.listable) row.append(sellButton(it));
         // An artefact's reason shows only on hover, on the button.
         if (it.why && it.kind !== 'artefact') row.append(el('span', 'why', it.why));
@@ -669,7 +739,39 @@ function sellButton(it) {
 
 /** Bag groups the player has folded away, kept between visits. */
 const CLOSED_KEY = 'slop:bag-closed';
-const closedGroups = new Set((localStorage.getItem(CLOSED_KEY) || '').split(',').filter(Boolean));
+const closedGroups = new Set((localStorage.getItem(CLOSED_KEY) ?? (innerWidth < 700 ? KIND_ORDER.map(([k]) => k).join(',') : '')).split(',').filter(Boolean));
+
+/** Rarities the bulk sell can go up to (Eternal at most), and the last choice. */
+const SELL_UPTO = ['Junk', 'Common', 'Superior', 'Heroic', 'Fabled', 'Eternal'];
+const UPTO_KEY = 'slop:sell-upto';
+
+/** weaponTools: Try on all and Sell unidentified, over the bag's weapons. */
+function weaponTools(these) {
+    const unknown = these.filter((i) => i.lines.some((l) => l.startsWith('Unidentified')));
+    const box = el('div', 'bag-tools');
+    if (!unknown.length) return box;
+    const tryAll = tip(el('button', '', `Try on all · ${unknown.length}`), 'Try each unidentified weapon in turn and keep the best on. Stops at a cursed one.');
+    tryAll.addEventListener('click', () => act('/api/tryon', { id: 0 }, tryAll));
+    const pick = el('select');
+    pick.setAttribute('aria-label', 'Sell unidentified weapons up to this rarity');
+    const upto = Number(localStorage.getItem(UPTO_KEY) ?? 1);
+    SELL_UPTO.forEach((n, r) => {
+        const o = el('option', '', `up to ${n}`);
+        o.value = r;
+        o.selected = r === upto;
+        pick.append(o);
+    });
+    pick.addEventListener('change', () => localStorage.setItem(UPTO_KEY, pick.value));
+    const sell = el('button', 'sell', 'Sell unidentified');
+    sell.addEventListener('click', () => {
+        const r = Number(pick.value);
+        const n = unknown.filter((i) => i.rarity <= r).length;
+        if (!n) return toast(`No unidentified weapons up to ${SELL_UPTO[r]}.`, true);
+        confirmTwice(sell, `Sell ${n}?`, () => act('/api/sellunknown', { up_to: r }, sell));
+    });
+    box.append(tryAll, sell, pick);
+    return box;
+}
 
 /** miniItem is a folded bag group's line for an item: sprite, name, count. */
 /**
@@ -734,6 +836,7 @@ function drawGear(me) {
     // The worn weapon, the whole width: its picture on the left, the text
     // beside it, the slots in a column on the right.
     const weapon = me.items.find((i) => i.equipped && i.kind === 'weapon');
+    wornAllIn = weapon?.all_in || 0;
     if (!weapon) {
         const empty = el('div', 'item empty-slot');
         empty.append(el('div', 'slot-name', 'Weapon'), el('div', '', 'Empty: your messages hit at +0. Wear a weapon from your bag.'));
@@ -776,6 +879,7 @@ function drawGear(me) {
             localStorage.setItem(CLOSED_KEY, [...closedGroups].join(','));
         });
         group.append(toggle);
+        if (kind === 'weapon') group.append(weaponTools(these));
         const ul = el('ul', 'bag');
         const mini = el('ul', 'bag-mini');
         // Weapons and pets are each their own; the rest stack by what they are.
@@ -848,7 +952,7 @@ function drawFinds(me) {
 
 /** drawLife shows the player's level, hit points and experience. */
 function drawLife(me, prev) {
-    nums($('#you-level'), `Level ${me.level} · ${fmt(me.dealt)} raid damage · ${fmt(me.messages)} messages`);
+    nums($('#you-level'), `Level ${me.level} · ${short(me.dealt)} raid damage · ${fmt(me.messages)} messages`);
     const life = $('#life');
     life.setAttribute('aria-valuemax', me.max_hp);
     life.setAttribute('aria-valuenow', me.hp);
@@ -874,6 +978,19 @@ function drawLife(me, prev) {
     xp.setAttribute('aria-valuenow', into);
     $('span', xp).style.width = `${Math.min(100, (100 * into) / span)}%`;
     $('#xp-text').textContent = `${fmt(into)} / ${fmt(span)} XP to level ${me.level + 1}`;
+    tip(xp, `XP comes from raid kills: everyone who hit the boss gets the same, the top three by damage double. Each level is +10% damage and +10 HP.`).tabIndex = -1;
+}
+
+/** lifeTip says what the raid boss's next attack would do to you. */
+function lifeTip(st) {
+    const me = st.me, t = st.threat, life = $('#life');
+    let text;
+    if (me.out) text = 'Knocked out of this raid.';
+    else if (!t.next_pct) text = 'The raid boss has no attacks left.';
+    else text = t.damage >= me.hp
+        ? `Its next attack (at ${t.next_pct}%) does ${fmt(t.damage)}: enough to knock you out.`
+        : `Its next attack (at ${t.next_pct}%) does ${fmt(t.damage)}: you'd be left on ${fmt(me.hp - t.damage)}.`;
+    tip(life, text).tabIndex = -1;
 }
 
 /** drawThreat says when the raid boss hits back next. */
@@ -882,7 +999,7 @@ function drawThreat(st) {
     const p = $('#threat');
     p.replaceChildren();
     p.append(t.next_pct
-        ? `Hits back ${fmt(t.damage)} damage at ${t.next_pct}%`
+        ? `Hits back ${short(t.damage)} damage at ${t.next_pct}%`
         : 'No more attacks: finish it off');
     if (t.rage) p.append(' ', el('span', 'rage-tag', 'Can fly into a rage'));
     // A tick on the raid bar where it next hits back.
@@ -906,14 +1023,19 @@ function drawShop(st, me) {
         const i = icon({ kind: 'kit', thing: s.thing });
         if (i) head.append(i);
         head.append(el('div', 'item-name', s.name));
+        if (s.deal) {
+            box.classList.add('deal');
+            head.append(el('span', 'deal-tag', 'Today'));
+        }
         // The full blurb on hover too: the wide layout's shop rows cut it to one line.
         const blurb = tip(el('div', 'lines', s.desc), s.desc);
         blurb.tabIndex = -1;
         box.append(head, blurb);
         const row = el('div', 'item-actions');
         const b = nums(el('button'), `Buy · ${fmt(s.price)}`);
-        b.disabled = me.slopcoin < s.price;
-        if (b.disabled) b.title = `Costs ${fmt(s.price)} slopcoin`;
+        b.disabled = me.slopcoin < s.price || (s.deal && me.deal_bought);
+        if (s.deal && me.deal_bought) b.title = 'Bought today: a new deal at midnight (UTC)';
+        else if (b.disabled) b.title = `Costs ${fmt(s.price)} slopcoin`;
         b.addEventListener('click', () => act('/api/buy', { thing: s.thing }, b));
         row.append(b);
         box.append(row);
@@ -1049,6 +1171,27 @@ function confirmTwice(b, ask, go) {
     }, SELL_CONFIRM_MS);
 }
 
+/** extractDialog asks which power-up an Extractor takes out of the worn weapon. */
+function extractDialog(it) {
+    const w = state?.me?.items.find((i) => i.equipped && i.kind === 'weapon');
+    const d = $('#sell-dialog');
+    d.replaceChildren(el('h2', '', 'Extractor'), el('p', 'muted', 'Which power-up should come out? It goes back in your bag.'));
+    const list = el('div', 'extract-list');
+    (w?.powerups || []).forEach((p, slot) => {
+        const b = el('button', 'chip', p.name);
+        b.style.setProperty('--pc', p.color);
+        b.addEventListener('click', () => {
+            d.close();
+            act('/api/extract', { id: it.id, slot });
+        });
+        list.append(b);
+    });
+    const cancel = el('button', 'quiet', 'Cancel');
+    cancel.addEventListener('click', () => d.close());
+    d.append(list, cancel);
+    d.showModal();
+}
+
 /** sellDialog asks how to sell a Weapon of Power: for slopcoin now, or on the Exchange. */
 function sellDialog(it) {
     const d = $('#sell-dialog');
@@ -1137,12 +1280,22 @@ function drawAdrenaline(me) {
     bar.setAttribute('aria-valuemax', Math.floor(cap));
     $('span', bar).style.width = `${(100 * a) / cap}%`;
     $('#adrenaline-text').textContent = `${Math.floor(a)} / ${Math.floor(cap)} · artefacts spend it`;
+    const arts = me.items.filter((i) => i.kind === 'artefact');
+    const ready = [...new Set(arts.filter((i) => !i.why).map((i) => i.name))];
+    tip(bar, !arts.length ? 'Fills as you chat. Artefacts spend it: you have none.'
+        : ready.length ? `Enough for: ${ready.join(', ')}.` : 'Not enough yet for any of your artefacts.').tabIndex = -1;
     const boost = $('#boost');
     boost.hidden = me.boost <= 1;
     if (me.boost > 1) nums(boost, `${me.boost}× damage · ${timeLeft(me.boost_left)} left`);
     // The other artefacts running, a chip each.
     const fx = $('#effects');
     fx.replaceChildren(...(me.effects || []).map((e) => nums(el('span', `boost fx fx-${e.effect}`), `${e.name} · ${timeLeft(e.left)}`)));
+    if (me.second_wind) {
+        fx.append(tip(el('span', `boost fx fx-wind${me.second_wind === 'spent' ? ' spent' : ''}`), me.second_wind === 'ready'
+            ? 'Second Wind: the next knockout leaves you on 1 HP instead.'
+            : 'Second Wind is spent: it comes back when you kill your own boss.'));
+        fx.lastChild.textContent = `Second Wind · ${me.second_wind}`;
+    }
 }
 
 /** timeLeft is a short "7 min" or "1 h 50 min". */
@@ -1160,15 +1313,27 @@ function drawFeed(st) {
     $('#events-h').hidden = !shown.length;
     for (const e of shown) {
         const li = el('li', `ev-${e.kind}`);
-        li.append(el('span', '', e.short || e.text), el('span', 'n', ago(e.at)));
+        li.append(el('span', '', (e.short || e.text).replace(/\uFE0F/g, '')), el('span', 'n', ago(e.at)));
         events.append(li);
     }
     const kills = $('#kills');
     kills.replaceChildren();
     $('#kills-h').hidden = !st.kills.length;
-    for (const k of st.kills.slice(0, 5)) {
+    // A run of one player's ladder kills in a row folds into one line.
+    const runs = [];
+    for (const k of st.kills) { // newest first
+        const r = runs[runs.length - 1];
+        if (r && k.kind !== 'raid' && r.kind !== 'raid' && r.user === k.user) {
+            r.first = k.boss;
+            r.n++;
+            r.drops = [...r.drops, ...k.drops];
+        } else runs.push({ ...k, n: 1, last: k.boss });
+    }
+    for (const k of runs.slice(0, 5)) {
         const li = el('li');
-        const what = el('span', '', k.kind === 'raid' ? `${k.boss} defeated` : `${k.user} beat ${k.boss}`);
+        const what = el('span', '', k.kind === 'raid' ? `${k.boss} defeated`
+            : k.n > 1 ? `${k.user} beat ${k.first} → ${k.last} (${k.n})` : `${k.user} beat ${k.boss}`);
+        if (k.finisher) what.append(el('div', 'sub', `Finished by ${k.finisher}`));
         const notable = k.drops.filter((d) => d.notable);
         if (notable.length) {
             const drops = el('div', 'drops');
@@ -1192,10 +1357,10 @@ function drawFeed(st) {
     const byUser = new Map();
     for (const h of st.hits) { // newest first
         let g = byUser.get(h.user);
-        if (!g) byUser.set(h.user, g = { name: h.name, raid: 0, msgs: 0, voice: 0, crits: 0, poison: 0, vorpal: 0, special: {}, found: [], at: h.at });
+        if (!g) byUser.set(h.user, g = { name: h.name, raid: 0, msgs: 0, voice: 0, crits: 0, poison: 0, thorns: 0, vorpal: 0, special: {}, found: [], at: h.at });
         for (const sp of h.special || []) g.special[sp] = (g.special[sp] || 0) + 1;
         g.raid += h.raid;
-        if (h.kind === 'poison') g.poison++; else if (h.kind === 'voice') g.voice++; else g.msgs++;
+        if (h.kind === 'poison') g.poison++; else if (h.kind === 'thorns') g.thorns++; else if (h.kind === 'voice') g.voice++; else g.msgs++;
         if (h.crit) g.crits++;
         if (h.vorpal) g.vorpal++;
         if (h.found) g.found.push(h.found);
@@ -1210,22 +1375,23 @@ function drawFeed(st) {
         what.append(el('span', 'sub', bits.join(' · ')));
         if (g.crits) what.append(' ', el('span', 'crit-tag', `${g.crits} crit${g.crits === 1 ? '' : 's'}`));
         if (g.poison) what.append(' ', el('span', 'poison-tag', `${g.poison} poison`));
+        if (g.thorns) what.append(' ', el('span', 'special-tag', `${g.thorns > 1 ? `${g.thorns} × ` : ''}thorns`));
         if (g.vorpal) what.append(' ', el('span', 'vorpal-tag', 'vorpal'));
         for (const [sp, n] of Object.entries(g.special)) {
             what.append(' ', el('span', 'special-tag', `${n > 1 ? `${n} × ` : ''}${SPECIAL[sp] || sp}`));
         }
         if (g.found.length) what.append(el('span', 'found', `found ${g.found.join(', ')}`));
-        li.append(el('span', 'cname', g.name), el('span', `raid${g.raid ? '' : ' none'}`, `${fmt(g.raid)} raid`), what, el('span', 'n', ago(g.at)));
+        li.append(el('span', 'cname', g.name), el('span', `raid${g.raid ? '' : ' none'}`, `${short(g.raid)} raid`), what, el('span', 'n', ago(g.at)));
         hits.append(li);
     }
 }
 
 /** SPECIAL names the unique effects in the feed. */
-const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo', chain: 'chain crit', megavorpal: 'MEGA VORPAL' };
+const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo', chain: 'chain crit', megavorpal: 'MEGA VORPAL', opener: 'opener', aftershock: 'aftershock' };
 
 /** floatDamage puts a damage number over a sprite. */
 function floatDamage(sprite, n, kind) {
-    const label = { crit: `Crit ${fmt(n)}`, chain: `Chain crit ${fmt(n)}`, vorpal: 'Vorpal!', megavorpal: 'MEGA VORPAL!', double: `Double ${fmt(n)}`, thunder: `Thunder ${fmt(n)}`, echo: 'Echo' }[kind] || fmt(n);
+    const label = { crit: `Crit ${short(n)}`, chain: `Chain crit ${fmt(n)}`, vorpal: 'Vorpal!', megavorpal: 'MEGA VORPAL!', double: `Double ${fmt(n)}`, thunder: `Thunder ${fmt(n)}`, echo: 'Echo' }[kind] || fmt(n);
     const d = el('div', `dmg ${kind}`.trim(), label);
     sprite.append(d);
     d.addEventListener('animationend', () => d.remove());
@@ -1357,7 +1523,7 @@ function render(st) {
     const mult = weakMult(me);
     drawBoss($('#raid'), st.raid, mult);
     drawTop(st.raid_top, me?.name);
-    if (changed('players', [st.players, me?.id])) drawPlayers(st.players, me?.id);
+    if (changed('players', [st.players, me?.id, me?.medkits])) drawPlayers(st.players, me?.id, me?.medkits || 0);
     $('#mine').hidden = !me;
     $('#gear').hidden = !me;
     $('#shop').hidden = !me;
@@ -1366,12 +1532,13 @@ function render(st) {
     if (me) {
         drawBoss($('#mine'), me.boss, mult);
         drawLife(me, prev?.me);
+        lifeTip(st);
         drawAdrenaline(me);
         drawFinds(me);
         // The bag, gear and shop are redrawn only when they change, so a
         // focused button or a click isn't lost to someone else's message.
         if (changed('gear', me.items)) drawGear(me);
-        if (changed('shop', [st.shop, me.slopcoin])) drawShop(st, me);
+        if (changed('shop', [st.shop, me.slopcoin, me.deal_bought])) drawShop(st, me);
     }
     // Redrawn only when an auction changes (not as its clock runs), so a bid being typed survives.
     const auctions = (st.exchange || []).map(({ left, ...l }) => l);
@@ -1383,10 +1550,24 @@ function render(st) {
         effects(prev, st);
         youEffects(prev, me, st);
     }
+    drawTitle(st, prev);
     lastHit = st.hits.length ? st.hits[0].id : 0;
     lastEvent = st.events.length ? st.events[0].id : 0;
     if (me) knownItems = new Set(me.items.map((i) => i.id));
 }
+
+/** The tab title: the raid boss's HP left, and a dot while new loot waits unseen. */
+let lootDot = false;
+function drawTitle(st, prev) {
+    if (prev && st.me && knownItems && st.me.items.some((i) => !knownItems.has(i.id)) && !(live() && document.hasFocus())) lootDot = true;
+    const left = Math.max(0, st.raid.hp - st.raid.dmg) / st.raid.hp;
+    document.title = `${lootDot ? '● ' : ''}${Math.ceil(left * 100)}% · ${st.raid.name} · Slopmaster`;
+}
+addEventListener('focus', () => {
+    if (!lootDot || !state) return;
+    lootDot = false;
+    drawTitle(state, null);
+});
 
 async function poll() {
     if (busy || document.hidden) return;
@@ -1548,6 +1729,12 @@ function renderHelp(sections) {
         head.append(el('h2', '', s.title));
         card.append(head);
         for (const b of s.blocks) card.append(helpBlock(b));
+        // Bosses: where the reader is, from their own state.
+        const me = state?.me;
+        if (s.id === 'bosses' && me?.ladder_hp) {
+            const n = me.boss.idx + 1;
+            card.append(el('p', 'help-you', `You're on boss ${n}: ${fmt(me.ladder_hp)} HP before any variant. Boss ${n + 10}: ${fmt(me.ladder10_hp)} HP.`));
+        }
         body.append(card);
     }
     showTab();

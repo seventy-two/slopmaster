@@ -375,7 +375,7 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		r := rand.New(rand.NewPCG(9, 1))
 		n := 0
 		for i := 0; i < 100000; i++ {
-			for _, it := range LadderLoot(r, 0, 0, Ladder(0), cursed, false) {
+			for _, it := range LadderLoot(r, 0, 0, Ladder(0), cursed, 0) {
 				if it.Thing == "repair" {
 					n++
 				}
@@ -406,7 +406,7 @@ func TestLoot(t *testing.T) {
 	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false, 1)
 	assert.Equal(t, a, b, "deterministic")
 	assert.Equal(t, KindWeapon, a[0].Kind)
-	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3), false, false)
+	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3), false, 0)
 	assert.Equal(t, KindWeapon, l[0].Kind)
 }
 
@@ -415,7 +415,7 @@ func TestPets(t *testing.T) {
 		r := rand.New(rand.NewPCG(5, 6))
 		n := 0
 		for i := 0; i < 200000; i++ {
-			for _, it := range LadderLoot(r, 0, 0, boss, false, false) {
+			for _, it := range LadderLoot(r, 0, 0, boss, false, 0) {
 				if it.Kind == KindPet {
 					n++
 					assert.Equal(t, "Bush's WMD", it.Name())
@@ -486,8 +486,8 @@ func TestUniques(t *testing.T) {
 	it := Item{Kind: KindWeapon, Rarity: Mythic, Weapon: &Weapon{Gun: "Railgun", Level: 5, Power: true, Slots: 10, Uniques: []string{"thunder"}, Identified: true}}
 	assert.Contains(t, it.Lines(), "★ Thunderclap: 5% chance a message also deals 3% of the raid boss's HP")
 
-	plain := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0), false, false)
-	plundered := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0), false, true)
+	plain := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0), false, 0)
+	plundered := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0), false, 1)
 	assert.Len(t, plundered, len(plain)+1, "plunder: one more item")
 }
 
@@ -523,7 +523,7 @@ func TestWeaponTiers(t *testing.T) {
 	assert.InDelta(t, legendary, eternal, legendary*0.1)
 	assert.Less(t, (&Weapon{Tier: 11}).DPC(1), (&Weapon{Level: 10, Tier: 10}).DPC(1))
 
-	drops := LadderLoot(rand.New(rand.NewPCG(1, 2)), 8, 0, Ladder(8), false, false)
+	drops := LadderLoot(rand.New(rand.NewPCG(1, 2)), 8, 0, Ladder(8), false, 0)
 	assert.Equal(t, 9, drops[0].Weapon.Tier, "boss 9 drops tier 9")
 	assert.Equal(t, 4, RaidLoot(rand.New(rand.NewPCG(1, 2)), 0.5, 0, Raid(0), false, 4)[0].Weapon.Tier)
 	assert.Equal(t, 7, OpenChest(rand.New(rand.NewPCG(1, 2)), "crate", 7)[0].Weapon.Tier)
@@ -601,7 +601,7 @@ func TestStrongerPoison(t *testing.T) {
 		odds[o.ID] = o.P
 	}
 	// As rare (added 14 Dec 2026), or rarer (the crit set, 15 Dec 2026).
-	veryRare := map[string]bool{"echop": true, "superecho": true, "padding": true, "supercrit": true, "megacrit": true, "megacritdmg": true, "megavorpal": true}
+	veryRare := map[string]bool{"echop": true, "superecho": true, "padding": true, "supercrit": true, "megacrit": true, "megacritdmg": true, "megavorpal": true, "megaecho": true, "megalucky": true}
 	for id, p := range odds {
 		if veryRare[id] {
 			assert.LessOrEqual(t, p, odds["poisonp"], id)
@@ -685,4 +685,55 @@ func TestCrits(t *testing.T) {
 
 	ok, _ := CanSlot(&Weapon{Power: true, Slots: 10, Identified: true, PowerUps: []string{"megacrit"}}, "megacrit")
 	assert.False(t, ok, "one Mega Crit a weapon")
+}
+
+// Review 3 (16 Dec 2026).
+func TestLuckPastFull(t *testing.T) {
+	mythicPlus := func(luck float64) float64 {
+		c := RarityChances(luck)
+		return c[Mythic] + c[Ancient] + c[Legendary] + c[Ultimate]
+	}
+	assert.InDelta(t, 0.0375, mythicPlus(1), 1e-9)
+	assert.InDelta(t, 0.0375*1.1, mythicPlus(1.25), 1e-9, "a Trophy past 100%: 10% likelier")
+	assert.InDelta(t, 0.0375*1.42, mythicPlus(2.05), 1e-9, "a Void boss and a Trophy")
+}
+
+func TestTraitsForLoadouts(t *testing.T) {
+	tr := Traits{Weak: []Trait{TraitPoison}, Resist: []Trait{TraitCrit}}
+	assert.Equal(t, 0.5, tr.MultFor(TraitCrit, Loadout{}))
+	assert.Equal(t, 1.0, tr.MultFor(TraitCrit, Loadout{Opportunist: true}))
+	assert.Equal(t, 2.0, tr.MultFor(TraitPoison, Loadout{Opportunist: true}))
+	assert.Equal(t, 2.0, tr.MultFor(TraitCrit, Loadout{Analyser: true}))
+	assert.Equal(t, 3.0, tr.MultFor(TraitEcho, Loadout{Analyser: true, Weakspot: true}))
+}
+
+func TestExpected(t *testing.T) {
+	plain := Loadout{}
+	assert.InDelta(t, 0.95+0.05*2, Expected(plain), 1e-9, "base crits only")
+	poison := Loadout{PoisonPct: 100}
+	assert.InDelta(t, 2*Expected(plain), Expected(poison), 1e-9)
+	mega := Loadout{EchoPct: 50, MegaEcho: true}
+	some := Loadout{EchoPct: 50}
+	assert.Greater(t, Expected(mega), Expected(some))
+	chain := Loadout{ChainCrit: true}
+	assert.InDelta(t, 0.95+0.05*2*2.5, Expected(chain), 1e-9)
+	w := &Weapon{Level: 2, Identified: true}
+	assert.InDelta(t, w.DPC(11)*1.05, w.AllIn(11), 1e-9)
+}
+
+func TestExtractorIsMegaRare(t *testing.T) {
+	var ex, mega float64
+	for _, o := range ExtraOdds(false) {
+		if o.ID == "extractor" {
+			ex = o.P
+		}
+		if o.ID == "powerup" {
+			for _, p := range PowerUpOdds() {
+				if p.ID == "megavorpal" {
+					mega = o.P * p.P
+				}
+			}
+		}
+	}
+	assert.InEpsilon(t, mega, ex, 0.2, "about as rare in an extra as a Mega power-up")
 }

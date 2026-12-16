@@ -105,6 +105,9 @@ var Uniques = map[string]Unique{
 	"overkill":  {"Overkill", "crits do triple damage instead of double"},
 	"chaincrit": {"Chain Crit", "a crit has a 50% chance to crit again (up to 3 times)"},
 	"critecho":  {"Critical Echo", "every crit also echoes for 100% of the hit"},
+	// 16 Dec 2026, from review 3 (the user's picks).
+	"opportunist": {"Opportunist", "bosses' resistances don't apply to you"},
+	"aftershock":  {"Aftershock", "a message that kills your own boss hits the raid boss a second time"},
 }
 
 // UniqueCount is how many unique effects a weapon of a rarity rolls.
@@ -121,7 +124,7 @@ func UniqueCount(r Rarity) int {
 }
 
 // uniqueOrder fixes the order uniques are drawn in, so rolls are repeatable.
-var uniqueOrder = []string{"doubletap", "executioner", "weakspot", "thunder", "plunder", "midas", "overkill", "chaincrit", "critecho"}
+var uniqueOrder = []string{"doubletap", "executioner", "weakspot", "thunder", "plunder", "midas", "overkill", "chaincrit", "critecho", "opportunist", "aftershock"}
 
 // UniqueOrder is every unique, in roll order (for the Help tab).
 func UniqueOrder() []string { return append([]string(nil), uniqueOrder...) }
@@ -163,11 +166,14 @@ func (w *Weapon) Count(id string) int {
 // Item is anything in a player's bag. ID is set by the store. Thing names a
 // catalogue entry (Things) for everything but weapons.
 type Item struct {
-	ID     int64   `json:"id"`
-	Kind   Kind    `json:"kind"`
-	Rarity Rarity  `json:"rarity"`
-	Thing  string  `json:"thing,omitempty"`
-	Weapon *Weapon `json:"weapon,omitempty"`
+	ID   int64 `json:"id"`
+	Kind Kind  `json:"kind"`
+	// Relists is how many times the item came back from the Exchange unsold
+	// (a bot halves its price each time).
+	Relists int     `json:"relists,omitempty"`
+	Rarity  Rarity  `json:"rarity"`
+	Thing   string  `json:"thing,omitempty"`
+	Weapon  *Weapon `json:"weapon,omitempty"`
 	// Pets: their name and blurb, kept with the item so a roster change
 	// doesn't rename pets already found.
 	Label string `json:"label,omitempty"`
@@ -323,12 +329,20 @@ var Things = map[string]Thing{
 	// Mega Vorpal (15 Dec 2026, the user's design): extremely rare.
 	"megavorpal":  {Kind: KindPowerUp, Name: "Mega Vorpal", Desc: "1 message in 300 blasts through 4 of your bosses and takes 50% off the raid boss. One per weapon.", Color: "#e0d0ff", Cap: 1},
 	"megacritdmg": {Kind: KindPowerUp, Name: "Mega Crit Damage", Desc: "+200% crit damage. One per weapon.", Color: "#ffd23c", Cap: 1},
+	// 16 Dec 2026, from review 3 (the user's picks).
+	"megaecho":   {Kind: KindPowerUp, Name: "Mega Echo", Desc: "Your echoes are always the full hit. One per weapon.", Color: "#9fe8ff", Cap: 1},
+	"secondwind": {Kind: KindPowerUp, Name: "Second Wind", Desc: "A raid attack or rage that would knock you out leaves you on 1 HP instead. Ready again after you kill one of your own bosses. One per weapon.", Color: "#7fe0a0", Cap: 1},
+	"opener":     {Kind: KindPowerUp, Name: "Opener", Desc: "Your first message after 10 minutes without one does triple damage. One per weapon.", Color: "#ffe08a", Cap: 1},
+	"thorns":     {Kind: KindPowerUp, Name: "Thorns", Desc: "When a raid attack hits you, the boss takes 500 characters' worth of your damage back. Up to 3.", Color: "#8a9a3c", Cap: 3},
+	"megalucky":  {Kind: KindPowerUp, Name: "Mega Lucky", Desc: "Every lucky find comes with a second one. One per weapon.", Color: "#ffcf3c", Cap: 1},
 
 	// Kits: used on the weapon you're wearing.
 	"repair":  {Kind: KindKit, Name: "Repair Kit", Desc: "Lifts the curse from the weapon you're wearing (it becomes +0)."},
 	"upgrade": {Kind: KindKit, Name: "Upgrade Kit", Desc: "+1 power-up slot on the Weapon of Power you're wearing, up to 20."},
 	"gold":    {Kind: KindKit, Name: "Gold Upgrade Kit", Desc: "Turns the weapon you're wearing (+0 or better) into a Weapon of Power."},
-	"medkit":  {Kind: KindKit, Name: "Medkit", Desc: "Heals you to full HP, and gets you back up if a raid boss knocked you out."},
+	"medkit":  {Kind: KindKit, Name: "Medkit", Desc: "Heals you to full HP, and gets you back up if a raid boss knocked you out. Can be used on a knocked-out friend from the Players list."},
+	// The Extractor (16 Dec 2026, the user: as rare as a Mega power-up).
+	"extractor": {Kind: KindKit, Name: "Extractor", Desc: "Takes one power-up back out of the weapon you're wearing and puts it in your bag."},
 
 	// Keys open chests.
 	"redkey":    {Kind: KindKey, Name: "Red Key", Desc: "Opens an Artefact Chest."},
@@ -356,6 +370,11 @@ var Things = map[string]Thing{
 	// Crit artefacts, 15 Dec 2026.
 	"focus":   {Kind: KindArtefact, Name: "Focus", Desc: "Spend 50 adrenaline: four times your crit chance for an hour.", Cost: 50, Effect: EffectFocus},
 	"deadeye": {Kind: KindArtefact, Name: "Deadeye", Desc: "Spend 150 adrenaline: every message crits for an hour.", Cost: 150, Effect: EffectDeadeye},
+	// 16 Dec 2026, from review 3 (the user's picks).
+	"analyser":  {Kind: KindArtefact, Name: "Analyser", Desc: "Spend 100 adrenaline: for an hour every boss counts as weak to everything you do, and its resistances don't apply.", Cost: 100, Effect: EffectAnalyse},
+	"taunt":     {Kind: KindArtefact, Name: "Taunt", Desc: "Spend 40 adrenaline: for an hour raid attacks and rages land on you alone.", Cost: 40, Effect: EffectTaunt},
+	"hourglass": {Kind: KindArtefact, Name: "Hourglass", Desc: "Spend 80 adrenaline: 30 more minutes on every artefact you have running.", Cost: 80, Effect: EffectHourglass},
+	"scavenger": {Kind: KindArtefact, Name: "Scavenger", Desc: "Spend 40 adrenaline: for an hour each of your own boss kills drops an extra.", Cost: 40, Effect: EffectScavenge},
 }
 
 // Effect is what an artefact does while it runs. A player can have one of
@@ -363,16 +382,29 @@ var Things = map[string]Thing{
 type Effect string
 
 const (
-	EffectDamage  Effect = "damage" // ×Boost damage (users.boost)
-	EffectLuck    Effect = "luck"
-	EffectShield  Effect = "shield"
-	EffectRegen   Effect = "regen"
-	EffectVenom   Effect = "venom"
-	EffectVorpal  Effect = "vorpal"
-	EffectMidas   Effect = "midas"
-	EffectEcho    Effect = "echo"
-	EffectFocus   Effect = "focus"
-	EffectDeadeye Effect = "deadeye"
+	EffectDamage   Effect = "damage" // ×Boost damage (users.boost)
+	EffectLuck     Effect = "luck"
+	EffectShield   Effect = "shield"
+	EffectRegen    Effect = "regen"
+	EffectVenom    Effect = "venom"
+	EffectVorpal   Effect = "vorpal"
+	EffectMidas    Effect = "midas"
+	EffectEcho     Effect = "echo"
+	EffectFocus    Effect = "focus"
+	EffectDeadeye  Effect = "deadeye"
+	EffectAnalyse  Effect = "analyse"
+	EffectTaunt    Effect = "taunt"
+	EffectScavenge Effect = "scavenge"
+	// EffectHourglass isn't kept: the Hourglass lengthens the others at once.
+	EffectHourglass Effect = "hourglass"
+)
+
+// Running an artefact again adds its time to what's left, up to
+// EffectMaxSeconds (16 Dec 2026, review 3); the Hourglass adds
+// HourglassSeconds to each one running.
+const (
+	EffectMaxSeconds = 2 * ArtefactTimeSeconds
+	HourglassSeconds = 30 * 60
 )
 
 // Artefact effect sizes.
@@ -434,7 +466,12 @@ type Loadout struct {
 	AlwaysCrit          bool
 	// Unique effects (Mythic and better).
 	DoubleTap, Executioner, Weakspot, Thunder, Plunder, Midas bool
-	ChainCrit, CritEcho                                       bool
+	ChainCrit, CritEcho, Opportunist, Aftershock              bool
+	// Review 3 power-ups (16 Dec 2026).
+	MegaEcho, SecondWind, Opener, MegaLucky bool
+	Thorns                                  int
+	// Analyser is set while the artefact runs: every boss is weak to everything.
+	Analyser bool
 }
 
 // LoadoutOf adds up a weapon's level, attribute and power-ups. No weapon is
@@ -479,6 +516,10 @@ func LoadoutOf(w *Weapon) Loadout {
 			lo.ChainCrit = true
 		case "critecho":
 			lo.CritEcho = true
+		case "opportunist":
+			lo.Opportunist = true
+		case "aftershock":
+			lo.Aftershock = true
 		}
 	}
 	for _, p := range w.PowerUps {
@@ -528,6 +569,16 @@ func LoadoutOf(w *Weapon) Loadout {
 			lo.CritPct += 20
 		case "megacritdmg":
 			lo.CritDmgPct += 200
+		case "megaecho":
+			lo.MegaEcho = true
+		case "secondwind":
+			lo.SecondWind = true
+		case "opener":
+			lo.Opener = true
+		case "thorns":
+			lo.Thorns++
+		case "megalucky":
+			lo.MegaLucky = true
 		}
 	}
 	return lo
@@ -544,6 +595,14 @@ const (
 
 // PaddingChars is what Padding makes a shorter message count as.
 const PaddingChars = 20
+
+// Review 3 power-up sizes (16 Dec 2026).
+const (
+	OpenerMult    = 3       // Opener: x damage
+	OpenerGapSecs = 10 * 60 // Opener: quiet this long first
+	ThornsChars   = 500     // Thorns: characters of your damage back, each
+	SecondWindHP  = 1       // Second Wind: left on this
+)
 
 // EchoChanceMax caps the echo chance (Echo power-ups and the artefact), so
 // echo chains always end.
@@ -706,18 +765,23 @@ var powerUpTable = []weighted{
 	// extremely rare (the user's ask).
 	{"crit", 60}, {"critdmg", 32}, {"supercrit", 4}, {"megacrit", 1}, {"megacritdmg", 1},
 	{"megavorpal", 1},
+	// Review 3 (16 Dec 2026, the user's picks).
+	{"megaecho", 1}, {"secondwind", 16}, {"opener", 12}, {"thorns", 24}, {"megalucky", 1},
 }
 
 // extraTable is a boss's extra drop, and a lucky find: power-ups mostly,
 // then kits, keys and chests.
 var extraTable = []weighted{
-	{"powerup", 55},
-	{"repair", 15}, {"upgrade", 5}, {"gold", 4}, {"medkit", 8},
-	{"redkey", 5}, {"orangekey", 6}, {"crowbar", 4},
-	{"artchest", 10}, {"pupchest", 6}, {"crate", 4},
+	{"powerup", 550},
+	{"repair", 150}, {"upgrade", 50}, {"gold", 40}, {"medkit", 80},
+	{"redkey", 50}, {"orangekey", 60}, {"crowbar", 40},
+	{"artchest", 100}, {"pupchest", 60}, {"crate", 40},
 	// Loose artefacts, about 1 extra in 30 (14 Dec 2026, the user's ask; Artefact
 	// Chests doubled from 5 the same day).
-	{"artefact", 4},
+	{"artefact", 40},
+	// The Extractor (16 Dec 2026): weights x10 so it can be about as rare as a
+	// Mega power-up in an extra (the user).
+	{"extractor", 1},
 }
 
 // artefactTable is what an Artefact Chest or a loose artefact holds.
@@ -726,6 +790,7 @@ var artefactTable = []weighted{
 	{"charm", 12}, {"shield", 12}, {"booster", 12},
 	{"venom", 8}, {"vedge", 5}, {"midas", 8}, {"echo", 6},
 	{"focus", 8}, {"deadeye", 4}, // crits, 15 Dec 2026
+	{"analyser", 4}, {"taunt", 8}, {"hourglass", 4}, {"scavenger", 8}, // review 3, 16 Dec 2026
 }
 
 // RollArtefact gives a random artefact.
@@ -830,12 +895,12 @@ func LadderLuck(n int) float64 { return float64(n) / 10 }
 // LadderLoot is what killing ladder boss n drops: a weapon, rarer further up
 // the ladder (and with Trophy or a variant), often an extra, and very rarely
 // the boss's pet.
-func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed, plunder bool) []Item {
+func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed bool, extras int) []Item {
 	drops := []Item{RollWeapon(r, RollRarity(r, LadderLuck(n)+trophy+boss.Luck), WeaponOptions{Tier: n + 1})}
 	if r.Float64() < LadderExtraChance {
 		drops = append(drops, RollExtra(r, true, cursed))
 	}
-	if plunder {
+	for range extras { // Plunder, Scavenger
 		drops = append(drops, RollExtra(r, true, cursed))
 	}
 	if pet, ok := rollPet(r, boss, PetLadderChance); ok {
@@ -905,6 +970,8 @@ var thingCoins = map[string]int64{
 	"dd": 50, "td": 100, "qd": 150,
 	"charm": 40, "shield": 40, "booster": 30, "venom": 60, "vedge": 100, "midas": 50, "echo": 60,
 	"focus": 50, "deadeye": 150,
+	"megaecho": 1000, "secondwind": 60, "opener": 60, "thorns": 40, "megalucky": 1000,
+	"analyser": 100, "taunt": 40, "hourglass": 80, "scavenger": 40, "extractor": 500,
 }
 
 // PowerUpCoins is what each power-up slotted into a weapon adds to its price.

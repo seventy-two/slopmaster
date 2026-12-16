@@ -25,11 +25,12 @@ const botMaxActions = 60
 // botPowerUps is the order a bot slots power-ups: damage first.
 var botPowerUps = []string{"damage5", "damage", "megacritdmg", "megacrit", "supercrit", "critdmg", "crit",
 	"megavorpal", "poisonpp", "poisonp", "poison5", "poison", "vorpal",
-	"superecho", "echop", "padding", "vampire", "trophy", "superlucky", "lucky", "energy"}
+	"megaecho", "superecho", "echop", "opener", "padding", "secondwind", "thorns", "vampire", "trophy",
+	"megalucky", "superlucky", "lucky", "energy"}
 
 // botArtefacts is the order a bot activates artefacts: the strongest damage
 // first (a weaker one is refused while it runs), then the rest.
-var botArtefacts = []string{"qd", "td", "dd", "deadeye", "focus", "echo", "vedge", "venom", "midas", "charm"}
+var botArtefacts = []string{"qd", "td", "dd", "deadeye", "analyser", "focus", "echo", "vedge", "venom", "scavenger", "midas", "charm"}
 
 // botListMult is a bot's minimum bid on the Exchange: the game's price times this.
 const botListMult = 2
@@ -40,23 +41,31 @@ func (s *Store) RunBots(now time.Time) (int, error) {
 	if _, err := s.db.Exec(`UPDATE users SET joined = 1 WHERE bot = 1 AND joined = 0`); err != nil {
 		return 0, err
 	}
-	rows, err := s.db.Query(`SELECT id FROM users WHERE bot = 1`)
+	// Bots, and (16 Dec 2026, review 3) people who have never opened the
+	// page: for them the autopilot only wears their best safe weapon, until
+	// their first visit.
+	rows, err := s.db.Query(`SELECT id, bot FROM users WHERE bot = 1 OR (joined = 0 AND messages > 0)`)
 	if err != nil {
 		return 0, err
 	}
-	var bots []string
+	type pilot struct {
+		id  string
+		bot bool
+	}
+	var bots []pilot
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var p pilot
+		if err := rows.Scan(&p.id, &p.bot); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		bots = append(bots, id)
+		bots = append(bots, p)
 	}
 	rows.Close()
 	total := 0
-	for _, id := range bots {
-		n, err := s.runBot(id, now)
+	for _, b := range bots {
+		id := b.id
+		n, err := s.runBot(id, b.bot, now)
 		total += n
 		if err != nil {
 			return total, fmt.Errorf("bot %s: %w", id, err)
@@ -67,14 +76,19 @@ func (s *Store) RunBots(now time.Time) (int, error) {
 
 // runBot takes one action at a time, rereading the bag after each, until
 // there's nothing left worth doing.
-func (s *Store) runBot(id string, now time.Time) (int, error) {
+func (s *Store) runBot(id string, bot bool, now time.Time) (int, error) {
 	n := 0
 	for ; n < botMaxActions; n++ {
 		st, err := s.State(id, now)
 		if err != nil {
 			return n, err
 		}
-		did, err := s.botStep(id, st, now)
+		var did bool
+		if bot {
+			did, err = s.botStep(id, st, now)
+		} else {
+			did, err = s.autopilotStep(id, st, now)
+		}
 		if err != nil {
 			if _, ok := isRefused(err); ok {
 				return n, nil // a rule said no: try again next run
@@ -151,7 +165,7 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 		}
 		best := worn
 		for i, it := range weapons {
-			if it.Why == "" && it.DPC > 0 && (best == nil || it.DPC > best.DPC) {
+			if it.Why == "" && it.DPC > 0 && (best == nil || it.AllIn > best.AllIn) {
 				best = &weapons[i]
 			}
 		}
@@ -235,7 +249,8 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 			if open >= MaxListings {
 				continue // wait for a slot
 			}
-			_, err := s.List(id, it.ID, max(1, it.Sell*botListMult), 0, 24, now)
+			// Each time it came back unsold, half the price (16 Dec 2026).
+			_, err := s.List(id, it.ID, max(1, it.Sell*botListMult>>min(it.Relists, 30)), 0, 24, now)
 			return err == nil, err
 		}
 		if it.Sell > 0 {
@@ -251,6 +266,48 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 			_, err := s.Sell(id, it.ID)
 			return err == nil, err
 		}
+	}
+	return false, nil
+}
+
+// autopilotStep is the autopilot for someone who has never opened the page:
+// wear their best weapon that can't be cursed (identified and not cursed,
+// or Mythic and better), and nothing else.
+func (s *Store) autopilotStep(id string, st *State, now time.Time) (bool, error) {
+	me := st.Me
+	if me == nil {
+		return false, nil
+	}
+	var worn *ItemView
+	var weapons []ItemView
+	for i, it := range me.Items {
+		if it.Kind != game.KindWeapon {
+			continue
+		}
+		if it.Equipped {
+			worn = &me.Items[i]
+		} else {
+			weapons = append(weapons, it)
+		}
+	}
+	if worn != nil && worn.Cursed {
+		return false, nil
+	}
+	for _, it := range weapons {
+		if it.DPC == 0 && it.Why == "" && game.CursedChance(it.Rarity) == 0 {
+			_, err := s.Use(id, it.ID, now) // identifies it; can't be cursed
+			return err == nil, err
+		}
+	}
+	best := worn
+	for i, it := range weapons {
+		if it.Why == "" && it.DPC > 0 && !it.Cursed && (best == nil || it.AllIn > best.AllIn) {
+			best = &weapons[i]
+		}
+	}
+	if best != nil && best != worn {
+		_, err := s.Use(id, best.ID, now)
+		return err == nil, err
 	}
 	return false, nil
 }

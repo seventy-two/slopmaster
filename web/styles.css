@@ -1013,3 +1013,52 @@ html.still :is(.v-nuclear .boss-art, .v-void .boss-art, .bar.low span, .icon.pet
 html.still :is(.item.r8, .item.r9)::before { animation-play-state: paused; }
 /* The light sweep would freeze as a stripe across the tile, so it goes. */
 html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none; opacity: 0; }
+
+/* Review 3 (16 Dec 2026). */
+.fx-analyse { --fx: #ff9ad5; } .fx-taunt { --fx: #ff8a3c; } .fx-scavenge { --fx: #c8b47a; }
+.fx-wind { --fx: #9fe8ff; } .fx-wind.spent { opacity: 0.55; }
+/* All-in beside DPC, and how a weapon compares with the worn one. */
+.allin { color: var(--muted); white-space: nowrap; font-family: var(--num-font); font-size: 14px; }
+.vs-chip {
+    display: inline-block; padding: 0 6px; font: 600 13px/1.4 var(--num-font); white-space: nowrap;
+    border: 1px solid currentColor; vertical-align: 1px;
+}
+.vs-chip.up { color: #3fbf6a; } .vs-chip.down { color: var(--hp); } .vs-chip.same { color: var(--muted); }
+@media (prefers-color-scheme: light) { .vs-chip.up { color: #1f7a3e; } }
+/* Try on all / Sell unidentified, under the Weapons heading. */
+.bag-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; align-items: center; }
+.bag-tools:empty { display: none; }
+.bag-group.closed .bag-tools { display: none; }
+.bag-tools select { font: inherit; font-size: 13px; padding: 3px 4px; background: var(--inset); color: var(--ink); border: 1px solid var(--line); }
+/* The daily deal: a gold wash and a tag. */
+.shop-item.deal { background: linear-gradient(100deg, color-mix(in srgb, #e8b931 22%, transparent), transparent 70%), var(--panel-2, transparent); }
+.deal-tag {
+    margin-left: auto; padding: 0 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em;
+    background: #e8b931; color: #1d1b22; white-space: nowrap;
+}
+.side .shop .item.deal .deal-tag { display: none; }
+.side .shop .item.deal .item-name::after { content: " · today"; color: #c99a1a; font-size: 11px; text-transform: uppercase; }
+/* Players with no weapon or on autopilot: one line each. */
+.player-list li.compact {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px;
+    padding: 3px 0; font-size: 13px; color: var(--muted);
+}
+.player-list li.compact .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.player-list li.compact .plevel { font-size: 12px; }
+.player-list li.compact .pko { font-size: 11px; }
+.player-list li.compact .revive { grid-column: 1 / -1; justify-self: start; }
+.player-list .revive { padding: 1px 8px; font-size: 11px; margin-left: auto; }
+.extract-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.extract-list .chip { cursor: pointer; font: inherit; font-size: 13px; }
+.help-you { color: var(--accent-2); font-weight: 700; }
+.feed .kills .sub { color: var(--muted); font-size: 12px; }
+/* Logged out on a wide screen: the players list as the middle column, the window's height. */
+@media (min-width: 1260px) {
+    .layout:has(> main.guest) { grid-template-columns: minmax(0, 1fr) 300px 330px; }
+    .layout:has(> main.guest) > main { grid-column: 1; }
+    .layout:has(> main.guest) > .players {
+        grid-column: 2; grid-row: 1; align-self: start;
+        position: sticky; top: 12px; height: calc(100vh - 24px);
+    }
+}
+.feed .events span:first-child { font-variant-emoji: text; }

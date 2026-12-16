@@ -29,11 +29,14 @@ func effects(q querier, user string, at time.Time) (map[game.Effect]int64, error
 	return out, rows.Err()
 }
 
-// startEffect starts (or restarts) an effect for a player.
+// startEffect starts an effect for a player, or adds its time to one still
+// running, up to game.EffectMaxSeconds from now (16 Dec 2026, review 3: it
+// used to restart).
 func startEffect(q querier, user string, e game.Effect, at time.Time) error {
-	until := at.Unix() + game.EffectSeconds(e)
+	now := at.Unix()
 	_, err := q.Exec(`INSERT INTO effects (user, kind, until) VALUES (?, ?, ?)
-		ON CONFLICT (user, kind) DO UPDATE SET until = excluded.until`, user, e, until)
+		ON CONFLICT (user, kind) DO UPDATE SET until = MIN(MAX(until, ?) + ?, ?)`,
+		user, e, now+game.EffectSeconds(e), now, game.EffectSeconds(e), now+game.EffectMaxSeconds)
 	return err
 }
 

@@ -42,6 +42,7 @@ func TestBotsThatPlay(t *testing.T) {
 	hits = hits[:1]
 
 	s := openTestStore(t)
+	newcomers(t, s)
 	require.NoError(t, s.Apply(hits, Cursor{}))
 	st, err := s.State("", t0)
 	require.NoError(t, err)

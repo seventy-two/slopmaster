@@ -74,6 +74,11 @@ type ItemView struct {
 	Listable bool `json:"listable,omitempty"`
 	// DPC is an identified weapon's damage per character (game.Weapon.DPC).
 	DPC float64 `json:"dpc,omitempty"`
+	// AllIn is its average per character with its own crits, echoes and
+	// poison counted (game.Weapon.AllIn), for comparing weapons.
+	AllIn float64 `json:"all_in,omitempty"`
+	// Relists is how often it came back from the Exchange unsold.
+	Relists int `json:"relists,omitempty"`
 	// VorpalDry is, on a worn weapon with Vorpal, the wearer's messages
 	// since their last Vorpal; VorpalChance its odds a message.
 	VorpalDry    *int64  `json:"vorpal_dry,omitempty"`
@@ -100,7 +105,9 @@ func itemView(it StoredItem, level int) ItemView {
 	}
 	if w := it.Weapon; it.Kind == game.KindWeapon && w != nil && w.Identified {
 		v.DPC = w.DPC(level)
+		v.AllIn = w.AllIn(level)
 	}
+	v.Relists = it.Relists
 	if it.Kind == game.KindWeapon || it.Kind == game.KindPet {
 		v.RarityName = it.Rarity.String()
 	}
@@ -148,7 +155,7 @@ type PlayerView struct {
 	Name    string    `json:"name"`
 	Dealt   int64     `json:"dealt"`  // all their damage to raid bosses
 	Boss    string    `json:"boss"`   // their ladder boss now
-	Joined  bool      `json:"joined"` // has opened their page (the side bar shows their boss only then)
+	Joined  bool      `json:"joined"` // has opened their page (the side bar shows their boss only then); bots count as joined
 	Weapon  *ItemView `json:"weapon"`
 	Pet     *ItemView `json:"pet"`
 	Boosted int       `json:"boosted,omitempty"` // an artefact's multiplier, while it runs
@@ -187,14 +194,27 @@ type MeView struct {
 	BackIn    int64        `json:"back_in"`       // knocked out: seconds until it wears off
 	// Finds are the player's lucky finds in the last findsShown, newest first.
 	Finds []FindView `json:"finds"`
+	// DealBought: they've had today's daily deal.
+	DealBought bool `json:"deal_bought,omitempty"`
+	// Medkits is how many they hold (a knocked-out friend can have one).
+	Medkits int `json:"medkits"`
+	// LadderHP and Ladder10HP are their ladder boss's HP (before any
+	// variant) and that of the boss ten further on, for the Help page.
+	LadderHP   int64 `json:"ladder_hp"`
+	Ladder10HP int64 `json:"ladder10_hp"`
+	// SecondWind: "ready" or "spent" when their weapon has one.
+	SecondWind string `json:"second_wind,omitempty"`
 }
 
 // ShopView is something the shop sells.
 type ShopView struct {
-	Thing string `json:"thing"`
-	Name  string `json:"name"`
-	Desc  string `json:"desc"`
-	Price int64  `json:"price"`
+	Thing string    `json:"thing"`
+	Name  string    `json:"name"`
+	Desc  string    `json:"desc"`
+	Price int64     `json:"price"`
+	Kind  game.Kind `json:"kind,omitempty"`
+	// Deal: today's daily deal, one each a day (16 Dec 2026, review 3).
+	Deal bool `json:"deal,omitempty"`
 }
 
 // RaidThreat is how the raid boss hits back: its next attack and how hard.
@@ -231,7 +251,10 @@ type KillView struct {
 	Top     []TopHit  `json:"top"`
 	Drops   []Drop    `json:"drops"`
 	Next    *BossView `json:"next,omitempty"` // raid kills: the boss that came next
-	At      int64     `json:"at"`
+	// Finisher landed a raid kill's killing blow (an extra drop); "" for a
+	// bot or someone on autopilot.
+	Finisher string `json:"finisher,omitempty"`
+	At       int64  `json:"at"`
 }
 
 // ChannelName is the game's Discord channel as the page shows it (main sets it).
@@ -279,7 +302,11 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	}
 	for _, sh := range game.Shop {
 		t := game.Things[sh.Thing]
-		st.Shop = append(st.Shop, ShopView{sh.Thing, t.Name, t.Desc, sh.Price})
+		st.Shop = append(st.Shop, ShopView{Thing: sh.Thing, Name: t.Name, Desc: t.Desc, Price: sh.Price, Kind: t.Kind})
+	}
+	if thing, price := game.DailyDeal(dealDay(now)); thing != "" {
+		t := game.Things[thing]
+		st.Shop = append(st.Shop, ShopView{Thing: thing, Name: t.Name, Desc: t.Desc, Price: price, Kind: t.Kind, Deal: true})
 	}
 
 	rows, err := s.db.Query(`SELECT u.name, r.dmg FROM raid_dmg r JOIN users u ON u.id = r.user
@@ -319,7 +346,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	}
 	rows.Close()
 
-	if st.Kills, err = s.kills(`ORDER BY k.id DESC LIMIT 15`); err != nil {
+	if st.Kills, err = s.kills(`ORDER BY k.id DESC LIMIT 30`); err != nil {
 		return nil, err
 	}
 	if user != "" {
@@ -392,8 +419,11 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	var ladderDmg, until, vorpalDry int64
 	var v game.Variant
 	var traits string
-	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_traits, ladder_dmg, raid_dealt, xp, messages, crits, adrenaline, slopcoin, boost, boost_until, vorpal_dry FROM users WHERE id = ?`, user).
-		Scan(&m.Name, &ladder, &v, &traits, &ladderDmg, &m.Dealt, &m.XP, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until, &vorpalDry)
+	var dealDayBought string
+	var swUsed bool
+	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_traits, ladder_dmg, raid_dealt, xp, messages, crits, adrenaline, slopcoin, boost, boost_until, vorpal_dry, deal_day, second_wind FROM users WHERE id = ?`, user).
+		Scan(&m.Name, &ladder, &v, &traits, &ladderDmg, &m.Dealt, &m.XP, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until, &vorpalDry, &dealDayBought, &swUsed)
+	m.DealBought = dealDayBought == dealDay(now)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -403,6 +433,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	lb := game.Ladder(ladder).With(v)
 	lb.Traits = game.ParseTraits(traits)
 	m.Boss = bossView(ladder, lb, ladderDmg)
+	m.LadderHP, m.Ladder10HP = game.Ladder(ladder).HP, game.Ladder(ladder+10).HP
 	vit, err := loadVitals(s.db, user, now)
 	if err != nil {
 		return nil, err
@@ -430,6 +461,15 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		}
 		if it.Kind == game.KindKey {
 			keys[it.Thing]++
+		}
+		if it.Thing == "medkit" {
+			m.Medkits++
+		}
+	}
+	if weapon != nil && game.LoadoutOf(weapon).SecondWind {
+		m.SecondWind = "ready"
+		if swUsed {
+			m.SecondWind = "spent"
 		}
 	}
 	m.MaxAdrenaline = game.AdrenalineCap(game.LoadoutOf(weapon))
@@ -494,6 +534,8 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 			return "Use", fmt.Sprintf("Your weapon has the most slots (%d)", game.MaxSlots)
 		case it.Thing == "gold" && (weapon.Power || weapon.Cursed()):
 			return "Use", "Needs a plain weapon, +0 or better"
+		case it.Thing == "extractor" && (!weapon.Power || len(weapon.PowerUps) == 0):
+			return "Use", "Needs a Weapon of Power with a power-up in it"
 		}
 		return "Use", ""
 	case game.KindKey:
@@ -531,7 +573,7 @@ func (s *Store) Announcements(after int64) ([]KillView, error) {
 
 func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 	rows, err := s.db.Query(`SELECT k.id, k.kind, k.boss_idx, k.boss, COALESCE(u.name, ''), k.top, k.drops,
-		k.next_idx, k.next_variant, COALESCE(r.power, 1), k.at
+		k.next_idx, k.next_variant, COALESCE(r.power, 1), k.finisher, k.at
 		FROM kills k LEFT JOIN users u ON u.id = k.user LEFT JOIN raids r ON r.idx = k.next_idx `+tail, args...)
 	if err != nil {
 		return nil, err
@@ -544,7 +586,7 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 		var nextIdx int
 		var nextVariant game.Variant
 		var nextPower float64
-		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &k.At); err != nil {
+		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &k.Finisher, &k.At); err != nil {
 			return nil, err
 		}
 		if nextIdx >= 0 {

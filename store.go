@@ -321,6 +321,18 @@ var migrations = []string{
 	// user's design); "" = not rolled yet (rollMissingTraits).
 	`ALTER TABLE users ADD COLUMN ladder_traits TEXT NOT NULL DEFAULT '';
 	 ALTER TABLE raids ADD COLUMN traits TEXT NOT NULL DEFAULT '';`,
+	// 20: review 3 (16 Dec 2026, the user's picks). welcomed: has had a
+	// Welcome Pack (everyone so far has); second_wind: the power-up is spent
+	// until the player's next ladder kill; last_msg_at: for Opener; deal_day:
+	// the day they last bought the shop's daily deal; poison.kind: poison or
+	// thorns; kills.finisher: who landed a raid's killing blow.
+	`ALTER TABLE users ADD COLUMN welcomed INTEGER NOT NULL DEFAULT 0;
+	 UPDATE users SET welcomed = 1;
+	 ALTER TABLE users ADD COLUMN second_wind INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE users ADD COLUMN last_msg_at INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE users ADD COLUMN deal_day TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE poison ADD COLUMN kind TEXT NOT NULL DEFAULT 'poison';
+	 ALTER TABLE kills ADD COLUMN finisher TEXT NOT NULL DEFAULT '';`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

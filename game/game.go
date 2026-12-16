@@ -411,10 +411,21 @@ func RarityChances(luck float64) []float64 { return RarityChancesBoosted(luck, 1
 
 // rarityScale is how much of the odds line a roll can land on: luck and a
 // boost shrink it towards the rare end.
+//
+// Luck past 100% keeps counting at a gentler rate (16 Dec 2026, the user's
+// pick from review 3): each further 25% makes every rarer tier OverLuckStep
+// likelier, so a Trophy or a variant still helps on the late ladder.
 func rarityScale(luck, boost float64) float64 {
-	luck = math.Max(0, math.Min(1, luck))
-	return (1 - 0.6*luck) / math.Max(1, boost)
+	luck = math.Max(0, luck)
+	s := 1 - 0.6*math.Min(1, luck)
+	if luck > 1 {
+		s /= 1 + OverLuckStep*(luck-1)/0.25
+	}
+	return s / math.Max(1, boost)
 }
+
+// OverLuckStep: see rarityScale.
+const OverLuckStep = 0.10
 
 // RarityChancesBoosted matches RollRarityBoosted.
 func RarityChancesBoosted(luck, boost float64) []float64 {

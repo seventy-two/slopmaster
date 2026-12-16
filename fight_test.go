@@ -185,7 +185,8 @@ func TestShop(t *testing.T) {
 	assert.Equal(t, int64(70), st.Me.Slopcoin)
 	require.Len(t, st.Me.Items, 1)
 	assert.Equal(t, "the shop", st.Me.Items[0].Source)
-	assert.Len(t, st.Shop, len(game.Shop))
+	assert.Len(t, st.Shop, len(game.Shop)+1, "and the daily deal")
+	assert.True(t, st.Shop[len(st.Shop)-1].Deal)
 }
 
 func TestVampiricWeaponsHeal(t *testing.T) {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -86,14 +87,30 @@ func addEventShort(q querier, kind, text, short string, post bool, at time.Time)
 	return err
 }
 
+// isQuiet says whether a player is left out of Discord posts: a bot, or
+// someone on autopilot who has never opened the page (16 Dec 2026, the
+// user: they're only mentioned for Mythic+ raid loot). "" is quiet.
+func isQuiet(q querier, user string) (bool, error) {
+	if user == "" {
+		return true, nil
+	}
+	var bot, joined bool
+	err := q.QueryRow(`SELECT bot, joined FROM users WHERE id = ?`, user).Scan(&bot, &joined)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	return bot || !joined, err
+}
+
 // target is a player a raid boss can hit: alive, and has hurt it.
 type target struct {
 	id, name string
 	dmg      int64
+	quiet    bool // not named in Discord (isQuiet)
 }
 
 func targets(tx *sql.Tx, raid int, now time.Time) ([]target, error) {
-	rows, err := tx.Query(`SELECT r.user, u.name, r.dmg, u.out, u.hp_at FROM raid_dmg r JOIN users u ON u.id = r.user
+	rows, err := tx.Query(`SELECT r.user, u.name, r.dmg, u.out, u.hp_at, u.bot OR NOT u.joined FROM raid_dmg r JOIN users u ON u.id = r.user
 		WHERE r.raid = ? AND r.dmg > 0 ORDER BY r.dmg DESC, r.user`, raid)
 	if err != nil {
 		return nil, err
@@ -104,7 +121,7 @@ func targets(tx *sql.Tx, raid int, now time.Time) ([]target, error) {
 		var t target
 		var ko bool
 		var koAt int64
-		if err := rows.Scan(&t.id, &t.name, &t.dmg, &ko, &koAt); err != nil {
+		if err := rows.Scan(&t.id, &t.name, &t.dmg, &ko, &koAt, &t.quiet); err != nil {
 			return nil, err
 		}
 		if !game.StillOut(ko, koAt, now.Unix()) {
@@ -122,6 +139,20 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 	if err != nil || len(ts) == 0 {
 		return err
 	}
+	// Taunt: while anyone has one running, attacks and rages land on them alone.
+	var taunters []target
+	for _, t := range ts {
+		var n int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM effects WHERE user = ? AND kind = ? AND until > ?`, t.id, game.EffectTaunt, at.Unix()).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			taunters = append(taunters, t)
+		}
+	}
+	if len(taunters) > 0 {
+		ts = taunters
+	}
 	dmg := float64(game.AttackDamage(idx, boss.Variant))
 	if boss.CanRage() && rng.Float64() < game.RageChance {
 		t := pickByDamage(rng, ts)
@@ -130,7 +161,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 				return err
 			}
 			return addEventShort(tx, "rage", fmt.Sprintf("💢 %s flies into a rage and goes for %s, but their Shield takes it.", boss.Name, t.name),
-				fmt.Sprintf("💢 Rage at %s, blocked by a Shield", t.name), true, at)
+				fmt.Sprintf("💢 Rage at %s, blocked by a Shield", t.name), !t.quiet, at)
 		}
 		v, err := loadVitals(tx, t.id, at)
 		if err != nil {
@@ -138,14 +169,21 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 		}
 		// A rage always knocks its target out (15 Dec 2026, the user: it
 		// makes the Shield worth having). It used to be 4x a normal attack.
+		if held, err := secondWind(tx, t.id, at); err != nil || held {
+			if err != nil {
+				return err
+			}
+			return addEventShort(tx, "rage", fmt.Sprintf("💢 %s flies into a rage and goes for %s, who holds on with a Second Wind.", boss.Name, t.name),
+				fmt.Sprintf("💢 Rage at %s, held on (Second Wind)", t.name), !t.quiet, at)
+		}
 		if err := setHP(tx, t.id, 0, at); err != nil {
 			return err
 		}
 		text := fmt.Sprintf("💢 %s flies into a rage and goes for %s: %d damage. %s is out of the raid.", boss.Name, t.name, int(math.Ceil(v.hp)), t.name)
-		return addEventShort(tx, "rage", text, fmt.Sprintf("💢 Rage: %s knocked out", t.name), true, at)
+		return addEventShort(tx, "rage", text, fmt.Sprintf("💢 Rage: %s knocked out", t.name), !t.quiet, at)
 	}
 
-	var downed, shielded, hit []string
+	var downed, loudDowned, shielded, hit, held []string
 	for _, t := range ts {
 		if blocked, err := useShield(tx, t.id, at); err != nil {
 			return err
@@ -158,11 +196,25 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 		if err != nil {
 			return err
 		}
+		if err := thorns(tx, t.id, at); err != nil {
+			return err
+		}
+		if v.hp-dmg <= 0 {
+			if ok, err := secondWind(tx, t.id, at); err != nil {
+				return err
+			} else if ok {
+				held = append(held, t.name)
+				continue
+			}
+		}
 		if err := setHP(tx, t.id, v.hp-dmg, at); err != nil {
 			return err
 		}
 		if v.hp-dmg <= 0 {
 			downed = append(downed, t.name)
+			if !t.quiet {
+				loudDowned = append(loudDowned, t.name)
+			}
 		}
 	}
 	who := fmt.Sprintf("%d players", len(hit))
@@ -179,15 +231,51 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 			short = fmt.Sprintf("%d%%: %s blocked it", pct, andList(shielded))
 		}
 	}
+	if len(held) > 0 {
+		short += fmt.Sprintf(" (%s held on)", andList(held))
+		text += fmt.Sprintf(" %s held on with a Second Wind.", andList(held))
+	}
 	if err := addEventShort(tx, "attack", text, short, false, at); err != nil {
 		return err
 	}
 	if len(downed) == 0 {
 		return nil
 	}
+	// Discord hears only about people (no bots, nobody on autopilot); the
+	// page's feed lists everyone.
 	verb := knockVerbs[rng.IntN(len(knockVerbs))]
-	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s %s.", boss.Name, verb, andList(downed)),
-		fmt.Sprintf("☠️ %s knocked out", andList(downed)), true, at)
+	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s %s.", boss.Name, verb, andList(loudDowned)),
+		fmt.Sprintf("☠️ %s knocked out", andList(downed)), len(loudDowned) > 0, at)
+}
+
+// secondWind spends a player's Second Wind, if they have one ready, leaving
+// them on game.SecondWindHP; it says whether it did.
+func secondWind(tx *sql.Tx, user string, at time.Time) (bool, error) {
+	lo, _, err := loadout(tx, user)
+	if err != nil || !lo.SecondWind {
+		return false, err
+	}
+	res, err := tx.Exec(`UPDATE users SET second_wind = 1 WHERE id = ? AND second_wind = 0`, user)
+	if err != nil {
+		return false, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return false, nil
+	}
+	return true, setHP(tx, user, game.SecondWindHP, at)
+}
+
+// thorns queues a player's Thorns hit back at the raid boss: game.ThornsChars
+// characters of plain damage a Thorns power-up. It lands at once, through
+// the poison queue (a hit can't start inside the attack that caused it).
+func thorns(tx *sql.Tx, user string, at time.Time) error {
+	lo, _, err := loadout(tx, user)
+	if err != nil || lo.Thorns == 0 {
+		return err
+	}
+	d, _ := game.Damage(game.Msg{Chars: game.ThornsChars * lo.Thorns}, lo, 1, 1, 1)
+	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind) VALUES (?, ?, 0, ?, 'thorns')`, user, d, at.Unix())
+	return err
 }
 
 // knockVerbs vary Evelyn's knockout lines.
@@ -247,9 +335,69 @@ func useMedkit(tx querier, user string, it StoredItem, now time.Time) (string, e
 	return fmt.Sprintf("Patched up: back to full health (%d HP).", v.max), nil
 }
 
+// Revive uses one of a player's Medkits on a knocked-out friend: back up at
+// full HP (16 Dec 2026, review 3).
+func (s *Store) Revive(user, friend string, now time.Time) (string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	if friend == user {
+		return "", refuse("Use a Medkit from your bag on yourself.")
+	}
+	kits, err := items(tx, user, `AND kind = ? AND json_extract(data, '$.thing') = 'medkit'`, game.KindKit)
+	if err != nil {
+		return "", err
+	}
+	if len(kits) == 0 {
+		return "", refuse("You have no Medkit.")
+	}
+	name, err := playerName(tx, friend)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", refuse("There's nobody by that name.")
+	} else if err != nil {
+		return "", err
+	}
+	v, err := loadVitals(tx, friend, now)
+	if err != nil {
+		return "", err
+	}
+	if !v.out {
+		return "", refuse("%s isn't knocked out.", name)
+	}
+	if err := setHP(tx, friend, float64(v.max), now); err != nil {
+		return "", err
+	}
+	if err := deleteItem(tx, kits[len(kits)-1].ID); err != nil {
+		return "", err
+	}
+	me, err := playerName(tx, user)
+	if err != nil {
+		return "", err
+	}
+	quiet, err := isQuiet(tx, friend)
+	if err != nil {
+		return "", err
+	}
+	text := fmt.Sprintf("🩹 %s gets %s back on their feet.", me, name)
+	if err := addEventShort(tx, "revive", text, fmt.Sprintf("🩹 %s revived %s", me, name), !quiet, now); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("You used a Medkit on %s: back at full health (%d HP).", name, v.max), nil
+}
+
 // Buy buys a thing from the shop with slopcoin.
 func (s *Store) Buy(user, thing string, now time.Time) (string, error) {
 	price := game.Price(thing)
+	day := dealDay(now)
+	deal := false
+	if d, p := game.DailyDeal(day); price == 0 && thing == d {
+		price, deal = p, true
+	}
 	if price == 0 {
 		return "", refuse("The shop doesn't sell that.")
 	}
@@ -264,7 +412,16 @@ func (s *Store) Buy(user, thing string, now time.Time) (string, error) {
 	}
 	name := game.Things[thing].Name
 	if coins < price {
-		return "", refuse("A %s costs %d slopcoin; you have %d.", name, price, coins)
+		return "", refuse("A %s costs %s slopcoin; you have %s.", name, commas(price), commas(coins))
+	}
+	if deal {
+		res, err := tx.Exec(`UPDATE users SET deal_day = ? WHERE id = ? AND deal_day != ?`, day, user, day)
+		if err != nil {
+			return "", err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return "", refuse("You've had today's deal. A new one comes at midnight (UTC).")
+		}
 	}
 	if _, err := tx.Exec(`UPDATE users SET slopcoin = slopcoin - ? WHERE id = ?`, price, user); err != nil {
 		return "", err
@@ -275,8 +432,11 @@ func (s *Store) Buy(user, thing string, now time.Time) (string, error) {
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Bought a %s for %d slopcoin (%d left).", name, price, coins-price), nil
+	return fmt.Sprintf("Bought a %s for %s slopcoin (%s left).", name, commas(price), commas(coins-price)), nil
 }
+
+// dealDay is the day a daily deal is for: the UTC date.
+func dealDay(now time.Time) string { return now.UTC().Format("2006-01-02") }
 
 // News is the events Evelyn should post, after event id `after`.
 func (s *Store) News(after int64) ([]EventView, error) {

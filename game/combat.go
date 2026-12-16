@@ -1,7 +1,9 @@
 package game
 
 import (
+	"hash/fnv"
 	"math"
+	"math/rand/v2"
 )
 
 // Players have levels and hit points. Raid bosses hit back: each time one
@@ -163,6 +165,27 @@ var Shop = []struct {
 }{
 	{"medkit", 50}, {"repair", 60}, {"upgrade", 120}, {"gold", 300},
 	{"redkey", 50}, {"orangekey", 50}, {"crowbar", 50},
+}
+
+// The daily deal (16 Dec 2026, review 3): one power-up or artefact a day,
+// the same for everyone, at DealMult times what it sells for, one each.
+const (
+	DealMult       = 20
+	DealPowerUpPct = 0.6 // the rest of the days, an artefact
+)
+
+// DailyDeal is the deal on a day ("2026-12-16") and its price.
+func DailyDeal(day string) (string, int64) {
+	h := fnv.New64a()
+	h.Write([]byte("deal:" + day))
+	r := rand.New(rand.NewPCG(h.Sum64(), 0xdea1))
+	var id string
+	if r.Float64() < DealPowerUpPct {
+		id = pick(r, powerUpTable)
+	} else {
+		id = pick(r, artefactTable)
+	}
+	return id, DealMult * thingCoins[id]
 }
 
 // Price is what the shop charges for a thing, or 0 if it doesn't sell it.

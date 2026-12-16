@@ -113,9 +113,11 @@ func helpBasics() HelpSection {
 			fmt.Sprintf("Messages over %d characters or %d lines do nothing: they're nearly always pasted walls of text. Rows inside a ``` code block don't count as lines (a short table is fine), and colour codes count for nothing. Bot commands (starting ! or /) don't count either.", MaxMessageChars, MaxLines),
 			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage. Crit and Super Crit power-ups and Keen weapons raise the chance, Crit Damage power-ups and Overkill make crits hit harder, and the Focus and Deadeye artefacts multiply the chance or make every message crit.", game.BaseCrit, multiple(game.BaseCritDamage)),
 			"Weaknesses and resistances: every boss rolls its own when it spawns, 0 to 2 of each, from poison, crits, echoes and Vorpal. A weakness doubles that thing against the boss (triples with Weakspot) and a resistance halves it: poison damage, the extra a crit adds, echo damage, and the Vorpal and Mega Vorpal chances (1 in 100 against a boss weak to Vorpal, 1 in 400 if it resists).",
-			"Bots: Evelyn and Rosamund play too (BOT in the Players list), by the same rules: their chat hits like anyone's, but never Evelyn's Slopmaster posts. Their bags run on autopilot every couple of minutes: they wear their best weapon, slot power-ups (damage first), open chests, use kits and artefacts, sell what they don't need, and put spare Mythic and better weapons on the Slop Exchange. They never bid, and never take a top-three bonus from a person.",
+			"Bots: Evelyn and Rosamund play too (BOT in the Players list), by the same rules: their chat hits like anyone's, but never Evelyn's Slopmaster posts. Their bags run on autopilot every couple of minutes: they wear their best weapon, slot power-ups (damage first), open chests, use kits and artefacts, sell what they don't need, and put spare Mythic and better weapons on the Slop Exchange (half the price each time one comes back unsold). They never bid, and never take a top-three bonus from a person.",
+			"Autopilot: until you first open this page, the autopilot wears your best weapon that can't be cursed for you, and does nothing else. Bots and players on autopilot aren't named in Discord, except for Mythic and better raid drops.",
+			"Welcome Pack: your first message puts one in your bag: Repair Kits, Medkits, and three chests with their keys.",
 			fmt.Sprintf("Voice: talking in a voice channel with at least one other person (both unmuted and undeafened) deals about %s damage an hour, times your DPC. It's plain damage: no crits, weaknesses, weapon effects, poison, finds or adrenaline.", commas(VoicePerHour)),
-			fmt.Sprintf("Adrenaline: every %d characters of chat makes 1 adrenaline, up to %d. Energy makes it fill faster and hold more by the same amount: +20%% means 20%% faster and 20 more. Energy is also Lucky for artefacts: each Energy power-up is +1%% chance a message to find one, and an Energy weapon +0.5%% a level. Artefacts spend it (see Drop rates); you can have one of each kind running, and a second damage artefact replaces the first.",
+			fmt.Sprintf("Adrenaline: every %d characters of chat makes 1 adrenaline, up to %d. Energy makes it fill faster and hold more by the same amount: +20%% means 20%% faster and 20 more. Energy is also Lucky for artefacts: each Energy power-up is +1%% chance a message to find one, and an Energy weapon +0.5%% a level. Artefacts spend it (see Drop rates); you can have one of each kind running. The same artefact again adds an hour to the one running, up to two hours; a stronger damage artefact replaces a weaker one, and a weaker one has to wait.",
 				game.CharsPerAdrenaline, game.MaxAdrenaline),
 		),
 		p("DPC (damage per character) is your weapon's level, Damage power-ups and tier together, before crits, weaknesses and artefacts. No weapon is 1.00."),
@@ -155,9 +157,10 @@ func helpWeapons() HelpSection {
 
 	return HelpSection{ID: "weapons", Title: "Weapons", Blocks: []HelpBlock{
 		p("Weapons drop unidentified: wear one to find out its level and attribute. A plain weapon's level is damage, +%d%% a level; a cursed weapon (a negative level) is -%d%% a level and stuck in your hand until you use a Repair Kit.", game.DamagePerLevel, game.CursePerLevel),
-		p("A weapon with a positive level may also roll an attribute, which takes its level instead of damage:"),
+		p("A weapon with a positive level may also roll an attribute, which adds its own bonus on top of the level's damage:"),
 		table([]string{"Attribute", "Chance", "Each level gives"}, attrs),
-		p("Your own level adds to whatever you wield: each level past 1 is +%d%% damage (level 11 doubles it). Weapons from later bosses also hit a little harder. A weapon's DPC (damage per character) includes both.", int(math.Round(game.DamagePerPlayerLevel*100))),
+		p("Your own level adds to whatever you wield: each level past 1 is +%d%% damage (level 11 doubles it). Weapons from later bosses hit harder too: %s%% a boss, which doubles about every %d bosses. A weapon's DPC (damage per character) includes both.", int(math.Round(game.DamagePerPlayerLevel*100)), fmt.Sprintf("%g", math.Round((game.TierStep-1)*1000)/10), int(math.Round(math.Log(2)/math.Log(game.TierStep)))),
+		p("All-in is a weapon's average damage per character with its own crits, Chain Crit, Double Tap, Executioner, echoes, Critical Echo and poison counted (not Vorpal, Thunderclap, Opener, artefacts or the boss's weaknesses). The bag compares every weapon with the one you're wearing by it, and \"Try on\" keeps a weapon on only if its all-in is better."),
 		p("Mythic and better weapons are Weapons of Power: 5 power-up slots plus one a level, and special effects (Mythic and Ancient one, Legendary two, Ultimate three):"),
 		list(uniques...),
 		p("Power-ups go into a Weapon of Power's slots for good. When a power-up drops, it's:"),
@@ -167,6 +170,7 @@ func helpWeapons() HelpSection {
 			game.Things["upgrade"].Name+": "+game.Things["upgrade"].Desc,
 			game.Things["gold"].Name+": "+game.Things["gold"].Desc,
 			game.Things["medkit"].Name+": "+game.Things["medkit"].Desc,
+			game.Things["extractor"].Name+": "+game.Things["extractor"].Desc+" As rare as a Mega power-up, and not in the shop.",
 		),
 	}}
 }
@@ -194,6 +198,7 @@ func helpBosses() HelpSection {
 				game.BaseHP, game.HPPerLevel, commas(game.RaidKillXP), game.TopHitters, commas(game.XPPerLevel), game.RegenSeconds/3600),
 			fmt.Sprintf("At 0 hit points you're knocked out: any artefacts you have running stop, and your messages still hit your own boss but not the raid, until the raid boss dies, you use a Medkit, or %d hours pass. Each way brings you back at full hit points.", game.KnockoutSeconds/3600),
 			"Vampiric weapons and Vampire power-ups heal you a share of your raid damage.",
+			"A Medkit can get a knocked-out friend back up: the Medkit button by their name in the Players list.",
 		),
 	}}
 }
@@ -254,18 +259,18 @@ func helpDrops() HelpSection {
 		list(
 			"Your own ladder boss: +10% luck for each boss up the ladder (boss 1 is 0%, boss 11 and later 100%).",
 			"The raid boss: everyone who hit it gets a drop, with luck equal to their share of its damage (all of it is 100%).",
-			"Variants add luck (see Bosses), and a Trophy power-up adds +25%.",
+			fmt.Sprintf("Variants add luck (see Bosses), and a Trophy power-up adds +25%%. Luck past 100%% still counts, more gently: each further 25%% makes every rarer tier %s likelier.", pct(game.OverLuckStep)),
 		),
 		rarities,
 		p("Luck makes every rarer tier up to 2.5 times likelier at 100%%. Raid weapons are %d times likelier again on top, so never below Superior. Raid kills are posted in Discord with everyone's drops; your own ladder kills aren't.", game.RaidRarityBoost),
-		p("Ladder kills drop an extra %s of the time (Plunder adds another). Raid kills always drop %d to %d extras: a third %s to %s of the time and a fourth %s to %s, by your luck. An extra is:",
+		p("Ladder kills drop an extra %s of the time (Plunder and the Scavenger artefact add another each). Raid kills always drop %d to %d extras: a third %s to %s of the time and a fourth %s to %s, by your luck, and whoever lands the killing blow (the Finisher) gets one more. An extra is:",
 			pct(game.LadderExtraChance), game.RaidExtrasMin, game.RaidExtrasMin+2,
 			pct(game.RaidThirdChance), pct(game.RaidThirdChance+game.RaidThirdLuck), pct(game.RaidFourthChance), pct(game.RaidFourthChance+game.RaidFourthLuck)),
 		table([]string{"Extra", "Chance", "While cursed"}, extras),
 		list(
 			"Chests need their key: an Artefact Chest holds an artefact (below); a Power-up Chest three power-ups; a Weapons Crate a weapon at 100% luck that's never cursed.",
 			"Lucky finds can be loose artefacts too, even without Super Lucky.",
-			"Lucky finds: Lucky weapons and power-ups give each message a chance to find an extra (Super Lucky lets that be a chest).",
+			"Lucky finds: Lucky weapons and power-ups give each message a chance to find an extra (Super Lucky lets that be a chest, Mega Lucky makes every find two).",
 			fmt.Sprintf("Pets: each ladder kill has a %s chance of the boss's pet (%s); a raid kill %s to %s by your share of the damage. Variants raise it (Void ×%g).",
 				pct(game.PetLadderChance), oneIn(game.PetLadderChance), pct(game.PetRaidChance), pct(game.PetRaidChance+game.PetRaidShare), 1+2*game.Variants[len(game.Variants)-1].Luck),
 		),
@@ -291,5 +296,6 @@ func helpCoins() HelpSection {
 		p("Sell loot you don't need for slopcoin. Weapons sell by rarity, plus %d for each power-up slotted in; pets can't be sold.", game.PowerUpCoins),
 		b,
 		table([]string{"Shop", "Price", "Sells back for"}, shop),
+		p("The daily deal: one power-up or artefact a day, the same for everyone, at %d times what it sells for. One each a day; a new one at midnight (UTC).", game.DealMult),
 	}}
 }

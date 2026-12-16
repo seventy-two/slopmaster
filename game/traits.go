@@ -51,6 +51,19 @@ func (t Traits) Mult(x Trait, weakspot bool) float64 {
 	return 1
 }
 
+// MultFor is Mult for a loadout: the Analyser artefact makes every trait a
+// weakness, and Opportunist ignores resistances.
+func (t Traits) MultFor(x Trait, lo Loadout) float64 {
+	if lo.Analyser {
+		return Traits{Weak: []Trait{x}}.Mult(x, lo.Weakspot)
+	}
+	m := t.Mult(x, lo.Weakspot)
+	if lo.Opportunist && m < 1 {
+		return 1
+	}
+	return m
+}
+
 // traitCounts: 0, 1 or 2 weaknesses (25/50/25%), the same for resistances.
 func traitCount(r RNG) int {
 	switch n := r.Float64(); {

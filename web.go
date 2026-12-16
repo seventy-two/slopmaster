@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"github.com/seventy-two/slopmaster/game"
 	"io/fs"
 	"log"
 	"net/http"
@@ -63,7 +64,73 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("POST /api/exchange/bid", s.bid)
 	s.mux.HandleFunc("POST /api/exchange/buy", s.buyNow)
 	s.mux.HandleFunc("POST /api/exchange/accept", s.accept)
+	// Review 3 (16 Dec 2026).
+	s.mux.HandleFunc("POST /api/revive", s.revive)
+	s.mux.HandleFunc("POST /api/extract", s.extract)
+	s.mux.HandleFunc("POST /api/tryon", s.tryOn)
+	s.mux.HandleFunc("POST /api/sellunknown", s.sellUnknown)
 	return s
+}
+
+// revive uses a Medkit on a knocked-out friend (body.user is their ID).
+func (s *Server) revive(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		User string `json:"user"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	msg, err := s.Store.Revive(user, body.User, s.Now())
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
+}
+
+// extract uses an Extractor: slot is the power-up to take out (from 0).
+func (s *Server) extract(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID   int64 `json:"id"`
+		Slot int   `json:"slot"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	msg, err := s.Store.Extract(user, body.ID, body.Slot, s.Now())
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
+}
+
+// tryOn tries on one unidentified weapon (id), or all of them (id 0).
+func (s *Server) tryOn(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID int64 `json:"id"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	msg, err := s.Store.TryOn(user, body.ID, s.Now())
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
+}
+
+// sellUnknown sells every unidentified weapon up to a rarity.
+func (s *Server) sellUnknown(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		UpTo game.Rarity `json:"up_to"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	msg, err := s.Store.SellUnknown(user, body.UpTo)
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
