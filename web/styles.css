@@ -688,15 +688,30 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     background-size: 250% 100%; background-repeat: no-repeat; animation: shimmer 120s linear infinite;
 }
 .item.r7, .item.r8 { animation: breathe 2.8s ease-in-out infinite; }
-.item.r8::before, .item.r9::before {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
+/* Legendary and Ultimate: pixel stars that pop up, glint, drift and fade at
+   random spots and times (sparks(), app.js), each tile its own. */
+.spark {
+    position: absolute; left: var(--x); top: var(--y); width: 15px; height: 15px; margin: -7px 0 0 -7px;
+    pointer-events: none; opacity: 0; z-index: 1;
     background:
-        radial-gradient(circle at 18% 30%, #fff 0 1px, transparent 2px),
-        radial-gradient(circle at 72% 18%, #fff 0 1px, transparent 2px),
-        radial-gradient(circle at 86% 70%, #fff 0 1px, transparent 2px),
-        radial-gradient(circle at 40% 82%, #fff 0 1px, transparent 2px);
-    animation: twinkle 1.6s steps(2) infinite;
+        linear-gradient(#fff, #fff) center / 3px 3px no-repeat,
+        linear-gradient(color-mix(in srgb, #fff 55%, var(--rc)), color-mix(in srgb, #fff 55%, var(--rc))) center / 1px 100% no-repeat,
+        linear-gradient(color-mix(in srgb, #fff 55%, var(--rc)), color-mix(in srgb, #fff 55%, var(--rc))) center / 100% 1px no-repeat,
+        radial-gradient(circle, color-mix(in srgb, var(--rc) 70%, transparent) 0 2px, transparent 6px);
+    filter: drop-shadow(0 0 3px var(--rc));
+    animation: spark var(--d) steps(1, end) var(--w) infinite;
 }
+.spark.small { width: 9px; height: 9px; margin: -4px 0 0 -4px; }
+@keyframes spark {
+    0% { opacity: 0; transform: translateY(0) scale(0.33); }
+    7% { opacity: 1; transform: translateY(-1px) scale(0.67); }
+    14% { opacity: 1; transform: translateY(-2px) scale(1); }
+    24% { opacity: 1; transform: translateY(-3px) scale(1) rotate(45deg); }
+    32% { opacity: 1; transform: translateY(-4px) scale(0.67) rotate(45deg); }
+    40% { opacity: 0.6; transform: translateY(-5px) scale(0.33) rotate(90deg); }
+    46%, 100% { opacity: 0; transform: translateY(-6px) scale(0.33); }
+}
+@media (prefers-reduced-motion: reduce) { .spark { display: none; } }
 .item.r8 .item-name, .item.r9 .item-name, .pline .r8, .pline .r9 {
     background: linear-gradient(90deg, var(--rc), color-mix(in srgb, var(--rc) var(--shine-mix), var(--shine-base)), var(--rc));
     background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -715,7 +730,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 /* One 2.7 s sweep, then still for the rest of the two minutes. */
 @keyframes shimmer { 0% { background-position: 150% 0; animation-timing-function: ease-in-out; } 2.25%, 100% { background-position: -100% 0; } }
 @keyframes breathe { 50% { box-shadow: 0 0 18px color-mix(in srgb, var(--rc) 65%, transparent); } }
-@keyframes twinkle { 50% { opacity: 0.2; } }
 @keyframes flow { to { background-position: -200% 0; } }
 @keyframes spin { to { --spin: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
@@ -1017,7 +1031,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
    still play. */
 html.still :is(.v-nuclear .boss-art, .v-void .boss-art, .bar.low span, .icon.pet,
     .item.r7, .item.r8, .item.r9, .item-name, .pline .r8, .pline .r9),
-html.still :is(.item.r8, .item.r9)::before { animation-play-state: paused; }
+html.still .spark { animation-play-state: paused; opacity: 0; }
 /* The light sweep would freeze as a stripe across the tile, so it goes. */
 html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none; opacity: 0; }
 
