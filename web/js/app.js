@@ -729,12 +729,12 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
  * at its own spot, speed and start, so no two tiles glint in step.
  */
 function sparks(box) {
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 3; i++) {
         const s = el('i', `spark${Math.random() < 0.4 ? ' small' : ''}`);
         s.style.setProperty('--x', `${6 + Math.random() * 88}%`);
         s.style.setProperty('--y', `${8 + Math.random() * 80}%`);
-        s.style.setProperty('--d', `${(2.2 + Math.random() * 2).toFixed(2)}s`);
-        s.style.setProperty('--w', `${(-Math.random() * 5).toFixed(2)}s`);
+        s.style.setProperty('--d', `${(4 + Math.random() * 4).toFixed(2)}s`);
+        s.style.setProperty('--w', `${(-Math.random() * 8).toFixed(2)}s`);
         box.append(s);
     }
 }
