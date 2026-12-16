@@ -613,7 +613,7 @@ function dpc(n) {
 /** allIn shows a weapon's all-in figure: DPC with its crits, echoes and poison averaged in. */
 function allIn(n) {
     const s = tip(el('span', 'allin', `Avg ${dpcText(n)}`),
-        `${n >= 10000 ? `${fmt(n)}: a` : 'A'}verage damage per character with this weapon\'s own crits, echoes and poison counted (not Vorpal, artefacts or weaknesses)');
+        `${n >= 10000 ? `${fmt(n)}: a` : 'A'}verage damage per character with this weapon's own crits, echoes and poison counted (not Vorpal, artefacts or weaknesses)`);
     s.tabIndex = -1;
     return s;
 }
