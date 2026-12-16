@@ -707,7 +707,6 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         row.append(sellButton(it));
         box.append(row);
     }
-    if (it.rarity >= 8 && it.kind === 'weapon') sparks(box);
     if (column && slotChips) {
         const main = el('div', 'vmain');
         main.append(...[...box.childNodes].filter((n) => n !== slotChips));
@@ -722,21 +721,6 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         box.classList.add('vs');
     }
     return box;
-}
-
-/**
- * sparks scatters a few pixel stars over a Legendary or Ultimate tile, each
- * at its own spot, speed and start, so no two tiles glint in step.
- */
-function sparks(box) {
-    for (let i = 0; i < 3; i++) {
-        const s = el('i', `spark${Math.random() < 0.4 ? ' small' : ''}`);
-        s.style.setProperty('--x', `${6 + Math.random() * 88}%`);
-        s.style.setProperty('--y', `${8 + Math.random() * 80}%`);
-        s.style.setProperty('--d', `${(4 + Math.random() * 4).toFixed(2)}s`);
-        s.style.setProperty('--w', `${(-Math.random() * 8).toFixed(2)}s`);
-        box.append(s);
-    }
 }
 
 /**

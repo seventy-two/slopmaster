@@ -678,7 +678,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 @media (prefers-reduced-motion: reduce) { .icon.pet { animation: none; } }
 
 /* Higher rarities shine. Mythic and up: a light sweeps across the tile.
-   Ancient: its glow breathes. Legendary: sparkles and a flowing name.
+   Ancient: its glow breathes. Legendary: a flowing name.
    Ultimate: a rainbow-gold border that turns. Nothing moves with reduced
    motion. */
 .item.r6, .item.r7, .item.r8, .item.r9 { position: relative; overflow: hidden; }
@@ -688,30 +688,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     background-size: 250% 100%; background-repeat: no-repeat; animation: shimmer 120s linear infinite;
 }
 .item.r7, .item.r8 { animation: breathe 2.8s ease-in-out infinite; }
-/* Legendary and Ultimate: pixel stars that pop up, glint, drift and fade at
-   random spots and times (sparks(), app.js), each tile its own. */
-.spark {
-    position: absolute; left: var(--x); top: var(--y); width: 11px; height: 11px; margin: -5px 0 0 -5px;
-    pointer-events: none; opacity: 0; z-index: 1;
-    background:
-        linear-gradient(#fff, #fff) center / 3px 3px no-repeat,
-        linear-gradient(color-mix(in srgb, #fff 55%, var(--rc)), color-mix(in srgb, #fff 55%, var(--rc))) center / 1px 100% no-repeat,
-        linear-gradient(color-mix(in srgb, #fff 55%, var(--rc)), color-mix(in srgb, #fff 55%, var(--rc))) center / 100% 1px no-repeat,
-        radial-gradient(circle, color-mix(in srgb, var(--rc) 45%, transparent) 0 1px, transparent 4px);
-    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--rc) 60%, transparent));
-    animation: spark var(--d) steps(1, end) var(--w) infinite;
-}
-.spark.small { width: 7px; height: 7px; margin: -3px 0 0 -3px; }
-@keyframes spark {
-    0% { opacity: 0; transform: translateY(0) scale(0.33); }
-    4% { opacity: 0.85; transform: translateY(-1px) scale(0.67); }
-    8% { opacity: 0.85; transform: translateY(-2px) scale(1); }
-    13% { opacity: 0.85; transform: translateY(-3px) scale(1) rotate(45deg); }
-    18% { opacity: 0.7; transform: translateY(-4px) scale(0.67) rotate(45deg); }
-    22% { opacity: 0.4; transform: translateY(-5px) scale(0.33) rotate(90deg); }
-    25%, 100% { opacity: 0; transform: translateY(-6px) scale(0.33); }
-}
-@media (prefers-reduced-motion: reduce) { .spark { display: none; } }
 .item.r8 .item-name, .item.r9 .item-name, .pline .r8, .pline .r9 {
     background: linear-gradient(90deg, var(--rc), color-mix(in srgb, var(--rc) var(--shine-mix), var(--shine-base)), var(--rc));
     background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -1030,8 +1006,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
    (html.still, set in app.js); one-off effects (hits, damage numbers, loot)
    still play. */
 html.still :is(.v-nuclear .boss-art, .v-void .boss-art, .bar.low span, .icon.pet,
-    .item.r7, .item.r8, .item.r9, .item-name, .pline .r8, .pline .r9),
-html.still .spark { animation-play-state: paused; opacity: 0; }
+    .item.r7, .item.r8, .item.r9, .item-name, .pline .r8, .pline .r9) { animation-play-state: paused; }
 /* The light sweep would freeze as a stripe across the tile, so it goes. */
 html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none; opacity: 0; }
 
