@@ -1689,8 +1689,10 @@ function artefactEffect(thing, where, spot) {
     const life = $('#life');
     // Damage: the announcer over your boss.
     if (a.text) play('ui/level-up', where($('#mine [data-sprite]')), { anchor: [0.5, 0.95], text: a.text, palette: PURPLE, must: true });
-    else if (thing === 'shield') play('holy/divine-shield', where(life), { anchor: [0.5, 0.9], px: 1, palette: ramp(a.colour), must: true });
-    else if (thing === 'booster') play('holy/blessing', where(life), { anchor: [0.5, 0.9], px: 1, actor: standIn(60, 24), must: true });
+    // Shield and Booster wrap your HP bar; with it off screen they're just a
+    // burst on the item, not a dome floating over the bag.
+    else if (thing === 'shield' && inView(life)) play('holy/divine-shield', life, { anchor: [0.5, 0.9], px: 1, palette: ramp(a.colour), must: true });
+    else if (thing === 'booster' && inView(life)) play('holy/blessing', life, { anchor: [0.5, 0.9], px: 1, actor: standIn(60, 24), must: true });
     else play('pickups/collect-burst', spot || life, { px: 2, palette: ramp(a.colour), must: true });
     // The chip for it in the You panel flashes once it's drawn.
     setTimeout(() => $(`#effects .fx-${{ shield: 'shield', booster: 'regen', charm: 'luck', venom: 'venom', vedge: 'vorpal', midas: 'midas', echo: 'echo', focus: 'focus', deadeye: 'deadeye' }[thing]}`)?.classList.add('slotted'), 0);
