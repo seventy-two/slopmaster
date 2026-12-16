@@ -901,7 +901,9 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .bag-toggle .tag { margin-left: auto; }
 .bag-toggle:hover h3 { color: var(--accent); }
 .bag-group.closed > .bag { display: none; }
-.bag-group:not(.closed) > .bag-mini { display: none; }
+.bag-group:not(.closed) > .bag-mini:not(.bag-rest) { display: none; }
+.bag-group.closed > .bag-rest { display: none; }
+.bag-rest { margin-top: 4px; }
 .bag-mini {
     list-style: none; margin: 0 0 6px; padding: 0;
     display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px;

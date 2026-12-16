@@ -919,8 +919,28 @@ function drawGear(me) {
             mini.append(miniItem(same[0], same.length));
         }
         group.append(ul, mini);
+        if (kind === 'weapon') group.append(topRowOnly(ul, groups));
         bag.append(group);
     }
+}
+
+/**
+ * topRowOnly keeps the weapons group tidy: only as many full cards as fit on
+ * the first row; the rest are short lines underneath (hover for the card,
+ * click to wear or sell), like a folded group. Re-done as the width changes.
+ */
+function topRowOnly(ul, groups) {
+    const rest = el('ul', 'bag-mini bag-rest');
+    const minis = [...groups.values()].map((same) => miniItem(same[0], same.length));
+    rest.append(...minis);
+    const fit = () => {
+        const cols = getComputedStyle(ul).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+        [...ul.children].forEach((li, i) => { li.hidden = i >= cols; });
+        minis.forEach((li, i) => { li.hidden = i < cols; });
+        rest.hidden = minis.length <= cols;
+    };
+    new ResizeObserver(fit).observe(ul);
+    return rest;
 }
 
 /**
