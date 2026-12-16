@@ -189,6 +189,10 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 			return err
 		} else if blocked {
 			shielded = append(shielded, t.name)
+			// Thorns still hit back when a Shield takes the sweep (16 Dec 2026, the user).
+			if err := thorns(tx, t.id, at); err != nil {
+				return err
+			}
 			continue
 		}
 		hit = append(hit, t.name)

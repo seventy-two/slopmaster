@@ -415,3 +415,23 @@ func TestMegaLuckyFindsComeInPairs(t *testing.T) {
 	require.Positive(t, msgs)
 	assert.Equal(t, 2*msgs, items)
 }
+
+// TestThornsThroughAShield: a Shield takes the sweep, Thorns still hit back.
+func TestThornsThroughAShield(t *testing.T) {
+	s := openTestStore(t)
+	wearNew(t, s, "a", weapon(0, true, "thorns"))
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 50)}, Cursor{}))
+	_, err := s.db.Exec(`UPDATE users SET adrenaline = 100 WHERE id = 'a'`)
+	require.NoError(t, err)
+	_, err = s.Use("a", give(t, s, "a", thing("shield")), t0)
+	require.NoError(t, err)
+	tx, _ := s.db.Begin()
+	_, _, boss, _ := currentRaid(tx)
+	require.NoError(t, bossAttack(tx, 0, boss, 90, rand.New(rand.NewPCG(1, 1)), t0))
+	require.NoError(t, tx.Commit())
+	v := vitalsAt(t, s, "a", t0)
+	assert.InDelta(t, float64(v.max), v.hp, 0.001, "the Shield took it")
+	n, err := s.ApplyPoison(t0)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n, "Thorns hit back anyway")
+}
