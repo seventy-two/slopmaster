@@ -83,6 +83,9 @@ type ItemView struct {
 	// since their last Vorpal; VorpalChance its odds a message.
 	VorpalDry    *int64  `json:"vorpal_dry,omitempty"`
 	VorpalChance float64 `json:"vorpal_chance,omitempty"`
+	// Tier is a weapon's tier: the ladder boss it dropped from (shown again
+	// from 16 Dec 2026, the user; 0 counts as 1).
+	Tier int `json:"tier,omitempty"`
 }
 
 // withVorpalDry adds the wearer's Vorpal dry streak to a worn weapon that has Vorpal.
@@ -106,6 +109,9 @@ func itemView(it StoredItem, level int) ItemView {
 	if w := it.Weapon; it.Kind == game.KindWeapon && w != nil && w.Identified {
 		v.DPC = w.DPC(level)
 		v.AllIn = w.AllIn(level)
+	}
+	if w := it.Weapon; it.Kind == game.KindWeapon && w != nil {
+		v.Tier = max(1, w.Tier)
 	}
 	v.Relists = it.Relists
 	if it.Kind == game.KindWeapon || it.Kind == game.KindPet {

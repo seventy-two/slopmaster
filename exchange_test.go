@@ -259,3 +259,28 @@ func TestUnsoldComesBack(t *testing.T) {
 	es := eventsOf(t, s)
 	assert.Contains(t, es[len(es)-1].Text, "No bids for Name a's")
 }
+
+// TestExchangeTierReach: a weapon more than TierReach tiers past the buyer's
+// boss can't be bid on or bought; one at the limit can.
+func TestExchangeTierReach(t *testing.T) {
+	s := openTestStore(t)
+	hi := wop()
+	hi.Weapon.Tier = 1 + TierReach + 1 // boss 1 (ladder 0) reaches tier 16
+	id := give(t, s, "a", hi)
+	setCoins(t, s, "b", 10000)
+	_, err := s.List("a", id, 100, 500, 6, t0)
+	require.NoError(t, err)
+	ls := listingOf(t, s, "b", t0)
+	require.Len(t, ls, 1)
+	assert.Contains(t, ls[0].TooHigh, "tier 17")
+	_, err = s.Bid("b", ls[0].ID, 200, t0)
+	refused(t, err, "up to tier 16")
+	_, err = s.BuyNow("b", ls[0].ID, t0)
+	refused(t, err, "up to tier 16")
+
+	_, err = s.db.Exec(`UPDATE users SET ladder = 1 WHERE id = 'b'`)
+	require.NoError(t, err)
+	assert.Empty(t, listingOf(t, s, "b", t0)[0].TooHigh, "boss 2 reaches tier 17")
+	_, err = s.Bid("b", ls[0].ID, 200, t0)
+	require.NoError(t, err)
+}

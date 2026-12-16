@@ -647,8 +647,12 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
     if (i) head.append(i);
     head.append(name);
     box.append(head);
-    if (it.kind === 'weapon' && it.rarity_name && !it.name.startsWith(it.rarity_name)) {
-        box.append(el('div', 'source', it.rarity_name));
+    if (it.kind === 'weapon') {
+        // Rarity (unless the name already says it) and tier.
+        const bits = [];
+        if (it.rarity_name && !it.name.startsWith(it.rarity_name)) bits.push(it.rarity_name);
+        if (it.tier) bits.push(`Tier ${fmt(it.tier)}`);
+        if (bits.length) box.append(nums(el('div', 'source'), bits.join(' · ')));
     }
     if (it.dpc) {
         const d = el('div', 'dpc-line');
@@ -1167,6 +1171,10 @@ function listingActions(l, me) {
         row.append(b);
         return row;
     }
+    if (l.too_high) {
+        row.append(el('span', 'muted too-high', l.too_high));
+        return row;
+    }
     if (!l.leading) {
         const input = el('input', 'bid-input');
         input.type = 'number';
@@ -1573,6 +1581,7 @@ function render(st) {
     document.querySelectorAll('.jump [data-me]').forEach((a) => { a.hidden = !me; });
     if (me) {
         drawBoss($('#mine'), me.boss, mult);
+        nums($('#mine-num'), `Boss ${fmt(me.boss.idx + 1)}`);
         drawLife(me, prev?.me);
         lifeTip(st);
         drawAdrenaline(me);

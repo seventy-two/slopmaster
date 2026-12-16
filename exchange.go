@@ -186,6 +186,11 @@ func (s *Store) Bid(user string, id, amount int64, now time.Time) (string, error
 	case l.Bidder == user:
 		return "", refuse("You're already the top bidder.")
 	}
+	if why, err := tierRefusal(tx, user, l); err != nil {
+		return "", err
+	} else if why != "" {
+		return "", refuse("%s", why)
+	}
 	if l.Buyout > 0 && amount >= l.Buyout {
 		return s.buyNow(tx, user, l, now)
 	}
@@ -229,6 +234,11 @@ func (s *Store) BuyNow(user string, id int64, now time.Time) (string, error) {
 		return "", refuse("That auction has no buy-now price.")
 	case l.Seller == user:
 		return "", refuse("You can't buy your own weapon.")
+	}
+	if why, err := tierRefusal(tx, user, l); err != nil {
+		return "", err
+	} else if why != "" {
+		return "", refuse("%s", why)
 	}
 	return s.buyNow(tx, user, l, now)
 }
@@ -389,6 +399,32 @@ type ListingView struct {
 	Left    int64    `json:"left"` // seconds
 	Mine    bool     `json:"mine,omitempty"`
 	Leading bool     `json:"leading,omitempty"` // the viewer is the top bidder
+	// TooHigh says why the viewer can't bid on it: its tier is past their reach.
+	TooHigh string `json:"too_high,omitempty"`
+}
+
+// TierReach is how far past their own ladder boss a player can buy on the
+// Exchange: a tier up to their boss's number + TierReach (16 Dec 2026, the user).
+const TierReach = 15
+
+// tierRefusal says why user can't buy l ("" if they can).
+func tierRefusal(q querier, user string, l listing) (string, error) {
+	if l.Item.Weapon == nil {
+		return "", nil
+	}
+	var ladder int
+	if err := q.QueryRow(`SELECT ladder FROM users WHERE id = ?`, user).Scan(&ladder); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	return tierTooHigh(max(1, l.Item.Weapon.Tier), ladder+1), nil
+}
+
+// tierTooHigh is the refusal for a tier-tier weapon to someone on boss boss.
+func tierTooHigh(tier, boss int) string {
+	if reach := boss + TierReach; tier > reach {
+		return fmt.Sprintf("It's tier %d: on boss %d you can buy up to tier %d.", tier, boss, reach)
+	}
+	return ""
 }
 
 // exchange reads the running auctions, ending soonest first.
@@ -429,6 +465,11 @@ func (s *Store) exchange(user string, now time.Time) ([]ListingView, error) {
 			Min: l.MinPrice, Buyout: l.Buyout, Bid: l.Bid, Bids: l.Bids, NextBid: NextBid(l.MinPrice, l.Bid),
 			Left: l.Ends - now.Unix(), Mine: user != "" && l.Seller == user, Leading: user != "" && l.Bidder == user}
 		v.Item.ID = 0
+		if user != "" && !v.Mine {
+			if v.TooHigh, err = tierRefusal(s.db, user, l); err != nil {
+				return nil, err
+			}
+		}
 		if l.Bidder != "" {
 			if v.Bidder, err = playerName(s.db, l.Bidder); err != nil {
 				return nil, err
