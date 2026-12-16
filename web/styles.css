@@ -1038,9 +1038,14 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 .side .shop .item.deal .item-name::after { content: " · today"; color: #c99a1a; font-size: 11px; text-transform: uppercase; }
 /* Players with no weapon or on autopilot: one line each. */
 .player-list li.compact {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px;
+    display: grid; grid-template-columns: minmax(0, 1fr) 20px 44px 56px; align-items: center; column-gap: 6px;
     padding: 3px 0; font-size: 13px; color: var(--muted);
 }
+/* Fixed columns, so the levels and damage line up down the list. */
+.player-list li.compact .pname { grid-column: 1; grid-row: 1; }
+.player-list li.compact .pko { grid-column: 2; grid-row: 1; }
+.player-list li.compact .plevel { grid-column: 3; grid-row: 1; text-align: left; }
+.player-list li.compact .dealt { grid-column: 4; grid-row: 1; text-align: right; }
 .player-list li.compact .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
 .player-list li.compact .plevel { font-size: 12px; }
 .player-list li.compact .pko { font-size: 11px; }
