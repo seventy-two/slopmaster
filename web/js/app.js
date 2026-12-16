@@ -1640,12 +1640,21 @@ if ('EventSource' in window) {
     };
 }
 
-/** IDLE_MS of no input (or an unfocused window, or a hidden tab) stills the loops. */
+/** IDLE_MS of no input (or an unfocused window, or a hidden tab) stills the
+    loops, but only on battery: a plugged-in machine (or a desktop, which
+    reports itself as charging) keeps them running. Browsers without the
+    Battery API (Firefox, Safari) keep the saver, as we can't tell. */
 const IDLE_MS = 20000;
 let idleTimer;
+let onBattery = true;
+navigator.getBattery?.().then(b => {
+    const check = () => { onBattery = !b.charging; settle(); };
+    b.addEventListener('chargingchange', check);
+    check();
+}).catch(() => {});
 function settle() {
     clearTimeout(idleTimer);
-    const awake = live() && document.hasFocus();
+    const awake = !onBattery || (live() && document.hasFocus());
     document.documentElement.classList.toggle('still', !awake);
     if (awake) idleTimer = setTimeout(() => document.documentElement.classList.add('still'), IDLE_MS);
 }
