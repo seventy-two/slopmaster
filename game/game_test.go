@@ -370,7 +370,7 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 	assert.InDelta(t, 15.0/126, share(false), 0.006, "about 12%")
 	assert.InDelta(t, 60.0/171, share(true), 0.008, "about 35% while cursed")
 
-	// Per kill of your own boss (35% chance of an extra).
+	// Per kill of your own boss (one extra, then 50%, 25%... about 1.63 extras).
 	kills := func(cursed bool) float64 {
 		r := rand.New(rand.NewPCG(9, 1))
 		n := 0
@@ -384,8 +384,9 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		return float64(n) / 100000
 	}
 	// 14 Dec 2026: more Artefact Chests and loose artefacts made the table bigger.
-	assert.InDelta(t, 0.042, kills(false), 0.004, "about 1 in 24")
-	assert.InDelta(t, 0.123, kills(true), 0.006, "about 1 in 8 while cursed")
+	// 16 Dec 2026: a guaranteed extra and a halving chain of more.
+	assert.InDelta(t, 0.194, kills(false), 0.01, "about 1 in 5")
+	assert.InDelta(t, 0.570, kills(true), 0.015, "more than every other kill while cursed")
 }
 
 func TestOpenChest(t *testing.T) {
@@ -736,4 +737,23 @@ func TestExtractorIsMegaRare(t *testing.T) {
 		}
 	}
 	assert.InEpsilon(t, mega, ex, 0.2, "about as rare in an extra as a Mega power-up")
+}
+
+// TestLadderExtrasHalve: one extra always, then 50%, 25%, ... until a miss.
+func TestLadderExtrasHalve(t *testing.T) {
+	r := rand.New(rand.NewPCG(9, 9))
+	counts := map[int]int{}
+	const n = 20000
+	for range n {
+		x := 0
+		for _, it := range LadderLoot(r, 0, 0, Ladder(0), false, 0) {
+			if it.Kind != KindWeapon && it.Kind != KindPet {
+				x++
+			}
+		}
+		require.GreaterOrEqual(t, x, 1, "always at least one")
+		counts[x]++
+	}
+	assert.InDelta(t, 0.5, float64(counts[1])/n, 0.02, "half stop at one")
+	assert.InDelta(t, 0.375, float64(counts[2])/n, 0.02, "then 50% x 75%")
 }

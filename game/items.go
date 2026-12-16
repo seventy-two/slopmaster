@@ -857,17 +857,19 @@ func rollPet(r RNG, boss Boss, chance float64) (Item, bool) {
 	return PetOf(boss.Pet), true
 }
 
-// Extra drop odds: a ladder kill, LadderExtraChance. A raid kill always
+// Extra drop odds: a ladder kill always drops one extra, then another at
+// LadderExtraMore, another at half that, and so on until a roll misses (16
+// Dec 2026, the user; it was a single extra at 35%). A raid kill always
 // drops RaidExtrasMin extras, plus one more at RaidThirdChance and another
 // at RaidFourthChance, each up by its ...Luck times the drop's luck (15 Dec
 // 2026, the user: raid bosses have far more HP, so 2-4 extras, by luck).
 const (
-	LadderExtraChance = 0.35
-	RaidExtrasMin     = 2
-	RaidThirdChance   = 0.25
-	RaidThirdLuck     = 0.5
-	RaidFourthChance  = 0.1
-	RaidFourthLuck    = 0.4
+	LadderExtraMore  = 0.5
+	RaidExtrasMin    = 2
+	RaidThirdChance  = 0.25
+	RaidThirdLuck    = 0.5
+	RaidFourthChance = 0.1
+	RaidFourthLuck   = 0.4
 )
 
 // RaidRarityBoost makes every rarer tier of a raid weapon this many times
@@ -897,7 +899,8 @@ func LadderLuck(n int) float64 { return float64(n) / 10 }
 // the boss's pet.
 func LadderLoot(r RNG, n int, trophy float64, boss Boss, cursed bool, extras int) []Item {
 	drops := []Item{RollWeapon(r, RollRarity(r, LadderLuck(n)+trophy+boss.Luck), WeaponOptions{Tier: n + 1})}
-	if r.Float64() < LadderExtraChance {
+	drops = append(drops, RollExtra(r, true, cursed))
+	for p := LadderExtraMore; p > 0.001 && r.Float64() < p; p /= 2 {
 		drops = append(drops, RollExtra(r, true, cursed))
 	}
 	for range extras { // Plunder, Scavenger
