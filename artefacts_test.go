@@ -244,3 +244,26 @@ func TestCritUniquesInHits(t *testing.T) {
 	assert.Equal(t, crits, echoes, "Critical Echo on every crit")
 	assert.InDelta(t, crits, chains, float64(crits)/2, "Chain Crit: 0.5+0.25+0.125 a crit")
 }
+
+// TestFocusAndDeadeyeActivate: both crit artefacts start their effect (they
+// once fell through to "Nothing happens.").
+func TestFocusAndDeadeyeActivate(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "energy", "energy", "energy", "energy", "energy"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	var hits []Hit
+	for i := 1; i < 30; i++ {
+		hits = append(hits, hit(uint64(i), "a", 290))
+	}
+	require.NoError(t, s.Apply(hits, Cursor{}))
+	fo := give(t, s, "a", thing("focus"))
+	msg, err := s.Use("a", fo, t0)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "4× your crit chance")
+	de := give(t, s, "a", thing("deadeye"))
+	msg, err = s.Use("a", de, t0)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "Every message crits")
+	assert.Len(t, mine(t, s, "a").Effects, 2)
+}

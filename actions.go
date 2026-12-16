@@ -272,6 +272,10 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 		msg = fmt.Sprintf("1 slopcoin for every %d characters for the next %d minutes.", game.MidasCharsPerCoin, mins)
 	case game.EffectEcho:
 		msg = fmt.Sprintf("Your messages can echo for the next %d minutes.", mins)
+	case game.EffectFocus:
+		msg = fmt.Sprintf("%d× your crit chance for the next %d minutes.", game.FocusMult, mins)
+	case game.EffectDeadeye:
+		msg = fmt.Sprintf("Every message crits for the next %d minutes.", mins)
 	default:
 		return "", refuse("Nothing happens.")
 	}
