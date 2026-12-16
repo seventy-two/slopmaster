@@ -1009,5 +1009,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
    still play. */
 html.still :is(.v-nuclear .boss-art, .v-void .boss-art, .bar.low span, .icon.pet,
     .item.r7, .item.r8, .item.r9, .item-name, .pline .r8, .pline .r9),
-html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after,
 html.still :is(.item.r8, .item.r9)::before { animation-play-state: paused; }
+/* The light sweep would freeze as a stripe across the tile, so it goes. */
+html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none; opacity: 0; }
