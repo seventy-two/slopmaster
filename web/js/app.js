@@ -23,6 +23,20 @@ function short(n) {
     return fmt(v);
 }
 
+/** short1 is short with one decimal place at every size: 243.7k, 2.4M. */
+function short1(n) {
+    const v = Number(n), a = Math.abs(v);
+    if (a < 10000) return fmt(v);
+    const units = [[1e3, 'k'], [1e6, 'M'], [1e9, 'B'], [1e12, 'T']];
+    let i = units.findLastIndex(([d]) => a >= d);
+    // 999,960 rounds to 1000.0k: show it as 1M instead.
+    if (i < units.length - 1 && Math.abs(v / units[i][0]) >= 999.95) i++;
+    return `${(v / units[i][0]).toFixed(1).replace(/\.0$/, '')}${units[i][1]}`;
+}
+
+/** dpcText is a DPC or average for a weapon: two decimals when small, compact when big. */
+const dpcText = (n) => (n >= 100 ? short1(n) : n.toFixed(2));
+
 /** The worn weapon's all-in figure, for the ▲/▼ chips on other weapons. */
 let wornAllIn = 0;
 
@@ -590,15 +604,16 @@ function vorpalDry(n, chance) {
 
 /** dpc shows a weapon's damage per character, explained on hover. */
 function dpc(n) {
-    const s = tip(el('span', 'dpc', `${n >= 100 ? fmt(n) : n.toFixed(2)} DPC`), 'Damage per character of chat, before crits, weaknesses and artefacts');
+    const s = tip(el('span', 'dpc', `${dpcText(n)} DPC`),
+        `${n >= 10000 ? `${fmt(n)} DPC: d` : 'D'}amage per character of chat, before crits, weaknesses and artefacts`);
     s.tabIndex = -1;
     return s;
 }
 
 /** allIn shows a weapon's all-in figure: DPC with its crits, echoes and poison averaged in. */
 function allIn(n) {
-    const s = tip(el('span', 'allin', `Avg ${n >= 100 ? fmt(n) : n.toFixed(2)}`),
-        'Average damage per character with this weapon\'s own crits, echoes and poison counted (not Vorpal, artefacts or weaknesses)');
+    const s = tip(el('span', 'allin', `Avg ${dpcText(n)}`),
+        `${n >= 10000 ? `${fmt(n)}: a` : 'A'}verage damage per character with this weapon\'s own crits, echoes and poison counted (not Vorpal, artefacts or weaknesses)');
     s.tabIndex = -1;
     return s;
 }
