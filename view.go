@@ -159,9 +159,10 @@ var effectNames = func() map[game.Effect]string {
 type PlayerView struct {
 	ID      string    `json:"id"`
 	Name    string    `json:"name"`
-	Dealt   int64     `json:"dealt"`  // all their damage to raid bosses
-	Boss    string    `json:"boss"`   // their ladder boss now
-	Joined  bool      `json:"joined"` // has opened their page (the side bar shows their boss only then); bots count as joined
+	Dealt   int64     `json:"dealt"`    // all their damage to raid bosses
+	Boss    string    `json:"boss"`     // their ladder boss now
+	BossNum int       `json:"boss_num"` // its number on the ladder (1 = the first)
+	Joined  bool      `json:"joined"`   // has opened their page (the side bar shows their boss only then); bots count as joined
 	Weapon  *ItemView `json:"weapon"`
 	Pet     *ItemView `json:"pet"`
 	Boosted int       `json:"boosted,omitempty"` // an artefact's multiplier, while it runs
@@ -388,6 +389,7 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		vit := vitalsOf(xp, hp, hpAt, p.Out, boostTo, now)
 		p.Level, p.HP, p.MaxHP, p.Out = vit.level, int(vit.hp), vit.max, vit.out
 		p.Boss = game.Ladder(ladder).With(v).Name
+		p.BossNum = ladder + 1
 		if now.Unix() < until && boost > 1 {
 			p.Boosted = boost
 		}

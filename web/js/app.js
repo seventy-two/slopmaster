@@ -516,7 +516,7 @@ function drawPlayers(players, meId, medkits = 0) {
             li.append(line);
         }
         // Which boss they're on only once they've opened their page.
-        const status = [p.joined ? `On ${p.boss}` : '', p.boosted ? `${p.boosted}× damage` : ''].filter(Boolean).join(' · ');
+        const status = [p.joined ? `On ${p.boss} (${fmt(p.boss_num)})` : '', p.boosted ? `${p.boosted}× damage` : ''].filter(Boolean).join(' · ');
         if (status) li.append(el('div', 'pgear', status));
         // The gun at its own size (64 x 24, cropped), with the slot bar beside it.
         if (p.weapon) {
