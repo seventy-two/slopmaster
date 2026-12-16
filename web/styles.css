@@ -468,7 +468,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 @media (min-width: 1260px) { .listings { grid-template-columns: 1fr; } }
 .listing { padding: 6px 8px; }
 .listing .item-head { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; }
-.listing .item-head .icon.gun { width: 64px; height: 24px; object-fit: cover; flex: none; }
+.listing .item-head .icon.gun { width: 64px; height: 36px; object-fit: cover; flex: none; }
 .listing .item-name { font-size: 14px; line-height: 1.2; }
 .listing .price { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; font-size: 13px; }
 .listing .price .bid { color: var(--coin); font-weight: 700; font-size: 15px; }
@@ -569,7 +569,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .pline .icon { width: 32px; height: 32px; }
 /* The gun at its own size (64 px art, cropped to its flat middle), the slot bar beside it. */
 .pgun { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.pgun .icon.gun { width: 64px; height: 24px; object-fit: cover; }
+.pgun .icon.gun { width: 64px; height: 36px; object-fit: cover; }
 .pgun .slotbar { flex: 1; margin-top: 0; }
 
 /* Adrenaline and artefacts. */
