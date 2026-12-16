@@ -333,7 +333,7 @@ var Things = map[string]Thing{
 	"megaecho":   {Kind: KindPowerUp, Name: "Mega Echo", Desc: "Your echoes are always the full hit. One per weapon.", Color: "#9fe8ff", Cap: 1},
 	"secondwind": {Kind: KindPowerUp, Name: "Second Wind", Desc: "A raid attack or rage that would knock you out leaves you on 1 HP instead. Ready again after you kill one of your own bosses. One per weapon.", Color: "#7fe0a0", Cap: 1},
 	"opener":     {Kind: KindPowerUp, Name: "Opener", Desc: "Your first message after 10 minutes without one does triple damage. One per weapon.", Color: "#ffe08a", Cap: 1},
-	"thorns":     {Kind: KindPowerUp, Name: "Thorns", Desc: "When a raid attack hits you, the boss takes 500 characters' worth of your damage back. Up to 3.", Color: "#8a9a3c", Cap: 3},
+	"thorns":     {Kind: KindPowerUp, Name: "Thorns", Desc: "When a raid attack hits you, the raid boss and your own boss each take 500 characters' worth of your damage back. Up to 3.", Color: "#8a9a3c", Cap: 3},
 	"megalucky":  {Kind: KindPowerUp, Name: "Mega Lucky", Desc: "Every lucky find comes with a second one. One per weapon.", Color: "#ffcf3c", Cap: 1},
 
 	// Kits: used on the weapon you're wearing.

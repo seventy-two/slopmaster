@@ -180,11 +180,12 @@ func TestThorns(t *testing.T) {
 	n, err := s.ApplyPoison(t0)
 	require.NoError(t, err)
 	assert.Equal(t, 1, n)
-	var raid int64
+	var raid, ladder int64
 	var kind string
-	require.NoError(t, s.db.QueryRow(`SELECT raid, kind FROM hits ORDER BY id DESC LIMIT 1`).Scan(&raid, &kind))
+	require.NoError(t, s.db.QueryRow(`SELECT raid, ladder, kind FROM hits ORDER BY id DESC LIMIT 1`).Scan(&raid, &ladder, &kind))
 	assert.Equal(t, "thorns", kind)
 	assert.Equal(t, int64(2*game.ThornsChars), raid, "500 characters a Thorns at DPC 1")
+	assert.Equal(t, raid, ladder, "and the same to your own boss")
 }
 
 func TestQuietPlayersArentPosted(t *testing.T) {

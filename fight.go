@@ -274,7 +274,7 @@ func thorns(tx *sql.Tx, user string, at time.Time) error {
 		return err
 	}
 	d, _ := game.Damage(game.Msg{Chars: game.ThornsChars * lo.Thorns}, lo, 1, 1, 1)
-	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind) VALUES (?, ?, 0, ?, 'thorns')`, user, d, at.Unix())
+	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind) VALUES (?, ?, ?, ?, 'thorns')`, user, d, d, at.Unix())
 	return err
 }
 
