@@ -105,8 +105,7 @@ func TestAuction(t *testing.T) {
 	assert.False(t, bagHas(t, s, "a", name))
 	news, err := s.News(0)
 	require.NoError(t, err)
-	require.Len(t, news, 1)
-	assert.Equal(t, "🏷️ Name a listed their Heroic "+name+" on the Slop Exchange: bids from 100 slopcoin. Ends in 6 h.", news[0].Text)
+	assert.Empty(t, news, "listings aren't posted to Discord")
 
 	ls := listingOf(t, s, "b", t0)
 	require.Len(t, ls, 1)
@@ -155,7 +154,7 @@ func TestAuction(t *testing.T) {
 	assert.Equal(t, "🏷️ Name c bought Name a's "+name+" for 400 slopcoin.", es[len(es)-1].Text)
 	news, err = s.News(0)
 	require.NoError(t, err)
-	assert.Len(t, news, 1, "only the listing is posted")
+	assert.Empty(t, news, "nothing on the Exchange is posted")
 }
 
 // TestBuyNowAndAccept: buy-now pays the price and refunds the top bidder; a

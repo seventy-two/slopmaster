@@ -121,7 +121,7 @@ func addCoins(q querier, user string, n int64) error {
 
 // List puts a Weapon of Power from the bag up for auction: bids from
 // minPrice, sold at once to anyone paying buyout (0: no buy-now price),
-// for hours hours. Evelyn posts it in Discord.
+// for hours hours.
 func (s *Store) List(user string, itemID, minPrice, buyout int64, hours int, now time.Time) (string, error) {
 	switch {
 	case minPrice < 1 || minPrice > MaxPrice:
@@ -159,23 +159,8 @@ func (s *Store) List(user string, itemID, minPrice, buyout int64, hours int, now
 	if err := deleteItem(tx, it.ID); err != nil {
 		return "", err
 	}
-	name, err := playerName(tx, user)
-	if err != nil {
-		return "", err
-	}
-	text := fmt.Sprintf("🏷️ %s listed their %s %s on the Slop Exchange: bids from %s slopcoin", name, it.Rarity, it.Name(), commas(minPrice))
-	if buyout > 0 {
-		text += fmt.Sprintf(", or %s to buy it now", commas(buyout))
-	}
-	text += fmt.Sprintf(". Ends in %d h.", hours)
-	// Bots and people on autopilot aren't posted (16 Dec 2026, the user).
-	quiet, err := isQuiet(tx, user)
-	if err != nil {
-		return "", err
-	}
-	if err := addEvent(tx, "exchange", text, !quiet, now); err != nil {
-		return "", err
-	}
+	// New listings aren't posted to Discord or noted anywhere (16 Dec 2026,
+	// the user): the auction itself shows in the Exchange panel.
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}

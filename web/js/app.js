@@ -1234,7 +1234,7 @@ function sellDialog(it) {
     });
     const list = el('button', 'primary', 'Auction it');
     choose.append(now, list);
-    const blurb = el('p', 'muted', 'Sell it to the game now, or put it on the Slop Exchange for other players to bid on. Evelyn posts new auctions in Discord.');
+    const blurb = el('p', 'muted', 'Sell it to the game now, or put it on the Slop Exchange for other players to bid on.');
     const cancel = el('button', 'quiet', 'Cancel');
     cancel.addEventListener('click', () => d.close());
     d.append(blurb, choose, cancel);
