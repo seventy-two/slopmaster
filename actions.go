@@ -532,7 +532,7 @@ func (s *Store) Sell(user string, itemID int64) (string, error) {
 	if coins == 0 {
 		return fmt.Sprintf("Got rid of the %s: bought on the Slop Exchange, it's worth nothing to the game.", it.Name()), nil
 	}
-	return fmt.Sprintf("Sold the %s for %d slopcoin (%d in all).", it.Name(), coins, total), nil
+	return fmt.Sprintf("Sold the %s for %s slopcoin (%s in all).", it.Name(), commas(coins), commas(total)), nil
 }
 
 // isRefused says whether an error is a rule saying no, and why.

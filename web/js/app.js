@@ -174,12 +174,10 @@ async function lootEffect(got, at, delay = 0) {
     });
 }
 
-/** lootToast says what you just picked up, with its picture, in the You panel's heading
- * (in place of your level line) for a few seconds. */
-let lootTimer = 0;
+/** lootToast says what you just picked up, with its picture, in the You panel's heading. */
 function lootToast(got) {
-    const t = $('#you-loot');
-    t.replaceChildren('You got ');
+    const t = document.createDocumentFragment();
+    t.append('You got ');
     got.slice(0, 3).forEach((it, n) => {
         if (n) t.append(', ');
         const i = icon(it, 1);
@@ -187,13 +185,7 @@ function lootToast(got) {
         t.append(named(it));
     });
     if (got.length > 3) t.append(` and ${got.length - 3} more`);
-    t.hidden = false;
-    $('#you-level').hidden = true;
-    t.classList.remove('flash');
-    void t.offsetWidth; // restart the flash
-    t.classList.add('flash');
-    clearTimeout(lootTimer);
-    lootTimer = setTimeout(() => { t.hidden = true; $('#you-level').hidden = false; }, 6000);
+    youNote([t]);
 }
 
 /**
@@ -237,15 +229,35 @@ function ago(unix) {
     return `${Math.floor(s / 86400)} d ago`;
 }
 
+/** toast says what just happened: in the You panel's heading when you're
+ * logged in (like new loot), otherwise along the bottom of the page. */
 let toastTimer = 0;
 function toast(text, bad = false) {
+    if (!$('#you').hidden) {
+        youNote([text], bad);
+        return;
+    }
     const t = $('#toast');
     t.textContent = text;
     t.classList.toggle('bad', bad);
-    t.classList.remove('pickup');
     t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { t.hidden = true; }, 5000);
+}
+
+/** youNote shows `parts` in the You panel's heading, in place of the level line, for a few seconds. */
+let lootTimer = 0;
+function youNote(parts, bad = false) {
+    const t = $('#you-loot');
+    t.replaceChildren(...parts);
+    t.classList.toggle('bad', bad);
+    t.hidden = false;
+    $('#you-level').hidden = true;
+    t.classList.remove('flash');
+    void t.offsetWidth; // restart the flash
+    t.classList.add('flash');
+    clearTimeout(lootTimer);
+    lootTimer = setTimeout(() => { t.hidden = true; $('#you-level').hidden = false; }, 6000);
 }
 
 /** A pixel crown for Mega bosses (12 x 6). */
