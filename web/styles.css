@@ -131,10 +131,10 @@ h2, h3, .tag, .help-table th, .slot-name, button, .boost, .chip {
     max-width: var(--page); margin: 0 auto; padding: 16px 16px 6px;
 }
 h1 { margin: 0; min-width: 0; max-width: 100%; }
-/* The logo: the title art as pixels (260 px wide, shown at 2x), shrinking
+/* The logo: the title art as pixels (262 px wide, shown at 2x), shrinking
    to fit a phone. */
 .logo {
-    display: block; width: min(520px, calc(100vw - 32px)); height: auto;
+    display: block; width: min(524px, calc(100vw - 32px)); height: auto;
     image-rendering: pixelated;
     filter: drop-shadow(0 0 8px var(--logo-glow));
 }
