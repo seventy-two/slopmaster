@@ -110,7 +110,7 @@ func helpBasics() HelpSection {
 	return HelpSection{ID: "basics", Title: "How it works", Blocks: []HelpBlock{
 		p("Every message you send on the server hits two bosses at once: the raid boss everyone shares, and your own boss on your personal ladder. A message does one damage per character, times your weapon's DPC."),
 		list(
-			fmt.Sprintf("Links, uploads (images, video, files) and stickers count as %d characters each. Mentions and custom emoji count for nothing, and runs of spaces count as one.", MediaChars),
+			fmt.Sprintf("Links, uploads (images, video, files) and stickers count as %d characters each. Mentions and custom emoji count for nothing, and runs of spaces count as one. Spam counts for little: text repeated over and over (\"aaaaaa\", \"hahahahaha\", \"!!!!!!\") counts only its first three copies.", MediaChars),
 			fmt.Sprintf("Characters past the first %d in a message count a quarter each (a %d-character message counts as %d).", SoftChars, MaxMessageChars, Softened(MaxMessageChars)),
 			fmt.Sprintf("Messages over %d characters or %d lines do nothing: they're nearly always pasted walls of text. Rows inside a ``` code block don't count as lines (a short table is fine), and colour codes count for nothing. Bot commands (starting ! or /) don't count either.", MaxMessageChars, MaxLines),
 			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage. Crit and Super Crit power-ups and Keen weapons raise the chance, Crit Damage power-ups and Overkill make crits hit harder, and the Focus and Deadeye artefacts multiply the chance or make every message crit.", game.BaseCrit, multiple(game.BaseCritDamage)),

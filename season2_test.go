@@ -195,7 +195,7 @@ func TestSoftened(t *testing.T) {
 	assert.Equal(t, 120, Softened(120))
 	assert.Equal(t, 145, Softened(220))
 	assert.Equal(t, 165, Softened(MaxMessageChars))
-	h, ok := (&Ingester{GuildID: guild}).parse([]byte(line(1, "a", strings.Repeat("x", 220), nil)))
+	h, ok := (&Ingester{GuildID: guild}).parse([]byte(line(1, "a", prose(220), nil)))
 	require.True(t, ok)
 	assert.Equal(t, 145, h.Chars)
 }

@@ -140,9 +140,57 @@ func MessageChars(content string, attachments, stickers int) int {
 	return CountChars(content) + MediaChars*media
 }
 
+// Spam (17 Dec 2026, the user): text repeated over and over ("aaaa…",
+// "noodlenoodle…", "!!!!…") counts only its first RepeatKeep copies. A
+// repeated piece can be up to RepeatPeriod characters long.
+const (
+	RepeatKeep   = 3
+	RepeatPeriod = 12
+)
+
+// collapseRepeats cuts any piece of text repeated more than RepeatKeep times
+// in a row down to RepeatKeep copies: "aaaaaa" is "aaa", "hahahahaha" is
+// "hahaha", "fuck you !!!!!!" is "fuck you !!!".
+func collapseRepeats(s string) string {
+	r := []rune(s)
+	out := make([]rune, 0, len(r))
+	for i := 0; i < len(r); {
+		bestP, bestN := 0, 0
+		for p := 1; p <= RepeatPeriod && i+p*(RepeatKeep+1) <= len(r); p++ {
+			n := 1
+			for i+(n+1)*p <= len(r) && equalRunes(r[i+n*p:i+(n+1)*p], r[i:i+p]) {
+				n++
+			}
+			if n > RepeatKeep && n*p > bestN*bestP {
+				bestP, bestN = p, n
+			}
+		}
+		if bestP == 0 {
+			out = append(out, r[i])
+			i++
+			continue
+		}
+		for k := 0; k < RepeatKeep; k++ {
+			out = append(out, r[i:i+bestP]...)
+		}
+		i += bestN * bestP
+	}
+	return string(out)
+}
+
+func equalRunes(a, b []rune) bool {
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // CountChars is how many characters of a message's text count: links,
 // custom emoji, mentions and timestamps don't (links are counted apart, in
-// MessageChars), and runs of spaces or newlines count as one.
+// MessageChars), runs of spaces or newlines count as one, and text repeated
+// over and over counts only three times (see collapseRepeats).
 func CountChars(content string) int {
 	// Terminal colour codes (```ansi blocks) and code fences are invisible.
 	s := ansiRE.ReplaceAllString(content, "")
@@ -150,7 +198,10 @@ func CountChars(content string) int {
 	s = urlRE.ReplaceAllString(s, " ")
 	s = discordRE.ReplaceAllString(s, " ")
 	s = strings.TrimSpace(spaceRE.ReplaceAllString(s, " "))
-	return min(utf8.RuneCountInString(s), MaxChars)
+	if len(s) > 4*MaxChars {
+		s = s[:4*MaxChars] // longer than ever counts; keep the scan cheap
+	}
+	return min(utf8.RuneCountInString(collapseRepeats(s)), MaxChars)
 }
 
 // Ingester reads new lines from evelyn's message log, keeping human chat in

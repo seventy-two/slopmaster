@@ -55,7 +55,15 @@ func TestCountChars(t *testing.T) {
 	assert.Equal(t, 4, CountChars("look https://example.com/a/very/long/link"))
 	assert.Equal(t, 2, CountChars("<:kek:123456789> hi <@123> <@!45> <#678> <@&9> <t:1700000000:R>"))
 	assert.Equal(t, 3, CountChars("héé"))
-	assert.Equal(t, MaxChars, CountChars(strings.Repeat("x", 5000)))
+	assert.Equal(t, 3, CountChars(strings.Repeat("x", 5000)), "spam")
+	assert.Equal(t, 3, CountChars(strings.Repeat("a", 216)))
+	assert.Equal(t, 18, CountChars(strings.Repeat("noodle", 60)))
+	assert.Equal(t, 19, CountChars("fuck you hitler "+strings.Repeat("!", 140)))
+	assert.Equal(t, 11, CountChars("e"+strings.Repeat("z", 60)+" health"))
+	assert.Equal(t, 6, CountChars("hahahahahahahaha"))
+	assert.Equal(t, 7, CountChars("a a a a a a a a a"))
+	assert.Equal(t, 32, CountChars("that boss was too strong, really"), "ordinary chat is untouched")
+	assert.Equal(t, 12, CountChars("bookkeeper!!"), "short doubles are fine")
 	assert.Equal(t, 0, CountChars("   "))
 }
 
@@ -149,8 +157,8 @@ func TestLongMessagesDoNothing(t *testing.T) {
 
 	// One huge line is a paste too; a long link is just 15.
 	appendLog(t, path,
-		line(4, "a", strings.Repeat("x", MaxMessageChars), nil),
-		line(5, "a", strings.Repeat("x", MaxMessageChars+1), nil),
+		line(4, "a", prose(MaxMessageChars), nil),
+		line(5, "a", prose(MaxMessageChars+1), nil),
 		line(6, "a", "short https://example.com/"+strings.Repeat("y", 400), nil),
 		line(7, "a", "", func(r map[string]any) { r["attachments"] = 1 }),
 	)
@@ -742,7 +750,7 @@ func TestSeed(t *testing.T) {
 	in := &Ingester{Path: path, GuildID: guild, ChannelID: channel}
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
 	rec := func(id int, author string, at time.Time, chars int) string {
-		return line(id, author, strings.Repeat("x", chars), func(r map[string]any) { r["timestamp"] = at })
+		return line(id, author, prose(chars), func(r map[string]any) { r["timestamp"] = at })
 	}
 	var lines []string
 	lines = append(lines, rec(1, "old", now.Add(-10*24*time.Hour), 300)) // too old
@@ -1525,4 +1533,15 @@ func TestBossTraits(t *testing.T) {
 	var traits string
 	require.NoError(t, s.db.QueryRow(`SELECT ladder_traits FROM users WHERE id = 'a'`).Scan(&traits))
 	assert.Contains(t, traits, "|", "rolled")
+}
+
+// prose is n characters of ordinary-looking text with no short piece repeated
+// in a row, so the spam rule leaves its count alone.
+func prose(n int) string {
+	const s = "the quick brown fox jumps over the lazy dog and keeps running far "
+	var b strings.Builder
+	for b.Len() < n {
+		b.WriteString(s)
+	}
+	return b.String()[:n]
 }
