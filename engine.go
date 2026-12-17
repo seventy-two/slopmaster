@@ -489,7 +489,7 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		} else if v.out {
 			t.raid = 0
 		}
-		if err := dealRaid(tx, t.user, t.raid, rng, now); err != nil {
+		if err := dealRaidAs(tx, t.user, t.raid, t.kind != "thorns", rng, now); err != nil {
 			return 0, err
 		}
 		if _, err := dealLadder(tx, t.user, t.ladder, rng, now); err != nil {
@@ -511,6 +511,15 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 
 // dealRaid hits the raid boss; damage past a kill carries on to the next one.
 func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) error {
+	return dealRaidAs(tx, user, dmg, true, rng, at)
+}
+
+// dealRaidAs is dealRaid; with attacks false, crossing a tenth sets off no
+// attack. Thorns damage uses it (17 Dec 2026): it's itself a reply to an
+// attack, and four Thorns each setting off the next attack knocked a raid
+// boss from 90% to 30% in one second, its owner out and 8 bosses up their
+// ladder past the wall.
+func dealRaidAs(tx *sql.Tx, user string, dmg int64, attacks bool, rng *rand.Rand, at time.Time) error {
 	raidIdx, raidDmg, boss, err := raidAt(tx, at)
 	if err != nil {
 		return err
@@ -537,7 +546,7 @@ func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) 
 			// Each tenth of its HP gone, it hits back: once a hit, at the
 			// deepest threshold crossed (Season 2, S3; a Mega Vorpal used to
 			// set off five sweeps at once).
-			if to := game.Step(boss.HP, raidDmg); to > from {
+			if to := game.Step(boss.HP, raidDmg); attacks && to > from {
 				if err := bossAttack(tx, raidIdx, boss, to, rng, at); err != nil {
 					return err
 				}

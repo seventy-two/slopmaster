@@ -435,3 +435,22 @@ func TestThornsThroughAShield(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, n, "Thorns hit back anyway")
 }
+
+// TestThornsSetOffNoAttack: Thorns damage crossing a tenth of the raid boss
+// doesn't make it hit back again (17 Dec 2026: four Thorns chained).
+func TestThornsSetOffNoAttack(t *testing.T) {
+	s := openTestStore(t)
+	wearNew(t, s, "a", weapon(0, true, "thorns", "thorns", "thorns", "thorns"))
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 50)}, Cursor{}))
+	tx, _ := s.db.Begin()
+	_, _, boss, _ := currentRaid(tx)
+	require.NoError(t, bossAttack(tx, 0, boss, 1, rand.New(rand.NewPCG(1, 1)), t0))
+	require.NoError(t, tx.Commit())
+	before := len(eventsOf(t, s))
+	_, err := s.ApplyPoison(t0)
+	require.NoError(t, err)
+	_, dmg, _, err := currentRaid(s.db)
+	require.NoError(t, err)
+	require.Greater(t, dmg, int64(game.RaidBaseHP/10), "the Thorns crossed at least one tenth")
+	assert.Len(t, eventsOf(t, s), before, "and set off no attack")
+}
