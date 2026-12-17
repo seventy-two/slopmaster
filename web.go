@@ -69,6 +69,7 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("POST /api/extract", s.extract)
 	s.mux.HandleFunc("POST /api/tryon", s.tryOn)
 	s.mux.HandleFunc("POST /api/sellunknown", s.sellUnknown)
+	s.mux.HandleFunc("POST /api/sellbare", s.sellBare)
 	return s
 }
 
@@ -129,6 +130,19 @@ func (s *Server) sellUnknown(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Mu.Lock()
 	msg, err := s.Store.SellUnknown(user, body.UpTo)
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
+}
+
+// sellBare sells every bag weapon with no power-ups slotted.
+func (s *Server) sellBare(w http.ResponseWriter, r *http.Request) {
+	var body struct{}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	msg, err := s.Store.SellBare(user)
 	s.Mu.Unlock()
 	s.actionResult(w, user, msg, err)
 }

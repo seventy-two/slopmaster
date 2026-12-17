@@ -787,14 +787,20 @@ function sellButton(it) {
 const CLOSED_KEY = 'slop:bag-closed';
 const closedGroups = new Set((localStorage.getItem(CLOSED_KEY) ?? (innerWidth < 700 ? KIND_ORDER.map(([k]) => k).join(',') : '')).split(',').filter(Boolean));
 
-/** Rarities the bulk sell can go up to (Eternal at most), and the last choice. */
-const SELL_UPTO = ['Junk', 'Common', 'Superior', 'Heroic', 'Fabled', 'Eternal'];
+/** Rarities the bulk sell can go up to, and the last choice. */
+const SELL_UPTO = ['Junk', 'Common', 'Superior', 'Heroic', 'Fabled', 'Eternal', 'Mythic', 'Ancient', 'Legendary', 'Ultimate'];
 const UPTO_KEY = 'slop:sell-upto';
 
-/** weaponTools: Try on all and Sell unidentified, over the bag's weapons. */
+/** weaponTools: Try on all, Sell unidentified and Sell all bare, over the bag's weapons. */
 function weaponTools(these) {
     const unknown = these.filter((i) => i.lines.some((l) => l.startsWith('Unidentified')));
     const box = el('div', 'bag-tools');
+    const bare = these.filter((i) => !i.equipped && !(i.powerups?.length));
+    if (bare.length) {
+        const all = tip(el('button', 'sell', `Sell all · ${bare.length}`), 'Sell every weapon in the bag with no power-ups slotted, whatever its rarity or tier.');
+        all.addEventListener('click', () => confirmTwice(all, `Sell ${bare.length}?`, () => act('/api/sellbare', {}, all)));
+        box.append(all);
+    }
     if (!unknown.length) return box;
     const tryAll = tip(el('button', '', `Try on all · ${unknown.length}`), 'Try each unidentified weapon in turn and keep the best on. Stops at a cursed one.');
     tryAll.addEventListener('click', () => act('/api/tryon', { id: 0 }, tryAll));

@@ -454,3 +454,41 @@ func TestThornsSetOffNoAttack(t *testing.T) {
 	require.Greater(t, dmg, int64(game.RaidBaseHP/10), "the Thorns crossed at least one tenth")
 	assert.Len(t, eventsOf(t, s), before, "and set off no attack")
 }
+
+// TestSellBare: Sell all sells every bag weapon with no power-ups slotted,
+// whatever its rarity, and keeps the worn one and any with power-ups.
+func TestSellBare(t *testing.T) {
+	s := openTestStore(t)
+	worn := wearNew(t, s, "a", weapon(1, true))
+	ult := weapon(0, true)
+	ult.Rarity = game.Ultimate
+	give(t, s, "a", ult)
+	give(t, s, "a", weapon(0, false))
+	empty := wop()
+	empty.Weapon.PowerUps = nil
+	give(t, s, "a", empty)
+	slotted := wop()
+	slotted.Weapon.PowerUps = []string{"damage"}
+	kept := give(t, s, "a", slotted)
+	msg, err := s.SellBare("a")
+	require.NoError(t, err)
+	assert.Contains(t, msg, "Sold 3 weapons")
+	left := mine(t, s, "a").Items
+	assert.Len(t, left, 2)
+	assert.NotNil(t, find(mine(t, s, "a"), worn))
+	assert.NotNil(t, find(mine(t, s, "a"), kept))
+	_, err = s.SellBare("a")
+	_, refused := isRefused(err)
+	assert.True(t, refused)
+}
+
+// TestSellUnknownAnyRarity: the unidentified bulk sell reaches Ultimate.
+func TestSellUnknownAnyRarity(t *testing.T) {
+	s := openTestStore(t)
+	ult := weapon(0, false)
+	ult.Rarity = game.Ultimate
+	give(t, s, "a", ult)
+	msg, err := s.SellUnknown("a", game.Ultimate)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "Sold 1 unidentified weapon ")
+}
