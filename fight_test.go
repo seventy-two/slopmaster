@@ -206,8 +206,8 @@ func TestVampiricWeaponsHeal(t *testing.T) {
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 100)}, Cursor{}))
 	var rd int64
 	require.NoError(t, s.db.QueryRow(`SELECT raid FROM hits WHERE user = 'a'`).Scan(&rd))
-	// 18% of max HP for each tenth (500) of the raid boss taken off.
-	assert.InDelta(t, 50+18*float64(rd)/500, vitalsAt(t, s, "a", t0).hp, 0.01)
+	// 36% of max HP for each tenth (500) of the raid boss taken off.
+	assert.InDelta(t, 50+36*float64(rd)/500, vitalsAt(t, s, "a", t0).hp, 0.01)
 }
 
 func TestNewsForEvelyn(t *testing.T) {

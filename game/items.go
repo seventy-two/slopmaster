@@ -316,7 +316,7 @@ var Things = map[string]Thing{
 	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message to find something, chests included. One per weapon.", Color: "#ffb347", Cap: 1},
 	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "Adrenaline fills 20% faster and holds 20 more, and +1% chance a message to find an artefact. Up to 5.", Color: "#c0c6d0", Cap: 5},
 	"trophy":     {Kind: KindPowerUp, Name: "Trophy", Desc: "Better odds on boss drops. One per weapon.", Color: "#e8c547", Cap: 1},
-	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 10% of your HP for each tenth of the raid boss you take off. Up to 4.", Color: "#c8283c", Cap: 4},
+	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 20% of your HP for each tenth of the raid boss you take off. Up to 4.", Color: "#c8283c", Cap: 4},
 	// Very rare, added 14 Dec 2026 (the user's designs).
 	"echop":     {Kind: KindPowerUp, Name: "Echo", Desc: "+10% chance a message echoes for 1-100% of its damage, and an echo can echo. Up to 3.", Color: "#5fd3ff", Cap: 3},
 	"superecho": {Kind: KindPowerUp, Name: "Super Echo", Desc: "+30% chance a message echoes for 1-100% of its damage, and an echo can echo. One per weapon.", Color: "#7c5cff", Cap: 1},

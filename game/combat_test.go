@@ -60,11 +60,11 @@ func TestSweepShare(t *testing.T) {
 func TestLifesteal(t *testing.T) {
 	w := &Weapon{Gun: "Bio Gun", Level: 3, Attr: AttrVampire, Power: true, Slots: 8, PowerUps: []string{"vampire", "vampire"}}
 	lo := LoadoutOf(w)
-	assert.Equal(t, 38, lo.LifestealPct)
-	// Each tenth of the boss heals 38% of max HP.
-	assert.InDelta(t, 38.0, Heal(100, 1000, 100, lo), 1e-9)
-	assert.InDelta(t, 19.0, Heal(50, 1000, 100, lo), 1e-9)
-	assert.InDelta(t, 76.0, Heal(1e9, 5e9, 100, lo), 1e-9, "a huge hit on a huge boss heals by share, not raw damage")
+	assert.Equal(t, 76, lo.LifestealPct)
+	// Each tenth of the boss heals 76% of max HP.
+	assert.InDelta(t, 76.0, Heal(100, 1000, 100, lo), 1e-9)
+	assert.InDelta(t, 38.0, Heal(50, 1000, 100, lo), 1e-9)
+	assert.InDelta(t, 152.0, Heal(1e9, 5e9, 100, lo), 1e-9, "a huge hit on a huge boss heals by share, not raw damage")
 	assert.Zero(t, Heal(100, 0, 100, lo))
 	assert.Equal(t, 60, lo.DamagePct, "a Vampiric weapon's level is damage as well as lifesteal")
 	assert.Equal(t, "Vampiric Bio Gun of Power +3", Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Bio Gun", Level: 3, Attr: AttrVampire, Power: true, Identified: true}}.Name())
