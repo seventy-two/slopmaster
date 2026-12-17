@@ -79,26 +79,20 @@ func TestDamageLoadout(t *testing.T) {
 func TestLadderGrows(t *testing.T) {
 	prev := int64(0)
 	for n := 0; n < 30; n++ {
-		b := Ladder(n)
+		b := Ladder(n, WallStart)
 		assert.Greater(t, b.HP, prev, "boss %d", n)
 		assert.NotEmpty(t, b.Name)
 		prev = b.HP
 	}
-	assert.Equal(t, "Boss 11", Ladder(10).Name)
-	assert.Equal(t, int64(150), Ladder(0).HP, "boss 1")
-	assert.Equal(t, int64(5250), Ladder(6).HP, "boss 7: the table's last")
-	assert.Equal(t, int64(5510), Ladder(7).HP, "boss 8: x1.05")
-	assert.Equal(t, int64(9900), Ladder(19).HP, "boss 20")
-	assert.Equal(t, int64(69700), Ladder(59).HP, "boss 60: still sane")
+	assert.Equal(t, "Boss 11", Ladder(10, WallStart).Name)
+	assert.Equal(t, int64(200), Ladder(0, WallStart).HP, "boss 1")
+	assert.Equal(t, int64(273), Ladder(9, WallStart).HP, "boss 10: the wall")
+	assert.Equal(t, int64(2380), Ladder(19, WallStart).HP, "boss 20: ten past the wall")
+	assert.Equal(t, int64(385), Ladder(19, Wall(5)).HP, "boss 20 after five raid kills")
 }
 
-func TestRaidGrows(t *testing.T) {
-	assert.Equal(t, int64(3000), Raid(0).HP)
-	assert.Equal(t, int64(4200), Raid(1).HP)
+func TestRaidNames(t *testing.T) {
 	assert.Equal(t, "Raid boss 3", Raid(2).Name)
-	for n := 1; n < 30; n++ {
-		assert.Greater(t, Raid(n).HP, Raid(n-1).HP)
-	}
 }
 
 func TestRoster(t *testing.T) {
@@ -108,22 +102,22 @@ func TestRoster(t *testing.T) {
 		Ladder: []BossDef{{ID: "a", Name: "Alpha", Blurb: "first"}, {ID: "b", Name: "Beta"}},
 		Raid:   []BossDef{{ID: "x", Name: "Xerxes"}, {ID: "y", Name: "Ymir"}},
 	}))
-	assert.Equal(t, Boss{ID: "a", Name: "Alpha", HP: 150, Blurb: "first"}, Ladder(0))
-	assert.Equal(t, "Beta", Ladder(1).Name)
-	assert.Equal(t, "Alpha", Ladder(2).Name, "no round number when the ladder comes back round")
-	assert.Equal(t, int64(500), Ladder(2).HP, "HP follows the place, not the boss")
+	assert.Equal(t, Boss{ID: "a", Name: "Alpha", HP: 200, Blurb: "first"}, Ladder(0, WallStart))
+	assert.Equal(t, "Beta", Ladder(1, WallStart).Name)
+	assert.Equal(t, "Alpha", Ladder(2, WallStart).Name, "no round number when the ladder comes back round")
+	assert.Equal(t, LadderHP(3, WallStart), Ladder(2, WallStart).HP, "HP follows the place, not the boss")
 	assert.Equal(t, "Ymir", Raid(1).Name)
 	assert.Equal(t, "Xerxes", Raid(2).Name)
-	assert.Equal(t, int64(3000), Raid(0).HP)
+	assert.Equal(t, int64(RaidBaseHP), Raid(0).HP)
 }
 
 func TestVariants(t *testing.T) {
-	b := Ladder(3).With(Mecha)
+	b := Ladder(3, WallStart).With(Mecha)
 	assert.Equal(t, "Mecha-Boss 4", b.Name)
-	assert.Equal(t, int64(1800), b.HP)
+	assert.InDelta(t, 2*Ladder(3, WallStart).HP, b.HP, 10)
 	assert.Equal(t, Mecha, b.Variant)
 	assert.InDelta(t, 0.3, b.Luck, 1e-9)
-	assert.Equal(t, Ladder(3), Ladder(3).With(Normal))
+	assert.Equal(t, Ladder(3, WallStart), Ladder(3, WallStart).With(Normal))
 
 	r := rand.New(rand.NewPCG(4, 2))
 	got := map[Variant]int{}
@@ -376,7 +370,7 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		r := rand.New(rand.NewPCG(9, 1))
 		n := 0
 		for i := 0; i < 100000; i++ {
-			for _, it := range LadderLoot(r, 0, 0, Ladder(0), cursed, 0) {
+			for _, it := range LadderLoot(r, 0, 0, Ladder(0, WallStart), cursed, 0) {
 				if it.Thing == "repair" {
 					n++
 				}
@@ -392,15 +386,15 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 
 func TestOpenChest(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 1))
-	a := OpenChest(r, "artchest", 1)
+	a := OpenChest(r, "artchest", 1, 0)
 	require.Len(t, a, 1)
 	assert.Equal(t, KindArtefact, a[0].Kind)
-	assert.Len(t, OpenChest(r, "pupchest", 1), 3)
-	c := OpenChest(r, "crate", 1)
+	assert.Len(t, OpenChest(r, "pupchest", 1, 0), 3)
+	c := OpenChest(r, "crate", 1, 0)
 	require.Len(t, c, 1)
 	assert.False(t, c[0].Weapon.Cursed())
 	assert.True(t, c[0].Weapon.Identified)
-	assert.Nil(t, OpenChest(r, "nothing", 1))
+	assert.Nil(t, OpenChest(r, "nothing", 1, 0))
 }
 
 func TestLoot(t *testing.T) {
@@ -408,7 +402,7 @@ func TestLoot(t *testing.T) {
 	b := RaidLoot(rand.New(rand.NewPCG(7, 7)), 0.5, 0, Raid(0), false, 1)
 	assert.Equal(t, a, b, "deterministic")
 	assert.Equal(t, KindWeapon, a[0].Kind)
-	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3), false, 0)
+	l := LadderLoot(rand.New(rand.NewPCG(1, 1)), 3, 0, Ladder(3, WallStart), false, 0)
 	assert.Equal(t, KindWeapon, l[0].Kind)
 }
 
@@ -428,8 +422,8 @@ func TestPets(t *testing.T) {
 		}
 		return n
 	}
-	assert.Zero(t, count(Ladder(0)), "placeholder bosses have no pets")
-	bush := Ladder(0)
+	assert.Zero(t, count(Ladder(0, WallStart)), "placeholder bosses have no pets")
+	bush := Ladder(0, WallStart)
 	bush.Pet = &PetDef{ID: "pet-bush", Name: "Bush's WMD", Blurb: "Still looking"}
 	assert.InDelta(t, 500, count(bush), 80, "1 in 400")
 	assert.InDelta(t, 1300, count(bush.With(Void)), 150, "Void: x2.6")
@@ -488,8 +482,8 @@ func TestUniques(t *testing.T) {
 	it := Item{Kind: KindWeapon, Rarity: Mythic, Weapon: &Weapon{Gun: "Railgun", Level: 5, Power: true, Slots: 10, Uniques: []string{"thunder"}, Identified: true}}
 	assert.Contains(t, it.Lines(), "★ Thunderclap: 5% chance a message also deals 3% of the raid boss's HP")
 
-	plain := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0), false, 0)
-	plundered := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0), false, 1)
+	plain := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0, WallStart), false, 0)
+	plundered := LadderLoot(rand.New(rand.NewPCG(5, 5)), 0, 0, Ladder(0, WallStart), false, 1)
 	assert.Len(t, plundered, len(plain)+1, "plunder: one more item")
 }
 
@@ -525,28 +519,53 @@ func TestWeaponTiers(t *testing.T) {
 	assert.InDelta(t, legendary, eternal, legendary*0.1)
 	assert.Less(t, (&Weapon{Tier: 11}).DPC(1), (&Weapon{Level: 10, Tier: 10}).DPC(1))
 
-	drops := LadderLoot(rand.New(rand.NewPCG(1, 2)), 8, 0, Ladder(8), false, 0)
+	drops := LadderLoot(rand.New(rand.NewPCG(1, 2)), 8, 0, Ladder(8, WallStart), false, 0)
 	assert.Equal(t, 9, drops[0].Weapon.Tier, "boss 9 drops tier 9")
 	assert.Equal(t, 4, RaidLoot(rand.New(rand.NewPCG(1, 2)), 0.5, 0, Raid(0), false, 4)[0].Weapon.Tier)
-	assert.Equal(t, 7, OpenChest(rand.New(rand.NewPCG(1, 2)), "crate", 7)[0].Weapon.Tier)
+	assert.Equal(t, 7, OpenChest(rand.New(rand.NewPCG(1, 2)), "crate", 7, 0)[0].Weapon.Tier)
 }
 
 func TestRaidXP(t *testing.T) {
-	assert.Equal(t, int64(2*RaidKillXP), KillXP(0))
-	assert.Equal(t, int64(2*RaidKillXP), KillXP(TopHitters-1))
-	assert.Equal(t, int64(RaidKillXP), KillXP(TopHitters))
+	assert.Equal(t, int64(RaidKillXP+TopBonusXP), KillXP(0, 10, 10))
+	assert.Equal(t, int64(RaidKillXP+TopBonusXP), KillXP(TopHitters-1, 10, 10))
+	assert.Equal(t, int64(RaidKillXP), KillXP(TopHitters, 10, 10))
+	assert.Equal(t, int64(RaidKillXP), KillXP(-1, 10, 10), "bots take no place")
+	assert.Equal(t, int64(2*RaidKillXP), KillXP(5, 4, 10), "under half the top level: double")
+	assert.Equal(t, int64(RaidKillXP), KillXP(5, 5, 10), "half exactly: not")
 	assert.Equal(t, 1, Level(XPPerLevel-1))
 	assert.Equal(t, 2, Level(XPPerLevel))
-	assert.Equal(t, 7, Level(2*RaidKillXP), "a top-three finish on the first kill")
 }
 
-func TestRaidPower(t *testing.T) {
-	assert.Equal(t, 1.0, RaidPower(nil, nil))
-	assert.Equal(t, 1.0, RaidPower([]float64{0, 1}, []int64{100, 100}), "old weapons count as 1")
-	// Weighted by damage: the big hitter's level counts for most of it.
-	assert.InDelta(t, (3.0*900+1*100)/1000, RaidPower([]float64{3, 1}, []int64{900, 100}), 1e-9)
-	assert.Equal(t, int64(6000), Raid(0).Scaled(2).HP)
+func TestRaidSize(t *testing.T) {
+	for n := range 20 {
+		assert.Equal(t, int64(RaidBaseHP), Raid(n).HP, "every raid boss starts from the base")
+	}
+	assert.Equal(t, int64(2*RaidBaseHP), Raid(0).Scaled(2).HP)
 	assert.Equal(t, Raid(0).HP, Raid(0).Scaled(0).HP)
+	h := int64(3600)
+	assert.Equal(t, 2.0, NextRaidSize(30*60, 1), "crushed inside an hour")
+	assert.Equal(t, 1.5, NextRaidSize(90*60, 1))
+	assert.Equal(t, 1.3, NextRaidSize(2*h+1, 1))
+	assert.InDelta(t, 1.2, NextRaidSize(3*h, 1), 1e-9, "on target")
+	assert.InDelta(t, 1.2, NextRaidSize(3*h+h/2, 0.6), 1e-9, "on target, however much it had tired")
+	assert.InDelta(t, 0.7, NextRaidSize(5*h, 0.7), 1e-9, "tired out: what the players did")
+	assert.Equal(t, RaidShrinkMin, NextRaidSize(10*h, 0.01), "never below half")
+	assert.Equal(t, 2.0, NextRaidSize(-5, 1), "a clock skew counts as quick")
+}
+
+// TestFatigue: a raid boss keeps all its HP to 3 hours old, loses it evenly
+// to 4, then has none (at least 1 HP).
+func TestFatigue(t *testing.T) {
+	h := int64(3600)
+	assert.Equal(t, 1.0, Fatigue(0))
+	assert.Equal(t, 1.0, Fatigue(3*h))
+	assert.InDelta(t, 0.5, Fatigue(3*h+h/2), 1e-9)
+	assert.Equal(t, 0.0, Fatigue(4*h))
+	assert.Equal(t, 0.0, Fatigue(40*h))
+	b := Boss{HP: 1000}
+	assert.Equal(t, int64(1000), b.Tired(h).HP)
+	assert.Equal(t, int64(500), b.Tired(3*h+h/2).HP)
+	assert.Equal(t, int64(1), b.Tired(5*h).HP)
 }
 
 func TestDPC(t *testing.T) {
@@ -619,12 +638,23 @@ func TestStrongerPoison(t *testing.T) {
 	assert.Equal(t, int64(250), SellValue(Item{Kind: KindPowerUp, Thing: "poisonpp"}))
 }
 
-// TestLadderRate: every boss past the table is LadderRate tougher.
-func TestLadderRate(t *testing.T) {
-	for n := 7; n < 60; n++ {
-		ratio := float64(Ladder(n).HP) / float64(Ladder(n-1).HP)
-		assert.InDelta(t, LadderRate, ratio, 0.01, "boss %d", n+1)
+// TestWall: up to the wall each ladder boss is LadderRate tougher than the
+// last, past it WallRate times that; raid kills move the wall.
+func TestWall(t *testing.T) {
+	assert.Equal(t, WallStart, Wall(0))
+	assert.Equal(t, WallStart+3*WallPerRaid, Wall(3))
+	assert.Equal(t, int64(LadderBaseHP), LadderHP(1, Wall(0)))
+	for b := 2; b <= 60; b++ {
+		ratio := float64(LadderHP(b, 10)) / float64(LadderHP(b-1, 10))
+		want := LadderRate
+		if b > 10 {
+			want *= WallRate
+		}
+		assert.InDelta(t, want, ratio, 0.01, "boss %d", b)
 	}
+	assert.Less(t, LadderHP(30, Wall(5)), LadderHP(30, Wall(0)), "a moved wall makes bosses cheaper")
+	assert.Equal(t, LadderHP(12, 10), Ladder(11, 10).HP)
+	assert.Equal(t, int64(HPCap), LadderHP(100000, 10), "capped")
 }
 
 // TestRaidLootBoost: raid weapons are RaidRarityBoost times likelier to be
@@ -747,7 +777,7 @@ func TestLadderExtrasHalve(t *testing.T) {
 	const n = 20000
 	for range n {
 		x := 0
-		for _, it := range LadderLoot(r, 0, 0, Ladder(0), false, 0) {
+		for _, it := range LadderLoot(r, 0, 0, Ladder(0, WallStart), false, 0) {
 			if it.Kind != KindWeapon && it.Kind != KindPet {
 				x++
 			}
@@ -771,18 +801,18 @@ func TestPool(t *testing.T) {
 	for pass := range 5 {
 		seen := map[string]bool{}
 		for i := range 7 {
-			seen[Ladder(pass*7+i).ID] = true
+			seen[Ladder(pass*7+i, WallStart).ID] = true
 		}
 		assert.Len(t, seen, 7, "every boss once a pass")
 	}
 	for n := 1; n < 70; n++ {
-		assert.NotEqual(t, Ladder(n-1).ID, Ladder(n).ID)
+		assert.NotEqual(t, Ladder(n-1, WallStart).ID, Ladder(n, WallStart).ID)
 		assert.NotEqual(t, Raid(n-1).ID, Raid(n).ID)
 	}
-	assert.Equal(t, Ladder(12), Ladder(12), "fixed")
+	assert.Equal(t, Ladder(12, WallStart), Ladder(12, WallStart), "fixed")
 	same := 0
 	for n := range 70 {
-		if Ladder(n).ID == Raid(n).ID {
+		if Ladder(n, WallStart).ID == Raid(n).ID {
 			same++
 		}
 	}

@@ -148,9 +148,13 @@ func poolPick(pool []BossDef, salt uint64, n int) BossDef {
 	return pool[p[i]]
 }
 
+// Season is the season being played. It's mixed into the boss order, so
+// each season deals the pool afresh (Season 2, S12).
+const Season = 2
+
 const (
-	ladderSalt = 0x51a0d1ad
-	raidSalt   = 0x7a1d
+	ladderSalt = 0x51a0d1ad + Season
+	raidSalt   = 0x7a1d + Season
 )
 
 // DefaultRoster is placeholder bosses. A real roster is loaded at start
@@ -195,49 +199,51 @@ func named(d BossDef, n int) string {
 	return d.Name
 }
 
-// ladderHP is the first seven bosses' hit points, quick at first. Past the
-// table each boss is LadderRate tougher than the last.
-//
-// 15 Dec 2026, the user's design: the table halved and a flat x1.05 a boss
-// from boss 8 on (it was a ramp from x1.15 to x1.56 by boss 20, then x1.08).
-// Late bosses fall often: the late game is farming guns. HP stays sane (boss
-// 60 ~70k) because damage only grows with level and the slow weapon tiers.
-var ladderHP = []int64{150, 275, 500, 900, 1600, 2900, 5250}
+// The wall (Season 2, S10): the ladder is cheap up to the wall, each boss
+// LadderRate (a tier's step) tougher than the last, so it costs about the
+// same typing as the one before for a player keeping their weapon current.
+// Past the wall each boss is WallRate tougher again. The wall starts at
+// boss WallStart and every raid kill moves it WallPerRaid bosses on, for
+// everyone: blitz the ladder to tool up, then the raid is the fight.
+// (Season 1 was x1.05 a boss with no wall, and the strongest players pulled
+// away without limit.)
+const (
+	LadderBaseHP = 200
+	LadderRate   = TierStep
+	WallRate     = 1.20
+	WallStart    = 10
+	WallPerRaid  = 5
+)
 
-// LadderRate is how much tougher each ladder boss past the table is.
-const LadderRate = 1.05
+// Wall is the last easy ladder boss (numbered from 1) once raidKills raid
+// bosses have died.
+func Wall(raidKills int) int { return WallStart + WallPerRaid*raidKills }
 
-// LadderStep is how much tougher ladder boss b (from 1) is than the one
-// before it, past the table.
-func LadderStep(b int) float64 { return LadderRate }
+// LadderHP is ladder boss b's (from 1) hit points with the wall at wall,
+// before any variant.
+func LadderHP(b, wall int) int64 {
+	hp := LadderBaseHP * math.Pow(LadderRate, float64(b-1))
+	return roundLadderHP(hp * math.Pow(WallRate, float64(max(0, b-wall))))
+}
 
-// Ladder is ladder boss n (from 0), before any variant.
-func Ladder(n int) Boss {
+// Ladder is ladder boss n (from 0) with the wall at wall, before any variant.
+func Ladder(n, wall int) Boss {
 	var d BossDef
 	if len(roster.Pool) > 0 {
 		d = poolPick(roster.Pool, ladderSalt, n)
 	} else {
 		d = roster.Ladder[n%len(roster.Ladder)]
 	}
-	hp := ladderHP[min(n, len(ladderHP)-1)]
-	if n >= len(ladderHP) {
-		h := float64(hp)
-		for b := len(ladderHP) + 1; b <= n+1; b++ {
-			h *= LadderStep(b)
-		}
-		hp = roundLadderHP(h)
-	}
-	return Boss{ID: d.ID, Name: named(d, n), HP: hp, Blurb: d.Blurb, History: d.History, Pet: d.Pet}
+	return Boss{ID: d.ID, Name: named(d, n), HP: LadderHP(n+1, wall), Blurb: d.Blurb, History: d.History, Pet: d.Pet}
 }
 
-// RaidGrowth is how much tougher each raid boss is than the last.
-const RaidGrowth = 1.4
+// RaidBaseHP is a raid boss at size 1. Every raid boss is this times its
+// size (raids.power), which the last fight sets (NextRaidSize), times its
+// variant.
+const RaidBaseHP = 5000
 
-// RaidBaseHP is the first raid boss: about a day of the server's chat. Each
-// raid boss also scales with its hitters' weapons (Boss.Scaled, RaidPower).
-const RaidBaseHP = 3000
-
-// Raid is raid boss n (from 0), shared by the whole channel, before any variant.
+// Raid is raid boss n (from 0), shared by the whole channel, at size 1
+// and before any variant.
 func Raid(n int) Boss {
 	var d BossDef
 	if len(roster.Pool) > 0 {
@@ -245,8 +251,63 @@ func Raid(n int) Boss {
 	} else {
 		d = roster.Raid[n%len(roster.Raid)]
 	}
-	return Boss{ID: d.ID, Name: named(d, n), Blurb: d.Blurb, History: d.History, Pet: d.Pet,
-		HP: roundHP(RaidBaseHP * math.Pow(RaidGrowth, float64(n)))}
+	return Boss{ID: d.ID, Name: named(d, n), Blurb: d.Blurb, History: d.History, Pet: d.Pet, HP: RaidBaseHP}
+}
+
+// Tiring (Season 2, S4, the user: a raid boss is dead by 4 hours old): from
+// TireFrom seconds old a raid boss loses hit points evenly until TireTo,
+// when it has none left and dies to the next hit of any size. Damage
+// already on it stays. A boss dies only when hit, so a silent server keeps
+// its boss.
+const (
+	TireFrom = 3 * 60 * 60
+	TireTo   = 4 * 60 * 60
+)
+
+// Fatigue is the share of its hit points a raid boss age seconds old still has.
+func Fatigue(age int64) float64 {
+	switch {
+	case age <= TireFrom:
+		return 1
+	case age >= TireTo:
+		return 0
+	}
+	return float64(TireTo-age) / float64(TireTo-TireFrom)
+}
+
+// Tired is the boss as it is age seconds after it spawned (at least 1 HP).
+func (b Boss) Tired(age int64) Boss {
+	if f := Fatigue(age); f < 1 {
+		b.HP = max(1, int64(math.Floor(float64(b.HP)*f)))
+	}
+	return b
+}
+
+// Raid sizes (Season 2, S5, the user's target: a raid boss kill every 3 to
+// 4 hours). The next boss is sized by how the last fight went: killed fast,
+// it grows (RaidFast: under 1, 2 and 3 hours); killed on target (3 to 4
+// hours), it grows RaidOnTarget, about what a raid kill's move of the wall
+// adds to everyone's damage; if it tired out completely, it is the share
+// the players took off, never less than RaidShrinkMin of this one.
+var RaidFast = []float64{2, 1.5, 1.3}
+
+const (
+	RaidOnTarget  = 1.2
+	RaidShrinkMin = 0.5
+)
+
+// NextRaidSize is how much bigger (or smaller) the next raid boss is than
+// one that died age seconds old with done (0-1) of its spawned hit points
+// taken off by players.
+func NextRaidSize(age int64, done float64) float64 {
+	age = max(0, age)
+	if h := int(age / 3600); h < len(RaidFast) {
+		return RaidFast[h]
+	}
+	if age < TireTo {
+		return RaidOnTarget
+	}
+	return math.Max(RaidShrinkMin, math.Min(1, done))
 }
 
 // Variant is a tougher form a boss can spawn as, with better drops.
@@ -340,7 +401,7 @@ func (b Boss) With(v Variant) Boss {
 }
 
 // Scaled is the boss with its hit points multiplied by m (a raid boss's
-// power: see RaidPower). m of 0 or less leaves it alone.
+// size: see NextRaidSize). m of 0 or less leaves it alone.
 func (b Boss) Scaled(m float64) Boss {
 	if m > 0 && m != 1 {
 		b.HP = roundHP(float64(b.HP) * m)
@@ -348,31 +409,21 @@ func (b Boss) Scaled(m float64) Boss {
 	return b
 }
 
-// RaidPower is how much tougher a raid boss spawns, from the last raid's
-// hitters: the average of their level multipliers (not weapon tiers),
-// weighted by the damage each did (so a lurker barely counts). At
-// least 1.
-func RaidPower(mults []float64, dmg []int64) float64 {
-	var sum, total float64
-	for i, m := range mults {
-		sum += max(1, m) * float64(dmg[i])
-		total += float64(dmg[i])
-	}
-	if total == 0 {
-		return 1
-	}
-	return max(1, sum/total)
-}
+// HPCap is the most hit points any boss has, well short of the int64 limit
+// (Season 2, S14: Season 1's numbers were heading for it).
+const HPCap = 1e18
 
 // roundHP keeps two significant figures, so hit points read cleanly.
 // roundLadderHP rounds to three significant figures: at x1.05 a boss, two
 // would give neighbouring bosses the same HP.
 func roundLadderHP(hp float64) int64 {
+	hp = math.Min(hp, HPCap)
 	mag := math.Pow(10, math.Floor(math.Log10(hp))-2)
 	return int64(math.Round(hp/mag) * mag)
 }
 
 func roundHP(hp float64) int64 {
+	hp = math.Min(hp, HPCap)
 	if hp < 100 {
 		return int64(math.Round(hp))
 	}

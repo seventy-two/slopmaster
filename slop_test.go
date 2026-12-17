@@ -183,6 +183,9 @@ func openTestStore(t *testing.T) *Store {
 	_, err = s.db.Exec(`CREATE TRIGGER test_old_hands AFTER INSERT ON users BEGIN
 		UPDATE users SET joined = 1, welcomed = 1 WHERE id = NEW.id; END`)
 	require.NoError(t, err)
+	// The first raid boss spawned at t0, when test hits land.
+	_, err = s.db.Exec(`UPDATE raids SET started = ? WHERE idx = 0`, t0.Unix())
+	require.NoError(t, err)
 	return s
 }
 
@@ -225,7 +228,7 @@ func TestApplyDamagesRaidAndLadder(t *testing.T) {
 
 func TestLadderKillDropsLootAndCarriesOver(t *testing.T) {
 	s := openTestStore(t)
-	// Boss 1 has 300 HP, Boss 2 550 (1,650 even as a Void variant): 2,000
+	// Boss 1 has 200 HP, Boss 2 207 (621 even as a Void variant): 2,000
 	// characters kills both and goes on, whatever the crit or variant.
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000)}, Cursor{}))
 	st, err := s.State("a", t0)
@@ -238,7 +241,7 @@ func TestLadderKillDropsLootAndCarriesOver(t *testing.T) {
 		if it.Kind == game.KindWeapon {
 			assert.NotEmpty(t, it.RarityName)
 		}
-		assert.Regexp(t, `^((Mega|Mecha|Nuclear|Void)-)?Boss [1-5]$`, it.Source)
+		assert.Regexp(t, `^((Mega|Mecha|Nuclear|Void)-)?Boss ([1-9]|1[0-9])$`, it.Source)
 	}
 	var ladderKills int
 	for _, k := range st.Kills {
@@ -252,8 +255,8 @@ func TestLadderKillDropsLootAndCarriesOver(t *testing.T) {
 
 func TestRaidKillSharesLoot(t *testing.T) {
 	s := openTestStore(t)
-	// 3,000 HP: a and b take it down together, c never hits it.
-	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000), hit(2, "b", 2000)}, Cursor{}))
+	// 5,000 HP: a and b take it down together, c never hits it.
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 3000), hit(2, "b", 3000)}, Cursor{}))
 	require.NoError(t, s.TouchUser("c", "Name c"))
 
 	st, err := s.State("", t0)
@@ -273,7 +276,7 @@ func TestRaidKillSharesLoot(t *testing.T) {
 	require.NotNil(t, raid)
 	assert.Equal(t, "Raid boss 1", raid.Boss)
 	require.Len(t, raid.Top, 2)
-	assert.Equal(t, int64(3000), raid.Top[0].Dmg+raid.Top[1].Dmg)
+	assert.Equal(t, int64(game.RaidBaseHP), raid.Top[0].Dmg+raid.Top[1].Dmg)
 	names := map[string]bool{}
 	for _, d := range raid.Drops {
 		names[d.Name] = true
@@ -754,7 +757,7 @@ func TestSeed(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, st.Players, 3, "the too-old message's author never played")
 	for _, p := range st.Players {
-		assert.Equal(t, int64(20*300), p.Dealt, "their characters count as damage")
+		assert.Equal(t, int64(20*Softened(300)), p.Dealt, "their characters count as damage (long ones softened)")
 		assert.Nil(t, p.Weapon, "no kills, no loot")
 		assert.Equal(t, "Boss 1", p.Boss)
 	}
@@ -781,7 +784,7 @@ func mustCursor(t *testing.T, s *Store) Cursor {
 
 func TestRaidKillRemembersTheNextBoss(t *testing.T) {
 	s := openTestStore(t)
-	require.NoError(t, s.Apply([]Hit{hit(1, "a", 2000), hit(2, "b", 2000)}, Cursor{}))
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 3000), hit(2, "b", 3000)}, Cursor{}))
 	ann, err := s.Announcements(0)
 	require.NoError(t, err)
 	var raid *KillView
@@ -827,7 +830,7 @@ func TestLoadRoster(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "roster.json")
 	require.NoError(t, os.WriteFile(path, []byte(`{"ladder":[{"id":"a","name":"Alpha","weak":"short"}],"raid":[{"id":"r","name":"Rho"}]}`), 0o644))
 	require.NoError(t, loadRoster(path))
-	assert.Equal(t, "Alpha", game.Ladder(0).Name)
+	assert.Equal(t, "Alpha", game.Ladder(0, game.WallStart).Name)
 	assert.Equal(t, "Rho", game.Raid(0).Name)
 	require.NoError(t, os.WriteFile(path, []byte(`{"ladder":[]}`), 0o644))
 	assert.Error(t, loadRoster(path))
@@ -1102,7 +1105,7 @@ func TestInternal(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, post(`{"user":"a","name":"A","chars":10}`), "no cursor yet")
 	require.NoError(t, s.SetCursor(Cursor{Offset: 7, LastID: 3}))
 	assert.Equal(t, http.StatusBadRequest, post(`{"user":"a"}`))
-	assert.Equal(t, http.StatusNoContent, post(`{"user":"a","name":"A","chars":4000}`))
+	assert.Equal(t, http.StatusNoContent, post(`{"user":"a","name":"A","chars":6000}`))
 	cur, _, _ := s.Cursor()
 	assert.Equal(t, Cursor{Offset: 7, LastID: 3}, cur, "the cursor is kept")
 
@@ -1168,7 +1171,7 @@ func TestLadderKillsAreNeverAnnounced(t *testing.T) {
 	require.NoError(t, err)
 	p := player{id: "a", name: "Ann", ladder: 5}
 	for seed := uint64(1); seed <= 3000; seed++ {
-		require.NoError(t, killLadder(tx, p, game.Ladder(5), rand.New(rand.NewPCG(seed, 1)), t0))
+		require.NoError(t, killLadder(tx, p, game.Ladder(5, game.WallStart), rand.New(rand.NewPCG(seed, 1)), t0))
 	}
 	require.NoError(t, tx.Commit())
 
@@ -1197,9 +1200,8 @@ func TestLadderKillsAreNeverAnnounced(t *testing.T) {
 
 func TestRaidScalesWithLevels(t *testing.T) {
 	s := openTestStore(t)
-	// a is level 11 (x2 damage): alone it kills raid boss 1, so raid boss 2
-	// spawns twice as tough (a's tier 20 weapon doesn't count), and a gets
-	// the top-hitter XP.
+	// a kills raid boss 1 alone inside an hour, so raid boss 2 spawns
+	// game.RaidFast[0] times its size, and a gets the top-hitter XP.
 	_, err := s.db.Exec(`INSERT INTO users (id, name, xp) VALUES ('a', 'a', ?)`, game.LevelXP(11))
 	require.NoError(t, err)
 	w := weapon(0, false)
@@ -1212,7 +1214,7 @@ func TestRaidScalesWithLevels(t *testing.T) {
 	require.Equal(t, 1, idx)
 	var v game.Variant
 	require.NoError(t, s.db.QueryRow(`SELECT variant FROM raids WHERE idx = 1`).Scan(&v))
-	want := game.Raid(1).With(v).Scaled(2).HP
+	want := game.Raid(1).With(v).Scaled(game.RaidFast[0]).HP
 	assert.Equal(t, want, b.HP)
 
 	// The kill post shows the scaled boss too.
@@ -1226,11 +1228,11 @@ func TestRaidScalesWithLevels(t *testing.T) {
 	}
 	var xp int64
 	require.NoError(t, s.db.QueryRow(`SELECT xp FROM users WHERE id = 'a'`).Scan(&xp))
-	assert.Equal(t, game.LevelXP(11)+game.KillXP(0), xp)
+	assert.Equal(t, game.LevelXP(11)+game.KillXP(0, 11, 11), xp)
 }
 
 // TestRaidKillXP: everyone who hit the raid boss gets the same XP, the top
-// three by damage double; damage itself gives none.
+// three by damage a bonus; damage itself gives none.
 func TestRaidKillXP(t *testing.T) {
 	s := openTestStore(t)
 	hp := game.Raid(0).HP
@@ -1243,9 +1245,10 @@ func TestRaidKillXP(t *testing.T) {
 	}
 	assert.Zero(t, xp("a"), "no kill yet, no XP")
 	require.NoError(t, s.Apply([]Hit{hit(5, "e", int(hp))}, Cursor{}))
-	assert.Equal(t, int64(2*game.RaidKillXP), xp("e"))
-	assert.Equal(t, int64(2*game.RaidKillXP), xp("d"))
-	assert.Equal(t, int64(2*game.RaidKillXP), xp("c"))
+	top := int64(game.RaidKillXP + game.TopBonusXP)
+	assert.Equal(t, top, xp("e"))
+	assert.Equal(t, top, xp("d"))
+	assert.Equal(t, top, xp("c"))
 	assert.Equal(t, int64(game.RaidKillXP), xp("b"))
 	assert.Equal(t, int64(game.RaidKillXP), xp("a"))
 }
@@ -1391,7 +1394,7 @@ func TestCatchUpLadders(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 20), hit(2, "b", 20)}, Cursor{}))
 	_, err := s.db.Exec(`UPDATE users SET ladder = 0, ladder_variant = '', ladder_dmg = ? WHERE id = 'a'`,
-		game.Ladder(0).HP+game.Ladder(1).HP+game.Ladder(2).HP+10)
+		game.Ladder(0, game.WallStart).HP+game.Ladder(1, game.WallStart).HP+game.Ladder(2, game.WallStart).HP+10)
 	require.NoError(t, err)
 	n, err := s.CatchUpLadders(t0)
 	require.NoError(t, err)
@@ -1400,7 +1403,7 @@ func TestCatchUpLadders(t *testing.T) {
 	var dmg int64
 	require.NoError(t, s.db.QueryRow(`SELECT ladder, ladder_dmg FROM users WHERE id = 'a'`).Scan(&ladder, &dmg))
 	assert.GreaterOrEqual(t, ladder, 1, "at least boss 1 died")
-	assert.Less(t, dmg, game.Ladder(ladder).HP*3, "the rest carried on")
+	assert.Less(t, dmg, game.Ladder(ladder, game.WallStart).HP*3, "the rest carried on")
 	var kills int
 	require.NoError(t, s.db.QueryRow(`SELECT count(*) FROM kills WHERE kind = 'ladder' AND user = 'a'`).Scan(&kills))
 	assert.Equal(t, ladder, kills)
@@ -1459,7 +1462,7 @@ func TestMegaVorpal(t *testing.T) {
 	require.NoError(t, startEffect(s.db, "a", game.EffectShield, t0))
 	procs, raidHP := 0, int64(0)
 	for i := 1; i <= 1500 && procs < 3; i++ {
-		_, _, before, err := currentRaid(s.db)
+		raidIdx, _, before, err := currentRaid(s.db)
 		require.NoError(t, err)
 		var ladderBefore int
 		require.NoError(t, s.db.QueryRow(`SELECT ladder FROM users WHERE id = 'a'`).Scan(&ladderBefore))
@@ -1474,7 +1477,11 @@ func TestMegaVorpal(t *testing.T) {
 		raidHP = before.HP
 		var ladder int
 		require.NoError(t, s.db.QueryRow(`SELECT ladder FROM users WHERE id = 'a'`).Scan(&ladder))
-		assert.Equal(t, ladderBefore+4, ladder, "four bosses down")
+		if ladderBefore+4 <= game.Wall(raidIdx) {
+			assert.Equal(t, ladderBefore+4, ladder, "four bosses down")
+		} else {
+			assert.LessOrEqual(t, ladder, max(ladderBefore+4, game.Wall(raidIdx+1)), "no further than the wall")
+		}
 		assert.GreaterOrEqual(t, rd, raidHP/2, "half the raid boss")
 	}
 	assert.Positive(t, procs, "1 in 300 over 1,500 messages")

@@ -228,8 +228,18 @@ type ShopView struct {
 // RaidThreat is how the raid boss hits back: its next attack and how hard.
 type RaidThreat struct {
 	NextPct int  `json:"next_pct"` // attacks when its HP drops to this % (0: no more)
-	Damage  int  `json:"damage"`   // to everyone who has hurt it
+	Share   int  `json:"share"`    // percent of each player's max HP it takes
 	Rage    bool `json:"rage"`     // a variant: it can fly into a rage
+	// TireFrom and TireTo are when the boss starts tiring and when it has
+	// no HP left (unix seconds; Season 2, S4).
+	TireFrom int64 `json:"tire_from"`
+	TireTo   int64 `json:"tire_to"`
+	// Rally is who raises the viewer's raid damage (everyone rallying, logged
+	// out) and the bonus (0.3 = +30%).
+	Rally      []string `json:"rally"`
+	RallyBonus float64  `json:"rally_bonus"`
+	// Wall is the last easy ladder boss (from 1; Season 2, S10).
+	Wall int `json:"wall"`
 }
 
 // HitView is one message's damage (or a poison tick), for the feed and
@@ -290,14 +300,29 @@ type State struct {
 // State reads the game for the page; user is the logged-in player or "".
 func (s *Store) State(user string, now time.Time) (*State, error) {
 	st := &State{Channel: ChannelName, RaidTop: []TopHit{}, Hits: []HitView{}, Kills: []KillView{}}
-	idx, dmg, raid, err := currentRaid(s.db)
+	idx, dmg, raid, err := raidAt(s.db, now)
 	if err != nil {
 		return nil, err
 	}
 	st.Raid = bossView(idx, raid, dmg)
-	st.Threat = RaidThreat{Damage: game.AttackDamage(idx, raid.Variant), Rage: raid.CanRage()}
+	st.Threat = RaidThreat{Rage: raid.CanRage(), Wall: game.Wall(idx)}
 	if step := game.Step(raid.HP, dmg) + 1; step < 100/game.AttackEvery {
 		st.Threat.NextPct = game.StepPct(step)
+		st.Threat.Share = int(math.Round(100 * game.SweepShare(step, raid.Variant)))
+	}
+	var started int64
+	if err := s.db.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started); err != nil {
+		return nil, err
+	}
+	st.Threat.TireFrom, st.Threat.TireTo = started+game.TireFrom, started+game.TireTo
+	if st.Threat.Rally, err = rallying(s.db, idx, user, now); err != nil {
+		return nil, err
+	}
+	if st.Threat.Rally == nil {
+		st.Threat.Rally = []string{}
+	}
+	if user != "" {
+		st.Threat.RallyBonus = game.Rally(len(st.Threat.Rally))
 	}
 	if st.Events, err = s.events(`WHERE kind != 'exchange' ORDER BY id DESC LIMIT 12`); err != nil {
 		return nil, err
@@ -367,6 +392,10 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 
 // players is everyone who has chatted, most damage first, with their gear.
 func (s *Store) players(now time.Time) ([]PlayerView, error) {
+	wall, err := wallOf(s.db)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.Query(`SELECT id, name, raid_dealt, xp, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out, vorpal_dry, bot,
 		COALESCE((SELECT until FROM effects WHERE user = users.id AND kind = ?), 0) FROM users
 		WHERE messages > 0 ORDER BY raid_dealt DESC, name`, game.EffectRegen)
@@ -389,7 +418,7 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		dry[p.ID] = vd
 		vit := vitalsOf(xp, hp, hpAt, p.Out, boostTo, now)
 		p.Level, p.HP, p.MaxHP, p.Out = vit.level, int(vit.hp), vit.max, vit.out
-		p.Boss = game.Ladder(ladder).With(v).Name
+		p.Boss = game.Ladder(ladder, wall).With(v).Name
 		p.BossNum = ladder + 1
 		if now.Unix() < until && boost > 1 {
 			p.Boosted = boost
@@ -439,10 +468,14 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	if err != nil {
 		return nil, err
 	}
-	lb := game.Ladder(ladder).With(v)
+	wall, err := wallOf(s.db)
+	if err != nil {
+		return nil, err
+	}
+	lb := game.Ladder(ladder, wall).With(v)
 	lb.Traits = game.ParseTraits(traits)
 	m.Boss = bossView(ladder, lb, ladderDmg)
-	m.LadderHP, m.Ladder10HP = game.Ladder(ladder).HP, game.Ladder(ladder+10).HP
+	m.LadderHP, m.Ladder10HP = game.Ladder(ladder, wall).HP, game.Ladder(ladder+10, wall).HP
 	vit, err := loadVitals(s.db, user, now)
 	if err != nil {
 		return nil, err

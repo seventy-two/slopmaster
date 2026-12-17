@@ -44,6 +44,10 @@ func main() {
 	if channelID == "all" { // the whole server (9 Dec 2026, the user's ask)
 		channelID = ""
 	}
+	if len(os.Args) > 1 && os.Args[1] == "newseason" {
+		newSeasonMain(os.Args[2:])
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "seed" {
 		seedMain(dbPath, &Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID, Bots: bots}, os.Args[2:])
 		return

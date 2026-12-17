@@ -30,31 +30,31 @@ func eventsOf(t *testing.T, s *Store) []EventView {
 
 func TestRaidHitsBackEveryTenth(t *testing.T) {
 	s := openTestStore(t)
-	// Raid boss 1 has 3,000 HP: nothing at 299 damage, an attack at 300.
+	// Raid boss 1 has 5,000 HP: nothing at 499 damage, an attack at 500.
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 199), hit(2, "b", 100)}, Cursor{}))
 	_, dmg, _, err := currentRaid(s.db)
 	require.NoError(t, err)
-	if dmg >= 300 { // a crit
+	if dmg >= 500 { // crits
 		t.Skip("crit rolled")
 	}
 	assert.Empty(t, eventsOf(t, s))
 	assert.Equal(t, 100.0, vitalsAt(t, s, "b", t0).hp)
 
-	require.NoError(t, s.Apply([]Hit{hit(3, "c", 1+int(299-dmg))}, Cursor{}))
+	require.NoError(t, s.Apply([]Hit{hit(3, "c", 1+int(499-dmg))}, Cursor{}))
 	es := eventsOf(t, s)
 	require.Len(t, es, 1)
 	assert.Equal(t, "attack", es[0].Kind)
-	assert.Contains(t, es[0].Text, "hits back at 90%: 30 damage to 3 players")
-	assert.Equal(t, 70.0, vitalsAt(t, s, "b", t0).hp, "everyone who hurt it, the newest hitter too")
-	assert.Equal(t, 70.0, vitalsAt(t, s, "c", t0).hp)
-	assert.InDelta(t, 85, vitalsAt(t, s, "b", t0.Add(game.RegenSeconds*15/100*time.Second)).hp, 0.5, "and it regenerates")
+	assert.Contains(t, es[0].Text, "hits back at 90%: 25% of the HP of 3 players")
+	assert.Equal(t, 75.0, vitalsAt(t, s, "b", t0).hp, "everyone who hurt it, the newest hitter too")
+	assert.Equal(t, 75.0, vitalsAt(t, s, "c", t0).hp)
+	assert.InDelta(t, 90, vitalsAt(t, s, "b", t0.Add(game.RegenSeconds*15/100*time.Second)).hp, 0.5, "and it regenerates")
 }
 
 func TestKnockedOutPlayersCantHitTheRaid(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 50), hit(2, "b", 50)}, Cursor{}))
 	require.NoError(t, setHP(s.db, "a", 10, t0))
-	require.NoError(t, s.Apply([]Hit{hit(3, "b", 290)}, Cursor{}))
+	require.NoError(t, s.Apply([]Hit{hit(3, "b", 400)}, Cursor{}))
 
 	a := vitalsAt(t, s, "a", t0)
 	assert.True(t, a.out)
@@ -81,11 +81,13 @@ func TestKnockedOutPlayersCantHitTheRaid(t *testing.T) {
 	back := vitalsAt(t, s, "a", later)
 	assert.False(t, back.out)
 	assert.Equal(t, float64(back.max), back.hp)
+	var dealt0, dealt1 int64
+	require.NoError(t, s.db.QueryRow(`SELECT raid_dealt FROM users WHERE id = 'a'`).Scan(&dealt0))
 	h := hit(5, "a", 100)
 	h.At = later
 	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
-	_, after2, _, _ := currentRaid(s.db)
-	assert.Greater(t, after2, after)
+	require.NoError(t, s.db.QueryRow(`SELECT raid_dealt FROM users WHERE id = 'a'`).Scan(&dealt1))
+	assert.Greater(t, dealt1, dealt0, "they hit the raid again")
 }
 
 func TestRaidKillBringsEveryoneBack(t *testing.T) {
@@ -121,7 +123,7 @@ func TestOnlyVariantsRage(t *testing.T) {
 		for i := 0; i < 1000; i++ {
 			tx, err := s.db.Begin()
 			require.NoError(t, err)
-			require.NoError(t, bossAttack(tx, idx, boss, 50, rng, t0))
+			require.NoError(t, bossAttack(tx, idx, boss, 5, rng, t0))
 			_, err = tx.Exec(`UPDATE users SET hp = -1, out = 0`)
 			require.NoError(t, err)
 			require.NoError(t, tx.Commit())
@@ -198,7 +200,10 @@ func TestVampiricWeaponsHeal(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, setHP(s.db, "a", 50, t0))
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 100)}, Cursor{}))
-	assert.GreaterOrEqual(t, vitalsAt(t, s, "a", t0).hp, 59.0, "9% of 100 damage or more")
+	var rd int64
+	require.NoError(t, s.db.QueryRow(`SELECT raid FROM hits WHERE user = 'a'`).Scan(&rd))
+	// 9% of max HP for each tenth (500) of the raid boss taken off.
+	assert.InDelta(t, 50+9*float64(rd)/500, vitalsAt(t, s, "a", t0).hp, 0.01)
 }
 
 func TestNewsForEvelyn(t *testing.T) {

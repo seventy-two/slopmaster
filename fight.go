@@ -131,10 +131,12 @@ func targets(tx *sql.Tx, raid int, now time.Time) ([]target, error) {
 	return out, rows.Err()
 }
 
-// bossAttack is raid boss idx hitting back as it drops to pct % HP: usually
-// at everyone who has hurt it, but a variant boss sometimes flies into a
-// rage at one of them instead.
-func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at time.Time) error {
+// bossAttack is raid boss idx hitting back at threshold step (as it drops
+// to game.StepPct(step) % HP): usually at everyone who has hurt it, a share
+// of each one's own max HP, but a variant boss sometimes flies into a rage
+// at one of them instead.
+func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, at time.Time) error {
+	pct := game.StepPct(step)
 	ts, err := targets(tx, idx, at)
 	if err != nil || len(ts) == 0 {
 		return err
@@ -153,7 +155,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 	if len(taunters) > 0 {
 		ts = taunters
 	}
-	dmg := float64(game.AttackDamage(idx, boss.Variant))
+	share := game.SweepShare(step, boss.Variant)
 	if boss.CanRage() && rng.Float64() < game.RageChance {
 		t := pickByDamage(rng, ts)
 		if blocked, err := useShield(tx, t.id, at); err != nil || blocked {
@@ -200,6 +202,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 		if err != nil {
 			return err
 		}
+		dmg := share * float64(v.max)
 		if err := thorns(tx, t.id, at); err != nil {
 			return err
 		}
@@ -225,8 +228,9 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, pct int, rng *rand.Rand, at
 	if len(hit) == 1 {
 		who = hit[0]
 	}
-	text := fmt.Sprintf("%s hits back at %d%%: %d damage to %s.", boss.Name, pct, int(dmg), who)
-	short := fmt.Sprintf("%d%%: %d damage to %s", pct, int(dmg), who)
+	sp := int(math.Round(share * 100))
+	text := fmt.Sprintf("%s hits back at %d%%: %d%% of the HP of %s.", boss.Name, pct, sp, who)
+	short := fmt.Sprintf("%d%%: %d%% HP off %s", pct, sp, who)
 	if len(shielded) > 0 {
 		text += fmt.Sprintf(" %s blocked it with a Shield.", andList(shielded))
 		short += fmt.Sprintf(" (%s blocked)", andList(shielded))

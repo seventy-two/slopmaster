@@ -1044,7 +1044,7 @@ function drawLife(me, prev) {
     xp.setAttribute('aria-valuenow', into);
     $('span', xp).style.width = `${Math.min(100, (100 * into) / span)}%`;
     $('#xp-text').textContent = `${fmt(into)} / ${fmt(span)} XP to level ${me.level + 1}`;
-    tip(xp, `XP comes from raid kills: everyone who hit the boss gets the same, the top three by damage double. Each level is +10% damage and +10 HP.`).tabIndex = -1;
+    tip(xp, `XP comes from raid kills: everyone who hit the boss gets the same, the top three by damage a quarter more, and anyone under half the top hitter's level double. Each level is +10% damage and +10 HP.`).tabIndex = -1;
 }
 
 /** lifeTip says what the raid boss's next attack would do to you. */
@@ -1053,9 +1053,12 @@ function lifeTip(st) {
     let text;
     if (me.out) text = 'Knocked out of this raid.';
     else if (!t.next_pct) text = 'The raid boss has no attacks left.';
-    else text = t.damage >= me.hp
-        ? `Its next attack (at ${t.next_pct}%) does ${fmt(t.damage)}: enough to knock you out.`
-        : `Its next attack (at ${t.next_pct}%) does ${fmt(t.damage)}: you'd be left on ${fmt(me.hp - t.damage)}.`;
+    else {
+        const dmg = Math.ceil((t.share / 100) * me.max_hp);
+        text = dmg >= me.hp
+            ? `Its next attack (at ${t.next_pct}%) takes ${t.share}% of your max HP, ${fmt(dmg)}: enough to knock you out.`
+            : `Its next attack (at ${t.next_pct}%) takes ${t.share}% of your max HP, ${fmt(dmg)}: you'd be left on ${fmt(me.hp - dmg)}.`;
+    }
     tip(life, text).tabIndex = -1;
 }
 
@@ -1065,9 +1068,29 @@ function drawThreat(st) {
     const p = $('#threat');
     p.replaceChildren();
     p.append(t.next_pct
-        ? `Hits back ${short(t.damage)} damage at ${t.next_pct}%`
+        ? `Hits back ${t.share}% of your HP at ${t.next_pct}%`
         : 'No more attacks: finish it off');
     if (t.rage) p.append(' ', el('span', 'rage-tag', 'Can fly into a rage'));
+    // Tiring (from 3 hours old) and Rally, on a line of their own.
+    const now = Date.now() / 1000;
+    const life = el('div', 'tiring');
+    if (now < t.tire_from) {
+        life.append(`Tires in ${timeLeft(Math.ceil(t.tire_from - now))}`);
+    } else if (now < t.tire_to) {
+        const gone = Math.round((100 * (now - t.tire_from)) / (t.tire_to - t.tire_from));
+        life.append(el('span', 'tired', `Tiring: ${gone}% of its HP gone`));
+    } else {
+        life.append(el('span', 'tired', 'Worn out: the next hit kills it'));
+    }
+    tip(life, `A raid boss starts tiring 3 hours after it spawns, losing HP evenly until it has none at 4 hours. The damage already on it counts.`).tabIndex = -1;
+    if (t.rally.length) {
+        const r = el('span', 'rally', st.me
+            ? `Rally +${Math.round(t.rally_bonus * 100)}%`
+            : `${t.rally.length} rallying`);
+        tip(r, `Rally: each other player who has hit this boss, isn't knocked out and has chatted in the last hour adds 10% to your raid damage, up to 50%. Now: ${t.rally.join(', ')}.`).tabIndex = -1;
+        life.append(' · ', r);
+    }
+    p.append(life);
     // A tick on the raid bar where it next hits back.
     const bar = $('#raid [data-bar]');
     $('.mark', bar)?.remove();
@@ -1597,7 +1620,12 @@ function render(st) {
     document.querySelectorAll('.jump [data-me]').forEach((a) => { a.hidden = !me; });
     if (me) {
         drawBoss($('#mine'), me.boss, mult);
-        nums($('#mine-num'), `Boss ${fmt(me.boss.idx + 1)}`);
+        const past = me.boss.idx + 1 > st.threat.wall;
+        nums($('#mine-num'), `Boss ${fmt(me.boss.idx + 1)} · Wall ${fmt(st.threat.wall)}`);
+        $('#mine-num').classList.toggle('past-wall', past);
+        tip($('#mine-num'), past
+            ? `You're past the wall (boss ${fmt(st.threat.wall)}): each boss is 20% tougher than the last, and Vorpal only takes a share of one. Every raid kill moves the wall 5 bosses on.`
+            : `Up to the wall (boss ${fmt(st.threat.wall)}) bosses are quick. Every raid kill moves it 5 bosses on.`).tabIndex = -1;
         drawLife(me, prev?.me);
         lifeTip(st);
         drawAdrenaline(me);

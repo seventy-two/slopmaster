@@ -494,5 +494,11 @@ func (in *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // help sends the help page's sections (see Help).
 func (s *Server) help(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, Help())
+	secs := Help()
+	if season, err := s.Store.SeasonHelp(); err != nil {
+		log.Printf("season help: %v", err)
+	} else {
+		secs = append(secs, season)
+	}
+	writeJSON(w, secs)
 }

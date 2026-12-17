@@ -35,7 +35,7 @@ const (
 	AttrEnergy Attr = "energy"
 	AttrLucky  Attr = "lucky"  // +0.5% chance a message to find something, a level
 	AttrPoison Attr = "poison" // 5% of each hit again as poison, a level
-	// Added 9 Dec 2026 with boss attacks: heals 3% of each raid hit, a level.
+	// Added 9 Dec 2026 with boss attacks: lifesteal, 3% a level (see game.Heal).
 	AttrVampire Attr = "vampire"
 	// AttrKeen: +2% crit chance a level (15 Dec 2026, with the crit set).
 	AttrKeen Attr = "keen"
@@ -257,7 +257,7 @@ func (it Item) Lines() []string {
 		case AttrPoison:
 			out = append(out, fmt.Sprintf("%d%% of each hit again as poison", 5*w.Level))
 		case AttrVampire:
-			out = append(out, fmt.Sprintf("Heals %d%% of your damage to the raid boss", VampirePerLevel*w.Level))
+			out = append(out, fmt.Sprintf("Heals %d%% of your HP for each tenth of the raid boss you take off", VampirePerLevel*w.Level))
 		case AttrKeen:
 			out = append(out, fmt.Sprintf("%+d%% crit chance", KeenPerLevel*w.Level))
 		}
@@ -311,12 +311,12 @@ var Things = map[string]Thing{
 	// Added 11 Dec 2026 (the user's ask): rarer, stronger poison.
 	"poisonp":    {Kind: KindPowerUp, Name: "Poison+", Desc: "100% of each hit again as poison over 2 minutes. One per weapon.", Color: "#22b39a", Cap: 1},
 	"poisonpp":   {Kind: KindPowerUp, Name: "Poison++", Desc: "200% of each hit again as poison over 2 minutes. One per weapon.", Color: "#9b4ad8", Cap: 1},
-	"vorpal":     {Kind: KindPowerUp, Name: "Vorpal", Desc: "1 message in 200 kills your boss outright and takes 10% off the raid boss. One per weapon.", Color: "#9aa3b5", Cap: 1},
+	"vorpal":     {Kind: KindPowerUp, Name: "Vorpal", Desc: "1 message in 200 kills your boss outright (past the wall, takes a tenth of it) and takes 10% off the raid boss. One per weapon.", Color: "#9aa3b5", Cap: 1},
 	"lucky":      {Kind: KindPowerUp, Name: "Lucky", Desc: "+1% chance a message to find something. Up to 3.", Color: "#f08a24", Cap: 3},
 	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message to find something, chests included. One per weapon.", Color: "#ffb347", Cap: 1},
 	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "Adrenaline fills 20% faster and holds 20 more, and +1% chance a message to find an artefact. Up to 5.", Color: "#c0c6d0", Cap: 5},
 	"trophy":     {Kind: KindPowerUp, Name: "Trophy", Desc: "Better odds on boss drops. One per weapon.", Color: "#e8c547", Cap: 1},
-	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 5% of your damage to the raid boss. Up to 4.", Color: "#c8283c", Cap: 4},
+	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 5% of your HP for each tenth of the raid boss you take off. Up to 4.", Color: "#c8283c", Cap: 4},
 	// Very rare, added 14 Dec 2026 (the user's designs).
 	"echop":     {Kind: KindPowerUp, Name: "Echo", Desc: "+10% chance a message echoes for 1-100% of its damage, and an echo can echo. Up to 3.", Color: "#5fd3ff", Cap: 3},
 	"superecho": {Kind: KindPowerUp, Name: "Super Echo", Desc: "+30% chance a message echoes for 1-100% of its damage, and an echo can echo. One per weapon.", Color: "#7c5cff", Cap: 1},
@@ -327,7 +327,7 @@ var Things = map[string]Thing{
 	"supercrit": {Kind: KindPowerUp, Name: "Super Crit", Desc: "+10% crit chance and +100% crit damage. One per weapon.", Color: "#ff3c8f", Cap: 1},
 	"megacrit":  {Kind: KindPowerUp, Name: "Mega Crit", Desc: "+20% crit chance. One per weapon.", Color: "#ff2a2a", Cap: 1},
 	// Mega Vorpal (15 Dec 2026, the user's design): extremely rare.
-	"megavorpal":  {Kind: KindPowerUp, Name: "Mega Vorpal", Desc: "1 message in 300 blasts through 4 of your bosses and takes 50% off the raid boss. One per weapon.", Color: "#e0d0ff", Cap: 1},
+	"megavorpal":  {Kind: KindPowerUp, Name: "Mega Vorpal", Desc: "1 message in 300 blasts through 4 of your bosses (no further than the wall; past it, takes half of one) and takes 50% off the raid boss. One per weapon.", Color: "#e0d0ff", Cap: 1},
 	"megacritdmg": {Kind: KindPowerUp, Name: "Mega Crit Damage", Desc: "+200% crit damage. One per weapon.", Color: "#ffd23c", Cap: 1},
 	// 16 Dec 2026, from review 3 (the user's picks).
 	"megaecho":   {Kind: KindPowerUp, Name: "Mega Echo", Desc: "Your echoes are always the full hit. One per weapon.", Color: "#9fe8ff", Cap: 1},
@@ -934,19 +934,26 @@ var WelcomePack = []string{
 	"artchest", "redkey", "pupchest", "orangekey", "crate", "crowbar",
 }
 
-// CrateLuck is the drop luck of a Weapons Crate's weapon.
-const CrateLuck = 1
+// A Weapons Crate's weapon (Season 2, S9) rolls with the opener's ladder
+// luck plus Trophy (at least CrateLuck, a boss 11 kill's), and every rarer
+// tier CrateBoost times likelier on top. (Season 1 crates were fixed at
+// CrateLuck, so past boss 11 a kill dropped better than a crate.)
+const (
+	CrateLuck  = 1
+	CrateBoost = 2
+)
 
 // OpenChest rolls what a chest holds. A crate's weapon is of the tier given
-// (the ladder boss the player is on).
-func OpenChest(r RNG, chest string, tier int) []Item {
+// (the ladder boss the player is on), rolled with the opener's luck.
+func OpenChest(r RNG, chest string, tier int, luck float64) []Item {
 	switch chest {
 	case "artchest":
 		return []Item{RollArtefact(r)}
 	case "pupchest":
 		return []Item{RollPowerUp(r), RollPowerUp(r), RollPowerUp(r)}
 	case "crate":
-		return []Item{RollWeapon(r, RollRarity(r, CrateLuck), WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
+		rarity := RollRarityBoosted(r, math.Max(CrateLuck, luck), CrateBoost)
+		return []Item{RollWeapon(r, rarity, WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
 	case "welcome":
 		var out []Item
 		for _, id := range WelcomePack {

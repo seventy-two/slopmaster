@@ -212,7 +212,11 @@ func openChest(tx querier, user string, it StoredItem, now time.Time) (string, e
 	if err != nil {
 		return "", err
 	}
-	for _, c := range game.OpenChest(rng, it.Thing, tier) {
+	lo, _, err := loadout(tx, user)
+	if err != nil {
+		return "", err
+	}
+	for _, c := range game.OpenChest(rng, it.Thing, tier, game.LadderLuck(tier-1)+lo.Trophy) {
 		if _, err := addItem(tx, user, c, "a "+chest.Name, now); err != nil {
 			return "", err
 		}

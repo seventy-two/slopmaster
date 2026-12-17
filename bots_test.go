@@ -59,7 +59,7 @@ func TestBotsThatPlay(t *testing.T) {
 }
 
 // TestBotsNeverTakeATopThreeBonus: a bot that out-hits people gets the plain
-// kill XP, and the top three people still get double.
+// kill XP, and the top three people still get the bonus.
 func TestBotsNeverTakeATopThreeBonus(t *testing.T) {
 	s := openTestStore(t)
 	hp := game.Raid(0).HP
@@ -76,7 +76,7 @@ func TestBotsNeverTakeATopThreeBonus(t *testing.T) {
 	}
 	assert.Equal(t, int64(game.RaidKillXP), xp("bot"))
 	for _, u := range []string{"a", "b", "c"} {
-		assert.Equal(t, int64(2*game.RaidKillXP), xp(u), u)
+		assert.Equal(t, int64(game.RaidKillXP+game.TopBonusXP), xp(u), u)
 	}
 }
 

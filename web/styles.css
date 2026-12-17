@@ -740,6 +740,10 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 }
 /* Under the weakness: when the raid boss next hits back, in the cyan of the bar's tick. */
 .threat { margin: 0 0 2px; font-size: 13px; color: var(--accent-2); }
+.threat .tiring { color: var(--muted); font-size: 12px; margin-top: 1px; }
+.threat .tired { color: var(--rage); }
+.threat .rally { color: var(--coin); }
+#mine-num.past-wall { color: var(--rage); }
 .rage-tag, .feed .ev-rage span:first-child { color: var(--rage); font-weight: 700; }
 .rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
 .feed .ev-attack span:first-child { color: var(--muted); }

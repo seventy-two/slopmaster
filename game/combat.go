@@ -15,23 +15,33 @@ import (
 
 // XP and levels (15 Dec 2026, the user's design): XP comes only from raid
 // kills. Every player who hit a raid boss gets RaidKillXP when it dies, the
-// top TopHitters by damage twice that. Each level is XPPerLevel more (a flat
+// top TopHitters by damage TopBonusXP more, and anyone under half the top
+// hitter's level CatchUpMult times it all (Season 2, S7: it was double for
+// the top three, which only widened the gap). Each level is XPPerLevel more (a flat
 // line, so levels keep coming at the pace of raids). Before, XP was all
 // raid damage and level only set hit points; now each level is also
 // DamagePerPlayerLevel more damage (LevelMult), which replaced weapon tiers.
 const (
 	RaidKillXP           = 1000
 	TopHitters           = 3
+	TopBonusXP           = 250
+	CatchUpMult          = 2
 	XPPerLevel           = 300
 	DamagePerPlayerLevel = 0.10
 )
 
-// KillXP is the XP a raid kill gives the hitter in place rank (from 0, by damage).
-func KillXP(rank int) int64 {
-	if rank < TopHitters {
-		return 2 * RaidKillXP
+// KillXP is the XP a raid kill gives a hitter in place rank (from 0, by
+// damage; -1 for no place, as bots get) at level, when the highest-level
+// hitter is on topLevel.
+func KillXP(rank, level, topLevel int) int64 {
+	xp := int64(RaidKillXP)
+	if rank >= 0 && rank < TopHitters {
+		xp += TopBonusXP
 	}
-	return RaidKillXP
+	if 2*level < topLevel {
+		xp *= CatchUpMult
+	}
+	return xp
 }
 
 // Level is the level for an amount of XP (1 and up).
@@ -122,20 +132,25 @@ func Step(hp, dmg int64) int {
 // StepPct is the HP left (percent) at which a step's attack comes.
 func StepPct(step int) int { return 100 - AttackEvery*step }
 
-// Attack damage: AttackBase on the first raid boss, AttackGrowth times
-// more on each after it, times the square root of a variant's HP multiplier.
+// Sweeps (Season 2, S1): an attack takes a share of each player's own max
+// HP, SweepBase before the first threshold and SweepStep more at each,
+// times the square root of a variant's HP multiplier, at most SweepMax. It
+// can never knock out a player at full HP in one go. (It was a flat
+// 30 x 1.12^raid, which outgrew everyone's HP by raid 36.)
 const (
-	AttackBase   = 30
-	AttackGrowth = 1.12
+	SweepBase = 0.23
+	SweepStep = 0.02
+	SweepMax  = 0.75
 )
 
-// AttackDamage is what raid boss idx's attack does to each player.
-func AttackDamage(idx int, v Variant) int {
-	d := AttackBase * math.Pow(AttackGrowth, float64(idx))
+// SweepShare is the share of a player's max HP the attack at threshold
+// step (1 at 90% ... 9 at 10%) takes.
+func SweepShare(step int, v Variant) float64 {
+	s := SweepBase + SweepStep*float64(step)
 	if vi, ok := variantInfo(v); ok {
-		d *= math.Sqrt(vi.HP)
+		s *= math.Sqrt(vi.HP)
 	}
-	return int(math.Round(d))
+	return math.Min(SweepMax, s)
 }
 
 // Rage: at a threshold a variant raid boss (never a normal one) may instead
@@ -146,17 +161,36 @@ const RageChance = 0.10
 // CanRage says whether a boss can fly into a rage.
 func (b Boss) CanRage() bool { return b.Variant != Normal }
 
-// Lifesteal: a Vampiric weapon heals VampirePerLevel % of each hit on the
-// raid boss a level; each Vampire power-up VampirePowerUp % more.
+// Lifesteal (Season 2, S2): each tenth of the raid boss a hit takes off
+// heals LifestealPct % of the hitter's max HP. A Vampiric weapon gives
+// VampirePerLevel a level, each Vampire power-up VampirePowerUp. (It healed
+// a share of raw damage, millions of HP a hit once raids grew.)
 const (
 	VampirePerLevel = 3
 	VampirePowerUp  = 5
 )
 
-// Heal is the hit points a hit of dmg on the raid boss heals.
-func Heal(dmg int64, lo Loadout) float64 {
-	return float64(dmg) * float64(max(0, lo.LifestealPct)) / 100
+// Heal is the hit points a hit of dmg on a raid boss of bossHP heals a
+// player with maxHP.
+func Heal(dmg, bossHP int64, maxHP int, lo Loadout) float64 {
+	if bossHP <= 0 || dmg <= 0 {
+		return 0
+	}
+	tenths := float64(dmg) / (float64(bossHP) / (100 / AttackEvery))
+	return float64(maxHP) * float64(max(0, lo.LifestealPct)) / 100 * tenths
 }
+
+// Rally (Season 2, S6): each other person (not a bot) who has hurt the raid
+// boss, isn't knocked out and has chatted in the last RallyWindow seconds
+// adds RallyPerPlayer to your raid damage, up to RallyMax.
+const (
+	RallyPerPlayer = 0.10
+	RallyMax       = 0.50
+	RallyWindow    = 60 * 60
+)
+
+// Rally is the raid damage bonus (0.1 = +10%) from n others rallying.
+func Rally(n int) float64 { return math.Min(RallyMax, RallyPerPlayer*float64(n)) }
 
 // Shop is what slopcoin buys, in the order it's shown.
 var Shop = []struct {

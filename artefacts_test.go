@@ -54,24 +54,24 @@ func TestShieldBlocksAnAttack(t *testing.T) {
 	require.NoError(t, err)
 	idx, _, boss, err := currentRaid(tx)
 	require.NoError(t, err)
-	require.NoError(t, bossAttack(tx, idx, boss, 90, nil, t0))
-	require.NoError(t, bossAttack(tx, idx, boss, 80, nil, t0))
+	require.NoError(t, bossAttack(tx, idx, boss, 1, nil, t0))
+	require.NoError(t, bossAttack(tx, idx, boss, 2, nil, t0))
 	require.NoError(t, tx.Commit())
 	es := eventsOf(t, s)
 	require.Len(t, es, 2)
-	assert.Contains(t, es[0].Text, "30 damage to Name b. Name a blocked it with a Shield.")
-	assert.Contains(t, []string{es[0].Short, es[1].Short}, "90%: 30 damage to Name b (Name a blocked)", "the feed's short form")
+	assert.Contains(t, es[0].Text, "25% of the HP of Name b. Name a blocked it with a Shield.")
+	assert.Contains(t, []string{es[0].Short, es[1].Short}, "90%: 25% HP off Name b (Name a blocked)", "the feed's short form")
 	assert.Contains(t, es[1].Text, "Name a blocked it with a Shield.")
 	assert.Equal(t, 100.0, vitalsAt(t, s, "a", t0).hp, "both attacks blocked")
-	assert.Equal(t, 40.0, vitalsAt(t, s, "b", t0).hp)
+	assert.Equal(t, 48.0, vitalsAt(t, s, "b", t0).hp, "25% then 27% of 100")
 
 	// An hour later it has worn off.
 	later := t0.Add(61 * time.Minute)
 	tx, err = s.db.Begin()
 	require.NoError(t, err)
-	require.NoError(t, bossAttack(tx, idx, boss, 70, nil, later))
+	require.NoError(t, bossAttack(tx, idx, boss, 3, nil, later))
 	require.NoError(t, tx.Commit())
-	assert.Equal(t, 70.0, vitalsAt(t, s, "a", later).hp)
+	assert.Equal(t, 71.0, vitalsAt(t, s, "a", later).hp, "29% at the third")
 }
 
 // TestWeakerDamageArtefactRefused: Double Damage can't replace Quad Damage.
@@ -169,7 +169,7 @@ func TestArtefactDrops(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	seen := map[string]bool{}
 	for i := 0; i < 2000; i++ {
-		seen[game.OpenChest(r, "artchest", 1)[0].Thing] = true
+		seen[game.OpenChest(r, "artchest", 1, 0)[0].Thing] = true
 	}
 	for _, id := range []string{"dd", "td", "qd", "charm", "shield", "booster", "venom", "vedge", "midas", "echo"} {
 		assert.True(t, seen[id], id)

@@ -333,6 +333,20 @@ var migrations = []string{
 	 ALTER TABLE users ADD COLUMN deal_day TEXT NOT NULL DEFAULT '';
 	 ALTER TABLE poison ADD COLUMN kind TEXT NOT NULL DEFAULT 'poison';
 	 ALTER TABLE kills ADD COLUMN finisher TEXT NOT NULL DEFAULT '';`,
+	// 21: Season 2 (17 Dec 2026, S11 and S14): past seasons' final tables,
+	// for the Help tab. raids.power is now a raid boss's size (NextRaidSize).
+	`CREATE TABLE hall (
+		season INTEGER NOT NULL,
+		rank INTEGER NOT NULL,
+		name TEXT NOT NULL,
+		boss INTEGER NOT NULL,      -- furthest ladder boss (from 1)
+		level INTEGER NOT NULL,
+		raid_dealt INTEGER NOT NULL,
+		raid_kills INTEGER NOT NULL, -- raid bosses they hit that died
+		weapon TEXT NOT NULL,       -- worn weapon's name
+		PRIMARY KEY (season, rank)
+	 );
+	 CREATE TABLE IF NOT EXISTS hall_meta (season INTEGER PRIMARY KEY, raids INTEGER NOT NULL, biggest INTEGER NOT NULL, ended INTEGER NOT NULL);`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

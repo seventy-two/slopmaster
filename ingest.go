@@ -36,6 +36,22 @@ const MaxLines = 4
 // 99% of messages are under 130 and only 0.3% over 300: pastes.
 const MaxMessageChars = 300
 
+// Characters past SoftChars in one message count SoftRate each (Season 2,
+// S13): ordinary chat is short, and long pastes swung Season 1. A
+// 300-character message counts as 165.
+const (
+	SoftChars = 120
+	SoftRate  = 0.25
+)
+
+// Softened is a message's count with the part past SoftChars cut down.
+func Softened(chars int) int {
+	if chars <= SoftChars {
+		return chars
+	}
+	return SoftChars + int(float64(chars-SoftChars)*SoftRate)
+}
+
 // Lines is how many lines a message has, blank ones between paragraphs
 // included (leading and trailing blank lines aren't).
 //
@@ -266,7 +282,7 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 		MsgID:  id,
 		UserID: r.AuthorID,
 		Name:   r.AuthorName,
-		Chars:  chars,
+		Chars:  Softened(chars),
 		Reply:  r.ReplyTo != "" || r.Type == messageTypeReply,
 		At:     r.Timestamp,
 		Bot:    r.Bot,

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -37,11 +38,18 @@ func TestRegen(t *testing.T) {
 	assert.Equal(t, 100.0, HPNow(0, 0, KnockoutSeconds, 100, true), "back at full once it wears off")
 }
 
-func TestAttackDamage(t *testing.T) {
-	assert.Equal(t, 30, AttackDamage(0, Normal))
-	assert.Equal(t, 37, AttackDamage(0, Mega))
-	assert.Equal(t, 52, AttackDamage(0, Void))
-	assert.Equal(t, 93, AttackDamage(10, Normal))
+// TestSweepShare: a sweep takes a share of max HP that grows through the
+// fight, more on variants, never enough to knock out a player at full HP.
+func TestSweepShare(t *testing.T) {
+	assert.InDelta(t, 0.25, SweepShare(1, Normal), 1e-9)
+	assert.InDelta(t, 0.41, SweepShare(9, Normal), 1e-9)
+	assert.InDelta(t, 0.25*math.Sqrt(1.5), SweepShare(1, Mega), 1e-9)
+	for _, v := range []Variant{Normal, Mega, Mecha, Nuclear, Void} {
+		for step := 1; step <= 9; step++ {
+			assert.Less(t, SweepShare(step, v), 1.0)
+			assert.LessOrEqual(t, SweepShare(step, v), SweepMax)
+		}
+	}
 	assert.False(t, Boss{}.CanRage())
 	assert.True(t, Boss{Variant: Mecha}.CanRage())
 }
@@ -50,7 +58,11 @@ func TestLifesteal(t *testing.T) {
 	w := &Weapon{Gun: "Bio Gun", Level: 3, Attr: AttrVampire, Power: true, Slots: 8, PowerUps: []string{"vampire", "vampire"}}
 	lo := LoadoutOf(w)
 	assert.Equal(t, 19, lo.LifestealPct)
-	assert.Equal(t, 19.0, Heal(100, lo))
+	// Each tenth of the boss heals 19% of max HP.
+	assert.InDelta(t, 19.0, Heal(100, 1000, 100, lo), 1e-9)
+	assert.InDelta(t, 9.5, Heal(50, 1000, 100, lo), 1e-9)
+	assert.InDelta(t, 38.0, Heal(1e9, 5e9, 100, lo), 1e-9, "a huge hit on a huge boss heals by share, not raw damage")
+	assert.Zero(t, Heal(100, 0, 100, lo))
 	assert.Equal(t, 60, lo.DamagePct, "a Vampiric weapon's level is damage as well as lifesteal")
 	assert.Equal(t, "Vampiric Bio Gun of Power +3", Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Bio Gun", Level: 3, Attr: AttrVampire, Power: true, Identified: true}}.Name())
 }

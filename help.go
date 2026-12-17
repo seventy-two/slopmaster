@@ -111,6 +111,7 @@ func helpBasics() HelpSection {
 		p("Every message you send on the server hits two bosses at once: the raid boss everyone shares, and your own boss on your personal ladder. A message does one damage per character, times your weapon's DPC."),
 		list(
 			fmt.Sprintf("Links, uploads (images, video, files) and stickers count as %d characters each. Mentions and custom emoji count for nothing, and runs of spaces count as one.", MediaChars),
+			fmt.Sprintf("Characters past the first %d in a message count a quarter each (a %d-character message counts as %d).", SoftChars, MaxMessageChars, Softened(MaxMessageChars)),
 			fmt.Sprintf("Messages over %d characters or %d lines do nothing: they're nearly always pasted walls of text. Rows inside a ``` code block don't count as lines (a short table is fine), and colour codes count for nothing. Bot commands (starting ! or /) don't count either.", MaxMessageChars, MaxLines),
 			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage. Crit and Super Crit power-ups and Keen weapons raise the chance, Crit Damage power-ups and Overkill make crits hit harder, and the Focus and Deadeye artefacts multiply the chance or make every message crit.", game.BaseCrit, multiple(game.BaseCritDamage)),
 			"Weaknesses and resistances: every boss rolls its own when it spawns, 0 to 2 of each, from poison, crits, echoes and Vorpal. A weakness doubles that thing against the boss (triples with Weakspot) and a resistance halves it: poison damage, the extra a crit adds, echo damage, and the Vorpal and Mega Vorpal chances (1 in 100 against a boss weak to Vorpal, 1 in 400 if it resists).",
@@ -178,28 +179,34 @@ func helpWeapons() HelpSection {
 
 func helpBosses() HelpSection {
 	ladder := [][]string{}
-	for n := 0; n < 16; n++ {
-		ladder = append(ladder, []string{fmt.Sprint(n + 1), commas(game.Ladder(n).HP), pct(math.Min(1, game.LadderLuck(n)))})
+	w1, w2 := game.Wall(0), game.Wall(5)
+	for _, b := range []int{1, 5, 10, 11, 15, 20, 25, 30, 35, 40, 50, 60} {
+		ladder = append(ladder, []string{fmt.Sprint(b), commas(game.LadderHP(b, w1)), commas(game.LadderHP(b, w2)), pct(math.Min(1, game.LadderLuck(b-1)))})
 	}
 	variants := [][]string{{"Normal", pct(1 - variantTotal()), "×1", "—"}}
 	for _, v := range game.Variants {
 		variants = append(variants, []string{v.Prefix, pct(v.Chance), fmt.Sprintf("×%g", v.HP), "+" + pct(v.Luck)})
 	}
 	return HelpSection{ID: "bosses", Title: "Bosses", Blocks: []HelpBlock{
-		p("Your ladder is your own endless line of bosses. The first seven are quick. From then on each has %d%% more hit points than the last, so late bosses fall often: farm them for guns.", int(math.Round((game.LadderRate-1)*100))),
-		table([]string{"Ladder boss", "Hit points", "Drop luck"}, ladder),
-		p("The raid boss is shared. The first has %s hit points and each after it %d%% more, times how strong the players who killed the last one were (their level's damage multiplier, weighted by damage).", commas(game.RaidBaseHP), int(math.Round((game.RaidGrowth-1)*100))),
+		p("Your ladder is your own endless line of bosses. Up to the wall it's quick: each boss has %s%% more hit points than the last, about what a tier adds to a weapon, so blitz it for guns. Past the wall each boss is %d%% tougher again. The wall starts at boss %d and every raid kill moves it %d bosses on for everyone, so bosses you're stuck on get cheaper.",
+			fmt.Sprintf("%g", math.Round((game.LadderRate-1)*1000)/10), int(math.Round((game.WallRate-1)*100)), game.WallStart, game.WallPerRaid),
+		table([]string{"Ladder boss", fmt.Sprintf("HP, wall at %d", w1), fmt.Sprintf("HP, wall at %d", w2), "Drop luck"}, ladder),
+		p("Vorpal and Mega Vorpal kill your own boss outright only up to the wall (Mega Vorpal's extra kills stop there too). Past it they take a tenth or a half of it, as they do the raid boss."),
+		p("The raid boss is shared. The first has %s hit points; each after it is sized by how the last fight went. Killed inside an hour, the next is %g× bigger; inside two, %g×; inside three, %g×. Killed in three to four hours, it's %g×. If it tired out completely, the next is the share of it players took off (at least %g× its size).",
+			commas(game.RaidBaseHP), game.RaidFast[0], game.RaidFast[1], game.RaidFast[2], game.RaidOnTarget, game.RaidShrinkMin),
+		p("Raid bosses tire: from %d hours old one loses hit points evenly, and at %d hours it has none left, so the next hit kills it (the damage already on it counts). A boss only dies when it's hit.", game.TireFrom/3600, game.TireTo/3600),
+		p("Rally: every other player (not a bot) who has hit the raid boss, isn't knocked out and has chatted in the last hour adds %s to your raid damage, up to %s.", pct(game.RallyPerPlayer), pct(game.RallyMax)),
 		p("Who you meet is shuffled: the ladder and the raids each draw from every boss in a random order, meeting them all once before any comes round again. Hover over a boss's name or picture for who they were."),
 		p("Any boss can spawn as a variant, with more hit points and better drops. Every %s raid boss is always %s, %s or %s:", "sixth", "Mecha", "Nuclear", "Void"),
 		table([]string{"Variant", "Chance", "Hit points", "Drop luck"}, variants),
-		p("Raid bosses hit back. Each time one loses another %d%% of its hit points, it hits everyone who has hurt it for %d damage on the first raid boss, %g× more each raid after (variants hit harder). A variant raid boss sometimes (%s of the time) flies into a rage instead and knocks out one player, picked by damage, whatever their hit points. A Shield blocks attacks and rages.",
-			game.AttackEvery, game.AttackBase, game.AttackGrowth, pct(game.RageChance)),
+		p("Raid bosses hit back. Each time one loses another %d%% of its hit points, it hits everyone who has hurt it for a share of their own hit points: %s of your max at the first attack, %s more each attack after, more for variants, never over %s. A hit that crosses several of those points sets off one attack, not several. A variant raid boss sometimes (%s of the time) flies into a rage instead and knocks out one player, picked by damage, whatever their hit points. A Shield blocks attacks and rages.",
+			game.AttackEvery, pct(game.SweepShare(1, game.Normal)), pct(game.SweepStep), pct(game.SweepMax), pct(game.RageChance)),
 		list(
 			"Bosses never heal: damage on a raid boss or your own boss stays until it dies.",
-			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid kills: when a raid boss dies everyone who hit it gets %s XP, and the top %d by damage get double. Each level takes %s XP. You regenerate from nothing to full in %d hours, except while knocked out.",
-				game.BaseHP, game.HPPerLevel, commas(game.RaidKillXP), game.TopHitters, commas(game.XPPerLevel), game.RegenSeconds/3600),
+			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid kills: when a raid boss dies everyone who hit it gets %s XP, the top %d by damage %s more, and anyone under half the level of the highest-level hitter double. Each level takes %s XP. You regenerate from nothing to full in %d hours, except while knocked out.",
+				game.BaseHP, game.HPPerLevel, commas(game.RaidKillXP), game.TopHitters, commas(game.TopBonusXP), commas(game.XPPerLevel), game.RegenSeconds/3600),
 			fmt.Sprintf("At 0 hit points you're knocked out: any artefacts you have running stop, and your messages still hit your own boss but not the raid, until the raid boss dies, you use a Medkit, or %d hours pass. Each way brings you back at full hit points.", game.KnockoutSeconds/3600),
-			"Vampiric weapons and Vampire power-ups heal you a share of your raid damage.",
+			"Vampiric weapons and Vampire power-ups heal you: each tenth of the raid boss you take off heals your lifesteal % of your max hit points.",
 			"A Medkit can get a knocked-out friend back up: the Medkit button by their name in the Players list.",
 		),
 	}}
@@ -270,7 +277,7 @@ func helpDrops() HelpSection {
 			pct(game.RaidThirdChance), pct(game.RaidThirdChance+game.RaidThirdLuck), pct(game.RaidFourthChance), pct(game.RaidFourthChance+game.RaidFourthLuck)),
 		table([]string{"Extra", "Chance", "While cursed"}, extras),
 		list(
-			"Chests need their key: an Artefact Chest holds an artefact (below); a Power-up Chest three power-ups; a Weapons Crate a weapon at 100% luck that's never cursed.",
+			"Chests need their key: an Artefact Chest holds an artefact (below); a Power-up Chest three power-ups; a Weapons Crate a weapon that's never cursed, rolled with your own ladder luck plus Trophy (at least 100%), with every rarer rarity twice as likely.",
 			"Lucky finds can be loose artefacts too, even without Super Lucky.",
 			"Lucky finds: Lucky weapons and power-ups give each message a chance to find an extra (Super Lucky lets that be a chest, Mega Lucky makes every find two).",
 			fmt.Sprintf("Pets: each ladder kill has a %s chance of the boss's pet (%s); a raid kill %s to %s by your share of the damage. Variants raise it (Void ×%g).",
