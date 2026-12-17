@@ -948,4 +948,8 @@ func catchUp(tx *sql.Tx, now time.Time) (int, error) {
 
 // rollTraits rolls a new boss's weaknesses and resistances (a seam: tests
 // use neutral bosses unless they're testing traits).
+// sweepKills is how many raid kills a raid boss's sweeps count for the
+// early ramp (game.SweepRamp): its index. Tests pin it to full size.
+var sweepKills = func(idx int) int { return idx }
+
 var rollTraits = func(r game.RNG) game.Traits { return game.RollTraits(r) }

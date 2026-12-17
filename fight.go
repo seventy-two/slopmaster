@@ -155,7 +155,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	if len(taunters) > 0 {
 		ts = taunters
 	}
-	share := game.SweepShare(step, boss.Variant)
+	share := game.SweepShare(step, boss.Variant, sweepKills(idx))
 	if boss.CanRage() && rng.Float64() < game.RageChance {
 		t := pickByDamage(rng, ts)
 		if blocked, err := useShield(tx, t.id, at); err != nil || blocked {
@@ -252,7 +252,11 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	// Discord hears only about people (no bots, nobody on autopilot); the
 	// page's feed lists everyone.
 	verb := knockVerbs[rng.IntN(len(knockVerbs))]
-	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s %s.", boss.Name, verb, andList(loudDowned)),
+	named := loudDowned
+	if len(named) == 0 { // not posted, so the page's own copy names them
+		named = downed
+	}
+	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s %s.", boss.Name, verb, andList(named)),
 		fmt.Sprintf("☠️ %s knocked out", andList(downed)), len(loudDowned) > 0, at)
 }
 

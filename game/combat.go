@@ -143,10 +143,26 @@ const (
 	SweepMax  = 0.75
 )
 
+// Early raids hit softer (17 Dec 2026, the user: before Vampire or Lucky
+// the first raids cost too many Medkits): sweeps start at SweepRampStart
+// of their size and grow SweepRampPer with each raid kill, full size from
+// the 10th.
+const (
+	SweepRampStart = 0.3
+	SweepRampPer   = 0.07
+)
+
+// SweepRamp is the sweep size multiplier with kills raid bosses killed
+// before this one.
+func SweepRamp(kills int) float64 {
+	return math.Min(1, SweepRampStart+SweepRampPer*float64(max(0, kills)))
+}
+
 // SweepShare is the share of a player's max HP the attack at threshold
-// step (1 at 90% ... 9 at 10%) takes.
-func SweepShare(step int, v Variant) float64 {
-	s := SweepBase + SweepStep*float64(step)
+// step (1 at 90% ... 9 at 10%) takes, with kills raid bosses killed before
+// this one.
+func SweepShare(step int, v Variant, kills int) float64 {
+	s := (SweepBase + SweepStep*float64(step)) * SweepRamp(kills)
 	if vi, ok := variantInfo(v); ok {
 		s *= math.Sqrt(vi.HP)
 	}

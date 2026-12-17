@@ -42,7 +42,7 @@ func TestOneSweepAHit(t *testing.T) {
 	es := eventsOfKind(t, s, "attack")
 	require.Len(t, es, 1)
 	assert.Contains(t, es[0].Text, "at 70%")
-	assert.InDelta(t, 100-100*game.SweepShare(3, game.Normal), vitalsAt(t, s, "b", t0).hp, 0.01)
+	assert.InDelta(t, 100-100*game.SweepShare(3, game.Normal, 10), vitalsAt(t, s, "b", t0).hp, 0.01)
 }
 
 // TestRaidBossTires (S4): from 3 hours old it loses HP evenly; at 4 hours

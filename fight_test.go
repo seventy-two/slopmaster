@@ -234,3 +234,22 @@ func TestKnockoutEndsArtefacts(t *testing.T) {
 	assert.Equal(t, 1, me.Boost)
 	assert.Empty(t, me.Effects)
 }
+
+// TestEarlyRaidsHitSofter: the first raid boss's sweeps are 30% of full
+// size, growing 7% a raid kill (17 Dec 2026, the user).
+func TestEarlyRaidsHitSofter(t *testing.T) {
+	s := openTestStore(t)
+	sweepKills = func(idx int) int { return idx }
+	defer func() { sweepKills = func(int) int { return 10 } }()
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 199), hit(2, "b", 100)}, Cursor{}))
+	_, dmg, _, err := currentRaid(s.db)
+	require.NoError(t, err)
+	if dmg >= 500 {
+		t.Skip("crit rolled")
+	}
+	require.NoError(t, s.Apply([]Hit{hit(3, "c", 1+int(499-dmg))}, Cursor{}))
+	es := eventsOf(t, s)
+	require.Len(t, es, 1)
+	assert.Contains(t, es[0].Text, "hits back at 90%: 8% of the HP of 3 players")
+	assert.InDelta(t, 100-25*0.3, vitalsAt(t, s, "b", t0).hp, 0.01)
+}

@@ -41,13 +41,16 @@ func TestRegen(t *testing.T) {
 // TestSweepShare: a sweep takes a share of max HP that grows through the
 // fight, more on variants, never enough to knock out a player at full HP.
 func TestSweepShare(t *testing.T) {
-	assert.InDelta(t, 0.25, SweepShare(1, Normal), 1e-9)
-	assert.InDelta(t, 0.41, SweepShare(9, Normal), 1e-9)
-	assert.InDelta(t, 0.25*math.Sqrt(1.5), SweepShare(1, Mega), 1e-9)
+	assert.InDelta(t, 0.25, SweepShare(1, Normal, 10), 1e-9)
+	assert.InDelta(t, 0.41, SweepShare(9, Normal, 10), 1e-9)
+	assert.InDelta(t, 0.25*math.Sqrt(1.5), SweepShare(1, Mega, 10), 1e-9)
+	assert.InDelta(t, 0.25*0.3, SweepShare(1, Normal, 0), 1e-9, "the first raid boss hits at 30%")
+	assert.InDelta(t, 0.25*0.65, SweepShare(1, Normal, 5), 1e-9)
+	assert.InDelta(t, 0.25, SweepShare(1, Normal, 40), 1e-9, "never past full size")
 	for _, v := range []Variant{Normal, Mega, Mecha, Nuclear, Void} {
 		for step := 1; step <= 9; step++ {
-			assert.Less(t, SweepShare(step, v), 1.0)
-			assert.LessOrEqual(t, SweepShare(step, v), SweepMax)
+			assert.Less(t, SweepShare(step, v, 10), 1.0)
+			assert.LessOrEqual(t, SweepShare(step, v, 10), SweepMax)
 		}
 	}
 	assert.False(t, Boss{}.CanRage())

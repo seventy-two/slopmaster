@@ -175,6 +175,9 @@ func openTestStore(t *testing.T) *Store {
 	// Neutral bosses: weaknesses and resistances are random and would move
 	// every damage figure. TestBossTraits turns them on.
 	rollTraits = func(game.RNG) game.Traits { return game.Traits{} }
+	// Full-size sweeps: most fight tests predate the early ramp, which
+	// TestEarlyRaidsHitSofter covers.
+	sweepKills = func(int) int { return 10 }
 	s, err := OpenStore(filepath.Join(t.TempDir(), "test.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })

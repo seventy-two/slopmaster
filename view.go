@@ -308,7 +308,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	st.Threat = RaidThreat{Rage: raid.CanRage(), Wall: game.Wall(idx)}
 	if step := game.Step(raid.HP, dmg) + 1; step < 100/game.AttackEvery {
 		st.Threat.NextPct = game.StepPct(step)
-		st.Threat.Share = int(math.Round(100 * game.SweepShare(step, raid.Variant)))
+		st.Threat.Share = int(math.Round(100 * game.SweepShare(step, raid.Variant, sweepKills(idx))))
 	}
 	var started int64
 	if err := s.db.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started); err != nil {
