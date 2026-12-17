@@ -179,11 +179,12 @@ func (b Boss) CanRage() bool { return b.Variant != Normal }
 
 // Lifesteal (Season 2, S2): each tenth of the raid boss a hit takes off
 // heals LifestealPct % of the hitter's max HP. A Vampiric weapon gives
-// VampirePerLevel a level, each Vampire power-up VampirePowerUp. (It healed
+// VampirePerLevel a level, each Vampire power-up VampirePowerUp (doubled from
+// 3 and 5 on 17 Dec 2026, the user: too weak). (It healed
 // a share of raw damage, millions of HP a hit once raids grew.)
 const (
-	VampirePerLevel = 3
-	VampirePowerUp  = 5
+	VampirePerLevel = 6
+	VampirePowerUp  = 10
 )
 
 // Heal is the hit points a hit of dmg on a raid boss of bossHP heals a
