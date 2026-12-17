@@ -317,10 +317,11 @@ func andList(names []string) string {
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
-// reviveAll brings back everyone a raid boss knocked out, at full HP, once
-// it dies.
+// reviveAll, when a raid boss dies, puts everyone back at full HP: the
+// knocked out and the merely hurt alike (17 Dec 2026, the user: raids died
+// faster than regen, so people went into the next one nearly empty).
 func reviveAll(tx *sql.Tx, at time.Time) error {
-	_, err := tx.Exec(`UPDATE users SET out = 0, hp = -1, hp_at = ? WHERE out = 1`, at.Unix())
+	_, err := tx.Exec(`UPDATE users SET out = 0, hp = -1, hp_at = ? WHERE out = 1 OR hp >= 0`, at.Unix())
 	return err
 }
 

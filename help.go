@@ -203,7 +203,7 @@ func helpBosses() HelpSection {
 			game.AttackEvery, pct(game.SweepShare(1, game.Normal, 99)), pct(game.SweepStep), pct(game.SweepMax), pct(game.SweepRampStart), pct(game.SweepRampPer), "eleventh", pct(game.RageChance)),
 		list(
 			"Bosses never heal: damage on a raid boss or your own boss stays until it dies.",
-			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid kills: when a raid boss dies everyone who hit it gets %s XP, the top %d by damage %s more, and anyone under half the level of the highest-level hitter double. Each level takes %s XP. You regenerate from nothing to full in %d hours, except while knocked out.",
+			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid kills: when a raid boss dies everyone who hit it gets %s XP, the top %d by damage %s more, and anyone under half the level of the highest-level hitter double. Each level takes %s XP. You regenerate from nothing to full in %d hours, except while knocked out, and everyone is healed to full whenever a raid boss dies.",
 				game.BaseHP, game.HPPerLevel, commas(game.RaidKillXP), game.TopHitters, commas(game.TopBonusXP), commas(game.XPPerLevel), game.RegenSeconds/3600),
 			fmt.Sprintf("At 0 hit points you're knocked out: any artefacts you have running stop, and your messages still hit your own boss but not the raid, until the raid boss dies, you use a Medkit, or %d hours pass. Each way brings you back at full hit points.", game.KnockoutSeconds/3600),
 			"Vampiric weapons and Vampire power-ups heal you: each tenth of the raid boss you take off heals your lifesteal % of your max hit points.",

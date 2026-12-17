@@ -94,6 +94,8 @@ func TestRaidKillBringsEveryoneBack(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 50)}, Cursor{}))
 	require.NoError(t, setHP(s.db, "a", 0, t0))
+	require.NoError(t, s.Apply([]Hit{hit(2, "c", 50)}, Cursor{}))
+	require.NoError(t, setHP(s.db, "c", 30, t0))
 	_, _, boss, _ := currentRaid(s.db)
 	// b kills it in one go: lots of attacks on the way, b's death included,
 	// so b deals it all through a Vorpal-free cheat: damage straight in.
@@ -105,6 +107,8 @@ func TestRaidKillBringsEveryoneBack(t *testing.T) {
 	a := vitalsAt(t, s, "a", t0)
 	assert.False(t, a.out)
 	assert.Equal(t, float64(a.max), a.hp)
+	c := vitalsAt(t, s, "c", t0)
+	assert.Equal(t, float64(c.max), c.hp, "the merely hurt are healed to full too")
 }
 
 func TestOnlyVariantsRage(t *testing.T) {
