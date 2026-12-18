@@ -312,7 +312,8 @@ func TestThings(t *testing.T) {
 		case KindPowerUp:
 			assert.Positive(t, th.Cap, id)
 		case KindChest:
-			if _, tiered := TieredCrates[id]; id != "welcome" && !tiered { // the Welcome Pack and tiered crates need no key
+			_, rich := RichChests[id]
+			if _, tiered := TieredCrates[id]; id != "welcome" && !tiered && !rich { // the Welcome Pack and tiered crates need no key
 				assert.Equal(t, KindKey, Things[th.Key].Kind, id)
 			}
 		case KindArtefact:

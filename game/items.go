@@ -357,6 +357,12 @@ var Things = map[string]Thing{
 	"crate7": {Kind: KindChest, Name: "Ancient Crate", Desc: "An Ancient or better weapon, never cursed. No key needed."},
 	"crate8": {Kind: KindChest, Name: "Legendary Crate", Desc: "A Legendary or better weapon, never cursed. No key needed."},
 	"crate9": {Kind: KindChest, Name: "Ultimate Crate", Desc: "An Ultimate weapon, never cursed. No key needed."},
+	// Richer chests (18 Dec 2026, the user): shop only, no key, rarer
+	// things likelier (see RichChests).
+	"pupchest2": {Kind: KindChest, Name: "Rare Power-up Chest", Desc: "Three power-ups, rarer ones much likelier. No key needed."},
+	"pupchest3": {Kind: KindChest, Name: "Epic Power-up Chest", Desc: "Three power-ups, rare ones likelier still. No key needed."},
+	"artchest2": {Kind: KindChest, Name: "Rare Artefact Chest", Desc: "An artefact, rarer ones likelier. No key needed."},
+	"artchest3": {Kind: KindChest, Name: "Epic Artefact Chest", Desc: "An artefact, rare ones likelier still. No key needed."},
 	// The Welcome Pack (15 Dec 2026, the user's gift to every player): no key.
 	"welcome": {Kind: KindChest, Name: "Welcome Pack", Desc: "5 Repair Kits, 5 Medkits, and an Artefact Chest, Power-up Chest and Weapons Crate with their keys. No key needed."},
 
@@ -952,6 +958,45 @@ const (
 // like a Weapons Crate's, and comes out at least that rare.
 var TieredCrates = map[string]Rarity{"crate7": Ancient, "crate8": Legendary, "crate9": Ultimate}
 
+// RichChests flatten the power-up or artefact odds: each thing's weight is
+// raised to this power, so rare things gain the most (Rare 0.5: a Mega
+// power-up 0.8% -> 4.7% a roll; Epic 0.25: 10%).
+var RichChests = map[string]float64{"pupchest2": 0.5, "pupchest3": 0.25, "artchest2": 0.5, "artchest3": 0.25}
+
+// pickFlat picks from a table with each weight raised to exp.
+func pickFlat(r RNG, table []weighted, exp float64) string {
+	total := 0.0
+	for _, t := range table {
+		total += math.Pow(float64(t.w), exp)
+	}
+	u := r.Float64() * total
+	for _, t := range table {
+		w := math.Pow(float64(t.w), exp)
+		if u < w {
+			return t.id
+		}
+		u -= w
+	}
+	return table[len(table)-1].id
+}
+
+// FlatOdds is a table's odds with each weight raised to exp, for help.
+func FlatOdds(powerUps bool, exp float64) []Odds {
+	table := artefactTable
+	if powerUps {
+		table = powerUpTable
+	}
+	total := 0.0
+	for _, t := range table {
+		total += math.Pow(float64(t.w), exp)
+	}
+	out := make([]Odds, len(table))
+	for i, t := range table {
+		out[i] = Odds{t.id, math.Pow(float64(t.w), exp) / total}
+	}
+	return out
+}
+
 // OpenChest rolls what a chest holds. A crate's weapon is of the tier given
 // (the ladder boss the player is on), rolled with the opener's luck.
 func OpenChest(r RNG, chest string, tier int, luck float64) []Item {
@@ -966,6 +1011,11 @@ func OpenChest(r RNG, chest string, tier int, luck float64) []Item {
 	case "crate7", "crate8", "crate9":
 		rarity := max(TieredCrates[chest], RollRarityBoosted(r, math.Max(CrateLuck, luck), CrateBoost))
 		return []Item{RollWeapon(r, rarity, WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
+	case "pupchest2", "pupchest3":
+		e := RichChests[chest]
+		return []Item{thing(pickFlat(r, powerUpTable, e)), thing(pickFlat(r, powerUpTable, e)), thing(pickFlat(r, powerUpTable, e))}
+	case "artchest2", "artchest3":
+		return []Item{thing(pickFlat(r, artefactTable, RichChests[chest]))}
 	case "welcome":
 		var out []Item
 		for _, id := range WelcomePack {
@@ -990,6 +1040,7 @@ var thingCoins = map[string]int64{
 	"redkey": 20, "orangekey": 20, "crowbar": 20,
 	"artchest": 30, "pupchest": 30, "crate": 30, "welcome": 50,
 	"crate7": 500, "crate8": 1000, "crate9": 5000,
+	"pupchest2": 100, "pupchest3": 250, "artchest2": 100, "artchest3": 250,
 	"dd": 50, "td": 100, "qd": 150,
 	"charm": 40, "shield": 40, "booster": 30, "venom": 60, "vedge": 100, "midas": 50, "echo": 60,
 	"focus": 50, "deadeye": 150,

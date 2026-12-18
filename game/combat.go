@@ -218,6 +218,7 @@ var Shop = []struct {
 	{"redkey", 50}, {"orangekey", 50}, {"crowbar", 50},
 	{"artchest", 5000}, {"pupchest", 5000}, {"crate", 5000},
 	{"crate7", 15000}, {"crate8", 40000}, {"crate9", 150000},
+	{"pupchest2", 15000}, {"pupchest3", 40000}, {"artchest2", 10000}, {"artchest3", 25000},
 }
 
 // The daily deal (16 Dec 2026, review 3): one power-up or artefact a day,

@@ -152,9 +152,10 @@ func helpWeapons() HelpSection {
 	}
 
 	pups := [][]string{}
-	for _, o := range game.PowerUpOdds() {
+	pRare, pEpic := game.FlatOdds(true, game.RichChests["pupchest2"]), game.FlatOdds(true, game.RichChests["pupchest3"])
+	for i, o := range game.PowerUpOdds() {
 		t := game.Things[o.ID]
-		pups = append(pups, []string{t.Name, t.Desc, pct(o.P)})
+		pups = append(pups, []string{t.Name, t.Desc, pct(o.P), pct(pRare[i].P), pct(pEpic[i].P)})
 	}
 
 	return HelpSection{ID: "weapons", Title: "Weapons", Blocks: []HelpBlock{
@@ -166,7 +167,7 @@ func helpWeapons() HelpSection {
 		p("Mythic and better weapons are Weapons of Power: 5 power-up slots plus one a level, and special effects (Mythic and Ancient one, Legendary two, Ultimate three):"),
 		list(uniques...),
 		p("Power-ups go into a Weapon of Power's slots for good. When a power-up drops, it's:"),
-		table([]string{"Power-up", "Effect", "Chance"}, pups),
+		table([]string{"Power-up", "Effect", "Chance", "Rare chest", "Epic chest"}, pups),
 		list(
 			game.Things["repair"].Name+": "+game.Things["repair"].Desc,
 			game.Things["upgrade"].Name+": "+game.Things["upgrade"].Desc,
@@ -252,10 +253,11 @@ func helpDrops() HelpSection {
 	}
 
 	arts := [][]string{}
-	for _, o := range game.ArtefactOdds() {
+	aRare, aEpic := game.FlatOdds(false, game.RichChests["artchest2"]), game.FlatOdds(false, game.RichChests["artchest3"])
+	for i, o := range game.ArtefactOdds() {
 		t := game.Things[o.ID]
 		_, does, _ := strings.Cut(t.Desc, ": ") // the Desc after "Spend N adrenaline: "
-		arts = append(arts, []string{t.Name, commas(int64(t.Cost)), does, pct(o.P)})
+		arts = append(arts, []string{t.Name, commas(int64(t.Cost)), does, pct(o.P), pct(aRare[i].P), pct(aEpic[i].P)})
 	}
 	extras := [][]string{}
 	normal, cursed := game.ExtraOdds(false), game.ExtraOdds(true)
@@ -284,7 +286,7 @@ func helpDrops() HelpSection {
 				pct(game.PetLadderChance), oneIn(game.PetLadderChance), pct(game.PetRaidChance), pct(game.PetRaidChance+game.PetRaidShare), 1+2*game.Variants[len(game.Variants)-1].Luck),
 		),
 		p("Artefacts, from an Artefact Chest or loose, and what they cost in adrenaline:"),
-		table([]string{"Artefact", "Costs", "Does", "Chance"}, arts),
+		table([]string{"Artefact", "Costs", "Does", "Chance", "Rare chest", "Epic chest"}, arts),
 	}}
 }
 
