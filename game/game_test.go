@@ -441,8 +441,9 @@ func TestDescribe(t *testing.T) {
 func TestSellValue(t *testing.T) {
 	assert.Equal(t, int64(1), SellValue(Item{Kind: KindWeapon, Rarity: Junk, Weapon: &Weapon{}}))
 	assert.Equal(t, int64(200+30), SellValue(Item{Kind: KindWeapon, Rarity: Mythic,
-		Weapon: &Weapon{Power: true, Slots: 10, PowerUps: []string{"damage", "damage", "lucky"}}}))
-	assert.Equal(t, int64(5000), SellValue(Item{Kind: KindWeapon, Rarity: Ultimate, Weapon: &Weapon{}}))
+		Weapon: &Weapon{Power: true, Identified: true, Slots: 10, PowerUps: []string{"damage", "damage", "lucky"}}}))
+	assert.Equal(t, int64(5000), SellValue(Item{Kind: KindWeapon, Rarity: Ultimate, Weapon: &Weapon{Identified: true}}))
+	assert.Equal(t, int64(1250), SellValue(Item{Kind: KindWeapon, Rarity: Ultimate, Weapon: &Weapon{}}), "unidentified: a quarter")
 	assert.Zero(t, SellValue(Item{Kind: KindPet, Rarity: Ultimate}), "pets aren't for sale")
 	for id := range Things {
 		assert.Positive(t, SellValue(Item{Kind: Things[id].Kind, Thing: id}), id)

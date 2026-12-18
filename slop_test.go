@@ -460,6 +460,7 @@ func TestSell(t *testing.T) {
 	s := openTestStore(t)
 	mythic := weapon(5, true, "damage", "lucky")
 	mythic.Rarity = game.Mythic
+	mythic.Weapon.Identified = true
 	w := give(t, s, "a", mythic)
 	pet := give(t, s, "a", game.PetOf(&game.PetDef{ID: "pet-x", Name: "X's Pet"}))
 	key := give(t, s, "a", thing("redkey"))

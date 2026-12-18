@@ -324,7 +324,7 @@ func TestTryOnAndSellUnknown(t *testing.T) {
 	setCoins(t, s, "b", 0)
 	msg, err = s.SellUnknown("b", game.Common)
 	require.NoError(t, err)
-	assert.Equal(t, "Sold 2 unidentified weapons for 11 slopcoin (11 in all).", msg)
+	assert.Equal(t, "Sold 2 unidentified weapons for 3 slopcoin (3 in all).", msg, "a quarter price, at least 1 each")
 	assert.Len(t, mine(t, s, "b").Items, 2)
 }
 

@@ -987,6 +987,10 @@ var thingCoins = map[string]int64{
 // PowerUpCoins is what each power-up slotted into a weapon adds to its price.
 const PowerUpCoins = 10
 
+// UnknownSellShare is the share of its price an unidentified weapon sells for
+// (18 Dec 2026, the user): try it on first to get the full price.
+const UnknownSellShare = 0.25
+
 // SellValue is what an item sells for in slopcoin, or 0 if it can't be sold
 // (pets are keepsakes).
 func SellValue(it Item) int64 {
@@ -998,6 +1002,9 @@ func SellValue(it Item) int64 {
 		v := rarityCoins[it.Rarity]
 		if it.Weapon != nil {
 			v += PowerUpCoins * int64(len(it.Weapon.PowerUps))
+			if !it.Weapon.Identified {
+				v = max(1, int64(float64(v)*UnknownSellShare))
+			}
 		}
 		return v
 	case KindPet:

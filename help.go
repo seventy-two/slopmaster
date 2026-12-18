@@ -291,18 +291,18 @@ func helpDrops() HelpSection {
 func helpCoins() HelpSection {
 	sells := [][]string{}
 	for r := game.Junk; r <= game.Ultimate; r++ {
-		sells = append(sells, []string{r.String(), commas(game.RarityCoins(r))})
+		sells = append(sells, []string{r.String(), commas(game.RarityCoins(r)), commas(max(1, int64(float64(game.RarityCoins(r))*game.UnknownSellShare)))})
 	}
 	shop := [][]string{}
 	for _, s := range game.Shop {
 		shop = append(shop, []string{game.Things[s.Thing].Name, commas(s.Price), commas(game.ThingCoins(s.Thing))})
 	}
-	b := table([]string{"Weapon rarity", "Sells for"}, sells)
+	b := table([]string{"Weapon rarity", "Sells for", "Unidentified"}, sells)
 	for r := game.Junk; r <= game.Ultimate; r++ {
 		b.Colors = append(b.Colors, fmt.Sprintf("var(--r%d)", r))
 	}
 	return HelpSection{ID: "coins", Title: "Slopcoin and the shop", Blocks: []HelpBlock{
-		p("Sell loot you don't need for slopcoin. Weapons sell by rarity, plus %d for each power-up slotted in; pets can't be sold.", game.PowerUpCoins),
+		p("Sell loot you don't need for slopcoin. Weapons sell by rarity, plus %d for each power-up slotted in; an unidentified weapon sells for only %d%% of that, so try it on first. Pets can't be sold.", game.PowerUpCoins, int(game.UnknownSellShare*100)),
 		b,
 		table([]string{"Shop", "Price", "Sells back for"}, shop),
 		p("The daily deal: one power-up or artefact a day, the same for everyone, at %d times what it sells for. One each a day; a new one at midnight (UTC).", game.DealMult),
