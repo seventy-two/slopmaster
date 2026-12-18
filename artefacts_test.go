@@ -20,14 +20,8 @@ func TestEnergyRaisesTheCap(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 150)}, Cursor{}))
 	me := mine(t, s, "a")
-	assert.InDelta(t, 20, me.Adrenaline, 1e-9, "150 characters: 10 adrenaline, doubled")
+	assert.InDelta(t, 200, me.Adrenaline, 1e-9, "the whole bar is free")
 	assert.InDelta(t, 200, me.MaxAdrenaline, 1e-9)
-	var hits []Hit
-	for i := 2; i < 30; i++ {
-		hits = append(hits, hit(uint64(i), "a", 290))
-	}
-	require.NoError(t, s.Apply(hits, Cursor{}))
-	assert.InDelta(t, 200, mine(t, s, "a").Adrenaline, 1e-9)
 
 	// Quad Damage needs 150: fine with Energy, but not without.
 	qd := give(t, s, "a", thing("qd"))
@@ -35,6 +29,7 @@ func TestEnergyRaisesTheCap(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, msg, "Quad Damage! Your messages do 4× damage")
 	assert.Equal(t, 4, mine(t, s, "a").Boost)
+	assert.InDelta(t, 50, mine(t, s, "a").Adrenaline, 1e-9, "Quad Damage holds 150 of 200")
 
 	give(t, s, "b", thing("qd"))
 	require.NoError(t, s.Apply([]Hit{hit(100, "b", 290)}, Cursor{}))

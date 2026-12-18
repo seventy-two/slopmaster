@@ -119,8 +119,8 @@ func helpBasics() HelpSection {
 			"Autopilot: until you first open this page, the autopilot wears your best weapon that can't be cursed for you, and does nothing else. Bots and players on autopilot aren't named in Discord, except for Mythic and better raid drops.",
 			"Welcome Pack: your first message puts one in your bag: Repair Kits, Medkits, and three chests with their keys.",
 			fmt.Sprintf("Voice: talking in a voice channel with at least one other person (both unmuted and undeafened) deals about %s damage an hour, times your DPC. It's plain damage: no crits, weaknesses, weapon effects, poison, finds or adrenaline.", commas(VoicePerHour)),
-			fmt.Sprintf("Adrenaline: every %d characters of chat makes 1 adrenaline, up to %d. Energy makes it fill faster and hold more by the same amount: +20%% means 20%% faster and 20 more. Energy is also Lucky for artefacts: each Energy power-up is +1%% chance a message to find one, and an Energy weapon +0.5%% a level. Artefacts spend it (see Drop rates); you can have one of each kind running. The same artefact again adds an hour to the one running, up to two hours; a stronger damage artefact replaces a weaker one, and a weaker one has to wait.",
-				game.CharsPerAdrenaline, game.MaxAdrenaline),
+			fmt.Sprintf("Adrenaline: a bar of %d that doesn't fill from chat. Using an artefact holds its cost of the bar for as long as it runs, and gives it back when it ends (or when you're knocked out), so the bar limits how many artefacts you can run at once. Energy makes the bar bigger: +20%% is 20 more. Energy is also Lucky for artefacts: each Energy power-up is +1%% chance a message to find one, and an Energy weapon +0.5%% a level. You can have one of each kind running. The same artefact again adds an hour to the one running, up to two hours, and holds its own cost too; a stronger damage artefact replaces a weaker one, and a weaker one has to wait. An Hourglass holds its cost until the last thing it lengthened ends.",
+				game.MaxAdrenaline),
 		),
 		p("DPC (damage per character) is your weapon's level, Damage power-ups and tier together, before crits, weaknesses and artefacts. No weapon is 1.00."),
 	}}
@@ -132,7 +132,7 @@ func helpWeapons() HelpSection {
 	attrs := [][]string{}
 	below := 0.0
 	what := map[game.Attr]string{
-		game.AttrEnergy:  fmt.Sprintf("+%d%% damage, adrenaline fills 20%% faster and holds 20 more, and +0.5%% chance a message to find an artefact, a level", game.DamagePerLevel),
+		game.AttrEnergy:  fmt.Sprintf("+%d%% damage, the adrenaline bar holds 20 more, and +0.5%% chance a message to find an artefact, a level", game.DamagePerLevel),
 		game.AttrLucky:   fmt.Sprintf("+%d%% damage, and +0.5%% chance a message finds something, a level", game.DamagePerLevel),
 		game.AttrPoison:  fmt.Sprintf("+%d%% damage, and 5%% of each hit again as poison, a level", game.DamagePerLevel),
 		game.AttrVampire: fmt.Sprintf("+%d%% damage, and heals %d%% of your raid damage, a level", game.DamagePerLevel, game.VampirePerLevel),
@@ -256,7 +256,7 @@ func helpDrops() HelpSection {
 	aRare, aEpic := game.FlatOdds(false, game.RichChests["artchest2"]), game.FlatOdds(false, game.RichChests["artchest3"])
 	for i, o := range game.ArtefactOdds() {
 		t := game.Things[o.ID]
-		_, does, _ := strings.Cut(t.Desc, ": ") // the Desc after "Spend N adrenaline: "
+		_, does, _ := strings.Cut(t.Desc, ": ") // the Desc after "Holds N adrenaline while it runs: "
 		arts = append(arts, []string{t.Name, commas(int64(t.Cost)), does, pct(o.P), pct(aRare[i].P), pct(aEpic[i].P)})
 	}
 	extras := [][]string{}
@@ -285,7 +285,7 @@ func helpDrops() HelpSection {
 			fmt.Sprintf("Pets: each ladder kill has a %s chance of the boss's pet (%s); a raid kill %s to %s by your share of the damage. Variants raise it (Void ×%g).",
 				pct(game.PetLadderChance), oneIn(game.PetLadderChance), pct(game.PetRaidChance), pct(game.PetRaidChance+game.PetRaidShare), 1+2*game.Variants[len(game.Variants)-1].Luck),
 		),
-		p("Artefacts, from an Artefact Chest or loose, and what they cost in adrenaline:"),
+		p("Artefacts, from an Artefact Chest or loose, and how much adrenaline each holds while it runs:"),
 		table([]string{"Artefact", "Costs", "Does", "Chance", "Rare chest", "Epic chest"}, arts),
 	}}
 }

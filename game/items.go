@@ -250,7 +250,7 @@ func (it Item) Lines() []string {
 		out := []string{fmt.Sprintf("%+d%% damage", levelDamage(w.Level))}
 		switch w.Attr {
 		case AttrEnergy:
-			out = append(out, fmt.Sprintf("%+d%% adrenaline", 20*w.Level),
+			out = append(out, fmt.Sprintf("+%d adrenaline bar", 20*w.Level),
 				fmt.Sprintf("%+.1f%% chance a message to find an artefact", 0.5*float64(w.Level)))
 		case AttrLucky:
 			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something", 0.5*float64(w.Level)))
@@ -314,7 +314,7 @@ var Things = map[string]Thing{
 	"vorpal":     {Kind: KindPowerUp, Name: "Vorpal", Desc: "1 message in 200 kills your boss and the next outright and takes a quarter off the raid boss (past the wall: one boss, an eighth). One per weapon.", Color: "#9aa3b5", Cap: 1},
 	"lucky":      {Kind: KindPowerUp, Name: "Lucky", Desc: "+1% chance a message to find something. Up to 3.", Color: "#f08a24", Cap: 3},
 	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message to find something, chests included. One per weapon.", Color: "#ffb347", Cap: 1},
-	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "Adrenaline fills 20% faster and holds 20 more, and +1% chance a message to find an artefact. Up to 5.", Color: "#c0c6d0", Cap: 5},
+	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "Your adrenaline bar holds 20 more, and +1% chance a message to find an artefact. Up to 5.", Color: "#c0c6d0", Cap: 5},
 	"trophy":     {Kind: KindPowerUp, Name: "Trophy", Desc: "Better odds on boss drops. One per weapon.", Color: "#e8c547", Cap: 1},
 	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 20% of your HP for each tenth of the raid boss you take off. Up to 4.", Color: "#c8283c", Cap: 4},
 	// Very rare, added 14 Dec 2026 (the user's designs).
@@ -368,24 +368,24 @@ var Things = map[string]Thing{
 
 	// Artefacts: spend adrenaline for a boost. More added 14 Dec 2026 (the
 	// user's picks; Echo is the user's own design).
-	"dd":      {Kind: KindArtefact, Name: "Double Damage", Desc: "Spend 50 adrenaline: double damage for an hour.", Cost: 50, Boost: 2, Effect: EffectDamage},
-	"td":      {Kind: KindArtefact, Name: "Triple Damage", Desc: "Spend 100 adrenaline: triple damage for an hour.", Cost: 100, Boost: 3, Effect: EffectDamage},
-	"qd":      {Kind: KindArtefact, Name: "Quad Damage", Desc: "Spend 150 adrenaline: quadruple damage for an hour.", Cost: 150, Boost: 4, Effect: EffectDamage},
-	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Spend 40 adrenaline: three times your chance to find things for an hour.", Cost: 40, Effect: EffectLuck},
-	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Spend 40 adrenaline: blocks every raid boss attack and rage on you for an hour.", Cost: 40, Effect: EffectShield},
-	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Spend 30 adrenaline: back to full HP, then three times the healing for an hour.", Cost: 30, Effect: EffectRegen},
-	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Spend 60 adrenaline: three times your poison for an hour.", Cost: 60, Effect: EffectVenom},
-	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Spend 100 adrenaline: +2% Vorpal chance a message for an hour, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
-	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Spend 50 adrenaline: 1 slopcoin for every 10 characters you type for an hour.", Cost: 50, Effect: EffectMidas},
-	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Spend 60 adrenaline: for an hour each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
+	"dd":      {Kind: KindArtefact, Name: "Double Damage", Desc: "Holds 50 adrenaline while it runs: double damage for an hour.", Cost: 50, Boost: 2, Effect: EffectDamage},
+	"td":      {Kind: KindArtefact, Name: "Triple Damage", Desc: "Holds 100 adrenaline while it runs: triple damage for an hour.", Cost: 100, Boost: 3, Effect: EffectDamage},
+	"qd":      {Kind: KindArtefact, Name: "Quad Damage", Desc: "Holds 150 adrenaline while it runs: quadruple damage for an hour.", Cost: 150, Boost: 4, Effect: EffectDamage},
+	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Holds 40 adrenaline while it runs: three times your chance to find things for an hour.", Cost: 40, Effect: EffectLuck},
+	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Holds 40 adrenaline while it runs: blocks every raid boss attack and rage on you for an hour.", Cost: 40, Effect: EffectShield},
+	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Holds 30 adrenaline while it runs: back to full HP, then three times the healing for an hour.", Cost: 30, Effect: EffectRegen},
+	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Holds 60 adrenaline while it runs: three times your poison for an hour.", Cost: 60, Effect: EffectVenom},
+	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Holds 100 adrenaline while it runs: +2% Vorpal chance a message for an hour, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
+	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Holds 50 adrenaline while it runs: 1 slopcoin for every 10 characters you type for an hour.", Cost: 50, Effect: EffectMidas},
+	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Holds 60 adrenaline while it runs: for an hour each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
 	// Crit artefacts, 15 Dec 2026.
-	"focus":   {Kind: KindArtefact, Name: "Focus", Desc: "Spend 50 adrenaline: four times your crit chance for an hour.", Cost: 50, Effect: EffectFocus},
-	"deadeye": {Kind: KindArtefact, Name: "Deadeye", Desc: "Spend 150 adrenaline: every message crits for an hour.", Cost: 150, Effect: EffectDeadeye},
+	"focus":   {Kind: KindArtefact, Name: "Focus", Desc: "Holds 50 adrenaline while it runs: four times your crit chance for an hour.", Cost: 50, Effect: EffectFocus},
+	"deadeye": {Kind: KindArtefact, Name: "Deadeye", Desc: "Holds 150 adrenaline while it runs: every message crits for an hour.", Cost: 150, Effect: EffectDeadeye},
 	// 16 Dec 2026, from review 3 (the user's picks).
-	"analyser":  {Kind: KindArtefact, Name: "Analyser", Desc: "Spend 100 adrenaline: for an hour every boss counts as weak to everything you do, and its resistances don't apply.", Cost: 100, Effect: EffectAnalyse},
-	"taunt":     {Kind: KindArtefact, Name: "Taunt", Desc: "Spend 40 adrenaline: for an hour raid attacks and rages land on you alone.", Cost: 40, Effect: EffectTaunt},
-	"hourglass": {Kind: KindArtefact, Name: "Hourglass", Desc: "Spend 80 adrenaline: 30 more minutes on every artefact you have running.", Cost: 80, Effect: EffectHourglass},
-	"scavenger": {Kind: KindArtefact, Name: "Scavenger", Desc: "Spend 40 adrenaline: for an hour each of your own boss kills drops an extra.", Cost: 40, Effect: EffectScavenge},
+	"analyser":  {Kind: KindArtefact, Name: "Analyser", Desc: "Holds 100 adrenaline while it runs: for an hour every boss counts as weak to everything you do, and its resistances don't apply.", Cost: 100, Effect: EffectAnalyse},
+	"taunt":     {Kind: KindArtefact, Name: "Taunt", Desc: "Holds 40 adrenaline while it runs: for an hour raid attacks and rages land on you alone.", Cost: 40, Effect: EffectTaunt},
+	"hourglass": {Kind: KindArtefact, Name: "Hourglass", Desc: "Holds 80 adrenaline while it runs: 30 more minutes on every artefact you have running.", Cost: 80, Effect: EffectHourglass},
+	"scavenger": {Kind: KindArtefact, Name: "Scavenger", Desc: "Holds 40 adrenaline while it runs: for an hour each of your own boss kills drops an extra.", Cost: 40, Effect: EffectScavenge},
 }
 
 // Effect is what an artefact does while it runs. A player can have one of
@@ -439,14 +439,12 @@ func EffectSeconds(Effect) int64 { return ArtefactTimeSeconds }
 // MaxAdrenaline is the most adrenaline a player can hold without Energy.
 const MaxAdrenaline = 100
 
-// AdrenalineCap is how much adrenaline a loadout holds: Energy's +% adds as
-// much to the cap as to the fill rate (14 Dec 2026, the user's design).
+// AdrenalineCap is how much adrenaline a loadout holds: Energy's +% raises
+// the bar (14 Dec 2026, the user's design). Artefacts hold their cost of it
+// while they run (18 Dec 2026).
 func AdrenalineCap(lo Loadout) float64 {
 	return math.Max(MaxAdrenaline, MaxAdrenaline*(1+float64(lo.EnergyPct)/100))
 }
-
-// CharsPerAdrenaline is how many characters of chat make one adrenaline.
-const CharsPerAdrenaline = 15
 
 // Loadout is what a player's weapon adds up to.
 type Loadout struct {
@@ -665,11 +663,6 @@ func VorpalRaidShare(mega, pastWall bool) float64 {
 		return VorpalRaidPctPastWall / 100
 	}
 	return VorpalRaidPct / 100.0
-}
-
-// Adrenaline is how much adrenaline a message of chars characters gives.
-func Adrenaline(chars int, lo Loadout) float64 {
-	return math.Max(0, float64(chars)/CharsPerAdrenaline*(1+float64(lo.EnergyPct)/100))
 }
 
 // CanSlot says whether a power-up fits the weapon, and if not, why not.

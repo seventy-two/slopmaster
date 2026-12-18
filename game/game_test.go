@@ -190,8 +190,8 @@ func TestLoadoutOf(t *testing.T) {
 }
 
 func TestAdrenaline(t *testing.T) {
-	assert.InDelta(t, 10, Adrenaline(150, Loadout{}), 1e-9)
-	assert.InDelta(t, 15, Adrenaline(150, Loadout{EnergyPct: 50}), 1e-9)
+	assert.InDelta(t, 100, AdrenalineCap(Loadout{}), 1e-9)
+	assert.InDelta(t, 150, AdrenalineCap(Loadout{EnergyPct: 50}), 1e-9)
 }
 
 func TestCanSlot(t *testing.T) {

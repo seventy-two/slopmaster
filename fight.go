@@ -58,6 +58,10 @@ func setHP(q querier, user string, hp float64, now time.Time) error {
 	if _, err := q.Exec(`DELETE FROM effects WHERE user = ?`, user); err != nil {
 		return err
 	}
+	// ...and lets go of the adrenaline they held.
+	if _, err := q.Exec(`DELETE FROM reserves WHERE user = ?`, user); err != nil {
+		return err
+	}
 	_, err := q.Exec(`UPDATE users SET boost = 1, boost_until = 0 WHERE id = ?`, user)
 	return err
 }

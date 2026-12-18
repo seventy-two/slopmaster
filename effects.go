@@ -49,3 +49,27 @@ func useShield(q querier, user string, at time.Time) (bool, error) {
 	err := q.QueryRow(`SELECT COUNT(*) FROM effects WHERE user = ? AND kind = ? AND until > ?`, user, game.EffectShield, at.Unix()).Scan(&n)
 	return n > 0, err
 }
+
+// Adrenaline (18 Dec 2026, the user): it no longer fills from chat. The bar
+// is game.AdrenalineCap, and every running artefact holds its cost of it
+// until it ends; what's left is free to spend.
+
+// reserved is how much of a player's adrenaline running artefacts hold.
+func reserved(q querier, user string, at time.Time) (float64, error) {
+	var n float64
+	err := q.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM reserves WHERE user = ? AND until > ?`, user, at.Unix()).Scan(&n)
+	return n, err
+}
+
+// freeAdrenaline is the adrenaline a player can spend now: the cap less what
+// running artefacts hold, never below 0.
+func freeAdrenaline(q querier, user string, limit float64, at time.Time) (float64, error) {
+	r, err := reserved(q, user, at)
+	return max(0, limit-r), err
+}
+
+// reserve holds cost of a player's adrenaline until a time.
+func reserve(q querier, user, kind string, cost int, until int64) error {
+	_, err := q.Exec(`INSERT INTO reserves (user, kind, cost, until) VALUES (?, ?, ?, ?)`, user, kind, cost, until)
+	return err
+}

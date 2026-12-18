@@ -347,6 +347,16 @@ var migrations = []string{
 		PRIMARY KEY (season, rank)
 	 );
 	 CREATE TABLE IF NOT EXISTS hall_meta (season INTEGER PRIMARY KEY, raids INTEGER NOT NULL, biggest INTEGER NOT NULL, ended INTEGER NOT NULL);`,
+	// 22: adrenaline no longer fills from chat; a running artefact holds its
+	// cost of the bar until it ends (18 Dec 2026, the user).
+	`CREATE TABLE reserves (
+		id INTEGER PRIMARY KEY,
+		user TEXT NOT NULL,
+		kind TEXT NOT NULL,   -- the effect, "damage" or "hourglass"
+		cost INTEGER NOT NULL,
+		until INTEGER NOT NULL
+	 );
+	 CREATE INDEX reserves_user ON reserves(user);`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

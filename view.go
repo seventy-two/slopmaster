@@ -183,7 +183,8 @@ type MeView struct {
 	Messages   int64    `json:"messages"`
 	Crits      int64    `json:"crits"`
 	Adrenaline float64  `json:"adrenaline"`
-	// MaxAdrenaline is how much adrenaline they can hold (more with Energy).
+	// Adrenaline is how much of the bar is free; MaxAdrenaline is the bar
+	// (more with Energy).
 	MaxAdrenaline float64 `json:"max_adrenaline"`
 	// Effects are their artefacts running other than a damage boost.
 	Effects   []EffectView `json:"effects"`
@@ -515,6 +516,10 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		}
 	}
 	m.MaxAdrenaline = game.AdrenalineCap(game.LoadoutOf(weapon))
+	// Adrenaline is what's free: the bar less what running artefacts hold.
+	if m.Adrenaline, err = freeAdrenaline(s.db, user, m.MaxAdrenaline, now); err != nil {
+		return nil, err
+	}
 	fx, err := effects(s.db, user, now)
 	if err != nil {
 		return nil, err

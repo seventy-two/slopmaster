@@ -233,7 +233,7 @@ func TestArtefactsAddUp(t *testing.T) {
 		hits = append(hits, hit(uint64(i), "a", 290))
 	}
 	require.NoError(t, s.Apply(hits, Cursor{}))
-	for range 3 {
+	for range 2 {
 		_, err := s.Use("a", give(t, s, "a", thing("shield")), t0)
 		require.NoError(t, err)
 	}

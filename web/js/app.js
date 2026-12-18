@@ -1384,7 +1384,7 @@ function drawAdrenaline(me) {
     bar.setAttribute('aria-valuenow', Math.floor(a));
     bar.setAttribute('aria-valuemax', Math.floor(cap));
     $('span', bar).style.width = `${(100 * a) / cap}%`;
-    $('#adrenaline-text').textContent = `${Math.floor(a)} / ${Math.floor(cap)} · artefacts spend it`;
+    $('#adrenaline-text').textContent = `${Math.floor(a)} / ${Math.floor(cap)} free · running artefacts hold the rest`;
     const arts = me.items.filter((i) => i.kind === 'artefact');
     const ready = [...new Set(arts.filter((i) => !i.why).map((i) => i.name))];
     tip(bar, !arts.length ? 'Fills as you chat. Artefacts spend it: you have none.'

@@ -345,6 +345,14 @@ func mine(t *testing.T, s *Store, user string) *MeView {
 	return st.Me
 }
 
+func mineAt(t *testing.T, s *Store, user string, at time.Time) *MeView {
+	t.Helper()
+	st, err := s.State(user, at)
+	require.NoError(t, err)
+	require.NotNil(t, st.Me)
+	return st.Me
+}
+
 func find(me *MeView, id int64) ItemView {
 	for _, it := range me.Items {
 		if it.ID == id {
@@ -514,19 +522,16 @@ func TestChests(t *testing.T) {
 func TestArtefacts(t *testing.T) {
 	s := openTestStore(t)
 	dd := give(t, s, "a", thing("dd"))
-	_, err := s.Use("a", dd, t0)
-	refused(t, err, "needs 50 adrenaline; you have 0")
-
-	// 750 characters is 50 adrenaline.
 	require.NoError(t, s.Apply([]Hit{hit(3, "a", 750)}, Cursor{}))
-	assert.InDelta(t, 50, mine(t, s, "a").Adrenaline, 1e-9)
+	assert.InDelta(t, 100, mine(t, s, "a").Adrenaline, 1e-9, "chat doesn't fill it; the bar starts free")
 	msg, err := s.Use("a", dd, t0)
 	require.NoError(t, err)
 	assert.Equal(t, "Double Damage! Your messages do 2× damage for the next 60 minutes.", msg)
 	me := mine(t, s, "a")
 	assert.Equal(t, 2, me.Boost)
 	assert.Equal(t, int64(3600), me.BoostLeft)
-	assert.Zero(t, me.Adrenaline)
+	assert.InDelta(t, 50, me.Adrenaline, 1e-9, "Double Damage holds 50 while it runs")
+	assert.InDelta(t, 100, mineAt(t, s, "a", t0.Add(61*time.Minute)).Adrenaline, 1e-9, "and lets go when it ends")
 
 	h := hit(3, "a", 100)
 	h.MsgID = 1003 // doesn't crit (checked)
@@ -1338,7 +1343,7 @@ func TestVoiceIsPlainDamage(t *testing.T) {
 	assert.Equal(t, 5*per, st.Raid.Dmg, "no crits, procs or poison")
 	assert.Equal(t, 5*per, st.Me.Dealt)
 	assert.Zero(t, st.Me.Messages, "voice isn't messages")
-	assert.Zero(t, st.Me.Adrenaline)
+	assert.InDelta(t, 100, st.Me.Adrenaline, 1e-9, "the bar, all free")
 	for _, it := range st.Me.Items {
 		assert.NotEqual(t, "a lucky find", it.Source)
 	}

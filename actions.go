@@ -230,16 +230,29 @@ func openChest(tx querier, user string, it StoredItem, now time.Time) (string, e
 	return fmt.Sprintf("The %s held: %s.", chest.Name, strings.Join(got, ", ")), nil
 }
 
-// activate spends adrenaline on an artefact. A new one replaces any still
-// running with the same effect; different effects run side by side.
+// activate uses an artefact: it holds its cost of the adrenaline bar while
+// it runs (18 Dec 2026; it used to spend adrenaline chat had filled). The
+// same effect again adds its time; different effects run side by side.
 func activate(tx querier, user string, it StoredItem, now time.Time) (string, error) {
 	art := game.Things[it.Thing]
 	p, err := loadPlayer(tx, user)
 	if err != nil {
 		return "", err
 	}
-	if p.adrenaline < float64(art.Cost) {
-		return "", refuse("%s needs %d adrenaline; you have %d. Keep chatting.", art.Name, art.Cost, int(p.adrenaline))
+	weapon, err := wornWeapon(tx, user)
+	if err != nil {
+		return "", err
+	}
+	limit := game.AdrenalineCap(game.LoadoutOf(weapon))
+	free, err := freeAdrenaline(tx, user, limit, now)
+	if err != nil {
+		return "", err
+	}
+	if free < float64(art.Cost) {
+		if float64(art.Cost) > limit {
+			return "", refuse("%s needs %d adrenaline; your bar holds %d. Energy makes it bigger.", art.Name, art.Cost, int(limit))
+		}
+		return "", refuse("%s needs %d adrenaline; %d is free. Artefacts running hold the rest until they end.", art.Name, art.Cost, int(free))
 	}
 	mins := game.ArtefactTimeSeconds / 60
 	var msg string
@@ -311,7 +324,22 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 			return "", err
 		}
 	}
-	if _, err := tx.Exec(`UPDATE users SET adrenaline = adrenaline - ? WHERE id = ?`, art.Cost, user); err != nil {
+	// Hold its cost until it ends: the effect's end, the boost's, or for an
+	// Hourglass the latest thing it lengthened.
+	var until int64
+	var q string
+	switch art.Effect {
+	case game.EffectDamage:
+		q = `SELECT boost_until FROM users WHERE id = ?`
+	case game.EffectHourglass:
+		q = `SELECT MAX(until) FROM reserves WHERE user = ?`
+	default:
+		q = `SELECT until FROM effects WHERE user = ? AND kind = '` + string(art.Effect) + `'`
+	}
+	if err := tx.QueryRow(q, user).Scan(&until); err != nil {
+		return "", err
+	}
+	if err := reserve(tx, user, string(art.Effect), art.Cost, until); err != nil {
 		return "", err
 	}
 	if err := deleteItem(tx, it.ID); err != nil {
@@ -333,6 +361,10 @@ func lengthenAll(tx querier, user string, now time.Time) (int, error) {
 		return 0, err
 	}
 	m, _ := res.RowsAffected()
+	// What they hold of the adrenaline bar runs on with them.
+	if _, err := tx.Exec(`UPDATE reserves SET until = until + ? WHERE user = ? AND until > ?`, game.HourglassSeconds, user, now.Unix()); err != nil {
+		return 0, err
+	}
 	return int(n + m), nil
 }
 

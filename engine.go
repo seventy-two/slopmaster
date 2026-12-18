@@ -390,19 +390,15 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		}
 	}
 
-	// Adrenaline up to the cap (more with Energy). Over the cap (after
-	// swapping to a weapon with less Energy) it's kept but doesn't grow.
-	adrenaline := p.adrenaline
+	// Adrenaline no longer fills from chat (18 Dec 2026): artefacts hold
+	// their cost of the bar while they run (reserves).
 	chars := max(h.Chars, lo.MinChars) // Padding counts here too
-	if limit := game.AdrenalineCap(lo); adrenaline < limit {
-		adrenaline = math.Min(limit, adrenaline+game.Adrenaline(chars, lo))
-	}
 	coins := 0
 	if fx[game.EffectMidas] > 0 {
 		coins = chars / game.MidasCharsPerCoin
 	}
-	if _, err := tx.Exec(`UPDATE users SET adrenaline = ?, messages = messages + 1, crits = crits + ?, slopcoin = slopcoin + ?, last_msg_at = ? WHERE id = ?`,
-		adrenaline, boolInt(crit), coins, h.At.Unix(), h.UserID); err != nil {
+	if _, err := tx.Exec(`UPDATE users SET messages = messages + 1, crits = crits + ?, slopcoin = slopcoin + ?, last_msg_at = ? WHERE id = ?`,
+		boolInt(crit), coins, h.At.Unix(), h.UserID); err != nil {
 		return err
 	}
 	// The Vorpal dry streak: messages that rolled for it since the last one.
