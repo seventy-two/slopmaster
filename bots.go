@@ -12,8 +12,8 @@ import (
 // Bots that play (Evelyn and Rosamund, 15 Dec 2026, the user's design) chat
 // like anyone else, but can't use the page, so their gear runs on autopilot:
 // RunBots plays each bot's bag through the same actions a player has, so
-// every rule still applies. They sell spare Mythic+ weapons on the Exchange
-// and never buy.
+// every rule still applies. They sell spare Legendary+ weapons on the Exchange
+// (Mythic+ until 18 Dec 2026, the user), sell the rest, and never buy.
 
 // BotAutopilotEvery is how often the bots look at their bags.
 const BotAutopilotEvery = 2 * time.Minute
@@ -232,7 +232,7 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 		}
 	}
 
-	// Spare weapons: Mythic and better go on the Exchange, the rest are sold.
+	// Spare weapons: Legendary and better go on the Exchange, the rest are sold.
 	open, err := s.openListings(id)
 	if err != nil {
 		return false, err
@@ -245,7 +245,7 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 		if it.DPC == 0 || it.Why != "" && !strings.HasPrefix(it.Why, "Your weapon is cursed") {
 			continue // unidentified (waiting for a Repair Kit), or not wearable for some other reason: keep
 		}
-		if it.Rarity >= game.Mythic && it.Listable {
+		if it.Rarity >= game.Legendary && it.Listable {
 			if open >= MaxListings {
 				continue // wait for a slot
 			}

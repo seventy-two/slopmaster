@@ -94,7 +94,7 @@ func TestBotAutopilot(t *testing.T) {
 	mythic.Weapon.Identified = false
 	mythicID := give(t, s, "bot", mythic)
 	spare := wop()
-	spare.Rarity = game.Eternal
+	spare.Rarity = game.Ancient
 	spare.Weapon.Level = 0
 	spare.Weapon.Identified = true
 	spareID := give(t, s, "bot", spare)
@@ -130,15 +130,15 @@ func TestBotAutopilot(t *testing.T) {
 	for _, it := range me.Items {
 		assert.NotEqual(t, game.KindChest, it.Kind, "chest opened")
 	}
-	// The spare Eternal (below Mythic) was sold, not listed.
+	// The spare Ancient (below Legendary) was sold, not listed.
 	assert.False(t, ids[spareID])
 	var listed int
 	require.NoError(t, s.db.QueryRow(`SELECT count(*) FROM listings WHERE seller = 'bot'`).Scan(&listed))
 	assert.Zero(t, listed)
 
-	// A spare Mythic goes on the Exchange at twice what the game would pay.
+	// A spare Legendary goes on the Exchange at twice what the game would pay.
 	other := wop()
-	other.Rarity = game.Mythic
+	other.Rarity = game.Legendary
 	other.Weapon.Level = 0
 	other.Weapon.Identified = true
 	otherID := give(t, s, "bot", other)
