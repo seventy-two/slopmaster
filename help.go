@@ -302,7 +302,7 @@ func helpCoins() HelpSection {
 		b.Colors = append(b.Colors, fmt.Sprintf("var(--r%d)", r))
 	}
 	return HelpSection{ID: "coins", Title: "Slopcoin and the shop", Blocks: []HelpBlock{
-		p("Sell loot you don't need for slopcoin. Weapons sell by rarity, plus %d for each power-up slotted in; an unidentified weapon sells for only %d%% of that, so try it on first. Pets can't be sold.", game.PowerUpCoins, int(game.UnknownSellShare*100)),
+		p("Sell loot you don't need for slopcoin. Weapons sell by rarity, plus %d for each power-up slotted in; an unidentified weapon sells for %d%% less, so try it on first. Pets can't be sold.", game.PowerUpCoins, int(math.Round((1-game.UnknownSellShare)*100))),
 		b,
 		table([]string{"Shop", "Price", "Sells back for"}, shop),
 		p("The daily deal: one power-up or artefact a day, the same for everyone, at %d times what it sells for. One each a day; a new one at midnight (UTC).", game.DealMult),

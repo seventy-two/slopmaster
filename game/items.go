@@ -988,8 +988,8 @@ var thingCoins = map[string]int64{
 const PowerUpCoins = 10
 
 // UnknownSellShare is the share of its price an unidentified weapon sells for
-// (18 Dec 2026, the user): try it on first to get the full price.
-const UnknownSellShare = 0.25
+// (18 Dec 2026, the user: a quarter off): try it on first for the full price.
+const UnknownSellShare = 0.75
 
 // SellValue is what an item sells for in slopcoin, or 0 if it can't be sold
 // (pets are keepsakes).
