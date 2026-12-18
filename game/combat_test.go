@@ -2,9 +2,11 @@ package game
 
 import (
 	"math"
+	"math/rand/v2"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestLevels(t *testing.T) {
@@ -77,4 +79,19 @@ func TestShopPrices(t *testing.T) {
 		assert.Greater(t, s.Price, SellValue(Item{Kind: th.Kind, Thing: s.Thing}), "%s: buying costs more than selling pays", s.Thing)
 	}
 	assert.Equal(t, int64(0), Price("vorpal"))
+}
+
+// TestTieredCrates: a tiered crate's weapon is at least its rarity, and the
+// shop sells each for more than it sells back for.
+func TestTieredCrates(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	for id, floor := range TieredCrates {
+		for i := 0; i < 200; i++ {
+			got := OpenChest(r, id, 5, 0)
+			require.Len(t, got, 1)
+			assert.GreaterOrEqual(t, got[0].Rarity, floor, id)
+			assert.True(t, got[0].Weapon.Identified)
+		}
+		assert.Greater(t, Price(id), SellValue(Item{Kind: KindWeapon, Rarity: Ultimate, Weapon: &Weapon{Identified: true}})*2, id)
+	}
 }

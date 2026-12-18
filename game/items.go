@@ -352,6 +352,11 @@ var Things = map[string]Thing{
 	"artchest": {Kind: KindChest, Name: "Artefact Chest", Desc: "An artefact. Needs a Red Key.", Key: "redkey"},
 	"pupchest": {Kind: KindChest, Name: "Power-up Chest", Desc: "Three power-ups. Needs an Orange Key.", Key: "orangekey"},
 	"crate":    {Kind: KindChest, Name: "Weapons Crate", Desc: "A good weapon, never cursed. Needs a Crowbar.", Key: "crowbar"},
+	// Tiered crates (18 Dec 2026, the user): shop only, no key, a weapon of
+	// at least their rarity (see TieredCrates).
+	"crate7": {Kind: KindChest, Name: "Ancient Crate", Desc: "An Ancient or better weapon, never cursed. No key needed."},
+	"crate8": {Kind: KindChest, Name: "Legendary Crate", Desc: "A Legendary or better weapon, never cursed. No key needed."},
+	"crate9": {Kind: KindChest, Name: "Ultimate Crate", Desc: "An Ultimate weapon, never cursed. No key needed."},
 	// The Welcome Pack (15 Dec 2026, the user's gift to every player): no key.
 	"welcome": {Kind: KindChest, Name: "Welcome Pack", Desc: "5 Repair Kits, 5 Medkits, and an Artefact Chest, Power-up Chest and Weapons Crate with their keys. No key needed."},
 
@@ -943,6 +948,10 @@ const (
 	CrateBoost = 2
 )
 
+// TieredCrates are the shop's crates that promise a rarity: the weapon rolls
+// like a Weapons Crate's, and comes out at least that rare.
+var TieredCrates = map[string]Rarity{"crate7": Ancient, "crate8": Legendary, "crate9": Ultimate}
+
 // OpenChest rolls what a chest holds. A crate's weapon is of the tier given
 // (the ladder boss the player is on), rolled with the opener's luck.
 func OpenChest(r RNG, chest string, tier int, luck float64) []Item {
@@ -953,6 +962,9 @@ func OpenChest(r RNG, chest string, tier int, luck float64) []Item {
 		return []Item{RollPowerUp(r), RollPowerUp(r), RollPowerUp(r)}
 	case "crate":
 		rarity := RollRarityBoosted(r, math.Max(CrateLuck, luck), CrateBoost)
+		return []Item{RollWeapon(r, rarity, WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
+	case "crate7", "crate8", "crate9":
+		rarity := max(TieredCrates[chest], RollRarityBoosted(r, math.Max(CrateLuck, luck), CrateBoost))
 		return []Item{RollWeapon(r, rarity, WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
 	case "welcome":
 		var out []Item
@@ -977,6 +989,7 @@ var thingCoins = map[string]int64{
 	"repair": 25, "upgrade": 40, "gold": 100, "medkit": 20,
 	"redkey": 20, "orangekey": 20, "crowbar": 20,
 	"artchest": 30, "pupchest": 30, "crate": 30, "welcome": 50,
+	"crate7": 500, "crate8": 1000, "crate9": 5000,
 	"dd": 50, "td": 100, "qd": 150,
 	"charm": 40, "shield": 40, "booster": 30, "venom": 60, "vedge": 100, "midas": 50, "echo": 60,
 	"focus": 50, "deadeye": 150,

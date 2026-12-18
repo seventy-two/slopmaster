@@ -140,6 +140,9 @@ function youEffects(prev, me, st) {
 const CHESTS = {
     crate: { key: 'crowbar', keyTip: [5, 5], palette: ['#10140a', '#2a3314', '#4d5c24', '#7d8f3a', '#b4c458', '#e2ee8a', '#f8ffd0', '#ffffff'] },
     pupchest: { key: 'orangekey', keyTip: [19, 29], palette: ['#1e0e04', '#4a2208', '#86400c', '#c46a12', '#f09424', '#ffc866', '#ffeec4', '#ffffff'] },
+    crate7: { key: 'crowbar', keyTip: [5, 5], palette: ['#041414', '#0a2e2e', '#145252', '#237f7f', '#46c7c7', '#8ae6e6', '#d0fafa', '#ffffff'] },
+    crate8: { key: 'crowbar', keyTip: [5, 5], palette: ['#1e0e02', '#4a2406', '#86440e', '#c4661e', '#ff8c42', '#ffbc88', '#ffe8d4', '#ffffff'] },
+    crate9: { key: 'crowbar', keyTip: [5, 5], palette: ['#1e0416', '#4a0c36', '#861a60', '#c43294', '#ff5cc8', '#ff9ade', '#ffd8f2', '#ffffff'] },
     artchest: { key: 'redkey', keyTip: [29, 26], keyFlip: true, palette: ['#1e0606', '#4a0c0c', '#861414', '#c42222', '#f04a3a', '#ff9a80', '#ffe0d0', '#ffffff'] },
 };
 
