@@ -798,7 +798,7 @@ const closedGroups = new Set((localStorage.getItem(CLOSED_KEY) ?? (innerWidth < 
 const SELL_UPTO = ['Junk', 'Common', 'Superior', 'Heroic', 'Fabled', 'Eternal', 'Mythic', 'Ancient', 'Legendary', 'Ultimate'];
 const UPTO_KEY = 'slop:sell-upto';
 
-/** weaponTools: Try on all, Sell unidentified and Sell all bare, over the bag's weapons. */
+/** weaponTools: Sell all bare, Try on all and Sell bare up to a rarity, over the bag's weapons. */
 function weaponTools(these) {
     const unknown = these.filter((i) => i.lines.some((l) => l.startsWith('Unidentified')));
     const box = el('div', 'bag-tools');
@@ -808,11 +808,14 @@ function weaponTools(these) {
         all.addEventListener('click', () => confirmTwice(all, `Sell ${bare.length}?`, () => act('/api/sellbare', {}, all)));
         box.append(all);
     }
-    if (!unknown.length) return box;
-    const tryAll = tip(el('button', '', `Try on all · ${unknown.length}`), 'Try each unidentified weapon in turn and keep the best on. Stops at a cursed one.');
-    tryAll.addEventListener('click', () => act('/api/tryon', { id: 0 }, tryAll));
+    if (unknown.length) {
+        const tryAll = tip(el('button', '', `Try on all · ${unknown.length}`), 'Try each unidentified weapon in turn and keep the best on. Stops at a cursed one.');
+        tryAll.addEventListener('click', () => act('/api/tryon', { id: 0 }, tryAll));
+        box.append(tryAll);
+    }
+    if (!bare.length) return box;
     const pick = el('select');
-    pick.setAttribute('aria-label', 'Sell unidentified weapons up to this rarity');
+    pick.setAttribute('aria-label', 'Sell weapons with no power-ups up to this rarity');
     const upto = Number(localStorage.getItem(UPTO_KEY) ?? 1);
     SELL_UPTO.forEach((n, r) => {
         const o = el('option', '', `up to ${n}`);
@@ -821,14 +824,14 @@ function weaponTools(these) {
         pick.append(o);
     });
     pick.addEventListener('change', () => localStorage.setItem(UPTO_KEY, pick.value));
-    const sell = el('button', 'sell', 'Sell unidentified');
+    const sell = tip(el('button', 'sell', 'Sell'), 'Sell every weapon with no power-ups slotted up to the rarity picked, identified or not. The one you wear stays.');
     sell.addEventListener('click', () => {
         const r = Number(pick.value);
-        const n = unknown.filter((i) => i.rarity <= r).length;
-        if (!n) return toast(`No unidentified weapons up to ${SELL_UPTO[r]}.`, true);
+        const n = bare.filter((i) => i.rarity <= r).length;
+        if (!n) return toast(`No weapons without power-ups up to ${SELL_UPTO[r]}.`, true);
         confirmTwice(sell, `Sell ${n}?`, () => act('/api/sellunknown', { up_to: r }, sell));
     });
-    box.append(tryAll, sell, pick);
+    box.append(sell, pick);
     return box;
 }
 

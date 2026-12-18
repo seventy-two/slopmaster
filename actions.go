@@ -466,48 +466,20 @@ func (s *Store) TryOn(user string, itemID int64, now time.Time) (string, error) 
 	return strings.Join(said, " "), nil
 }
 
-// SellUnknown sells every unidentified weapon in the bag up to a rarity
-// (any rarity since 17 Dec 2026; unidentified Weapons of Power too since 18
-// Dec 2026; Exchange buys are never touched), for one total (16 Dec 2026,
-// review 3).
+// SellUnknown is the bag's rarity-filtered sell: every weapon with no
+// power-ups slotted up to a rarity, identified or not (18 Dec 2026, the
+// user; it sold only unidentified ones before).
 func (s *Store) SellUnknown(user string, upTo game.Rarity) (string, error) {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return "", err
-	}
-	defer tx.Rollback()
-	all, err := items(tx, user, `AND kind = ? AND equipped = 0 AND json_extract(data, '$.weapon.identified') IS NOT 1`, game.KindWeapon)
-	if err != nil {
-		return "", err
-	}
-	var n int
-	var coins int64
-	for _, it := range all {
-		if it.Rarity > upTo || it.Source == ExchangeSource {
-			continue
-		}
-		if err := deleteItem(tx, it.ID); err != nil {
-			return "", err
-		}
-		n++
-		coins += sellValue(it)
-	}
-	if n == 0 {
-		return "", refuse("No unidentified weapons that rare or commoner to sell.")
-	}
-	var total int64
-	if err := tx.QueryRow(`UPDATE users SET slopcoin = slopcoin + ? WHERE id = ? RETURNING slopcoin`, coins, user).Scan(&total); err != nil {
-		return "", err
-	}
-	if err := tx.Commit(); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("Sold %d unidentified weapon%s for %s slopcoin (%s in all).", n, plural(n), commas(coins), commas(total)), nil
+	return s.sellBare(user, upTo)
 }
 
 // SellBare sells every weapon in the bag with no power-ups slotted, whatever
 // its rarity or tier, for one total (17 Dec 2026). The worn weapon stays.
 func (s *Store) SellBare(user string) (string, error) {
+	return s.sellBare(user, game.Ultimate)
+}
+
+func (s *Store) sellBare(user string, upTo game.Rarity) (string, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return "", err
@@ -520,7 +492,7 @@ func (s *Store) SellBare(user string) (string, error) {
 	var n int
 	var coins int64
 	for _, it := range all {
-		if it.Weapon == nil || len(it.Weapon.PowerUps) > 0 {
+		if it.Weapon == nil || len(it.Weapon.PowerUps) > 0 || it.Rarity > upTo {
 			continue
 		}
 		if err := deleteItem(tx, it.ID); err != nil {
@@ -530,6 +502,9 @@ func (s *Store) SellBare(user string) (string, error) {
 		coins += sellValue(it)
 	}
 	if n == 0 {
+		if upTo < game.Ultimate {
+			return "", refuse("No weapons without power-ups up to %s to sell.", upTo)
+		}
 		return "", refuse("No weapons without power-ups to sell.")
 	}
 	var total int64

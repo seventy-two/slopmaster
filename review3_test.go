@@ -308,7 +308,8 @@ func TestTryOnAndSellUnknown(t *testing.T) {
 	assert.True(t, find(mine(t, s, "a"), cursed).Equipped, "the curse sticks")
 	assert.False(t, find(mine(t, s, "a"), bid).Equipped)
 
-	// Selling unidentified weapons in bulk, up to a rarity.
+	// Selling weapons with no power-ups in bulk, up to a rarity, identified
+	// or not (18 Dec 2026, the user).
 	s = openTestStore(t)
 	junk := weapon(0, false)
 	junk.Rarity = game.Junk
@@ -324,8 +325,8 @@ func TestTryOnAndSellUnknown(t *testing.T) {
 	setCoins(t, s, "b", 0)
 	msg, err = s.SellUnknown("b", game.Common)
 	require.NoError(t, err)
-	assert.Equal(t, "Sold 2 unidentified weapons for 8 slopcoin (8 in all).", msg, "a quarter off, at least 1 each")
-	assert.Len(t, mine(t, s, "b").Items, 2)
+	assert.Equal(t, "Sold 3 weapons for 9 slopcoin (9 in all).", msg, "unidentified a quarter off, at least 1 each")
+	assert.Len(t, mine(t, s, "b").Items, 1, "only the Heroic is left")
 }
 
 func TestBotsRelistCheaperAndQuietly(t *testing.T) {
@@ -490,7 +491,7 @@ func TestSellUnknownAnyRarity(t *testing.T) {
 	give(t, s, "a", ult)
 	msg, err := s.SellUnknown("a", game.Ultimate)
 	require.NoError(t, err)
-	assert.Contains(t, msg, "Sold 1 unidentified weapon ")
+	assert.Contains(t, msg, "Sold 1 weapon ")
 
 	// An unidentified Weapon of Power sells too (18 Dec 2026, the user).
 	wop := weapon(0, true)
@@ -499,5 +500,5 @@ func TestSellUnknownAnyRarity(t *testing.T) {
 	give(t, s, "a", wop)
 	msg, err = s.SellUnknown("a", game.Ancient)
 	require.NoError(t, err)
-	assert.Contains(t, msg, "Sold 1 unidentified weapon ")
+	assert.Contains(t, msg, "Sold 1 weapon ")
 }
