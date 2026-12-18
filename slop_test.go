@@ -186,6 +186,8 @@ func openTestStore(t *testing.T) *Store {
 	// Full-size sweeps: most fight tests predate the early ramp, which
 	// TestEarlyRaidsHitSofter covers.
 	sweepKills = func(int) int { return 10 }
+	// Every raid kill posts; TestRaidPostsEveryFifth covers the real rule.
+	game.RaidPostEvery = 1
 	s, err := OpenStore(filepath.Join(t.TempDir(), "test.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { s.Close() })

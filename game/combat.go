@@ -251,3 +251,7 @@ func Price(thing string) int64 {
 	}
 	return 0
 }
+
+// RaidPostEvery: Evelyn posts a raid kill to Discord only for every fifth
+// raid boss (18 Dec 2026, the user).
+var RaidPostEvery = 5

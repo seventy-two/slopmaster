@@ -65,7 +65,7 @@ func TestKnockedOutPlayersCantHitTheRaid(t *testing.T) {
 	assert.Regexp(t, `^☠️ .+ Name a\.$`, es[1].Text)
 	news, err := s.News(0)
 	require.NoError(t, err)
-	require.Len(t, news, 1, "only knockouts and rages are news")
+	require.Empty(t, news, "knockouts aren't news for now (18 Dec 2026)")
 
 	_, before, _, _ := currentRaid(s.db)
 	st0, _ := s.State("a", t0)
@@ -256,4 +256,34 @@ func TestEarlyRaidsHitSofter(t *testing.T) {
 	require.Len(t, es, 1)
 	assert.Contains(t, es[0].Text, "hits back at 90%: 8% of the HP of 3 players")
 	assert.InDelta(t, 100-25*0.3, vitalsAt(t, s, "b", t0).hp, 0.01)
+}
+
+// TestRaidPostsEveryFifth: only every fifth raid boss's kill is posted to
+// Discord (18 Dec 2026, the user).
+func TestRaidPostsEveryFifth(t *testing.T) {
+	s := openTestStore(t)
+	game.RaidPostEvery = 5
+	defer func() { game.RaidPostEvery = 1 }()
+	posted := 0
+	for i := range 5 {
+		_, _, b, err := currentRaid(s.db)
+		require.NoError(t, err)
+		require.NoError(t, s.Apply([]Hit{hit(uint64(100+i), "a", 1)}, Cursor{}))
+		tx, err := s.db.Begin()
+		require.NoError(t, err)
+		require.NoError(t, dealRaid(tx, "a", b.HP, rand.New(rand.NewPCG(1, uint64(i))), t0))
+		require.NoError(t, tx.Commit())
+		ann, err := s.Announcements(0)
+		require.NoError(t, err)
+		posted = 0
+		for _, k := range ann {
+			if k.Kind == "raid" {
+				posted++
+			}
+		}
+		if i < 4 {
+			assert.Zero(t, posted, "raid boss %d isn't posted", i+1)
+		}
+	}
+	assert.Equal(t, 1, posted, "the fifth is")
 }

@@ -807,7 +807,10 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	}
 	next := game.Raid(idx + 1).With(v).Scaled(power)
 	next.Traits = traits
-	if err := addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, true, idx + 1, v, finishedBy}, at); err != nil {
+	// Discord hears about every RaidPostEvery-th raid boss only (18 Dec
+	// 2026, the user).
+	loud := (idx+1)%game.RaidPostEvery == 0
+	if err := addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, loud, idx + 1, v, finishedBy}, at); err != nil {
 		return game.Boss{}, err
 	}
 	// The wall has moved on: bosses it made cheaper than the damage already

@@ -261,7 +261,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		named = downed
 	}
 	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s %s.", boss.Name, verb, andList(named)),
-		fmt.Sprintf("☠️ %s knocked out", andList(downed)), len(loudDowned) > 0, at)
+		fmt.Sprintf("☠️ %s knocked out", andList(downed)), false && len(loudDowned) > 0, at) // not posted for now (18 Dec 2026, the user)
 }
 
 // secondWind spends a player's Second Wind, if they have one ready, leaving
