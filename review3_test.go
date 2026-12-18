@@ -491,4 +491,13 @@ func TestSellUnknownAnyRarity(t *testing.T) {
 	msg, err := s.SellUnknown("a", game.Ultimate)
 	require.NoError(t, err)
 	assert.Contains(t, msg, "Sold 1 unidentified weapon ")
+
+	// An unidentified Weapon of Power sells too (18 Dec 2026, the user).
+	wop := weapon(0, true)
+	wop.Rarity = game.Mythic
+	wop.Weapon.Identified = false
+	give(t, s, "a", wop)
+	msg, err = s.SellUnknown("a", game.Ancient)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "Sold 1 unidentified weapon ")
 }

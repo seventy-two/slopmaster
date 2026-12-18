@@ -467,8 +467,9 @@ func (s *Store) TryOn(user string, itemID int64, now time.Time) (string, error) 
 }
 
 // SellUnknown sells every unidentified weapon in the bag up to a rarity
-// (any rarity since 17 Dec 2026; Weapons of Power and Exchange buys are never
-// touched), for one total (16 Dec 2026, review 3).
+// (any rarity since 17 Dec 2026; unidentified Weapons of Power too since 18
+// Dec 2026; Exchange buys are never touched), for one total (16 Dec 2026,
+// review 3).
 func (s *Store) SellUnknown(user string, upTo game.Rarity) (string, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -482,7 +483,7 @@ func (s *Store) SellUnknown(user string, upTo game.Rarity) (string, error) {
 	var n int
 	var coins int64
 	for _, it := range all {
-		if it.Rarity > upTo || it.Source == ExchangeSource || it.Weapon.Power {
+		if it.Rarity > upTo || it.Source == ExchangeSource {
 			continue
 		}
 		if err := deleteItem(tx, it.ID); err != nil {
