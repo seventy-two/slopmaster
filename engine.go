@@ -230,7 +230,8 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		special = append(special, "thunder")
 	}
 
-	// Vorpal: the player's own boss dies outright, the raid boss loses 10%.
+	// Vorpal: the player's own boss and the next die outright, the raid
+	// boss loses a quarter (past the wall: one boss, an eighth).
 	vorpalChance := game.VorpalChance * float64(lo.Vorpal)
 	if fx[game.EffectVorpal] > 0 {
 		vorpalChance += game.VorpalEdgeChance
@@ -240,30 +241,21 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	raidVorpal := vorpalChance > 0 && vr < vorpalChance*rm(game.TraitVorpal)
 	ladderVorpal := vorpalChance > 0 && vr < vorpalChance*lm(game.TraitVorpal)
 	vorpal := raidVorpal || ladderVorpal
-	// Mega Vorpal: four of your bosses and half the raid boss.
+	// Mega Vorpal: six of your bosses (two past the wall) and half the raid
+	// boss.
 	mr := 2.0
 	if lo.MegaVorpal {
 		mr = rng.Float64()
 	}
 	raidMega := mr < game.MegaVorpalChance*rm(game.TraitVorpal)
 	megaVorpal := mr < game.MegaVorpalChance*lm(game.TraitVorpal)
-	if raidMega {
-		bites += raidBoss.HP * game.MegaVorpalRaidPct / 100
-	} else if raidVorpal {
-		bites += raidBoss.HP / 10
+	if raidMega || raidVorpal {
+		bites += int64(float64(raidBoss.HP) * game.VorpalRaidShare(raidMega, p.pastWall()))
 	}
-	// Past the wall (Season 2, S10) Vorpal only takes a share of your boss,
-	// as it does of the raid boss: a tenth, or half for Mega Vorpal.
+	// Your own boss dies outright, before or past the wall; the extra kills
+	// come after the hit lands.
 	if megaVorpal || ladderVorpal {
-		lb := p.boss()
-		switch {
-		case !p.pastWall():
-			ld = max(ld, lb.HP-p.ladderDmg)
-		case megaVorpal:
-			ld += lb.HP * game.MegaVorpalRaidPct / 100
-		default:
-			ld += lb.HP / 10
-		}
+		ld = max(ld, p.boss().HP-p.ladderDmg)
 	}
 	if megaVorpal || raidMega {
 		special = append(special, "megavorpal")
@@ -321,10 +313,12 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if err != nil {
 		return err
 	}
-	if megaVorpal && !p.pastWall() {
-		// The first kill was the hit above; three more go down outright
-		// (as far as the wall).
-		extra, err := forceLadderKills(tx, h.UserID, game.MegaVorpalKills-1, rng, h.At)
+	if megaVorpal || ladderVorpal {
+		// The first kill was the hit above; the rest go down outright. Once
+		// past the wall, it stops at the past-the-wall count.
+		extra, err := forceLadderKills(tx, h.UserID,
+			game.VorpalKillCount(megaVorpal, p.pastWall())-1,
+			game.VorpalKillCount(megaVorpal, true)-1, rng, h.At)
 		if err != nil {
 			return err
 		}
@@ -593,17 +587,18 @@ func dealLadder(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time
 	return kills, err
 }
 
-// forceLadderKills kills a player's next n ladder bosses outright (Mega
-// Vorpal), loot and all, and returns the HP they had left.
-func forceLadderKills(tx *sql.Tx, user string, n int, rng *rand.Rand, at time.Time) (int64, error) {
+// forceLadderKills kills a player's next n ladder bosses outright (Vorpal's
+// extra kills), loot and all, and returns the HP they had left. Past the
+// wall it stops after pastN.
+func forceLadderKills(tx *sql.Tx, user string, n, pastN int, rng *rand.Rand, at time.Time) (int64, error) {
 	var total int64
-	for range n {
+	for i := range n {
 		p, err := loadPlayer(tx, user)
 		if err != nil {
 			return 0, err
 		}
-		if p.pastWall() {
-			break // no further than the wall
+		if p.pastWall() && i >= pastN {
+			break
 		}
 		left := max(0, p.boss().HP-p.ladderDmg)
 		if _, err := dealLadder(tx, user, left, rng, at); err != nil {

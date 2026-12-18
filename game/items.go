@@ -311,7 +311,7 @@ var Things = map[string]Thing{
 	// Added 11 Dec 2026 (the user's ask): rarer, stronger poison.
 	"poisonp":    {Kind: KindPowerUp, Name: "Poison+", Desc: "100% of each hit again as poison over 2 minutes. One per weapon.", Color: "#22b39a", Cap: 1},
 	"poisonpp":   {Kind: KindPowerUp, Name: "Poison++", Desc: "200% of each hit again as poison over 2 minutes. One per weapon.", Color: "#9b4ad8", Cap: 1},
-	"vorpal":     {Kind: KindPowerUp, Name: "Vorpal", Desc: "1 message in 200 kills your boss outright (past the wall, takes a tenth of it) and takes 10% off the raid boss. One per weapon.", Color: "#9aa3b5", Cap: 1},
+	"vorpal":     {Kind: KindPowerUp, Name: "Vorpal", Desc: "1 message in 200 kills your boss and the next outright and takes a quarter off the raid boss (past the wall: one boss, an eighth). One per weapon.", Color: "#9aa3b5", Cap: 1},
 	"lucky":      {Kind: KindPowerUp, Name: "Lucky", Desc: "+1% chance a message to find something. Up to 3.", Color: "#f08a24", Cap: 3},
 	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message to find something, chests included. One per weapon.", Color: "#ffb347", Cap: 1},
 	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "Adrenaline fills 20% faster and holds 20 more, and +1% chance a message to find an artefact. Up to 5.", Color: "#c0c6d0", Cap: 5},
@@ -327,7 +327,7 @@ var Things = map[string]Thing{
 	"supercrit": {Kind: KindPowerUp, Name: "Super Crit", Desc: "+10% crit chance and +100% crit damage. One per weapon.", Color: "#ff3c8f", Cap: 1},
 	"megacrit":  {Kind: KindPowerUp, Name: "Mega Crit", Desc: "+20% crit chance. One per weapon.", Color: "#ff2a2a", Cap: 1},
 	// Mega Vorpal (15 Dec 2026, the user's design): extremely rare.
-	"megavorpal":  {Kind: KindPowerUp, Name: "Mega Vorpal", Desc: "1 message in 300 blasts through 4 of your bosses (no further than the wall; past it, takes half of one) and takes 50% off the raid boss. One per weapon.", Color: "#e0d0ff", Cap: 1},
+	"megavorpal":  {Kind: KindPowerUp, Name: "Mega Vorpal", Desc: "1 message in 300 blasts through 6 of your bosses (2 past the wall) and takes 50% off the raid boss. One per weapon.", Color: "#e0d0ff", Cap: 1},
 	"megacritdmg": {Kind: KindPowerUp, Name: "Mega Crit Damage", Desc: "+200% crit damage. One per weapon.", Color: "#ffd23c", Cap: 1},
 	// 16 Dec 2026, from review 3 (the user's picks).
 	"megaecho":   {Kind: KindPowerUp, Name: "Mega Echo", Desc: "Your echoes are always the full hit. One per weapon.", Color: "#9fe8ff", Cap: 1},
@@ -622,13 +622,50 @@ const EchoChanceMax = 0.9
 // VorpalChance is each Vorpal power-up's chance a message.
 const VorpalChance = 0.005
 
-// Mega Vorpal: 1 message in 300 kills MegaVorpalKills ladder bosses (the one
-// you're on and the next three) and takes MegaVorpalRaidPct of the raid boss.
+// Vorpal kills VorpalKills of your own bosses outright (the one you're on and
+// the next) and takes VorpalRaidPct of the raid boss; past the wall,
+// VorpalKillsPastWall and VorpalRaidPctPastWall (18 Dec 2026, the user).
 const (
-	MegaVorpalChance  = 1.0 / 300
-	MegaVorpalKills   = 4
-	MegaVorpalRaidPct = 50
+	VorpalKills           = 2
+	VorpalKillsPastWall   = 1
+	VorpalRaidPct         = 25
+	VorpalRaidPctPastWall = 12.5
 )
+
+// Mega Vorpal: 1 message in 300 kills MegaVorpalKills ladder bosses
+// (MegaVorpalKillsPastWall past the wall) and takes MegaVorpalRaidPct of
+// the raid boss every time (18 Dec 2026, the user).
+const (
+	MegaVorpalChance        = 1.0 / 300
+	MegaVorpalKills         = 6
+	MegaVorpalKillsPastWall = 2
+	MegaVorpalRaidPct       = 50
+)
+
+// VorpalKillCount is how many of your own bosses a Vorpal (or Mega Vorpal)
+// kills, before or past the wall.
+func VorpalKillCount(mega, pastWall bool) int {
+	switch {
+	case mega && pastWall:
+		return MegaVorpalKillsPastWall
+	case mega:
+		return MegaVorpalKills
+	case pastWall:
+		return VorpalKillsPastWall
+	}
+	return VorpalKills
+}
+
+// VorpalRaidShare is the share of the raid boss a Vorpal takes.
+func VorpalRaidShare(mega, pastWall bool) float64 {
+	switch {
+	case mega:
+		return MegaVorpalRaidPct / 100.0
+	case pastWall:
+		return VorpalRaidPctPastWall / 100
+	}
+	return VorpalRaidPct / 100.0
+}
 
 // Adrenaline is how much adrenaline a message of chars characters gives.
 func Adrenaline(chars int, lo Loadout) float64 {

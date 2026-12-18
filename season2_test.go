@@ -158,8 +158,8 @@ func TestWallMovesOnARaidKill(t *testing.T) {
 	assert.Equal(t, game.Wall(1), st.Threat.Wall)
 }
 
-// TestVorpalPastTheWall (S10): past the wall Vorpal takes a tenth of your
-// boss, not all of it.
+// TestVorpalPastTheWall: past the wall Vorpal kills one boss, not two, and
+// takes an eighth of the raid boss (18 Dec 2026, the user).
 func TestVorpalPastTheWall(t *testing.T) {
 	s := openTestStore(t)
 	id := give(t, s, "a", weapon(0, true, "vorpal"))
@@ -176,15 +176,14 @@ func TestVorpalPastTheWall(t *testing.T) {
 		require.NoError(t, s.db.QueryRow(`SELECT ladder_dmg FROM users WHERE id = 'a'`).Scan(&dmgBefore))
 		require.NoError(t, s.Apply([]Hit{hit(uint64(i), "a", 1)}, Cursor{}))
 		var v bool
-		var ld int64
-		require.NoError(t, s.db.QueryRow(`SELECT vorpal, ladder FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&v, &ld))
-		if !v {
+		var sp string
+		require.NoError(t, s.db.QueryRow(`SELECT vorpal, special FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&v, &sp))
+		if !v || strings.Contains(sp, "megavorpal") {
 			continue
 		}
 		procs++
-		bossHP := game.Ladder(before-1, game.Wall(0)).HP
-		assert.GreaterOrEqual(t, ld, bossHP/10)
-		assert.Less(t, ld, bossHP/2, "a tenth and the message, not the whole boss")
+		assert.Equal(t, before+1, ladderOf(t, s, "a"), "one boss past the wall")
+		_ = dmgBefore
 	}
 	assert.Positive(t, procs)
 }
