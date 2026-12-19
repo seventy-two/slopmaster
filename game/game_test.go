@@ -364,8 +364,8 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		}
 		return float64(n) / 100000
 	}
-	assert.InDelta(t, 15.0/126, share(false), 0.006, "about 12%")
-	assert.InDelta(t, 60.0/171, share(true), 0.008, "about 35% while cursed")
+	assert.InDelta(t, 75.0/1186, share(false), 0.004, "about 6% (T11: halved)")
+	assert.InDelta(t, 300.0/1411, share(true), 0.008, "about 21% while cursed")
 
 	// Per kill of your own boss (one extra, then 50%, 25%... about 1.63 extras).
 	kills := func(cursed bool) float64 {
@@ -382,8 +382,8 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 	}
 	// 14 Dec 2026: more Artefact Chests and loose artefacts made the table bigger.
 	// 16 Dec 2026: a guaranteed extra and a halving chain of more.
-	assert.InDelta(t, 0.194, kills(false), 0.01, "about 1 in 5")
-	assert.InDelta(t, 0.570, kills(true), 0.015, "more than every other kill while cursed")
+	assert.InDelta(t, 0.103, kills(false), 0.01, "about 1 in 10")
+	assert.InDelta(t, 0.346, kills(true), 0.015, "about one kill in three while cursed")
 }
 
 func TestOpenChest(t *testing.T) {
