@@ -215,7 +215,13 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; a
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
     }
-    .side > #shop { flex: none; }
+    /* The shop scrolls inside too once it has more rows than fit (18 since the crates). */
+    .side > #shop { flex: 0 1 auto; min-height: 200px; display: flex; flex-direction: column; }
+    .side > #shop .shop {
+        flex: 0 1 auto; min-height: 0; overflow: auto;
+        margin-right: -10px; padding-right: 10px;
+        scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
+    }
     /* The Exchange under the shop: its auctions scroll inside when the column runs out. */
     .side > #exchange { flex: 0 1 auto; min-height: 160px; display: flex; flex-direction: column; }
     .side > #exchange .exchange-body {
