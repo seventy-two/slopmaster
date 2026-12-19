@@ -372,7 +372,7 @@ var Things = map[string]Thing{
 	"td":      {Kind: KindArtefact, Name: "Triple Damage", Desc: "Holds 100 adrenaline while it runs: triple damage for an hour.", Cost: 100, Boost: 3, Effect: EffectDamage},
 	"qd":      {Kind: KindArtefact, Name: "Quad Damage", Desc: "Holds 150 adrenaline while it runs: quadruple damage for an hour.", Cost: 150, Boost: 4, Effect: EffectDamage},
 	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Holds 40 adrenaline while it runs: three times your chance to find things for an hour.", Cost: 40, Effect: EffectLuck},
-	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Holds 40 adrenaline while it runs: blocks every raid boss attack and rage on you for an hour.", Cost: 40, Effect: EffectShield},
+	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Holds 60 adrenaline while it runs: blocks every raid boss attack and rage on you for an hour.", Cost: 60, Effect: EffectShield}, // 40 until the Season 2 review (T10)
 	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Holds 30 adrenaline while it runs: back to full HP, then three times the healing for an hour.", Cost: 30, Effect: EffectRegen},
 	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Holds 60 adrenaline while it runs: twice your poison for an hour.", Cost: 60, Effect: EffectVenom},
 	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Holds 100 adrenaline while it runs: +2% Vorpal chance a message for an hour, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},

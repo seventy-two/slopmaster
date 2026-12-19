@@ -227,7 +227,9 @@ func TestReviveAFriend(t *testing.T) {
 
 func TestArtefactsAddUp(t *testing.T) {
 	s := openTestStore(t)
-	wearNew(t, s, "a", weapon(0, true, "energy", "energy", "energy", "energy", "energy"))
+	w := weapon(2, true, "energy", "energy", "energy", "energy", "energy")
+	w.Weapon.Attr = game.AttrEnergy // a bar of 220: two Shields and two Double Damages
+	wearNew(t, s, "a", w)
 	var hits []Hit
 	for i := 1; i < 40; i++ {
 		hits = append(hits, hit(uint64(i), "a", 290))

@@ -16,9 +16,9 @@ func TestArtefactsHoldAdrenaline(t *testing.T) {
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 50)}, Cursor{}))
 	_, err := s.Use("a", give(t, s, "a", thing("shield")), t0)
 	require.NoError(t, err)
-	_, err = s.Use("a", give(t, s, "a", thing("venom")), t0)
+	_, err = s.Use("a", give(t, s, "a", thing("charm")), t0)
 	require.NoError(t, err)
-	assert.InDelta(t, 0, mine(t, s, "a").Adrenaline, 1e-9, "40 + 60 of 100")
+	assert.InDelta(t, 0, mine(t, s, "a").Adrenaline, 1e-9, "60 + 40 of 100")
 	_, err = s.Use("a", give(t, s, "a", thing("booster")), t0)
 	refused(t, err, "Booster needs 30 adrenaline; 0 is free")
 
