@@ -174,6 +174,9 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		if err != nil {
 			return err
 		}
+		if err := raidStat(tx, idx, t.id, `sweeps = sweeps + 1`); err != nil { // Punching Bag (M2)
+			return err
+		}
 		// A rage always knocks its target out (15 Dec 2026, the user: it
 		// makes the Shield worth having). It used to be 4x a normal attack.
 		if held, err := secondWind(tx, t.id, at); err != nil || held {
@@ -203,6 +206,9 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 			continue
 		}
 		hit = append(hit, t.name)
+		if err := raidStat(tx, idx, t.id, `sweeps = sweeps + 1`); err != nil { // Punching Bag (M2)
+			return err
+		}
 		v, err := loadVitals(tx, t.id, at)
 		if err != nil {
 			return err
@@ -388,6 +394,11 @@ func (s *Store) Revive(user, friend string, now time.Time) (string, error) {
 		return "", refuse("%s isn't knocked out.", name)
 	}
 	if err := setHP(tx, friend, float64(v.max), now); err != nil {
+		return "", err
+	}
+	if idx, _, _, err := currentRaid(tx); err != nil {
+		return "", err
+	} else if err := raidStat(tx, idx, user, `revives = revives + 1`); err != nil { // Medic (M2)
 		return "", err
 	}
 	if err := deleteItem(tx, kits[len(kits)-1].ID); err != nil {

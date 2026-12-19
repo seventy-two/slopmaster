@@ -343,6 +343,11 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			parts[0].dmg -= each
 		}
 	}
+	if rd > 0 { // a message that hit the raid boss, for the awards (M2)
+		if err := raidStat(tx, raidIdx, h.UserID, `msgs = msgs + 1, best = MAX(best, ?)`, rd); err != nil {
+			return err
+		}
+	}
 	if err := dealRaidSplit(tx, parts, true, rng, h.At); err != nil {
 		return err
 	}
@@ -644,6 +649,11 @@ func dealRaidSplit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at 
 			return err
 		}
 	}
+	// First Blood (M2): the first hit on this boss by a person.
+	if _, err := tx.Exec(`UPDATE raids SET first_blood = ? WHERE idx = ? AND first_blood = ''
+		AND NOT (SELECT bot FROM users WHERE id = ?)`, parts[0].id, raidIdx, parts[0].id); err != nil {
+		return err
+	}
 	from := game.Step(boss.HP, raidDmg)
 	raidDmg += dealt
 	if raidDmg >= boss.HP {
@@ -813,8 +823,13 @@ func loadout(q querier, user string) (game.Loadout, bool, error) {
 // gets one extra more, and the next boss arrives, perhaps as a variant. It
 // returns the next boss.
 func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Rand, at time.Time) (game.Boss, error) {
-	rows, err := tx.Query(`SELECT r.user, u.name, r.dmg, u.bot FROM raid_dmg r JOIN users u ON u.id = r.user
-		WHERE r.raid = ? ORDER BY r.dmg DESC, r.user`, idx)
+	var firstBlood string
+	if err := tx.QueryRow(`SELECT first_blood FROM raids WHERE idx = ?`, idx).Scan(&firstBlood); err != nil {
+		return game.Boss{}, err
+	}
+	// Only those who hurt it (a Medic's revives alone make a row too).
+	rows, err := tx.Query(`SELECT r.user, u.name, r.dmg, u.bot, r.msgs, r.best, r.revives, r.sweeps FROM raid_dmg r JOIN users u ON u.id = r.user
+		WHERE r.raid = ? AND r.dmg > 0 ORDER BY r.dmg DESC, r.user`, idx)
 	if err != nil {
 		return game.Boss{}, err
 	}
@@ -824,17 +839,24 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 		bot      bool
 	}
 	var hitters []hitter
+	var fighters []fighter // people, for the awards
 	var total int64
 	for rows.Next() {
 		var h hitter
-		if err := rows.Scan(&h.id, &h.name, &h.dmg, &h.bot); err != nil {
+		var f fighter
+		if err := rows.Scan(&h.id, &h.name, &h.dmg, &h.bot, &f.msgs, &f.best, &f.revives, &f.sweeps); err != nil {
 			rows.Close()
 			return game.Boss{}, err
 		}
 		hitters = append(hitters, h)
 		total += h.dmg
+		if !h.bot {
+			f.id, f.name, f.dmg, f.first = h.id, h.name, h.dmg, h.id == firstBlood
+			fighters = append(fighters, f)
+		}
 	}
 	rows.Close()
+	awards := raidAwards(fighters)
 
 	var top []TopHit
 	var drops []Drop
@@ -883,6 +905,11 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 		if h.id == finisher {
 			// Finisher (16 Dec 2026, review 3): the killing blow, one extra more.
 			loot = append(loot, game.RollExtra(rng, true, cursed))
+		}
+		for _, a := range awards { // and one more for each award (M2)
+			if a.ID == h.id {
+				loot = append(loot, game.RollExtra(rng, true, cursed))
+			}
 		}
 		for _, it := range loot {
 			if _, err := addItem(tx, h.id, it, boss.Name, at); err != nil {
@@ -934,7 +961,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	// Discord hears about every RaidPostEvery-th raid boss only (18 Dec
 	// 2026, the user).
 	loud := (idx+1)%game.RaidPostEvery == 0
-	if err := addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, loud, idx + 1, v, finishedBy}, at); err != nil {
+	if err := addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, loud, idx + 1, v, finishedBy, awards}, at); err != nil {
 		return game.Boss{}, err
 	}
 	// The wall has moved on: bosses it made cheaper than the damage already
@@ -974,7 +1001,7 @@ func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Ti
 		}
 		drops = append(drops, dropOf(p.name, it))
 	}
-	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, false, -1, "", ""}, at)
+	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, false, -1, "", "", nil}, at)
 }
 
 // kill is a boss kill to record. Next is the raid boss that came after a
@@ -989,6 +1016,7 @@ type kill struct {
 	nextIdx     int
 	nextVariant game.Variant
 	finisher    string // raid kills: who landed the killing blow ("" to leave unnamed)
+	awards      []Award
 }
 
 func addKill(tx *sql.Tx, k kill, at time.Time) error {
@@ -998,15 +1026,19 @@ func addKill(tx *sql.Tx, k kill, at time.Time) error {
 	if k.drops == nil {
 		k.drops = []Drop{}
 	}
+	if k.awards == nil {
+		k.awards = []Award{}
+	}
 	t, _ := json.Marshal(k.top)
 	d, _ := json.Marshal(k.drops)
+	aw, _ := json.Marshal(k.awards)
 	var u any
 	if k.user != "" {
 		u = k.user
 	}
-	_, err := tx.Exec(`INSERT INTO kills (kind, boss_idx, boss, user, top, drops, announce, next_idx, next_variant, finisher, at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		k.kind, k.idx, k.boss, u, string(t), string(d), boolInt(k.announce), k.nextIdx, k.nextVariant, k.finisher, at.Unix())
+	_, err := tx.Exec(`INSERT INTO kills (kind, boss_idx, boss, user, top, drops, announce, next_idx, next_variant, finisher, awards, at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		k.kind, k.idx, k.boss, u, string(t), string(d), boolInt(k.announce), k.nextIdx, k.nextVariant, k.finisher, string(aw), at.Unix())
 	return err
 }
 

@@ -273,7 +273,7 @@ func helpDrops() HelpSection {
 		),
 		rarities,
 		p("Luck makes every rarer tier up to 2.5 times likelier at 100%%. Raid weapons are %d times likelier again on top, so never below Superior. Raid kills are posted in Discord with everyone's drops; your own ladder kills aren't.", game.RaidRarityBoost),
-		p("Ladder kills always drop an extra, then a %s chance of another, %s of another after that, and so on, halving each time until one misses (Plunder and the Scavenger artefact add one more each). Raid kills always drop %d to %d extras: a third %s to %s of the time and a fourth %s to %s, by your luck, and whoever lands the killing blow (the Finisher) gets one more. An extra is:",
+		p("Ladder kills always drop an extra, then a %s chance of another, %s of another after that, and so on, halving each time until one misses (Plunder and the Scavenger artefact add one more each). Raid kills always drop %d to %d extras: a third %s to %s of the time and a fourth %s to %s, by your luck, and whoever lands the killing blow (the Finisher) gets one more. So does each raid award: First Blood (the first hit on the boss), Chatterbox (the most messages that hit it), Head Shot (the biggest single message on it), Medic (the most knocked-out friends revived) and Punching Bag (the most of its attacks taken). Awards go to people, not bots; a tie goes to whoever did more damage. An extra is:",
 			pct(game.LadderExtraMore), pct(game.LadderExtraMore/2), game.RaidExtrasMin, game.RaidExtrasMin+2,
 			pct(game.RaidThirdChance), pct(game.RaidThirdChance+game.RaidThirdLuck), pct(game.RaidFourthChance), pct(game.RaidFourthChance+game.RaidFourthLuck)),
 		table([]string{"Extra", "Chance", "While cursed"}, extras),

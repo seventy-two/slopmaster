@@ -278,7 +278,9 @@ type KillView struct {
 	// Finisher landed a raid kill's killing blow (an extra drop); "" for a
 	// bot or someone on autopilot.
 	Finisher string `json:"finisher,omitempty"`
-	At       int64  `json:"at"`
+	// Awards are a raid kill's named awards (M2), an extra drop each.
+	Awards []Award `json:"awards,omitempty"`
+	At     int64   `json:"at"`
 }
 
 // ChannelName is the game's Discord channel as the page shows it (main sets it).
@@ -357,7 +359,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	}
 
 	rows, err := s.db.Query(`SELECT u.name, r.dmg FROM raid_dmg r JOIN users u ON u.id = r.user
-		WHERE r.raid = ? ORDER BY r.dmg DESC, u.name LIMIT 10`, idx)
+		WHERE r.raid = ? AND r.dmg > 0 ORDER BY r.dmg DESC, u.name LIMIT 10`, idx)
 	if err != nil {
 		return nil, err
 	}
@@ -633,7 +635,7 @@ func (s *Store) Announcements(after int64) ([]KillView, error) {
 
 func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 	rows, err := s.db.Query(`SELECT k.id, k.kind, k.boss_idx, k.boss, COALESCE(u.name, ''), k.top, k.drops,
-		k.next_idx, k.next_variant, COALESCE(r.power, 1), k.finisher, k.at
+		k.next_idx, k.next_variant, COALESCE(r.power, 1), k.finisher, k.awards, k.at
 		FROM kills k LEFT JOIN users u ON u.id = k.user LEFT JOIN raids r ON r.idx = k.next_idx `+tail, args...)
 	if err != nil {
 		return nil, err
@@ -642,11 +644,11 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 	out := []KillView{}
 	for rows.Next() {
 		var k KillView
-		var top, drops string
+		var top, drops, awards string
 		var nextIdx int
 		var nextVariant game.Variant
 		var nextPower float64
-		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &k.Finisher, &k.At); err != nil {
+		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &k.Finisher, &awards, &k.At); err != nil {
 			return nil, err
 		}
 		if nextIdx >= 0 {
@@ -657,6 +659,9 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(drops), &k.Drops); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(awards), &k.Awards); err != nil {
 			return nil, err
 		}
 		for i := range k.Drops {

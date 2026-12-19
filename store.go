@@ -367,6 +367,15 @@ var migrations = []string{
 	// A database with no raid yet starts from game.WallStart as usual.
 	`INSERT OR REPLACE INTO meta (key, value)
 	 SELECT 'wall_base', (10 + 5 * idx) || ',' || idx FROM raids WHERE ended IS NULL ORDER BY idx DESC LIMIT 1;`,
+	// 26: raid awards (M2): each player's messages, biggest message, revives
+	// and attacks taken on a raid fight, who landed its first hit, and the
+	// awards a kill handed out (JSON [{award, name}]).
+	`ALTER TABLE raid_dmg ADD COLUMN msgs INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE raid_dmg ADD COLUMN best INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE raid_dmg ADD COLUMN revives INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE raid_dmg ADD COLUMN sweeps INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE raids ADD COLUMN first_blood TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE kills ADD COLUMN awards TEXT NOT NULL DEFAULT '[]';`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

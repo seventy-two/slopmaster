@@ -778,6 +778,9 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .threat .tiring { color: var(--muted); font-size: 12px; margin-top: 1px; }
 .threat .tired { color: var(--rage); }
 .threat .rally { color: var(--coin); white-space: nowrap; }
+/* Raid awards on a kill in Recent (M2). */
+.feed .awards { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.feed .awards .award { color: var(--accent); text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em; white-space: nowrap; }
 /* A new raid boss on its way (a minute after a kill): the countdown, and the boss faded in. */
 .threat .arrives { color: var(--accent); font-family: var(--num-font); font-size: 16px; }
 #raid.arriving .boss .sprite { opacity: 0.45; filter: grayscale(0.6); transition: opacity 0.6s, filter 0.6s; }

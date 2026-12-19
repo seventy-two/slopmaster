@@ -1497,6 +1497,16 @@ function drawFeed(st) {
         const what = el('span', '', k.kind === 'raid' ? `${k.boss} defeated`
             : k.n > 1 ? `${k.user} beat ${k.first} → ${k.last} (${k.n})` : `${k.user} beat ${k.boss}`);
         if (k.finisher) what.append(el('div', 'sub', `Finished by ${k.finisher}`));
+        if (k.awards?.length) {
+            // Raid awards (an extra drop each), announcer style.
+            const aw = el('div', 'awards');
+            k.awards.forEach((a, i) => {
+                if (i) aw.append(' · ');
+                aw.append(el('span', 'award', a.award), `\u00a0${a.name}`);
+            });
+            tip(aw, 'Raid awards: an extra drop each. First Blood landed the first hit, Chatterbox sent the most messages that hit it, Head Shot the biggest one, Medic revived the most friends, Punching Bag took the most of its attacks.').tabIndex = -1;
+            what.append(aw);
+        }
         const notable = k.drops.filter((d) => d.notable);
         if (notable.length) {
             const drops = el('div', 'drops');
