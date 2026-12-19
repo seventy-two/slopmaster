@@ -1037,6 +1037,11 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .item.wide.vs { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 18px; }
     .item.wide .vart { align-self: start; padding-top: 18px; }
 }
+/* Very wide: the text column only as wide as its text (up to 46em), so the
+   slots sit beside it instead of across a big empty gap. */
+@media (min-width: 1900px) {
+    .item.wide.vs { grid-template-columns: auto fit-content(46em) auto; justify-content: start; gap: 0 28px; }
+}
 /* Mid widths: a smaller gun so the text keeps its room. */
 @media (min-width: 701px) and (max-width: 1499px) {
     .item.wide .vart .icon.gun { width: 128px; height: 100px; }
