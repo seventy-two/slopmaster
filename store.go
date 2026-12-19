@@ -357,6 +357,9 @@ var migrations = []string{
 		until INTEGER NOT NULL
 	 );
 	 CREATE INDEX reserves_user ON reserves(user);`,
+	// 23: poison ticks keep their own dice (B1, 19 Dec 2026): a seed from the
+	// message that queued them. 0 for ticks queued before (see ApplyPoison).
+	`ALTER TABLE poison ADD COLUMN seed INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

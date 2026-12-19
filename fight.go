@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"math/rand/v2"
 	"strings"
@@ -290,7 +291,10 @@ func thorns(tx *sql.Tx, user string, at time.Time) error {
 		return err
 	}
 	d, _ := game.Damage(game.Msg{Chars: game.ThornsChars * lo.Thorns}, lo, 1, 1, 1)
-	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind) VALUES (?, ?, ?, ?, 'thorns')`, user, d, d, at.Unix())
+	h := fnv.New64a()
+	h.Write([]byte("thorns:" + user))
+	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind, seed) VALUES (?, ?, ?, ?, 'thorns', ?)`,
+		user, d, d, at.Unix(), tickSeed(h.Sum64(), uint64(at.UnixNano())))
 	return err
 }
 

@@ -348,8 +348,8 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			if tr+tl == 0 {
 				continue
 			}
-			if _, err := tx.Exec(`INSERT INTO poison (user, raid, ladder, due) VALUES (?, ?, ?, ?)`,
-				h.UserID, tr, tl, h.At.Add(time.Duration(i)*PoisonEvery).Unix()); err != nil {
+			if _, err := tx.Exec(`INSERT INTO poison (user, raid, ladder, due, seed) VALUES (?, ?, ?, ?, ?)`,
+				h.UserID, tr, tl, h.At.Add(time.Duration(i)*PoisonEvery).Unix(), tickSeed(h.MsgID, uint64(i))); err != nil {
 				return err
 			}
 		}
@@ -449,7 +449,7 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	rows, err := tx.Query(`SELECT p.id, p.user, u.name, p.raid, p.ladder, p.kind FROM poison p JOIN users u ON u.id = p.user
+	rows, err := tx.Query(`SELECT p.id, p.user, u.name, p.raid, p.ladder, p.kind, p.due, p.seed FROM poison p JOIN users u ON u.id = p.user
 		WHERE p.due <= ? ORDER BY p.due, p.id`, now.Unix())
 	if err != nil {
 		return 0, err
@@ -458,11 +458,12 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		id               int64
 		user, name, kind string
 		raid, ladder     int64
+		due, seed        int64
 	}
 	var ticks []tick
 	for rows.Next() {
 		var t tick
-		if err := rows.Scan(&t.id, &t.user, &t.name, &t.raid, &t.ladder, &t.kind); err != nil {
+		if err := rows.Scan(&t.id, &t.user, &t.name, &t.raid, &t.ladder, &t.kind, &t.due, &t.seed); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -473,7 +474,15 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		return 0, nil
 	}
 	for _, t := range ticks {
-		rng := rand.New(rand.NewPCG(uint64(t.id), rngSalt^0xbad))
+		// Each tick's dice come from the message (or attack) that queued it
+		// and the tick's number. They used to come from the row's ID, which
+		// starts again at 1 whenever the queue empties, so the same few
+		// rolls (and the same Legendary gun) came up over and over (B1).
+		seed := uint64(t.seed)
+		if seed == 0 { // queued before seeds were kept
+			seed = uint64(tickSeed(uint64(t.id), uint64(t.due)))
+		}
+		rng := rand.New(rand.NewPCG(seed, rngSalt^0xbad))
 		if v, err := loadVitals(tx, t.user, now); err != nil {
 			return 0, err
 		} else if v.out {
@@ -497,6 +506,18 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		return 0, err
 	}
 	return len(ticks), tx.Commit()
+}
+
+// tickSeed mixes two numbers into a poison tick's seed (splitmix64), never 0.
+func tickSeed(a, b uint64) int64 {
+	x := a*0x9e3779b97f4a7c15 + b + 0x632be59bd9b4e019
+	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
+	x = (x ^ (x >> 27)) * 0x94d049bb133111eb
+	x ^= x >> 31
+	if x == 0 {
+		x = 1
+	}
+	return int64(x)
 }
 
 // dealRaid hits the raid boss; damage past a kill carries on to the next one.
