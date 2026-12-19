@@ -250,7 +250,7 @@ func (it Item) Lines() []string {
 		out := []string{fmt.Sprintf("%+d%% damage", levelDamage(w.Level))}
 		switch w.Attr {
 		case AttrEnergy:
-			out = append(out, fmt.Sprintf("+%d adrenaline bar", 20*w.Level),
+			out = append(out, fmt.Sprintf("+%d adrenaline bar", EnergyBarPerLevel*w.Level),
 				fmt.Sprintf("%+.1f%% chance a message to find an artefact", 0.5*float64(w.Level)))
 		case AttrLucky:
 			out = append(out, fmt.Sprintf("%+.1f%% chance a message to find something", 0.5*float64(w.Level)))
@@ -439,6 +439,15 @@ func EffectSeconds(Effect) int64 { return ArtefactTimeSeconds }
 // MaxAdrenaline is the most adrenaline a player can hold without Energy.
 const MaxAdrenaline = 100
 
+// Energy makes the bar bigger: an Energy weapon EnergyBarPerLevel % a level
+// (20 until the Season 2 review, T3: a Legendary Energy +9 held 280 on its
+// own, enough for Quad + Deadeye + Venom), each Energy power-up
+// EnergyBarPowerUp %.
+const (
+	EnergyBarPerLevel = 10
+	EnergyBarPowerUp  = 20
+)
+
 // AdrenalineCap is how much adrenaline a loadout holds: Energy's +% raises
 // the bar (14 Dec 2026, the user's design). Artefacts hold their cost of it
 // while they run (18 Dec 2026).
@@ -494,7 +503,7 @@ func LoadoutOf(w *Weapon) Loadout {
 	lo.DamagePct += levelDamage(w.Level) // every weapon's level; the attribute adds to it
 	switch w.Attr {
 	case AttrEnergy:
-		lo.EnergyPct += 20 * w.Level
+		lo.EnergyPct += EnergyBarPerLevel * w.Level
 		lo.ArtefactPct += 0.5 * float64(w.Level)
 	case AttrLucky:
 		lo.FindPct += 0.5 * float64(w.Level)
@@ -555,7 +564,7 @@ func LoadoutOf(w *Weapon) Loadout {
 			lo.FindPct += 3
 			lo.SuperLucky = true
 		case "energy":
-			lo.EnergyPct += 20
+			lo.EnergyPct += EnergyBarPowerUp
 			lo.ArtefactPct++
 		case "trophy":
 			lo.Trophy += 0.25
