@@ -41,6 +41,11 @@ func (s *Store) Use(user string, itemID int64, now time.Time) (string, error) {
 func use(tx querier, user string, it StoredItem, now time.Time) (string, error) {
 	switch it.Kind {
 	case game.KindWeapon, game.KindPet:
+		if it.Kind == game.KindWeapon && !it.Equipped {
+			if err := barHolds(tx, user, it.Weapon, now); err != nil {
+				return "", err
+			}
+		}
 		return wear(tx, user, it)
 	case game.KindPowerUp:
 		return slotIn(tx, user, it)
@@ -97,8 +102,34 @@ func wear(tx querier, user string, it StoredItem) (string, error) {
 	return fmt.Sprintf("You wield the %s.", it.Name()), nil
 }
 
-// Unequip takes off whatever is worn in a slot, unless it's cursed.
-func (s *Store) Unequip(user, slot string) (string, error) {
+// barHolds refuses a weapon swap that would leave running artefacts holding
+// more adrenaline than the new weapon's bar (B2, 19 Dec 2026: the bar was
+// only checked when an artefact started, so an Energy gun could start them
+// and a damage gun carry them). w nil is no weapon at all.
+func barHolds(q querier, user string, w *game.Weapon, now time.Time) error {
+	held, err := reserved(q, user, now)
+	if err != nil {
+		return err
+	}
+	lo := game.LoadoutOf(w)
+	if w != nil && !w.Identified {
+		// Its bar isn't known until it's worn: an unknown Energy weapon
+		// counts as plain, so the refusal never gives its attribute away.
+		lo = game.Loadout{}
+	}
+	if bar := game.AdrenalineCap(lo); held > bar {
+		what := "that weapon's bar is"
+		if w == nil {
+			what = "with no weapon the bar is"
+		}
+		return refuse("Your artefacts are holding %d adrenaline; %s %d. Wait for some to end first.", int(held), what, int(bar))
+	}
+	return nil
+}
+
+// Unequip takes off whatever is worn in a slot, unless it's cursed (or,
+// for a weapon, the bare bar can't hold the artefacts running).
+func (s *Store) Unequip(user, slot string, now time.Time) (string, error) {
 	cur, err := worn(s.db, user, slot)
 	if err != nil {
 		return "", err
@@ -108,6 +139,11 @@ func (s *Store) Unequip(user, slot string) (string, error) {
 	}
 	if cur.Weapon.Cursed() {
 		return "", refuse("Your %s is cursed: you can't let go of it until you use a Repair Kit.", cur.Name())
+	}
+	if slot == "weapon" {
+		if err := barHolds(s.db, user, nil, now); err != nil {
+			return "", err
+		}
 	}
 	if _, err := s.db.Exec(`UPDATE items SET equipped = 0 WHERE id = ?`, cur.ID); err != nil {
 		return "", err
@@ -480,6 +516,19 @@ func (s *Store) TryOn(user string, itemID int64, now time.Time) (string, error) 
 			}
 			return strings.Join(said, " "), nil
 		case old == nil || w.AllIn(level) > old.Weapon.AllIn(level):
+			if err := barHolds(tx, user, w, now); err != nil {
+				if why, ok := isRefused(err); ok && old != nil {
+					// Better, but its bar can't hold what's running: back it goes.
+					old.Equipped = false
+					if _, err := wear(tx, user, *old); err != nil {
+						return "", err
+					}
+					said = append(said, fmt.Sprintf("The %s is a %s (%.1f DPC): better, but back in the bag. %s", was, got.Name(), w.DPC(level), why))
+					continue
+				} else if !ok {
+					return "", err
+				}
+			}
 			said = append(said, fmt.Sprintf("The %s is a %s (%.1f DPC): better, so you keep it on.", was, got.Name(), w.DPC(level)))
 		default:
 			old.Equipped = false

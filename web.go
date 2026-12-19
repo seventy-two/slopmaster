@@ -345,7 +345,7 @@ func (s *Server) unequip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Mu.Lock()
-	msg, err := s.Store.Unequip(user, body.Slot)
+	msg, err := s.Store.Unequip(user, body.Slot, s.Now())
 	s.Mu.Unlock()
 	s.actionResult(w, user, msg, err)
 }

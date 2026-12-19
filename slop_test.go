@@ -396,7 +396,7 @@ func TestWeaponChangesDamage(t *testing.T) {
 	assert.Equal(t, "Minigun +10", st.Players[0].Weapon.Name)
 	assert.Equal(t, int64(300), st.Players[0].Dealt)
 
-	_, err = s.Unequip("a", "weapon")
+	_, err = s.Unequip("a", "weapon", t0)
 	require.NoError(t, err)
 	assert.False(t, find(mine(t, s, "a"), id).Equipped)
 }
@@ -412,7 +412,7 @@ func TestCursedWeaponSticks(t *testing.T) {
 
 	_, err = s.Use("a", other, t0)
 	refused(t, err, "cursed")
-	_, err = s.Unequip("a", "weapon")
+	_, err = s.Unequip("a", "weapon", t0)
 	refused(t, err, "cursed")
 
 	// -2 is -20%: message 3 doesn't crit, 100 chars do 80.
@@ -490,7 +490,7 @@ func TestSell(t *testing.T) {
 	assert.Zero(t, find(mine(t, s, "a"), w).Sell, "worn: not for sale")
 	_, err = s.Sell("a", w)
 	refused(t, err, "Take the")
-	_, err = s.Unequip("a", "weapon")
+	_, err = s.Unequip("a", "weapon", t0)
 	require.NoError(t, err)
 	msg, err = s.Sell("a", w)
 	require.NoError(t, err)

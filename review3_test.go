@@ -374,7 +374,7 @@ func TestAutopilotOnlyWears(t *testing.T) {
 	// Once they've opened the page it stops.
 	_, err = s.db.Exec(`UPDATE users SET joined = 1 WHERE id = 'a'`)
 	require.NoError(t, err)
-	_, err = s.Unequip("a", "weapon")
+	_, err = s.Unequip("a", "weapon", t0)
 	require.NoError(t, err)
 	_, err = s.RunBots(t0)
 	require.NoError(t, err)
