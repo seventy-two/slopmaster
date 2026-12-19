@@ -793,7 +793,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .you-pet button { padding: 3px 8px; font-size: 10px; }
 .stats h3 { margin-top: 0; }
 @media (max-width: 700px) {
-    .stats { grid-template-columns: 1fr; gap: 4px; }
+    .stats { grid-template-columns: 1fr; gap: 12px; } /* each heading nearer its own bar than the figure above it */
     .you-pet { text-align: left; }
     .you-pet h3 { justify-content: flex-start; }
     .you-pet .pet-row { justify-content: flex-start; }

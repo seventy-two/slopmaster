@@ -560,11 +560,11 @@ function drawPlayers(players, meId, medkits = 0) {
             if (medkits && meId && p.id !== meId) life.append(reviveButton(p));
         } else {
             const bar = el('span', `mini${p.hp / p.max_hp < 0.25 ? ' low' : ''}`);
-            tip(bar, `${p.hp} / ${p.max_hp} HP`).tabIndex = -1;
+            tip(bar, `${fmt(p.hp)} / ${fmt(p.max_hp)} HP`).tabIndex = -1;
             const fill = el('span');
             fill.style.width = `${(100 * p.hp) / p.max_hp}%`;
             bar.append(fill);
-            life.append(bar, el('span', 'php', `${p.hp}`));
+            life.append(bar, el('span', 'php', fmt(p.hp)));
         }
         li.append(life);
         // The weapon (hover or tap it for its full card) with its DPC on the
@@ -1109,7 +1109,7 @@ function drawLife(me, prev) {
         life.classList.add('hurt');
     }
     $('#life-text').textContent = me.out
-        ? `0 / ${me.max_hp} HP`
+        ? `0 / ${fmt(me.max_hp)} HP`
         : `${fmt(me.hp)} / ${fmt(me.max_hp)} HP${me.full_in ? ` · full in ${timeLeft(me.full_in)}` : ''}`;
     const ko = $('#ko');
     ko.hidden = !me.out;
@@ -1401,11 +1401,14 @@ function drawAdrenaline(me) {
     bar.setAttribute('aria-valuenow', Math.floor(a));
     bar.setAttribute('aria-valuemax', Math.floor(cap));
     $('span', bar).style.width = `${(100 * a) / cap}%`;
-    $('#adrenaline-text').textContent = `${Math.floor(a)} / ${Math.floor(cap)} free · running artefacts hold the rest`;
+    // What's free, and what running artefacts are holding (nothing said when nothing is held).
+    const held = Math.floor(cap) - Math.floor(a);
+    $('#adrenaline-text').textContent = `${fmt(Math.floor(a))} / ${fmt(Math.floor(cap))} free${held > 0 ? ` · ${fmt(held)} held` : ''}`;
     const arts = me.items.filter((i) => i.kind === 'artefact');
     const ready = [...new Set(arts.filter((i) => !i.why).map((i) => i.name))];
-    tip(bar, !arts.length ? 'Fills as you chat. Artefacts spend it: you have none.'
-        : ready.length ? `Enough for: ${ready.join(', ')}.` : 'Not enough yet for any of your artefacts.').tabIndex = -1;
+    const how = 'An artefact holds its cost of the bar while it runs and gives it back when it ends.';
+    tip(bar, !arts.length ? `${how} You have no artefacts.`
+        : ready.length ? `${how} Enough free for: ${ready.join(', ')}.` : `${how} Not enough free for any of your artefacts.`).tabIndex = -1;
     const boost = $('#boost');
     boost.hidden = me.boost <= 1;
     if (me.boost > 1) nums(boost, `${me.boost}× damage · ${timeLeft(me.boost_left)} left`);
