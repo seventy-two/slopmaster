@@ -104,3 +104,17 @@ func TestStateIsGzipped(t *testing.T) {
 	assert.Empty(t, rec.Header().Get("Content-Encoding"))
 	assert.Contains(t, rec.Body.String(), "Slopmaster")
 }
+
+// TestEndedHoldsAreCleared (B7): starting an artefact clears the player's
+// holds that have ended.
+func TestEndedHoldsAreCleared(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.TouchUser("a", "Name a"))
+	_, err := s.Use("a", give(t, s, "a", thing("charm")), t0)
+	require.NoError(t, err)
+	_, err = s.Use("a", give(t, s, "a", thing("booster")), t0.Add(2*time.Hour))
+	require.NoError(t, err)
+	var n int
+	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM reserves WHERE user = 'a'`).Scan(&n))
+	assert.Equal(t, 1, n, "only the Booster's")
+}

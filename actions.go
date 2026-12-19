@@ -280,6 +280,10 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 		return "", err
 	}
 	limit := game.AdrenalineCap(game.LoadoutOf(weapon))
+	// Holds that have ended go (B7: they were only cleared by a knockout).
+	if _, err := tx.Exec(`DELETE FROM reserves WHERE user = ? AND until <= ?`, user, now.Unix()); err != nil {
+		return "", err
+	}
 	free, err := freeAdrenaline(tx, user, limit, now)
 	if err != nil {
 		return "", err

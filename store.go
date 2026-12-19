@@ -360,6 +360,8 @@ var migrations = []string{
 	// 23: poison ticks keep their own dice (B1, 19 Dec 2026): a seed from the
 	// message that queued them. 0 for ticks queued before (see ApplyPoison).
 	`ALTER TABLE poison ADD COLUMN seed INTEGER NOT NULL DEFAULT 0;`,
+	// 24: adrenaline holds that have ended (B7): harmless but never cleared.
+	`DELETE FROM reserves WHERE until <= CAST(strftime('%s', 'now') AS INTEGER);`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via
