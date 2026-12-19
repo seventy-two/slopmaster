@@ -556,7 +556,6 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 @media (prefers-color-scheme: light) {
     .chip { border-color: color-mix(in srgb, var(--pc, var(--line)), var(--ink) 35%); }
     .slotbar .seg i { border-color: color-mix(in srgb, var(--pc), var(--ink) 45%); }
-    .feed .ev-knockout span:first-child { color: var(--weak); }
 }
 .powerup { --rc: var(--pc); }
 .powerup .item-name { color: color-mix(in srgb, var(--pc), var(--ink) var(--pc-ink)); }
@@ -765,6 +764,8 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
 .feed .ev-attack span:first-child { color: var(--muted); }
 .feed .ev-knockout span:first-child { color: var(--hp); font-weight: 700; }
+/* On light steel the bright red is too pale to read: the weakness's dark red. */
+@media (prefers-color-scheme: light) { .feed .ev-knockout span:first-child { color: var(--weak); } }
 
 .player-list .plife { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: 2px 0; }
 .player-list .plevel { font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); flex: none; }
@@ -837,6 +838,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .help-table th:last-child, .help-table td:last-child { padding-right: 0; }
 /* A table still wider than its card scrolls sideways: a shadow on the right says so. */
 .help-table-wrap.scrolls { box-shadow: inset -12px 0 10px -10px rgb(0 0 0 / 0.5); }
+@media (prefers-color-scheme: light) { .help-table-wrap.scrolls { box-shadow: inset -12px 0 10px -10px rgb(0 0 0 / 0.28); } }
 @media (max-width: 520px) {
     .help-table td.wrap { min-width: 7.5em; }
     .help-table th, .help-table td { padding-right: 8px; }
@@ -1041,7 +1043,7 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 .allin { color: var(--muted); white-space: nowrap; }
 .vs-chip { white-space: nowrap; }
 .vs-chip.up { color: #3fbf6a; } .vs-chip.down { color: var(--hp); } .vs-chip.same { color: var(--muted); }
-@media (prefers-color-scheme: light) { .vs-chip.up { color: #1f7a3e; } }
+@media (prefers-color-scheme: light) { .vs-chip.up { color: #1f7a3e; } .vs-chip.down { color: var(--hp-low); } }
 /* Try on all / Sell unidentified, under the Weapons heading. */
 .bag-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0 0 8px; align-items: center; }
 .bag-tools:empty { display: none; }
