@@ -934,7 +934,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .bag-mini li.fold-item:hover, .bag-mini li.fold-item[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 /* A folded item's card, pinned open with its buttons. */
 .pin-card {
-    position: fixed; z-index: 60; width: min(300px, calc(100vw - 16px));
+    position: absolute; z-index: 60; width: min(300px, calc(100vw - 16px));
     background: var(--panel-solid); box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
 }
 .pin-card .item { margin: 0; }

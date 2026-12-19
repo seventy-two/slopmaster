@@ -855,10 +855,13 @@ function pinCard(li, it, count) {
     box.append(itemCard(it, { count }));
     document.body.append(box);
     const r = li.getBoundingClientRect(), t = box.getBoundingClientRect();
+    // Placed on the page (it scrolls with it), so a phone can scroll down to
+    // its buttons without it closing.
     const x = Math.min(innerWidth - t.width - 8, Math.max(8, r.left));
     const below = r.bottom + 6;
-    box.style.left = `${x}px`;
-    box.style.top = `${below + t.height <= innerHeight - 8 ? below : Math.max(8, r.top - t.height - 6)}px`;
+    const top = below + t.height <= innerHeight - 8 || r.top - t.height - 6 < 8 ? below : r.top - t.height - 6;
+    box.style.left = `${x + scrollX}px`;
+    box.style.top = `${top + scrollY}px`;
     pinned = { box, li };
     li.setAttribute('aria-expanded', 'true');
 }
@@ -870,11 +873,12 @@ function closePin() {
     pinned = null;
 }
 
-document.addEventListener('pointerdown', (ev) => {
-    if (pinned && !pinned.box.contains(ev.target) && !pinned.li.contains(ev.target)) closePin();
+// A click elsewhere closes it: a click, not a pointerdown, so a finger
+// scrolling the page doesn't.
+document.addEventListener('click', (ev) => {
+    if (pinned && ev.target.isConnected && !pinned.box.contains(ev.target) && !pinned.li.contains(ev.target)) closePin();
 });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closePin(); });
-addEventListener('scroll', () => closePin(), { passive: true });
 
 /** miniItem is a folded bag group's line for an item: its full card on
  * hover, pinned open (with Use and Sell) on a click. */
