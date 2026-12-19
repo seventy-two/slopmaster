@@ -422,6 +422,9 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .top-list li span:first-of-type { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-list li span.n { color: var(--ink); }
 .top-list li.me span:first-of-type { color: var(--accent-2); font-weight: 700; }
+/* "Nobody has hit it yet" is a line of text, not first place. */
+.top-list li.empty { counter-increment: none; border-bottom: 0; }
+.top-list li.empty::before { content: none; }
 .empty { color: var(--muted); font-size: 14px; }
 
 /* Gear: the weapon and the pet, then the bag. Items are inset slots. */
@@ -540,6 +543,9 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     button { min-height: 34px; padding: 6px 14px; }
     .item-actions { gap: 10px; }
     .item-actions button { padding: 6px 14px; }
+    /* A bag group's heading (it folds the group) and the sell-up-to picker, as tall as the buttons. */
+    .bag-toggle { min-height: 0; margin-top: 6px; padding: 10px 0; }
+    .bag-tools select { min-height: 34px; }
 }
 .item.cursed {
     border-color: var(--hp); box-shadow: 0 0 10px color-mix(in srgb, var(--hp) 40%, transparent);
@@ -558,6 +564,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
    with no text; the worn weapon's slot column keeps its labelled chips. */
 #bag .chip.empty, .pin-card .chip.empty { font-size: 0; padding: 0; width: 14px; height: 14px; align-self: center; }
 #bag .chips, .pin-card .chips { align-items: center; }
+.item .chips + .source { margin-top: 4px; } /* "From ..." not hard up against the slots */
 /* On light steel a pale power-up colour (Energy, Trophy) would leave no outline. */
 @media (prefers-color-scheme: light) {
     .chip { border-color: color-mix(in srgb, var(--pc, var(--line)), var(--ink) 35%); }
@@ -768,7 +775,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .threat { margin: 0 0 2px; font-size: 13px; color: var(--accent-2); }
 .threat .tiring { color: var(--muted); font-size: 12px; margin-top: 1px; }
 .threat .tired { color: var(--rage); }
-.threat .rally { color: var(--coin); }
+.threat .rally { color: var(--coin); white-space: nowrap; }
 #mine-num.past-wall { color: var(--rage); }
 .rage-tag, .feed .ev-rage span:first-child { color: var(--rage); font-weight: 700; }
 .rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
