@@ -402,7 +402,14 @@ function icon(it, scale = 2, side = false) {
 
 /** named is an item's name in its rarity colour. */
 function named(it) {
-    return el('span', `r${it.rarity}`, it.name);
+    return el('span', `r${it.rarity}`, keepLevel(it.name));
+}
+
+/** keepLevel joins a weapon's level ("+7", "-3") to the last word of its
+ * name with a non-breaking space, so a wrapped name never leaves the level
+ * alone on the next line. */
+function keepLevel(name) {
+    return name.replace(/ ([+\-−]\d+)$/, '\u00a0$1');
 }
 
 /** chips shows a weapon's power-ups in their colours, then its empty slots. */
@@ -573,7 +580,7 @@ function drawPlayers(players, meId, medkits = 0) {
             const line = el('div', 'pline');
             const w = tipCard(el('span', 'pweapon'), () => itemCard(p.weapon, { column: true }));
             w.append(named(p.weapon));
-            if (p.weapon.cursed) w.append(el('span', 'cursed-tag', ' (cursed)'));
+            if (p.weapon.cursed) w.append(el('span', 'cursed-tag', '\u00a0(cursed)'));
             line.append(w);
             // DPC, with the average (crits, echoes, poison counted) under it.
             if (p.weapon.dpc) {
