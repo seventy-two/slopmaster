@@ -495,7 +495,9 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .listing.pu .icon { width: 32px; height: 32px; flex: none; }
 .listing.pu .ltext { min-width: 0; }
 .listing.pu .item-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.listing.pu .who-line .left { color: var(--accent-2); font-family: var(--num-font); font-weight: 600; }
+.listing.pu .who-line { display: flex; gap: 4px; }
+.listing.pu .who-line .seller { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.listing.pu .who-line .left { flex: none; color: var(--accent-2); font-family: var(--num-font); font-weight: 600; }
 .listing.pu .item-actions { margin: 0; flex: none; }
 .listing.pu > .bid { color: var(--coin); font-weight: 700; }
 .listing .item-actions .armed, .sell-dialog .armed { color: #1d1b22; background: #e8b931; }

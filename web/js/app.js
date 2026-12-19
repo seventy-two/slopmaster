@@ -1235,6 +1235,9 @@ function drawExchange(st, me) {
     const ls = st.exchange || [];
     nums($('#exchange-count'), ls.length ? `${ls.length} for sale` : '');
     $('#exchange-empty').hidden = ls.length > 0;
+    $('#exchange-empty').textContent = me
+        ? 'Nothing for sale. Press Sell on a power-up in your bag to put it up here.'
+        : 'Nothing for sale just now.';
     const ul = $('#listings');
     ul.replaceChildren();
     auctionClocks = [];
@@ -1252,8 +1255,11 @@ function drawExchange(st, me) {
         const clock = el('span', 'left');
         auctionClocks.push({ e: clock, ends: Date.now() + l.left * 1000 });
         clock.textContent = auctionLeft(l.left);
-        const who = el('div', 'who-line', l.mine ? 'Yours · ' : `${l.seller} · `);
-        who.append(clock);
+        // A long seller's name is cut short; the time left always shows.
+        const who = el('div', 'who-line');
+        const seller = el('span', 'seller', l.mine ? 'Yours' : l.seller);
+        if (!l.mine) seller.title = l.seller;
+        who.append(seller, '·', clock);
         text.append(nm, who);
         head.append(text);
         box.append(head);
@@ -1329,7 +1335,9 @@ function extractDialog(it) {
 function sellDialog(it) {
     const d = $('#sell-dialog');
     d.replaceChildren();
-    const card = el('div', `item r${it.rarity}`);
+    // A power-up in its own colour, as on its tile in the bag.
+    const card = el('div', it.kind === 'powerup' ? 'item powerup' : `item r${it.rarity}`);
+    if (it.color) card.style.setProperty('--pc', it.color);
     const head = el('div', 'item-head');
     const i = icon(it);
     if (i) head.append(i);
