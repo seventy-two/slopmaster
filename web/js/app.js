@@ -484,8 +484,16 @@ function showTip(e) {
     if (above >= 8) {
         tipBox.style.top = 'auto';
         tipBox.style.bottom = `${innerHeight - r.top + 6}px`;
-    } else {
+    } else if (r.bottom + 6 + t.height <= innerHeight - 8) {
         tipBox.style.top = `${r.bottom + 6}px`;
+    } else {
+        // Too tall for above or below (a big weapon card in a short window):
+        // kept whole inside the window, beside what you're pointing at if
+        // there's room there.
+        tipBox.style.top = `${Math.max(8, Math.min(r.top, innerHeight - t.height - 8))}px`;
+        const right = r.right + 8, left = r.left - t.width - 8;
+        if (right + t.width <= innerWidth - 8) tipBox.style.left = `${right}px`;
+        else if (left >= 8) tipBox.style.left = `${left}px`;
     }
 }
 

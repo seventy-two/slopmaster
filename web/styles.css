@@ -871,8 +871,9 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); pointer-events: none;
 }
 [data-tip] { cursor: help; }
-/* A player's weapon card in the tip box: the card is its own frame. */
-.tip.card-tip { max-width: none; width: 280px; padding: 0; border: 0; background: var(--panel-solid); }
+/* A player's weapon card in the tip box: the card is its own frame, with the
+   page's text size (not the small tooltip's), so it matches the same card in the bag. */
+.tip.card-tip { max-width: none; width: 280px; padding: 0; border: 0; background: var(--panel-solid); font-size: 15px; line-height: 1.45; }
 .tip.card-tip .item { margin: 0; }
 /* Low rarities have no glow, so give the floating card an edge. */
 .tip.card-tip > .item:not(.r6, .r7, .r8, .r9, .cursed) { border-color: var(--accent); }
