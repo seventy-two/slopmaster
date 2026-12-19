@@ -346,8 +346,8 @@ function drawBoss(card, b, mult) {
     const weak = $('[data-weak]', card);
     weak.replaceChildren();
     if (b.blurb) weak.append(el('div', 'blurb', b.blurb));
-    if (b.weak_text) weak.append(el('div', 'weak-tag', `${b.weak_text} ×${mult}`));
-    if (b.resist_text) weak.append(el('div', 'resist-tag', `${b.resist_text} ×½`));
+    if (b.weak_text) weak.append(el('div', 'weak-tag', `${b.weak_text}\u00a0×${mult}`));
+    if (b.resist_text) weak.append(el('div', 'resist-tag', `${b.resist_text}\u00a0×½`));
     if (!b.weak_text && !b.resist_text) weak.append(el('div', '', 'No weaknesses'));
     const left = Math.max(0, b.hp - b.dmg);
     const bar = $('[data-bar]', card);
@@ -1097,7 +1097,8 @@ function drawFinds(me) {
 
 /** drawLife shows the player's level, hit points and experience. */
 function drawLife(me, prev) {
-    nums($('#you-level'), `Level ${me.level} · ${short(me.dealt)} raid damage · ${fmt(me.messages)} messages`);
+    // Each part on one line: the tag wraps only between parts on phones.
+    nums($('#you-level'), [`Level ${me.level}`, `${short(me.dealt)} raid damage`, `${fmt(me.messages)} messages`].map((s) => s.replaceAll(' ', '\u00a0')).join(' · '));
     const life = $('#life');
     life.setAttribute('aria-valuemax', me.max_hp);
     life.setAttribute('aria-valuenow', me.hp);
