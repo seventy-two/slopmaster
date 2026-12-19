@@ -197,3 +197,42 @@ func TestWallCarriesOn(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, game.WallStart, w)
 }
+
+// TestNoRaidOverflow (T6): the killing hit ends at the kill, and the next
+// raid boss takes no damage for its first minute.
+func TestNoRaidOverflow(t *testing.T) {
+	s := openTestStore(t)
+	raidArrival = func() int64 { return game.RaidArrivalSecs }
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 3*game.RaidBaseHP)}, Cursor{}))
+	idx, dmg, _, err := currentRaid(s.db)
+	require.NoError(t, err)
+	assert.Equal(t, 1, idx, "one kill, not three")
+	assert.Zero(t, dmg)
+	var dealt int64
+	require.NoError(t, s.db.QueryRow(`SELECT raid_dealt FROM users WHERE id = 'a'`).Scan(&dealt))
+	assert.Equal(t, int64(game.RaidBaseHP), dealt, "only what landed counts")
+
+	st, err := s.State("", t0)
+	require.NoError(t, err)
+	assert.Equal(t, t0.Unix()+game.RaidArrivalSecs, st.Threat.Arrives, "on its way")
+	h := hit(2, "a", 100)
+	h.At = t0.Add(30 * time.Second)
+	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
+	_, dmg, _, err = currentRaid(s.db)
+	require.NoError(t, err)
+	assert.Zero(t, dmg, "not here yet")
+	var raid int64
+	require.NoError(t, s.db.QueryRow(`SELECT raid FROM hits ORDER BY id DESC LIMIT 1`).Scan(&raid))
+	assert.Zero(t, raid)
+
+	h = hit(3, "a", 100)
+	h.At = t0.Add(61 * time.Second)
+	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
+	_, dmg, _, err = currentRaid(s.db)
+	require.NoError(t, err)
+	assert.Equal(t, int64(140), dmg, "here now (100 at level 5)")
+	st, err = s.State("", h.At)
+	require.NoError(t, err)
+	assert.Zero(t, st.Threat.Arrives)
+	assert.Equal(t, h.At.Unix()-61+game.RaidArrivalSecs+game.TireTo, st.Threat.TireTo, "counted from its arrival")
+}

@@ -1143,10 +1143,39 @@ function lifeTip(st) {
 }
 
 /** drawThreat says when the raid boss hits back next. */
+/** The new raid boss's arrival countdown (T6), ticking each second; the
+ * state is fetched again when it's here. */
+let arrivalTimer = 0;
+function arrivalClock(e, at) {
+    clearInterval(arrivalTimer);
+    const tick = () => {
+        const left = Math.ceil(at - Date.now() / 1000);
+        if (left <= 0) {
+            clearInterval(arrivalTimer);
+            refresh();
+            return;
+        }
+        e.textContent = `Arrives in ${left}s`;
+    };
+    tick();
+    arrivalTimer = setInterval(tick, 1000);
+}
+
 function drawThreat(st) {
     const t = st.threat;
     const p = $('#threat');
     p.replaceChildren();
+    $('#raid').classList.toggle('arriving', !!t.arrives);
+    if (t.arrives) {
+        // A minute between raid bosses: the kill has its moment, and damage
+        // in that minute doesn't count.
+        const c = el('span', 'arrives');
+        p.append(c, el('div', 'tiring', 'Raid damage starts when it arrives'));
+        arrivalClock(c, t.arrives);
+        $('#raid [data-bar] .mark')?.remove();
+        return;
+    }
+    clearInterval(arrivalTimer);
     p.append(t.next_pct
         ? `Hits back ${t.share}% of your HP at ${t.next_pct}%`
         : 'No more attacks: finish it off');

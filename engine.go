@@ -321,7 +321,11 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	// Medkit); the player's own boss isn't.
 	plain := rd // the message's own damage (echoes in, bites out), for Aftershock
 	rd += bites
-	if vit.out {
+	arrived, err := raidArrived(tx, raidIdx, h.At)
+	if err != nil {
+		return err
+	}
+	if vit.out || !arrived { // or the next raid boss isn't here yet (T6)
 		rd, plain = 0, 0
 	}
 	own := plain // what poison works on (T1): the message's own damage
@@ -454,7 +458,13 @@ func applyVoice(tx *sql.Tx, h Hit, lo game.Loadout, raidBoss game.Boss, vit vita
 	m := game.Msg{Chars: h.Chars}
 	rd, _ := game.Damage(m, lo, 1, 1, boost)
 	ld := rd
-	if vit.out {
+	idx, _, _, err := currentRaid(tx)
+	if err != nil {
+		return err
+	}
+	if ok, err := raidArrived(tx, idx, h.At); err != nil {
+		return err
+	} else if vit.out || !ok {
 		rd = 0
 	}
 	if err := dealRaid(tx, h.UserID, rd, rng, h.At); err != nil {
@@ -466,7 +476,7 @@ func applyVoice(tx *sql.Tx, h Hit, lo game.Loadout, raidBoss game.Boss, vit vita
 	if _, err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
 		return err
 	}
-	_, err := tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, 'voice', ?)`,
+	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, 'voice', ?)`,
 		h.UserID, h.Name, rd, ld, h.At.Unix())
 	return err
 }
@@ -517,6 +527,13 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		} else if v.out {
 			t.raid = 0
 		}
+		if idx, _, _, err := currentRaid(tx); err != nil {
+			return 0, err
+		} else if ok, err := raidArrived(tx, idx, now); err != nil {
+			return 0, err
+		} else if !ok {
+			t.raid = 0 // the next raid boss isn't here yet (T6)
+		}
 		if err := dealRaidAs(tx, t.user, t.raid, t.kind != "thorns", rng, now); err != nil {
 			return 0, err
 		}
@@ -549,7 +566,10 @@ func tickSeed(a, b uint64) int64 {
 	return int64(x)
 }
 
-// dealRaid hits the raid boss; damage past a kill carries on to the next one.
+// dealRaid hits the raid boss. Damage past a kill is lost (the Season 2
+// review, T6: it used to carry on to the next boss, so one message or
+// poison tick could kill several), and a new boss takes no damage until
+// it arrives (raidArrival after the kill).
 func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) error {
 	return dealRaidAs(tx, user, dmg, true, rng, at)
 }
@@ -560,47 +580,55 @@ func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) 
 // boss from 90% to 30% in one second, its owner out and 8 bosses up their
 // ladder past the wall.
 func dealRaidAs(tx *sql.Tx, user string, dmg int64, attacks bool, rng *rand.Rand, at time.Time) error {
+	if dmg <= 0 {
+		return nil
+	}
 	raidIdx, raidDmg, boss, err := raidAt(tx, at)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE users SET raid_dealt = raid_dealt + ? WHERE id = ?`, dmg, user); err != nil {
+	if ok, err := raidArrived(tx, raidIdx, at); err != nil || !ok {
 		return err
 	}
-	for left := dmg; left > 0; {
-		// A tired boss may already have less HP than the damage on it: the
-		// next hit kills it.
-		// (it counts as 1 damage, so the finisher has a share).
-		dealt := min(left, max(1, boss.HP-raidDmg))
-		if _, err := tx.Exec(`INSERT INTO raid_dmg (raid, user, dmg) VALUES (?, ?, ?)
-			ON CONFLICT(raid, user) DO UPDATE SET dmg = dmg + excluded.dmg`, raidIdx, user, dealt); err != nil {
-			return err
-		}
-		from := game.Step(boss.HP, raidDmg)
-		raidDmg += dealt
-		left -= dealt
-		if raidDmg < boss.HP {
-			if _, err := tx.Exec(`UPDATE raids SET dmg = ? WHERE idx = ?`, raidDmg, raidIdx); err != nil {
-				return err
-			}
-			// Each tenth of its HP gone, it hits back: once a hit, at the
-			// deepest threshold crossed (Season 2, S3; a Mega Vorpal used to
-			// set off five sweeps at once).
-			if to := game.Step(boss.HP, raidDmg); attacks && to > from {
-				if err := bossAttack(tx, raidIdx, boss, to, rng, at); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-		next, err := killRaid(tx, raidIdx, boss, user, rng, at)
-		if err != nil {
-			return err
-		}
-		raidIdx, raidDmg, boss = raidIdx+1, 0, next
+	// A tired boss may already have less HP than the damage on it: the next
+	// hit kills it (it counts as 1 damage, so the finisher has a share).
+	dealt := min(dmg, max(1, boss.HP-raidDmg))
+	if _, err := tx.Exec(`UPDATE users SET raid_dealt = raid_dealt + ? WHERE id = ?`, dealt, user); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO raid_dmg (raid, user, dmg) VALUES (?, ?, ?)
+		ON CONFLICT(raid, user) DO UPDATE SET dmg = dmg + excluded.dmg`, raidIdx, user, dealt); err != nil {
+		return err
+	}
+	from := game.Step(boss.HP, raidDmg)
+	raidDmg += dealt
+	if raidDmg >= boss.HP {
+		_, err := killRaid(tx, raidIdx, boss, user, rng, at)
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE raids SET dmg = ? WHERE idx = ?`, raidDmg, raidIdx); err != nil {
+		return err
+	}
+	// Each tenth of its HP gone, it hits back: once a hit, at the deepest
+	// threshold crossed (Season 2, S3; a Mega Vorpal used to set off five
+	// sweeps at once).
+	if to := game.Step(boss.HP, raidDmg); attacks && to > from {
+		return bossAttack(tx, raidIdx, boss, to, rng, at)
 	}
 	return nil
 }
+
+// raidArrived says whether raid boss idx has arrived at a moment: a new one
+// comes raidArrival seconds after the last died (its started time).
+func raidArrived(q querier, idx int, at time.Time) (bool, error) {
+	var started int64
+	err := q.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started)
+	return at.Unix() >= started, err
+}
+
+// raidArrival is how long after a raid kill the next boss arrives (a seam:
+// most tests have it arrive at once).
+var raidArrival = func() int64 { return game.RaidArrivalSecs }
 
 // dealLadder hits the player's own boss, likewise, and says how many of
 // their bosses died.
@@ -852,7 +880,8 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 		v = game.RollStrongVariant(rng)
 	}
 	traits := rollTraits(rng)
-	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power, traits) VALUES (?, ?, ?, ?, ?)`, idx+1, at.Unix(), v, power, traits.Encode()); err != nil {
+	// It arrives a minute later (T6), and is counted from then.
+	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power, traits) VALUES (?, ?, ?, ?, ?)`, idx+1, at.Unix()+raidArrival(), v, power, traits.Encode()); err != nil {
 		return game.Boss{}, err
 	}
 	next := game.Raid(idx + 1).With(v).Scaled(power)

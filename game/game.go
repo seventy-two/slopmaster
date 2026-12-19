@@ -268,6 +268,11 @@ const (
 	TireTo   = 4 * 60 * 60
 )
 
+// RaidArrivalSecs: a new raid boss arrives this long after the last one died
+// (the Season 2 review, T6), so a kill has its moment on the page and one
+// message is one raid kill at most. Raid damage in that minute is lost.
+const RaidArrivalSecs = 60
+
 // Fatigue is the share of its hit points a raid boss age seconds old still has.
 func Fatigue(age int64) float64 {
 	switch {

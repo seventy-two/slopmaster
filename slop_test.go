@@ -186,6 +186,8 @@ func openTestStore(t *testing.T) *Store {
 	// Full-size sweeps: most fight tests predate the early ramp, which
 	// TestEarlyRaidsHitSofter covers.
 	sweepKills = func(int) int { return 10 }
+	// The next raid boss arrives at once; TestNoRaidOverflow covers the minute.
+	raidArrival = func() int64 { return 0 }
 	// Every raid kill posts; TestRaidPostsEveryFifth covers the real rule.
 	game.RaidPostEvery = 1
 	s, err := OpenStore(filepath.Join(t.TempDir(), "test.db"))
@@ -276,7 +278,7 @@ func TestRaidKillSharesLoot(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, st.Raid.Idx, "the next raid boss is up")
 	assert.True(t, strings.HasSuffix(st.Raid.Name, "Raid boss 2"), st.Raid.Name) // perhaps a variant
-	assert.Positive(t, st.Raid.Dmg, "overflow carries on")
+	assert.Zero(t, st.Raid.Dmg, "damage past the kill is lost (T6)")
 
 	ann, err := s.Announcements(0)
 	require.NoError(t, err)

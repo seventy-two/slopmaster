@@ -239,6 +239,9 @@ type RaidThreat struct {
 	// out) and the bonus (0.3 = +30%).
 	Rally      []string `json:"rally"`
 	RallyBonus float64  `json:"rally_bonus"`
+	// Arrives is when a new raid boss arrives (unix seconds; 0 when it's
+	// here): a minute after the last died, the Season 2 review (T6).
+	Arrives int64 `json:"arrives,omitempty"`
 	// Wall is the last easy ladder boss (from 1; Season 2, S10), and
 	// WallPerRaid how far each raid kill moves it.
 	Wall        int `json:"wall"`
@@ -321,6 +324,9 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 		return nil, err
 	}
 	st.Threat.TireFrom, st.Threat.TireTo = started+game.TireFrom, started+game.TireTo
+	if started > now.Unix() {
+		st.Threat.Arrives = started
+	}
 	if st.Threat.Rally, err = rallying(s.db, idx, user, now); err != nil {
 		return nil, err
 	}
