@@ -1699,10 +1699,25 @@ function draw(st) {
         youEffects(prev, me, st);
     }
     drawTitle(st, prev);
+    markMore();
     lastHit = st.hits.length ? st.hits[0].id : 0;
     lastEvent = st.events.length ? st.events[0].id : 0;
     if (me) knownItems = new Set(me.items.map((i) => i.id));
 }
+
+/** The side column's lists that scroll inside their card (wide screens). */
+const SCROLLERS = ['.feed-body', '#shop-list', '.exchange-body'];
+
+/** markMore fades the bottom of a side list while there's more to scroll to,
+ * so a cut-off line reads as "more below" rather than a broken card. */
+function markMore() {
+    for (const s of SCROLLERS) {
+        const e = $(s);
+        if (e) e.classList.toggle('more', e.scrollHeight - e.scrollTop - e.clientHeight > 2);
+    }
+}
+for (const s of SCROLLERS) $(s)?.addEventListener('scroll', markMore, { passive: true });
+addEventListener('resize', markMore);
 
 /** The tab title: the raid boss's HP left, and a dot while new loot waits unseen. */
 let lootDot = false;

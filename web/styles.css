@@ -232,6 +232,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
     }
+    /* A list with more below fades out at the bottom edge (markMore). */
+    .side .more { mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
     /* Shop rows: sprite, name and a one-line blurb (all of it on hover), Buy on the right. */
     .side .shop { grid-template-columns: 1fr; gap: 4px; }
     .side .shop .item {
