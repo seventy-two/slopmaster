@@ -246,6 +246,12 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
     }
+    /* Empty (no hits, attacks or kills yet; nothing for sale), a card is only
+       as tall as its one line of text, not a hollow box at its minimum. */
+    .side > #feed:not(:has(.feed-body li:not(.empty))),
+    .side > #exchange:not(:has(#listings > li)) { min-height: 0; flex-shrink: 0; }
+    /* With Recent empty, the shop has its room. */
+    .side:has(#hits > li.empty):not(:has(#events > li, #kills > li)) > #shop .shop { max-height: none; }
     /* A list with more below fades out at the bottom edge (markMore). */
     .side .more { mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
     .side .shop { grid-template-columns: 1fr; }
