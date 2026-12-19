@@ -598,6 +598,10 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     box-shadow: 0 0 8px rgb(232 185 49 / 0.6);
 }
 .stats h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+/* Artefacts running: chips under the adrenaline bar they hold a share of. (In
+   the heading they pushed that bar down, out of line with the other two.) */
+.running { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.running .boost { margin-top: 6px; }
 .boost {
     display: inline-block; white-space: nowrap; padding: 1px 8px; text-transform: uppercase; letter-spacing: 0.03em; font-size: 10px;
     background: #e8b931; color: #1d1b22;
