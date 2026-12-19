@@ -339,7 +339,7 @@ var Things = map[string]Thing{
 	// Kits: used on the weapon you're wearing.
 	"repair":  {Kind: KindKit, Name: "Repair Kit", Desc: "Lifts the curse from the weapon you're wearing (it becomes +0)."},
 	"upgrade": {Kind: KindKit, Name: "Upgrade Kit", Desc: "+1 power-up slot on the Weapon of Power you're wearing, up to 20."},
-	"gold":    {Kind: KindKit, Name: "Gold Upgrade Kit", Desc: "Turns the weapon you're wearing (+0 or better) into a Weapon of Power."},
+	"gold":    {Kind: KindKit, Name: "Gold Upgrade Kit", Desc: "Turns the weapon you're wearing (+0 or better) into a Weapon of Power. On a Weapon of Power it raises its tier by 10, never past the boss you're on."},
 	"medkit":  {Kind: KindKit, Name: "Medkit", Desc: "Heals you to full HP, and gets you back up if a raid boss knocked you out. Can be used on a knocked-out friend from the Players list."},
 	// The Extractor (16 Dec 2026, the user: as rare as a Mega power-up).
 	"extractor": {Kind: KindKit, Name: "Extractor", Desc: "Takes one power-up back out of the weapon you're wearing and puts it in your bag."},
@@ -739,6 +739,20 @@ type WeaponOptions struct {
 	NoCurse    bool // weapons crates never hold cursed weapons
 	Identified bool
 	Tier       int // see Weapon.Tier
+}
+
+// GoldRetuneTiers is how many tiers a Gold Upgrade Kit adds to a Weapon of
+// Power, never past the boss its wearer is on (the Season 2 review, M4:
+// Gold Kits had no use once you wore a Mythic or better, and guns went
+// stale with their power-ups locked in).
+const GoldRetuneTiers = 10
+
+// Retune is the tier a Gold Upgrade Kit takes a weapon of tier to, for a
+// wearer on ladder boss boss (from 1): no higher than that boss, and never
+// lower than it was.
+func Retune(tier, boss int) int {
+	tier = max(1, tier)
+	return max(tier, min(tier+GoldRetuneTiers, boss))
 }
 
 // MaxSlots is the most power-up slots a weapon can have; Upgrade Kits stop

@@ -474,3 +474,27 @@ func TestRaidBossesRollMutators(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, game.Berserk, ks[0].Next.Mutator)
 }
+
+// TestGoldKitRetunes (M4): a Gold Upgrade Kit on a Weapon of Power adds 10
+// tiers, never past the boss you're on.
+func TestGoldKitRetunes(t *testing.T) {
+	assert.Equal(t, 15, game.Retune(5, 30))
+	assert.Equal(t, 12, game.Retune(5, 12))
+	assert.Equal(t, 20, game.Retune(20, 12), "never lower")
+	assert.Equal(t, 11, game.Retune(0, 40), "pre-tier counts as 1")
+
+	s := openTestStore(t)
+	w := weapon(1, true)
+	w.Weapon.Tier = 3
+	wearNew(t, s, "a", w)
+	_, err := s.db.Exec(`UPDATE users SET ladder = 7 WHERE id = 'a'`) // on boss 8
+	require.NoError(t, err)
+	gold := give(t, s, "a", thing("gold"))
+	msg, err := s.Use("a", gold, t0)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "from tier 3 to tier 8")
+	gold = give(t, s, "a", thing("gold"))
+	assert.Equal(t, "Your weapon's tier is already your boss's", find(mine(t, s, "a"), gold).Why)
+	_, err = s.Use("a", gold, t0)
+	refused(t, err, "as high as the boss")
+}

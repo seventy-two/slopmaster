@@ -560,7 +560,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		if it.Equipped && it.Kind == game.KindWeapon {
 			v.withVorpalDry(it.Weapon, vorpalDry)
 		}
-		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit, noMedkits)
+		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit, noMedkits, ladder+1)
 		if !it.Equipped {
 			v.Sell = sellValue(it)
 			v.Listable = Listable(it) == ""
@@ -574,7 +574,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 }
 
 // action is what tapping an item does, and why it can't now ("" if it can).
-func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline float64, vit vitals, noMedkits bool) (string, string) {
+func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline float64, vit vitals, noMedkits bool, boss int) (string, string) {
 	switch it.Kind {
 	case game.KindWeapon, game.KindPet:
 		if it.Equipped {
@@ -609,8 +609,10 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 			return "Use", "Needs a Weapon of Power"
 		case it.Thing == "upgrade" && weapon.Slots >= game.MaxSlots:
 			return "Use", fmt.Sprintf("Your weapon has the most slots (%d)", game.MaxSlots)
-		case it.Thing == "gold" && (weapon.Power || weapon.Cursed()):
-			return "Use", "Needs a plain weapon, +0 or better"
+		case it.Thing == "gold" && weapon.Power && game.Retune(weapon.Tier, boss) == max(1, weapon.Tier):
+			return "Use", "Your weapon's tier is already your boss's"
+		case it.Thing == "gold" && weapon.Cursed():
+			return "Use", "Needs a weapon +0 or better"
 		case it.Thing == "extractor" && (!weapon.Power || len(weapon.PowerUps) == 0):
 			return "Use", "Needs a Weapon of Power with a power-up in it"
 		}

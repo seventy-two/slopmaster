@@ -203,7 +203,24 @@ func useKit(tx querier, user string, it StoredItem) (string, error) {
 	case "gold":
 		switch {
 		case w.Weapon.Power:
-			return "", refuse("Your %s is already a Weapon of Power.", was)
+			// Retune (M4): a Weapon of Power gains tiers, up to your boss.
+			boss, err := tierOf(tx, user)
+			if err != nil {
+				return "", err
+			}
+			old := max(1, w.Weapon.Tier)
+			to := game.Retune(old, boss)
+			if to == old {
+				return "", refuse("Your %s is tier %d, as high as the boss you're on (%d) allows.", was, old, boss)
+			}
+			w.Weapon.Tier = to
+			if err := saveItem(tx, w.Item); err != nil {
+				return "", err
+			}
+			if err := deleteItem(tx, it.ID); err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Your %s goes from tier %d to tier %d.", w.Name(), old, to), nil
 		case w.Weapon.Cursed():
 			return "", refuse("A Gold Upgrade Kit won't work on a cursed weapon. Repair it first.")
 		}
