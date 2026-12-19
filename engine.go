@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"hash/fnv"
 	"math"
 	"math/rand/v2"
@@ -101,8 +102,25 @@ func loadPlayer(q querier, id string) (player, error) {
 // wallOf is the ladder's wall now: it moves on with every raid kill.
 func wallOf(q querier) (int, error) {
 	var idx int
-	err := q.QueryRow(`SELECT COALESCE(MAX(idx), 0) FROM raids WHERE ended IS NULL`).Scan(&idx)
-	return game.Wall(idx), err
+	if err := q.QueryRow(`SELECT COALESCE(MAX(idx), 0) FROM raids WHERE ended IS NULL`).Scan(&idx); err != nil {
+		return 0, err
+	}
+	return wallAt(q, idx)
+}
+
+// wallAt is the ladder's wall while raid boss idx is up. When the wall's
+// pace changed (T7, migration 25), meta "wall_base" kept where it was then
+// ("<wall>,<raid idx>"), so it carries on from there and never jumps back.
+func wallAt(q querier, idx int) (int, error) {
+	v, ok, err := getMeta(q, "wall_base")
+	if err != nil || !ok {
+		return game.Wall(idx), err
+	}
+	var base, baseIdx int
+	if _, err := fmt.Sscanf(v, "%d,%d", &base, &baseIdx); err != nil {
+		return 0, fmt.Errorf("meta wall_base %q: %w", v, err)
+	}
+	return game.WallFrom(base, baseIdx, idx), nil
 }
 
 // boss is the player's current ladder boss, as it spawned.

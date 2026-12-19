@@ -64,28 +64,28 @@ func TestRaidBossTires(t *testing.T) {
 	assert.Equal(t, 1.0, power, "a boss that tired doesn't make the next bigger (never below size 1)")
 }
 
-// TestRaidSizedByTheFight (S5): killed between two and three hours old,
-// the next raid boss is 1.3 times the size.
+// TestRaidSizedByTheFight (S5, T5): killed two and a half hours old, the
+// next raid boss is 1.1 x 3.5 / 2.5 times the size.
 func TestRaidSizedByTheFight(t *testing.T) {
 	s := openTestStore(t)
 	h := hit(1, "a", game.RaidBaseHP)
 	h.At = t0.Add(2*time.Hour + 30*time.Minute)
 	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
 	power, _ := raidRow(t, s, 1)
-	assert.Equal(t, game.RaidFast[2], power)
+	assert.InDelta(t, game.NextRaidSize(2*3600+30*60, 1), power, 1e-9)
 
-	// The next, killed on target at 3.2 hours, grows RaidOnTarget.
+	// The next, killed at 3 hours (before it tires), grows 1.1 x 3.5 / 3.
 	var started int64
 	require.NoError(t, s.db.QueryRow(`SELECT started FROM raids WHERE idx = 1`).Scan(&started))
 	_, _, boss, err := currentRaid(s.db)
 	require.NoError(t, err)
 	h = hit(2, "a", int(boss.HP))
-	h.At = time.Unix(started+3*3600+12*60, 0)
+	h.At = time.Unix(started+3*3600, 0)
 	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
 	power2, ended := raidRow(t, s, 1)
 	require.True(t, ended)
 	next, _ := raidRow(t, s, 2)
-	assert.InDelta(t, power2*game.RaidOnTarget, next, 1e-9, "beaten on target: it grows")
+	assert.InDelta(t, power2*game.RaidOnTarget*3.5/3, next, 1e-9, "beaten near the target: it grows a little")
 }
 
 // TestRally (S6): others in the fight raise your raid damage by a tenth

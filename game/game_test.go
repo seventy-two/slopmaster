@@ -546,14 +546,16 @@ func TestRaidSize(t *testing.T) {
 	assert.Equal(t, int64(2*RaidBaseHP), Raid(0).Scaled(2).HP)
 	assert.Equal(t, Raid(0).HP, Raid(0).Scaled(0).HP)
 	h := int64(3600)
-	assert.Equal(t, 2.0, NextRaidSize(30*60, 1), "crushed inside an hour")
-	assert.Equal(t, 1.5, NextRaidSize(90*60, 1))
-	assert.Equal(t, 1.3, NextRaidSize(2*h+1, 1))
-	assert.InDelta(t, 1.2, NextRaidSize(3*h, 1), 1e-9, "on target")
-	assert.InDelta(t, 1.2, NextRaidSize(3*h+h/2, 0.6), 1e-9, "on target, however much it had tired")
-	assert.InDelta(t, 0.7, NextRaidSize(5*h, 0.7), 1e-9, "tired out: what the players did")
-	assert.Equal(t, RaidShrinkMin, NextRaidSize(10*h, 0.01), "never below half")
-	assert.Equal(t, 2.0, NextRaidSize(-5, 1), "a clock skew counts as quick")
+	// T5's table (with T7's 1.1 on target).
+	assert.Equal(t, RaidSizeMax, NextRaidSize(60, 1), "dead in a minute: x4")
+	assert.Equal(t, RaidSizeMax, NextRaidSize(30*60, 1), "dead in half an hour: x4")
+	assert.InDelta(t, 1.1*3.5/1.5, NextRaidSize(90*60, 1), 1e-9)
+	assert.InDelta(t, 1.1*3.5/2.5, NextRaidSize(2*h+h/2, 1), 1e-9)
+	assert.InDelta(t, 1.1, NextRaidSize(3*h+h/2, 1), 1e-9, "on target")
+	assert.InDelta(t, 1.1*0.8, NextRaidSize(3*h+h/2, 0.8), 1e-9, "on target but 80% done: it shrinks (B4)")
+	assert.InDelta(t, 1.1*0.28*3.5/4, NextRaidSize(5*h, 0.28), 1e-9, "tired out: four hours at most")
+	assert.Equal(t, RaidSizeMin, NextRaidSize(10*h, 0), "nobody played: a quarter")
+	assert.Equal(t, RaidSizeMax, NextRaidSize(-5, 1), "a clock skew counts as quick")
 }
 
 // TestFatigue: a raid boss keeps all its HP to 3 hours old, loses it evenly

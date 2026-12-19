@@ -362,6 +362,11 @@ var migrations = []string{
 	`ALTER TABLE poison ADD COLUMN seed INTEGER NOT NULL DEFAULT 0;`,
 	// 24: adrenaline holds that have ended (B7): harmless but never cleared.
 	`DELETE FROM reserves WHERE until <= CAST(strftime('%s', 'now') AS INTEGER);`,
+	// 25: the wall moves 2 bosses a raid kill, not 5 (T7). It carries on from
+	// where it is (game.Wall with 5 a kill) so nobody's boss jumps past it.
+	// A database with no raid yet starts from game.WallStart as usual.
+	`INSERT OR REPLACE INTO meta (key, value)
+	 SELECT 'wall_base', (10 + 5 * idx) || ',' || idx FROM raids WHERE ended IS NULL ORDER BY idx DESC LIMIT 1;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

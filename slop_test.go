@@ -1220,7 +1220,7 @@ func TestLadderKillsAreNeverAnnounced(t *testing.T) {
 func TestRaidScalesWithLevels(t *testing.T) {
 	s := openTestStore(t)
 	// a kills raid boss 1 alone inside an hour, so raid boss 2 spawns
-	// game.RaidFast[0] times its size, and a gets the top-hitter XP.
+	// game.RaidSizeMax times its size, and a gets the top-hitter XP.
 	_, err := s.db.Exec(`INSERT INTO users (id, name, xp) VALUES ('a', 'a', ?)`, game.LevelXP(11))
 	require.NoError(t, err)
 	w := weapon(0, false)
@@ -1233,7 +1233,7 @@ func TestRaidScalesWithLevels(t *testing.T) {
 	require.Equal(t, 1, idx)
 	var v game.Variant
 	require.NoError(t, s.db.QueryRow(`SELECT variant FROM raids WHERE idx = 1`).Scan(&v))
-	want := game.Raid(1).With(v).Scaled(game.RaidFast[0]).HP
+	want := game.Raid(1).With(v).Scaled(game.RaidSizeMax).HP
 	assert.Equal(t, want, b.HP)
 
 	// The kill post shows the scaled boss too.

@@ -1677,8 +1677,8 @@ function draw(st) {
         nums($('#mine-num'), `Boss ${fmt(me.boss.idx + 1)} · Wall ${fmt(st.threat.wall)}`);
         $('#mine-num').classList.toggle('past-wall', past);
         tip($('#mine-num'), past
-            ? `You're past the wall (boss ${fmt(st.threat.wall)}): each boss is 20% tougher than the last, and Vorpal kills just the one you're on. Every raid kill moves the wall 5 bosses on.`
-            : `Up to the wall (boss ${fmt(st.threat.wall)}) bosses are quick. Every raid kill moves it 5 bosses on.`).tabIndex = -1;
+            ? `You're past the wall (boss ${fmt(st.threat.wall)}): each boss is 20% tougher than the last, and Vorpal kills just the one you're on. Every raid kill moves the wall ${st.threat.wall_per_raid} bosses on.`
+            : `Up to the wall (boss ${fmt(st.threat.wall)}) bosses are quick. Every raid kill moves it ${st.threat.wall_per_raid} bosses on.`).tabIndex = -1;
         drawLife(me, prev?.me);
         lifeTip(st);
         drawAdrenaline(me);

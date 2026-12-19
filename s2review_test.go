@@ -165,3 +165,35 @@ func TestShopSellsExtractors(t *testing.T) {
 	assert.True(t, bagHas(t, s, "a", "Extractor"))
 	assert.Equal(t, int64(1000), coins(t, s, "a"))
 }
+
+// TestWallCarriesOn (T7): the wall moves 2 bosses a raid kill from where it
+// was when the pace changed (migration 25), never back.
+func TestWallCarriesOn(t *testing.T) {
+	s := openTestStore(t)
+	// The live shape: raid boss 19 up, the wall at 10 + 5 x 19 = 105.
+	_, err := s.db.Exec(`UPDATE raids SET ended = 1 WHERE idx = 0`)
+	require.NoError(t, err)
+	_, err = s.db.Exec(`INSERT INTO raids (idx, started) VALUES (19, ?)`, t0.Unix())
+	require.NoError(t, err)
+	require.NoError(t, setMeta(s.db, "version", "24"))
+	require.NoError(t, migrate(s.db))
+	v, ok, err := getMeta(s.db, "wall_base")
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, "105,19", v)
+	w, err := wallOf(s.db)
+	require.NoError(t, err)
+	assert.Equal(t, 105, w)
+	w, err = wallAt(s.db, 22)
+	require.NoError(t, err)
+	assert.Equal(t, 111, w, "2 a raid kill from there")
+
+	// A new database (no raid yet at migration time) starts at the start.
+	s2 := openTestStore(t)
+	_, ok, err = getMeta(s2.db, "wall_base")
+	require.NoError(t, err)
+	assert.False(t, ok)
+	w, err = wallOf(s2.db)
+	require.NoError(t, err)
+	assert.Equal(t, game.WallStart, w)
+}

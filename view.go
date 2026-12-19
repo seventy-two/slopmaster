@@ -239,8 +239,10 @@ type RaidThreat struct {
 	// out) and the bonus (0.3 = +30%).
 	Rally      []string `json:"rally"`
 	RallyBonus float64  `json:"rally_bonus"`
-	// Wall is the last easy ladder boss (from 1; Season 2, S10).
-	Wall int `json:"wall"`
+	// Wall is the last easy ladder boss (from 1; Season 2, S10), and
+	// WallPerRaid how far each raid kill moves it.
+	Wall        int `json:"wall"`
+	WallPerRaid int `json:"wall_per_raid"`
 }
 
 // HitView is one message's damage (or a poison tick), for the feed and
@@ -306,7 +308,10 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 		return nil, err
 	}
 	st.Raid = bossView(idx, raid, dmg)
-	st.Threat = RaidThreat{Rage: raid.CanRage(), Wall: game.Wall(idx)}
+	st.Threat = RaidThreat{Rage: raid.CanRage(), WallPerRaid: game.WallPerRaid}
+	if st.Threat.Wall, err = wallAt(s.db, idx); err != nil {
+		return nil, err
+	}
 	if step := game.Step(raid.HP, dmg) + 1; step < 100/game.AttackEvery {
 		st.Threat.NextPct = game.StepPct(step)
 		st.Threat.Share = int(math.Round(100 * game.SweepShare(step, raid.Variant, sweepKills(idx))))
