@@ -3,6 +3,7 @@ package game
 import (
 	"hash/fnv"
 	"math"
+	"math/bits"
 	"math/rand/v2"
 )
 
@@ -123,10 +124,18 @@ const AttackEvery = 10 // percent
 // Step is how many attack thresholds a raid boss with hp hit points has
 // passed with dmg damage on it (0 to 9; dying isn't one).
 func Step(hp, dmg int64) int {
+	const last = 100/AttackEvery - 1
 	if hp <= 0 || dmg <= 0 {
 		return 0
 	}
-	return int(min(dmg*100/AttackEvery/hp, 100/AttackEvery-1))
+	if dmg >= hp {
+		return last
+	}
+	// dmg x 10 / hp in 128 bits: dmg*100 overflowed int64 once a boss
+	// passed 9.2e16 HP (B3).
+	hi, lo := bits.Mul64(uint64(dmg), 100/AttackEvery)
+	q, _ := bits.Div64(hi, lo, uint64(hp))
+	return int(min(q, last))
 }
 
 // StepPct is the HP left (percent) at which a step's attack comes.

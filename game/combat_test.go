@@ -128,3 +128,14 @@ func TestRichChests(t *testing.T) {
 	}
 	assert.InDelta(t, 1, sum, 1e-9)
 }
+
+// TestStepNeverOverflows (B3): dmg x 100 overflowed int64 past 9.2e16 HP.
+func TestStepNeverOverflows(t *testing.T) {
+	hp := int64(1e17)
+	assert.Equal(t, 9, Step(hp, hp/100*99))
+	assert.Equal(t, 5, Step(hp, hp/2))
+	assert.Equal(t, 1, Step(hp, hp/10))
+	assert.Equal(t, 0, Step(hp, hp/10-1))
+	assert.Equal(t, 9, Step(9e18, 9e18-1))
+	assert.Equal(t, 9, Step(100, 500), "more damage than HP")
+}

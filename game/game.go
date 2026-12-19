@@ -410,8 +410,10 @@ func (b Boss) Scaled(m float64) Boss {
 }
 
 // HPCap is the most hit points any boss has, well short of the int64 limit
-// (Season 2, S14: Season 1's numbers were heading for it).
-const HPCap = 1e18
+// (Season 2, S14: Season 1's numbers were heading for it). 1e18 until the
+// Season 2 review (B3): a hit near that, times poison or Opener, still
+// overflowed.
+const HPCap = 1e16
 
 // roundHP keeps two significant figures, so hit points read cleanly.
 // roundLadderHP rounds to three significant figures: at x1.05 a boss, two

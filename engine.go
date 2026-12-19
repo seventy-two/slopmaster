@@ -338,8 +338,9 @@ func applyHit(tx *sql.Tx, h Hit) error {
 
 	// Poison ticks later for a share of the hit.
 	if lo.PoisonPct > 0 {
-		pr := int64(float64(rd*int64(lo.PoisonPct)/100) * rm(game.TraitPoison))
-		pl := int64(float64(ld*int64(lo.PoisonPct)/100) * lm(game.TraitPoison))
+		// In floats: rd x PoisonPct overflowed int64 for hits past ~7e15 (B3).
+		pr := int64(float64(rd) * float64(lo.PoisonPct) / 100 * rm(game.TraitPoison))
+		pl := int64(float64(ld) * float64(lo.PoisonPct) / 100 * lm(game.TraitPoison))
 		for i := int64(1); i <= PoisonTicks; i++ {
 			tr, tl := pr/PoisonTicks, pl/PoisonTicks
 			if i == PoisonTicks { // the remainder on the last tick
