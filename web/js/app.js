@@ -529,7 +529,13 @@ function drawPlayers(players, meId, medkits = 0) {
             w.append(named(p.weapon));
             if (p.weapon.cursed) w.append(el('span', 'cursed-tag', ' (cursed)'));
             line.append(w);
-            if (p.weapon.dpc) line.append(dpc(p.weapon.dpc));
+            // DPC, with the average (crits, echoes, poison counted) under it.
+            if (p.weapon.dpc) {
+                const fig = el('span', 'pdpc');
+                fig.append(dpc(p.weapon.dpc));
+                if (p.weapon.all_in && Math.abs(p.weapon.all_in - p.weapon.dpc) >= 0.005) fig.append(allIn(p.weapon.all_in));
+                line.append(fig);
+            }
             li.append(line);
         } else {
             li.append(el('div', 'pgear', 'No weapon'));
