@@ -1196,7 +1196,7 @@ function drawThreat(st) {
         const r = el('span', 'rally', st.me
             ? `Rally +${Math.round(t.rally_bonus * 100)}%`
             : `${t.rally.length} rallying`);
-        tip(r, `Rally: each other player who has hit this boss, isn't knocked out and has chatted in the last hour adds 10% to your raid damage, up to 50%. Now: ${t.rally.join(', ')}.`).tabIndex = -1;
+        tip(r, `Rally: each other player who has hit this boss, isn't knocked out and has chatted in the last hour adds 10% to your raid damage, up to 50%, and the extra counts as their damage. Now: ${t.rally.join(', ')}.`).tabIndex = -1;
         life.append(' · ', r);
     }
     p.append(life);

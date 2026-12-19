@@ -308,13 +308,16 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		special = append(special, "echo")
 	}
 
-	// Rally (Season 2, S6): others in the fight raise your raid damage.
-	rally, err := rallyFor(tx, raidIdx, h.UserID, h.At)
+	// Rally (Season 2, S6): others in the fight raise your raid damage, and
+	// the extra is booked to them (M1).
+	ralliers, err := rallying(tx, raidIdx, h.UserID, h.At)
 	if err != nil {
 		return err
 	}
-	if rally > 0 {
-		rd = int64(float64(rd) * (1 + rally))
+	var rallyExtra int64
+	if rally := game.Rally(len(ralliers)); rally > 0 {
+		rallyExtra = int64(float64(rd) * rally)
+		rd += rallyExtra
 	}
 
 	// Knocked out: the raid boss is out of reach until it dies (or a
@@ -326,10 +329,21 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		return err
 	}
 	if vit.out || !arrived { // or the next raid boss isn't here yet (T6)
-		rd, plain = 0, 0
+		rd, plain, rallyExtra = 0, 0, 0
 	}
 	own := plain // what poison works on (T1): the message's own damage
-	if err := dealRaid(tx, h.UserID, rd, rng, h.At); err != nil {
+	// Rally's extra goes under the names of those rallying, in equal parts
+	// (the Season 2 review, M1): on the boss card, in the top three and in
+	// their loot luck. The hitter keeps the rest, and the killing blow.
+	parts := []credit{{h.UserID, rd}}
+	if rallyExtra > 0 {
+		each := rallyExtra / int64(len(ralliers))
+		for _, r := range ralliers {
+			parts = append(parts, credit{r.id, each})
+			parts[0].dmg -= each
+		}
+	}
+	if err := dealRaidSplit(tx, parts, true, rng, h.At); err != nil {
 		return err
 	}
 	if err := heal(tx, h.UserID, game.Heal(rd, raidBoss.HP, vit.max, lo), h.At); err != nil {
@@ -580,7 +594,24 @@ func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) 
 // boss from 90% to 30% in one second, its owner out and 8 bosses up their
 // ladder past the wall.
 func dealRaidAs(tx *sql.Tx, user string, dmg int64, attacks bool, rng *rand.Rand, at time.Time) error {
-	if dmg <= 0 {
+	return dealRaidSplit(tx, []credit{{user, dmg}}, attacks, rng, at)
+}
+
+// credit is a share of a raid hit and whose name it goes under.
+type credit struct {
+	id  string
+	dmg int64
+}
+
+// dealRaidSplit is one hit on the raid boss booked to several players (Rally,
+// M1): parts[0] is the hitter, who lands any killing blow. A hit bigger than
+// the HP left is cut down evenly, the hitter taking what rounding leaves.
+func dealRaidSplit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at time.Time) error {
+	var total int64
+	for _, c := range parts {
+		total += c.dmg
+	}
+	if total <= 0 {
 		return nil
 	}
 	raidIdx, raidDmg, boss, err := raidAt(tx, at)
@@ -592,18 +623,31 @@ func dealRaidAs(tx *sql.Tx, user string, dmg int64, attacks bool, rng *rand.Rand
 	}
 	// A tired boss may already have less HP than the damage on it: the next
 	// hit kills it (it counts as 1 damage, so the finisher has a share).
-	dealt := min(dmg, max(1, boss.HP-raidDmg))
-	if _, err := tx.Exec(`UPDATE users SET raid_dealt = raid_dealt + ? WHERE id = ?`, dealt, user); err != nil {
-		return err
+	dealt := min(total, max(1, boss.HP-raidDmg))
+	if dealt < total {
+		left := dealt
+		for i := len(parts) - 1; i > 0; i-- {
+			parts[i].dmg = int64(float64(parts[i].dmg) * float64(dealt) / float64(total))
+			left -= parts[i].dmg
+		}
+		parts[0].dmg = left
 	}
-	if _, err := tx.Exec(`INSERT INTO raid_dmg (raid, user, dmg) VALUES (?, ?, ?)
-		ON CONFLICT(raid, user) DO UPDATE SET dmg = dmg + excluded.dmg`, raidIdx, user, dealt); err != nil {
-		return err
+	for _, c := range parts {
+		if c.dmg <= 0 {
+			continue
+		}
+		if _, err := tx.Exec(`UPDATE users SET raid_dealt = raid_dealt + ? WHERE id = ?`, c.dmg, c.id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO raid_dmg (raid, user, dmg) VALUES (?, ?, ?)
+			ON CONFLICT(raid, user) DO UPDATE SET dmg = dmg + excluded.dmg`, raidIdx, c.id, c.dmg); err != nil {
+			return err
+		}
 	}
 	from := game.Step(boss.HP, raidDmg)
 	raidDmg += dealt
 	if raidDmg >= boss.HP {
-		_, err := killRaid(tx, raidIdx, boss, user, rng, at)
+		_, err := killRaid(tx, raidIdx, boss, parts[0].id, rng, at)
 		return err
 	}
 	if _, err := tx.Exec(`UPDATE raids SET dmg = ? WHERE idx = ?`, raidDmg, raidIdx); err != nil {
@@ -697,35 +741,31 @@ func raidAt(q querier, at time.Time) (int, int64, game.Boss, error) {
 	return idx, dmg, b.Tired(at.Unix() - started), nil
 }
 
-// rallyFor is a player's Rally bonus on raid idx at a moment (Season 2, S6):
-// game.RallyPerPlayer for each other person (not a bot) who has hurt the
-// boss, isn't knocked out and has chatted in the last game.RallyWindow, up
-// to game.RallyMax.
-func rallyFor(q querier, idx int, user string, at time.Time) (float64, error) {
-	names, err := rallying(q, idx, user, at)
-	return game.Rally(len(names)), err
-}
+// rallier is someone raising a player's Rally.
+type rallier struct{ id, name string }
 
 // rallying is who counts towards a player's Rally on raid idx ("" for
-// everyone in it).
-func rallying(q querier, idx int, user string, at time.Time) ([]string, error) {
-	rows, err := q.Query(`SELECT u.name, u.out, u.hp_at FROM raid_dmg r JOIN users u ON u.id = r.user
+// everyone in it; Season 2, S6): each other person (not a bot) who has
+// hurt the boss, isn't knocked out and has chatted in the last
+// game.RallyWindow. game.Rally turns them into the bonus.
+func rallying(q querier, idx int, user string, at time.Time) ([]rallier, error) {
+	rows, err := q.Query(`SELECT u.id, u.name, u.out, u.hp_at FROM raid_dmg r JOIN users u ON u.id = r.user
 		WHERE r.raid = ? AND r.dmg > 0 AND r.user != ? AND u.bot = 0 AND u.last_msg_at >= ? ORDER BY r.dmg DESC, u.name`,
 		idx, user, at.Unix()-game.RallyWindow)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []string
+	var out []rallier
 	for rows.Next() {
-		var name string
+		var r rallier
 		var ko bool
 		var koAt int64
-		if err := rows.Scan(&name, &ko, &koAt); err != nil {
+		if err := rows.Scan(&r.id, &r.name, &ko, &koAt); err != nil {
 			return nil, err
 		}
 		if !game.StillOut(ko, koAt, at.Unix()) {
-			out = append(out, name)
+			out = append(out, r)
 		}
 	}
 	return out, rows.Err()

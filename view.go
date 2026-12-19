@@ -327,11 +327,13 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if started > now.Unix() {
 		st.Threat.Arrives = started
 	}
-	if st.Threat.Rally, err = rallying(s.db, idx, user, now); err != nil {
+	ralliers, err := rallying(s.db, idx, user, now)
+	if err != nil {
 		return nil, err
 	}
-	if st.Threat.Rally == nil {
-		st.Threat.Rally = []string{}
+	st.Threat.Rally = []string{}
+	for _, r := range ralliers {
+		st.Threat.Rally = append(st.Threat.Rally, r.name)
 	}
 	if user != "" {
 		st.Threat.RallyBonus = game.Rally(len(st.Threat.Rally))

@@ -265,3 +265,31 @@ func TestQuickKillsPayAQuarter(t *testing.T) {
 	require.NoError(t, s.db.QueryRow(`SELECT xp FROM users WHERE id = 'a'`).Scan(&xa))
 	assert.Equal(t, int64(game.RaidKillXP+game.TopBonusXP)*5/4, xa)
 }
+
+// TestRallyIsBookedToTheRalliers (M1): Rally's extra tenth goes under the
+// names of those rallying, in equal parts; the hitter keeps their own.
+func TestRallyIsBookedToTheRalliers(t *testing.T) {
+	s := openTestStore(t)
+	bot := hit(3, "bot", 10)
+	bot.Bot = true
+	require.NoError(t, s.Apply([]Hit{hit(1, "b", 10), hit(2, "c", 10), bot, hit(50, "a", 100)}, Cursor{}))
+	dmg := func(u string) int64 {
+		var n int64
+		require.NoError(t, s.db.QueryRow(`SELECT dmg FROM raid_dmg WHERE raid = 0 AND user = ?`, u).Scan(&n))
+		return n
+	}
+	var hitRaid int64
+	require.NoError(t, s.db.QueryRow(`SELECT raid FROM hits WHERE user = 'a'`).Scan(&hitRaid))
+	assert.Equal(t, int64(120), hitRaid, "the hit is +20% as before")
+	assert.Equal(t, int64(100), dmg("a"))
+	// b rallied c (1), b and c rallied the bot (1 each) and a (10 each).
+	assert.Equal(t, int64(10+1+1+10), dmg("b"))
+	assert.Equal(t, int64(10+1+10), dmg("c"))
+	assert.Equal(t, int64(10), dmg("bot"), "bots don't rally, but are rallied")
+	var dealt int64
+	require.NoError(t, s.db.QueryRow(`SELECT raid_dealt FROM users WHERE id = 'b'`).Scan(&dealt))
+	assert.Equal(t, int64(22), dealt)
+	st, err := s.State("", t0)
+	require.NoError(t, err)
+	assert.Equal(t, int64(10+11+12+120), st.Raid.Dmg, "the hits' totals, as before")
+}
