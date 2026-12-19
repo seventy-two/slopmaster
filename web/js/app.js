@@ -789,12 +789,14 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
             row.append(t);
         }
         if (it.sell || it.listable) row.append(sellButton(it));
+        forgeButtons(row, it, count);
         // An artefact's reason shows only on hover, on the button.
         if (it.why && it.kind !== 'artefact') row.append(el('span', 'why', it.why));
         box.append(row);
-    } else if (it.sell || it.listable) {
+    } else if (it.sell || it.listable || forgeable(it, count)) {
         const row = el('div', 'item-actions');
-        row.append(sellButton(it));
+        if (it.sell || it.listable) row.append(sellButton(it));
+        forgeButtons(row, it, count);
         box.append(row);
     }
     if (column && slotChips) {
@@ -892,6 +894,28 @@ function weaponTools(these) {
     });
     box.append(sell, pick);
     return box;
+}
+
+/** forgeable says whether a bag stack is big enough for the Forge (M5). */
+function forgeable(it, count) {
+    return it.kind === 'powerup' && !!state?.me && !!state.forge?.length && count >= state.forge[0].melt;
+}
+
+/**
+ * forgeButtons adds the Forge's buttons to a stack of one power-up: melt
+ * five (or ten) and some slopcoin into one rolled on a rich chest's odds.
+ */
+function forgeButtons(row, it, count) {
+    if (!forgeable(it, count)) return;
+    state.forge.forEach((f, i) => {
+        if (count < f.melt) return;
+        const b = nums(el('button', 'forge'), `Forge ${f.melt} · ${fmt(f.price)}`);
+        tip(b, `Melt ${f.melt} ${it.name} and ${fmt(f.price)} slopcoin into one power-up rolled on the ${f.name}'s odds (rare ones much likelier).`);
+        // Not greyed out when short of slopcoin: the bag doesn't redraw on
+        // coins alone, and the Forge says what it costs.
+        b.addEventListener('click', () => act('/api/forge', { thing: it.thing, recipe: i }, b));
+        row.append(b);
+    });
 }
 
 /** miniItem is a folded bag group's line for an item: sprite, name, count. */

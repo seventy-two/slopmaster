@@ -498,3 +498,44 @@ func TestGoldKitRetunes(t *testing.T) {
 	_, err = s.Use("a", gold, t0)
 	refused(t, err, "as high as the boss")
 }
+
+// TestForge (M5): five of a power-up and 500 slopcoin, or ten and 2,000,
+// make one power-up from a rich chest's odds.
+func TestForge(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 10)}, Cursor{}))
+	for range 12 {
+		give(t, s, "a", thing("damage"))
+	}
+	give(t, s, "a", thing("crit"))
+	_, err := s.Forge("a", "damage", 0, t0)
+	refused(t, err, "costs 500")
+	setCoins(t, s, "a", 2600)
+	_, err = s.Forge("a", "crit", 0, t0)
+	refused(t, err, "you have 1")
+	_, err = s.Forge("a", "medkit", 0, t0)
+	refused(t, err, "Only power-ups")
+	msg, err := s.Forge("a", "damage", 1, t0)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "The Forge melts 10 Damage into a")
+	assert.Equal(t, int64(600), coins(t, s, "a"))
+	_, err = s.Forge("a", "damage", 0, t0)
+	refused(t, err, "you have 2")
+	n := 0
+	for _, it := range mine(t, s, "a").Items {
+		if it.Kind == game.KindPowerUp {
+			n++
+		}
+	}
+	assert.Equal(t, 2+1+1, n, "two Damage, the Crit and the new one")
+
+	// The Epic odds make rare power-ups much likelier than a drop.
+	r := rand.New(rand.NewPCG(3, 4))
+	mega := 0
+	for range 10000 {
+		if game.Forge(r, game.ForgeRecipes[1]).Thing == "megavorpal" {
+			mega++
+		}
+	}
+	assert.InDelta(t, 200, mega, 60, "about 2%")
+}

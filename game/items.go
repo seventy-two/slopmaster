@@ -1183,3 +1183,23 @@ func ThingCoins(id string) int64 { return thingCoins[id] }
 // RarityCoins is what a weapon of a rarity sells for (plus PowerUpCoins
 // for each slotted power-up).
 func RarityCoins(r Rarity) int64 { return rarityCoins[r] }
+
+// The Forge (the Season 2 review, M5, the user's yes): melt spare copies of
+// one power-up into a roll on a rich chest's table. Five and 500 slopcoin
+// roll on the Rare Power-up Chest's odds, ten and 2,000 on the Epic one's.
+// It gives the commonest drop a use and drains coins.
+type ForgeRecipe struct {
+	Melt  int     `json:"melt"`  // copies of one power-up used up
+	Price int64   `json:"price"` // slopcoin
+	Exp   float64 `json:"-"`     // the flattening of the power-up odds (RichChests)
+	Name  string  `json:"name"`  // the chest whose odds it rolls on
+}
+
+// ForgeRecipes, cheapest first.
+var ForgeRecipes = []ForgeRecipe{
+	{5, 500, RichChests["pupchest2"], "Rare Power-up Chest"},
+	{10, 2000, RichChests["pupchest3"], "Epic Power-up Chest"},
+}
+
+// Forge rolls one power-up on a recipe's odds.
+func Forge(r RNG, f ForgeRecipe) Item { return thing(pickFlat(r, powerUpTable, f.Exp)) }

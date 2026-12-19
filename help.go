@@ -317,5 +317,7 @@ func helpCoins() HelpSection {
 		b,
 		table([]string{"Shop", "Price", "Sells back for"}, shop),
 		p("The daily deal: one power-up or artefact a day, the same for everyone, at %d times what it sells for. One each a day; a new one at midnight (UTC).", game.DealMult),
+		p("The Forge: melt %d of the same power-up and %s slopcoin into one new power-up rolled on the Rare Power-up Chest's odds, or %d and %s on the Epic chest's (the odds are in the power-up table under Weapons). The buttons are on a stack in your bag; slotted power-ups don't count.",
+			game.ForgeRecipes[0].Melt, commas(game.ForgeRecipes[0].Price), game.ForgeRecipes[1].Melt, commas(game.ForgeRecipes[1].Price)),
 	}}
 }

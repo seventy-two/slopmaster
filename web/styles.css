@@ -790,6 +790,8 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .weak .mutator.mut-berserk .mut-name { background: linear-gradient(#c8461c, #85260b); border-color: #ff8a5c #ff8a5c #4d1504; }
 .weak .mutator.mut-lastman .mut-name { background: linear-gradient(#2f8a4a, #185a2c); border-color: #6fd08c #6fd08c #0b3318; }
 .weak .mutator .mut-desc { color: var(--muted); }
+/* The Forge's buttons on a power-up stack (M5). */
+.item-actions button.forge { color: var(--coin); }
 /* Raid awards on a kill in Recent (M2). */
 .feed .awards { font-size: 12px; color: var(--muted); margin-top: 1px; }
 .feed .awards .award { color: var(--accent); text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em; white-space: nowrap; }

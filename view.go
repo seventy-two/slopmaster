@@ -306,6 +306,8 @@ type State struct {
 	Threat  RaidThreat   `json:"threat"`
 	Events  []EventView  `json:"events"`
 	Shop    []ShopView   `json:"shop"`
+	// Forge is what the Forge takes (M5), cheapest first.
+	Forge []game.ForgeRecipe `json:"forge"`
 	// Exchange is the Slop Exchange's running auctions.
 	Exchange []ListingView `json:"exchange"`
 	// ExchangeNews is the newest sales and unsold auctions, for the Exchange
@@ -357,6 +359,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if st.ExchangeNews, err = s.events(`WHERE kind = 'exchange' AND post = 0 ORDER BY id DESC LIMIT 4`); err != nil {
 		return nil, err
 	}
+	st.Forge = game.ForgeRecipes
 	for _, sh := range game.Shop {
 		t := game.Things[sh.Thing]
 		st.Shop = append(st.Shop, ShopView{Thing: sh.Thing, Name: t.Name, Desc: t.Desc, Price: sh.Price, Kind: t.Kind})
