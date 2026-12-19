@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -117,4 +118,39 @@ func TestEndedHoldsAreCleared(t *testing.T) {
 	var n int
 	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM reserves WHERE user = 'a'`).Scan(&n))
 	assert.Equal(t, 1, n, "only the Booster's")
+}
+
+// TestNoPoisonOnVorpal (T1, T2, B5): a Vorpal past the wall takes a quarter
+// of the raid boss and kills one boss, and the poison it queues is only
+// the message's own damage's.
+func TestNoPoisonOnVorpal(t *testing.T) {
+	s := openTestStore(t)
+	wearNew(t, s, "a", weapon(0, true, "vorpal", "poisonpp"))
+	require.NoError(t, startEffect(s.db, "a", game.EffectShield, t0))
+	require.NoError(t, startEffect(s.db, "a", game.EffectVorpal, t0))
+	_, err := s.db.Exec(`UPDATE users SET ladder = 30 WHERE id = 'a'`)
+	require.NoError(t, err)
+	for i := 1; i <= 1000; i++ {
+		before := ladderOf(t, s, "a")
+		_, _, raid, err := currentRaid(s.db)
+		require.NoError(t, err)
+		_, err = s.db.Exec(`DELETE FROM poison`)
+		require.NoError(t, err)
+		require.NoError(t, s.Apply([]Hit{hit(uint64(i), "a", 1)}, Cursor{}))
+		var v bool
+		var rd int64
+		var sp string
+		require.NoError(t, s.db.QueryRow(`SELECT vorpal, raid, special FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&v, &rd, &sp))
+		if !v || strings.Contains(sp, "megavorpal") {
+			continue
+		}
+		assert.InDelta(t, raid.HP/4, rd, 20, "a quarter of the raid boss, past the wall too")
+		assert.Equal(t, before+1, ladderOf(t, s, "a"), "one boss past the wall")
+		var pr, pl int64
+		require.NoError(t, s.db.QueryRow(`SELECT COALESCE(SUM(raid), 0), COALESCE(SUM(ladder), 0) FROM poison`).Scan(&pr, &pl))
+		assert.Less(t, pr, int64(10), "no poison on the raid slice")
+		assert.Less(t, pl, int64(10), "no poison on the boss Vorpal killed")
+		return
+	}
+	t.Fatal("no Vorpal in 1,000 messages")
 }

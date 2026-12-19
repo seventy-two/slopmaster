@@ -159,7 +159,8 @@ func TestWallMovesOnARaidKill(t *testing.T) {
 }
 
 // TestVorpalPastTheWall: past the wall Vorpal kills one boss, not two, and
-// takes an eighth of the raid boss (18 Dec 2026, the user).
+// takes a quarter of the raid boss (18 Dec 2026, the user; a quarter
+// wherever you are since the Season 2 review, T2).
 func TestVorpalPastTheWall(t *testing.T) {
 	s := openTestStore(t)
 	id := give(t, s, "a", weapon(0, true, "vorpal"))

@@ -230,8 +230,8 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		special = append(special, "thunder")
 	}
 
-	// Vorpal: the player's own boss and the next die outright, the raid
-	// boss loses a quarter (past the wall: one boss, an eighth).
+	// Vorpal: the player's own boss and the next die outright (past the
+	// wall: just the one), and the raid boss loses a quarter.
 	vorpalChance := game.VorpalChance * float64(lo.Vorpal)
 	if fx[game.EffectVorpal] > 0 {
 		vorpalChance += game.VorpalEdgeChance
@@ -250,12 +250,15 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	raidMega := mr < game.MegaVorpalChance*rm(game.TraitVorpal)
 	megaVorpal := mr < game.MegaVorpalChance*lm(game.TraitVorpal)
 	if raidMega || raidVorpal {
-		bites += int64(float64(raidBoss.HP) * game.VorpalRaidShare(raidMega, p.pastWall()))
+		bites += int64(float64(raidBoss.HP) * game.VorpalRaidShare(raidMega))
 	}
 	// Your own boss dies outright, before or past the wall; the extra kills
-	// come after the hit lands.
+	// come after the hit lands. What Vorpal adds carries no poison (T1).
+	var ldVorpal int64
 	if megaVorpal || ladderVorpal {
+		before := ld
 		ld = max(ld, p.boss().HP-p.ladderDmg)
+		ldVorpal = ld - before
 	}
 	if megaVorpal || raidMega {
 		special = append(special, "megavorpal")
@@ -303,6 +306,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if vit.out {
 		rd, plain = 0, 0
 	}
+	own := plain // what poison works on (T1): the message's own damage
 	if err := dealRaid(tx, h.UserID, rd, rng, h.At); err != nil {
 		return err
 	}
@@ -323,6 +327,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			return err
 		}
 		ld += extra
+		ldVorpal += extra
 	}
 	// Aftershock: killing your own boss hits the raid boss again.
 	if lo.Aftershock && kills > 0 && plain > 0 {
@@ -333,14 +338,19 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			return err
 		}
 		rd += plain
+		own += plain
 		special = append(special, "aftershock")
 	}
 
-	// Poison ticks later for a share of the hit.
+	// Poison ticks later for a share of the message's own damage, crits and
+	// echoes in. Since the Season 2 review (T1) it isn't worked out on the
+	// slices of the raid boss Vorpal and Thunderclap take, nor on the bosses
+	// Vorpal kills outright: with a big poison build one Mega Vorpal was
+	// taking 225% of a raid boss, and a Vorpal past the wall killing three.
 	if lo.PoisonPct > 0 {
 		// In floats: rd x PoisonPct overflowed int64 for hits past ~7e15 (B3).
-		pr := int64(float64(rd) * float64(lo.PoisonPct) / 100 * rm(game.TraitPoison))
-		pl := int64(float64(ld) * float64(lo.PoisonPct) / 100 * lm(game.TraitPoison))
+		pr := int64(float64(own) * float64(lo.PoisonPct) / 100 * rm(game.TraitPoison))
+		pl := int64(float64(ld-ldVorpal) * float64(lo.PoisonPct) / 100 * lm(game.TraitPoison))
 		for i := int64(1); i <= PoisonTicks; i++ {
 			tr, tl := pr/PoisonTicks, pl/PoisonTicks
 			if i == PoisonTicks { // the remainder on the last tick
