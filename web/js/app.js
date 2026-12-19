@@ -165,7 +165,7 @@ async function chestEffect(chest, got, at) { // eslint-disable-line no-param-rea
         lootBanner(chest, got, at.y + 14);
     }
     play('slop/chest-loot', at, {
-        px: big, keep: true, must: true, chest: box, key, keyTip: k.keyTip, keyFlip: !!k.keyFlip, palette: k.palette,
+        px: big, keep: true, must: true, shadow: false, chest: box, key, keyTip: k.keyTip, keyFlip: !!k.keyFlip, palette: k.palette,
         plate: css.getPropertyValue('--inset').trim(),
         items: got.map((i, n) => ({
             sprite: pics[n],
@@ -173,6 +173,28 @@ async function chestEffect(chest, got, at) { // eslint-disable-line no-param-rea
             rare: i.kind === 'weapon' && i.rarity >= 6,
         })),
     });
+}
+
+/**
+ * openChest plays a chest opening on its tile. The redraw can move the tile
+ * (new loot above it pushes it down), so it's found again afterwards, and its
+ * own picture is hidden while the opening plays so there's one chest, not two.
+ * `at` is where to play it anyway (mid-window for the last one); `was` is where
+ * it was pressed, for when the tile can't be found or is out of view.
+ */
+function openChest(chest, got, at, was) {
+    if (!at) {
+        const tile = [...document.querySelectorAll('#bag .item')].find((t) => t.dataset.thing === chest.thing && t.offsetParent);
+        const icon = tile && $('.icon', tile);
+        if (icon && inView(icon)) {
+            at = pin(icon, [0.5, 1]);
+            icon.style.visibility = 'hidden';
+            setTimeout(() => { icon.style.visibility = ''; }, 2300);
+        } else {
+            at = was;
+        }
+    }
+    chestEffect(chest, got, at);
 }
 
 /** What an item glows: a power-up's own colour, a weapon's rarity, otherwise `other`. */
@@ -435,13 +457,17 @@ function tipCard(e, draw) {
     return tip(e, '');
 }
 
+let tipFor = null; // what the tip box is showing now
 function showTip(e) {
     if (pinned?.li === e) return; // its card is already open
+    if (tipFor === e && !tipBox.hidden) return; // already up: don't redraw it somewhere else
+    tipFor = e;
     const draw = tipCards.get(e);
     tipBox.classList.toggle('card-tip', !!draw);
     if (draw) tipBox.replaceChildren(draw());
     else tipBox.textContent = e.dataset.tip;
     tipBox.hidden = false;
+    tipBox.style.bottom = '';
     const r = e.getBoundingClientRect(), t = tipBox.getBoundingClientRect();
     // Cards from the Players bar open beside it, not over the list.
     const bar = draw && innerWidth > 960 && e.closest('.players');
@@ -453,17 +479,29 @@ function showTip(e) {
     const x = Math.min(innerWidth - t.width - 8, Math.max(8, r.left + r.width / 2 - t.width / 2));
     const above = r.top - t.height - 6;
     tipBox.style.left = `${x}px`;
-    tipBox.style.top = `${above >= 8 ? above : r.bottom + 6}px`;
+    // Above it, the box hangs from its bottom edge, so a picture loading late
+    // grows it upwards instead of pushing it down over what you're pointing at.
+    if (above >= 8) {
+        tipBox.style.top = 'auto';
+        tipBox.style.bottom = `${innerHeight - r.top + 6}px`;
+    } else {
+        tipBox.style.top = `${r.bottom + 6}px`;
+    }
 }
 
 function hideTip() {
     clearTimeout(tipTimer);
     tipBox.hidden = true;
+    tipFor = null;
 }
 
 const tipOf = (ev) => ev.target.closest?.('[data-tip]');
 document.addEventListener('pointerover', (ev) => { if (ev.pointerType !== 'touch' && tipOf(ev)) showTip(tipOf(ev)); });
-document.addEventListener('pointerout', (ev) => { if (ev.pointerType !== 'touch' && tipOf(ev)) hideTip(); });
+// Moving between the parts of one thing (its picture, its name) isn't leaving it.
+document.addEventListener('pointerout', (ev) => {
+    const t = tipOf(ev);
+    if (ev.pointerType !== 'touch' && t && !t.contains(ev.relatedTarget)) hideTip();
+});
 document.addEventListener('focusin', (ev) => { if (tipOf(ev)) showTip(tipOf(ev)); });
 document.addEventListener('focusout', (ev) => { if (tipOf(ev)) hideTip(); });
 document.addEventListener('pointerdown', (ev) => {
@@ -672,6 +710,7 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
     if (it.cursed) cls.push('cursed');
     if (fresh) cls.push('new');
     const box = el('div', cls.join(' '));
+    box.dataset.thing = it.thing || '';
     if (it.color) box.style.setProperty('--pc', it.color);
     const name = el('div', 'item-name', it.name);
     if (count > 1) name.append(' ', el('span', 'count', `×${count}`));
@@ -901,7 +940,6 @@ function miniItem(it, count) {
     return li;
 }
 
-let bagHold = 0;
 function drawGear(me) {
     closePin(); // its item may have changed or gone
     const slots = $('#slots');
@@ -929,12 +967,6 @@ function drawGear(me) {
     drawPet(me);
 
     const bag = $('#bag');
-    // The new tiles are short until their pictures load, and the page would
-    // shrink under you and throw the scroll up (and a chest's opening off
-    // screen): hold the bag at its old height until they're in.
-    bag.style.minHeight = `${bag.offsetHeight}px`;
-    clearTimeout(bagHold);
-    bagHold = setTimeout(() => { bag.style.minHeight = ''; }, 2000);
     bag.replaceChildren();
     // Only kinds the bag draws: anything else would be counted but invisible.
     const loose = me.items.filter((i) => !i.equipped && KIND_ORDER.some(([k]) => k === i.kind));
@@ -976,17 +1008,22 @@ function drawGear(me) {
             mini.append(miniItem(same[0], same.length));
         }
         group.append(ul, mini);
-        if (kind === 'weapon') group.append(topRowOnly(ul, groups));
+        const fit = kind === 'weapon' ? topRowOnly(group, ul, groups) : null;
         bag.append(group);
+        // Fold the weapons at once, not when the resize observer gets round to
+        // it a frame later: until then every weapon was a full card, the bag
+        // was a screen taller, and the page jumped and played effects off target.
+        if (fit) fit();
     }
 }
 
 /**
  * topRowOnly keeps the weapons group tidy: only as many full cards as fit on
  * the first row; the rest are short lines underneath (hover for the card,
- * click to wear or sell), like a folded group. Re-done as the width changes.
+ * click to wear or sell), like a folded group. Re-done as the width changes;
+ * returns the fitting, to run once the group is on the page.
  */
-function topRowOnly(ul, groups) {
+function topRowOnly(group, ul, groups) {
     const rest = el('ul', 'bag-mini bag-rest');
     const minis = [...groups.values()].map((same) => miniItem(same[0], same.length));
     rest.append(...minis);
@@ -997,7 +1034,8 @@ function topRowOnly(ul, groups) {
         rest.hidden = minis.length <= cols;
     };
     new ResizeObserver(fit).observe(ul);
-    return rest;
+    group.append(rest);
+    return fit;
 }
 
 /**
@@ -1573,9 +1611,8 @@ function changed(key, data) {
     return true;
 }
 
-/** render redraws the page from `st`, keeping the scroll where it was: the
- * panels are rebuilt by emptying them, and the browser pulls the page up to
- * fit the moment one is empty, which threw you away from the bag you were in. */
+/** render redraws the page from `st`, keeping the scroll where it was (the
+ * panels are rebuilt by emptying them, which the browser can't anchor to). */
 function render(st) {
     const y = scrollY;
     draw(st);
@@ -1705,9 +1742,8 @@ async function act(path, body, from) {
     };
     const life = $('#life'), gear = $('#slots');
     const thing = used?.thing || body.thing;
-    if (/ held: /.test(msg) && used && spot) {
-        chestEffect(used, (data.me?.items || []).filter((i) => !knownItems?.has(i.id)), spot);
-    }
+    // A chest opens after the redraw (below): what came out of it is known now.
+    const opened = / held: /.test(msg) && used && spot ? (data.me?.items || []).filter((i) => !knownItems?.has(i.id)) : null;
     if (used?.kind === 'artefact') artefactEffect(thing, where, spot);
     // #slots stays put while render() rebuilds the cards inside it; the weapon is its left half.
     if (/It's cursed!/.test(msg)) play('shadow/curse', where(gear), { anchor: [0.25, 0.8], actor: standIn(40, 40) });
@@ -1723,6 +1759,7 @@ async function act(path, body, from) {
     // A chest's contents, a purchase: the effect above says it, effects() mustn't announce them again.
     quietLoot = /^Bought| held: |back in your bag/.test(msg);
     render(data);
+    if (opened) openChest(used, opened, last ? spot : null, spot);
     quietLoot = false;
     // After the redraw: the chip that was just filled flashes in the power-up's colour.
     if (/slotted into/.test(msg) && used) {

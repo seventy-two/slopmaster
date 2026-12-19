@@ -24,6 +24,7 @@ export const meta = {
     keyTip: [4, 27], keyFlip: false, // where the key's working end is in its sprite, and whether to mirror it
     seam: 14,      // the first row of the chest's body: rows above it are the lid
     items: [{ color: "#b03ad8" }, { color: "#f08a24" }, { color: "#c8283c" }], // { sprite, color, rare }
+    shadow: true,  // a blob shadow under the chest; false when it sits on something that isn't the ground (a page tile)
     plate: "#0b0d10", // a soft disc of this behind each piece of loot, so it reads over a busy page; null for none
     seed: 3,
   },
@@ -247,7 +248,7 @@ export function create(o) {
         }
         p.glowRing(it.tx, q.y, it.rad * 1.1, 8, it.c, 0.22 * k);
       }
-      if (!bare && t < T_FADE + 0.2) blobShadow(p, NX, 17, 1 - smooth(T_FADE, T_FADE + 0.2, t));
+      if (!bare && o.shadow !== false && t < T_FADE + 0.2) blobShadow(p, NX, 17, 1 - smooth(T_FADE, T_FADE + 0.2, t));
       ps.draw(p, "back");
     },
     draw(p) {
