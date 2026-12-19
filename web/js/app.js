@@ -901,6 +901,7 @@ function miniItem(it, count) {
     return li;
 }
 
+let bagHold = 0;
 function drawGear(me) {
     closePin(); // its item may have changed or gone
     const slots = $('#slots');
@@ -928,6 +929,12 @@ function drawGear(me) {
     drawPet(me);
 
     const bag = $('#bag');
+    // The new tiles are short until their pictures load, and the page would
+    // shrink under you and throw the scroll up (and a chest's opening off
+    // screen): hold the bag at its old height until they're in.
+    bag.style.minHeight = `${bag.offsetHeight}px`;
+    clearTimeout(bagHold);
+    bagHold = setTimeout(() => { bag.style.minHeight = ''; }, 2000);
     bag.replaceChildren();
     // Only kinds the bag draws: anything else would be counted but invisible.
     const loose = me.items.filter((i) => !i.equipped && KIND_ORDER.some(([k]) => k === i.kind));
@@ -1566,7 +1573,16 @@ function changed(key, data) {
     return true;
 }
 
+/** render redraws the page from `st`, keeping the scroll where it was: the
+ * panels are rebuilt by emptying them, and the browser pulls the page up to
+ * fit the moment one is empty, which threw you away from the bag you were in. */
 function render(st) {
+    const y = scrollY;
+    draw(st);
+    if (scrollY !== y) scrollTo(scrollX, y);
+}
+
+function draw(st) {
     const prev = state;
     state = st;
     const me = st.me;
