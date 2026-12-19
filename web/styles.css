@@ -138,11 +138,14 @@ h1 { margin: 0; min-width: 0; max-width: 100%; }
     image-rendering: pixelated;
     filter: drop-shadow(0 0 8px var(--logo-glow));
 }
-.who { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; min-width: 0; }
+.who { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; min-width: 0; max-width: 100%; }
+/* A long name is cut short; the coins and Log out always show whole. */
 .who strong { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who .coins { color: var(--coin); white-space: nowrap; }
-/* Help on top at the right, over Log out; the player's name, coins and Log out under it. */
-.who-row { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin-left: auto; }
+.who .coins { color: var(--coin); white-space: nowrap; flex: none; }
+.who button { flex: none; white-space: nowrap; }
+/* Help on top at the right, over Log out; the player's name, coins and Log out under it.
+   Never wider than the page: a long name used to push Help off a phone's screen. */
+.who-row { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin-left: auto; min-width: 0; max-width: 100%; }
 
 /* Bevelled metal buttons. */
 button {
@@ -182,7 +185,7 @@ a:focus-visible, [data-tip]:focus-visible, .bag-toggle:focus-visible { outline: 
     margin-right: -10px; padding-right: 10px;
     scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
 }
-main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; align-content: start; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-width: 0; align-content: start; }
 .layout > .players { grid-column: 1; grid-row: 1 / span 4; }
 .layout > main { grid-column: 2; grid-row: 1; }
 /* The shop and Recent: under the game until there's room for a column. */
@@ -195,7 +198,7 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-width: 0; a
     .layout > .players, .layout > main, .side > #shop, .side > #exchange, .side > #feed { grid-column: auto; grid-row: auto; }
     .players .player-list { flex: none; overflow: visible; margin-right: 0; padding-right: 0; }
 }
-@media (max-width: 700px) { main { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { main { grid-template-columns: minmax(0, 1fr); } }
 
 /* Wide screens: a third column on the right, Recent on top and the shop
    under it, pinned like the players bar and never taller than the window:
@@ -366,6 +369,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .boss-name {
     font-family: "Silkscreen", "Petrov Sans", monospace; font-size: 18px; line-height: 1.2;
     text-transform: uppercase; color: var(--ink);
+    overflow-wrap: anywhere; /* one very long word breaks instead of running out of the card */
 }
 .weak { color: var(--muted); font-size: 13px; min-height: 1.45em; margin-top: 2px; }
 .weak .weak-tag { color: var(--weak); font-weight: 700; }
@@ -902,7 +906,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 /* Logged out there's no Your boss card, so the raid takes the full width:
    the boss on the left, top damage beside it. */
 @media (min-width: 701px) {
-    .guest #raid { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-items: start; }
+    .guest #raid { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
     .guest #raid .card-head { grid-column: 1 / -1; }
     .guest #raid .raid-top { grid-column: 2; grid-row: 2 / 3; }
     .guest #raid .raid-top h3 { margin-top: 0; }
