@@ -374,7 +374,7 @@ var Things = map[string]Thing{
 	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Holds 40 adrenaline while it runs: three times your chance to find things for an hour.", Cost: 40, Effect: EffectLuck},
 	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Holds 40 adrenaline while it runs: blocks every raid boss attack and rage on you for an hour.", Cost: 40, Effect: EffectShield},
 	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Holds 30 adrenaline while it runs: back to full HP, then three times the healing for an hour.", Cost: 30, Effect: EffectRegen},
-	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Holds 60 adrenaline while it runs: three times your poison for an hour.", Cost: 60, Effect: EffectVenom},
+	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Holds 60 adrenaline while it runs: twice your poison for an hour.", Cost: 60, Effect: EffectVenom},
 	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Holds 100 adrenaline while it runs: +2% Vorpal chance a message for an hour, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
 	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Holds 50 adrenaline while it runs: 1 slopcoin for every 10 characters you type for an hour.", Cost: 50, Effect: EffectMidas},
 	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Holds 60 adrenaline while it runs: for an hour each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
@@ -421,7 +421,7 @@ const (
 // Artefact effect sizes.
 const (
 	CharmMult         = 3    // Lucky Charm: × find chance
-	VenomMult         = 3    // Venom: × poison
+	VenomMult         = 2    // Venom: × poison (3 until the Season 2 review, T4)
 	RegenMult         = 3    // Booster: × healing
 	VorpalEdgeChance  = 0.02 // Vorpal Edge: added Vorpal chance a message
 	MidasCharsPerCoin = 10   // Midas Charm: characters a slopcoin
