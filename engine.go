@@ -798,6 +798,12 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 
 	var top []TopHit
 	var drops []Drop
+	// A boss dead inside ten minutes of arriving pays a quarter of the XP (T8).
+	var started int64
+	if err := tx.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started); err != nil {
+		return game.Boss{}, err
+	}
+	fast := at.Unix()-started < game.FastKillSecs
 	// The highest level among the hitters, for the catch-up XP.
 	levels := map[string]int{}
 	topLevel := 1
@@ -829,7 +835,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 			place = rank
 			rank++
 		}
-		xp := game.KillXP(place, levels[h.id], topLevel)
+		xp := game.KillXP(place, levels[h.id], topLevel, fast)
 		if _, err := tx.Exec(`UPDATE users SET xp = xp + ? WHERE id = ?`, xp, h.id); err != nil {
 			return game.Boss{}, err
 		}
@@ -862,10 +868,9 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	// The next raid boss is sized by how this fight went (Season 2, S5):
 	// how long it took, and how much of it the players took off before it
 	// tired.
-	var started int64
 	var size float64
 	var was game.Variant
-	if err := tx.QueryRow(`SELECT started, power, variant FROM raids WHERE idx = ?`, idx).Scan(&started, &size, &was); err != nil {
+	if err := tx.QueryRow(`SELECT power, variant FROM raids WHERE idx = ?`, idx).Scan(&size, &was); err != nil {
 		return game.Boss{}, err
 	}
 	spawned := game.Raid(idx).With(was).Scaled(size)

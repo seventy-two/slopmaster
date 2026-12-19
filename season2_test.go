@@ -115,6 +115,7 @@ func TestRally(t *testing.T) {
 // double XP from a raid kill.
 func TestCatchUpXP(t *testing.T) {
 	s := openTestStore(t)
+	oldRaid(t, s) // a real fight: full XP (a kill inside ten minutes pays a quarter, T8)
 	_, err := s.db.Exec(`INSERT INTO users (id, name, xp) VALUES ('a', 'a', ?), ('b', 'b', 0)`, game.LevelXP(21))
 	require.NoError(t, err)
 	// a is level 21 (x3 damage): just enough to kill raid boss 1, not 2.

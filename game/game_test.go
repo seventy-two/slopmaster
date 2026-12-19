@@ -529,12 +529,16 @@ func TestWeaponTiers(t *testing.T) {
 }
 
 func TestRaidXP(t *testing.T) {
-	assert.Equal(t, int64(RaidKillXP+TopBonusXP), KillXP(0, 10, 10))
-	assert.Equal(t, int64(RaidKillXP+TopBonusXP), KillXP(TopHitters-1, 10, 10))
-	assert.Equal(t, int64(RaidKillXP), KillXP(TopHitters, 10, 10))
-	assert.Equal(t, int64(RaidKillXP), KillXP(-1, 10, 10), "bots take no place")
-	assert.Equal(t, int64(2*RaidKillXP), KillXP(5, 4, 10), "under half the top level: double")
-	assert.Equal(t, int64(RaidKillXP), KillXP(5, 5, 10), "half exactly: not")
+	assert.Equal(t, int64(RaidKillXP+TopBonusXP), KillXP(0, 10, 10, false))
+	assert.Equal(t, int64(RaidKillXP+TopBonusXP), KillXP(TopHitters-1, 10, 10, false))
+	assert.Equal(t, int64(RaidKillXP), KillXP(TopHitters, 10, 10, false))
+	assert.Equal(t, int64(RaidKillXP), KillXP(-1, 10, 10, false), "bots take no place")
+	assert.Equal(t, int64(2*RaidKillXP), KillXP(5, 4, 10, false), "under half the top level: double")
+	assert.Equal(t, int64(RaidKillXP), KillXP(5, 5, 10, false), "half exactly: not")
+	// T8: a boss dead inside ten minutes pays a quarter, doubling still on top.
+	assert.Equal(t, int64(250), KillXP(5, 10, 10, true))
+	assert.Equal(t, int64(312), KillXP(0, 10, 10, true))
+	assert.Equal(t, int64(500), KillXP(5, 4, 10, true))
 	assert.Equal(t, 1, Level(XPPerLevel-1))
 	assert.Equal(t, 2, Level(XPPerLevel))
 }

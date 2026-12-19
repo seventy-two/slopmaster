@@ -31,13 +31,24 @@ const (
 	DamagePerPlayerLevel = 0.10
 )
 
+// A raid boss dead within FastKillSecs of arriving pays FastKillXPShare of
+// the XP (the Season 2 review, T8: six kills in five minutes were worth 25
+// levels to whoever was online). Catch-up doubling still applies.
+const (
+	FastKillSecs    = 10 * 60
+	FastKillXPShare = 4 // a quarter
+)
+
 // KillXP is the XP a raid kill gives a hitter in place rank (from 0, by
 // damage; -1 for no place, as bots get) at level, when the highest-level
-// hitter is on topLevel.
-func KillXP(rank, level, topLevel int) int64 {
+// hitter is on topLevel; fast is a boss dead inside FastKillSecs.
+func KillXP(rank, level, topLevel int, fast bool) int64 {
 	xp := int64(RaidKillXP)
 	if rank >= 0 && rank < TopHitters {
 		xp += TopBonusXP
+	}
+	if fast {
+		xp /= FastKillXPShare
 	}
 	if 2*level < topLevel {
 		xp *= CatchUpMult

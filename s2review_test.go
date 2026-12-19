@@ -230,9 +230,38 @@ func TestNoRaidOverflow(t *testing.T) {
 	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
 	_, dmg, _, err = currentRaid(s.db)
 	require.NoError(t, err)
-	assert.Equal(t, int64(140), dmg, "here now (100 at level 5)")
+	assert.Equal(t, int64(110), dmg, "here now (100 at level 2: a quick kill pays a quarter of the XP)")
 	st, err = s.State("", h.At)
 	require.NoError(t, err)
 	assert.Zero(t, st.Threat.Arrives)
 	assert.Equal(t, h.At.Unix()-61+game.RaidArrivalSecs+game.TireTo, st.Threat.TireTo, "counted from its arrival")
+}
+
+// oldRaid makes the raid boss up an hour old, so killing it is a real
+// fight rather than a quick kill (T8).
+func oldRaid(t *testing.T, s *Store) {
+	t.Helper()
+	_, err := s.db.Exec(`UPDATE raids SET started = ? WHERE ended IS NULL`, t0.Add(-time.Hour).Unix())
+	require.NoError(t, err)
+}
+
+// TestQuickKillsPayAQuarter (T8): a raid boss dead inside ten minutes of
+// arriving pays a quarter of the XP.
+func TestQuickKillsPayAQuarter(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 10), hit(2, "b", game.RaidBaseHP)}, Cursor{}))
+	var xa, xb int64
+	require.NoError(t, s.db.QueryRow(`SELECT xp FROM users WHERE id = 'a'`).Scan(&xa))
+	require.NoError(t, s.db.QueryRow(`SELECT xp FROM users WHERE id = 'b'`).Scan(&xb))
+	assert.Equal(t, int64(game.RaidKillXP+game.TopBonusXP)/4, xb)
+	assert.Equal(t, int64(game.RaidKillXP+game.TopBonusXP)/4, xa, "both in the top three")
+
+	// The next one (arrived at t0) killed 11 minutes on pays in full.
+	_, _, boss, err := currentRaid(s.db)
+	require.NoError(t, err)
+	h := hit(3, "a", int(boss.HP))
+	h.At = t0.Add(11 * time.Minute)
+	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
+	require.NoError(t, s.db.QueryRow(`SELECT xp FROM users WHERE id = 'a'`).Scan(&xa))
+	assert.Equal(t, int64(game.RaidKillXP+game.TopBonusXP)*5/4, xa)
 }

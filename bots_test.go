@@ -61,6 +61,7 @@ func TestBotsThatPlay(t *testing.T) {
 // kill XP, and the top three people still get the bonus.
 func TestBotsNeverTakeATopThreeBonus(t *testing.T) {
 	s := openTestStore(t)
+	oldRaid(t, s) // a real fight: full XP (a kill inside ten minutes pays a quarter, T8)
 	hp := game.Raid(0).HP
 	bot := hit(1, "bot", 50)
 	bot.Bot = true

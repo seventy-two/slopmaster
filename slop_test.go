@@ -1249,13 +1249,14 @@ func TestRaidScalesWithLevels(t *testing.T) {
 	}
 	var xp int64
 	require.NoError(t, s.db.QueryRow(`SELECT xp FROM users WHERE id = 'a'`).Scan(&xp))
-	assert.Equal(t, game.LevelXP(11)+game.KillXP(0, 11, 11), xp)
+	assert.Equal(t, game.LevelXP(11)+game.KillXP(0, 11, 11, true), xp)
 }
 
 // TestRaidKillXP: everyone who hit the raid boss gets the same XP, the top
 // three by damage a bonus; damage itself gives none.
 func TestRaidKillXP(t *testing.T) {
 	s := openTestStore(t)
+	oldRaid(t, s) // a real fight: full XP (a kill inside ten minutes pays a quarter, T8)
 	hp := game.Raid(0).HP
 	hits := []Hit{hit(1, "a", 10), hit(2, "b", 20), hit(3, "c", 30), hit(4, "d", 40)}
 	require.NoError(t, s.Apply(hits, Cursor{}))
