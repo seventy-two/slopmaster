@@ -203,7 +203,15 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 /* Wide screens: a third column on the right, Recent on top and the shop
    under it, pinned like the players bar and never taller than the window:
    Recent scrolls inside its card and the shop is a short list of rows.
-   The page grows with the window (--page) so big monitors aren't half empty. */
+   The page grows with the window (--page) so big monitors aren't half empty.
+   Shop and Exchange lists are capped at a share of the window's height (and
+   scroll inside past that); Recent takes the rest, and gives way first only
+   when the window is very short. At 1366 x 700 that's about 6 Recent
+   entries, 2-3 shop rows and an Exchange row or two. The caps go on the
+   lists, not the cards: a capped card still counts its whole content when
+   flexbox shares out the column, which squeezed the others to their minimums.
+   Recent's flex-shrink is 100 rather than Shop's and Exchange's below 1:
+   factors under 1 only hand out part of the overflow. */
 @media (min-width: 1260px) {
     .layout { grid-template-columns: 250px minmax(0, 1fr) 290px; }
     .layout > .players { grid-row: 1; }
@@ -212,23 +220,29 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
         display: flex; flex-direction: column; gap: 12px;
         position: sticky; top: 12px; max-height: calc(100vh - 24px);
     }
-    .side > #feed { order: -1; flex: 0 2 auto; min-height: 220px; display: flex; flex-direction: column; }
+    .side > #feed { order: -1; flex: 0 100 auto; min-height: 200px; display: flex; flex-direction: column; }
     .side > #feed .feed-body {
         flex: 0 1 auto; min-height: 0; overflow: auto;
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
     }
     /* The shop scrolls inside too once it has more rows than fit (18 since the crates). */
-    .side > #shop { flex: 0 1 auto; min-height: 200px; display: flex; flex-direction: column; }
+    .side > #shop {
+        flex: 0 1 auto; min-height: 120px;
+        display: flex; flex-direction: column;
+    }
     .side > #shop .shop {
-        flex: 0 1 auto; min-height: 0; overflow: auto;
+        flex: 0 1 auto; min-height: 0; overflow: auto; max-height: clamp(100px, 43vh - 200px, 350px);
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
     }
     /* The Exchange under the shop: its auctions scroll inside when the column runs out. */
-    .side > #exchange { flex: 0 1 auto; min-height: 160px; display: flex; flex-direction: column; }
+    .side > #exchange {
+        flex: 0 1 auto; min-height: 110px;
+        display: flex; flex-direction: column;
+    }
     .side > #exchange .exchange-body {
-        flex: 0 1 auto; min-height: 0; overflow: auto;
+        flex: 0 1 auto; min-height: 0; overflow: auto; max-height: clamp(50px, 17vh - 65px, 170px);
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
     }
