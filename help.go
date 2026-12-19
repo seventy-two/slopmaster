@@ -171,7 +171,7 @@ func helpWeapons() HelpSection {
 			game.Things["upgrade"].Name+": "+game.Things["upgrade"].Desc,
 			game.Things["gold"].Name+": "+game.Things["gold"].Desc,
 			game.Things["medkit"].Name+": "+game.Things["medkit"].Desc,
-			game.Things["extractor"].Name+": "+game.Things["extractor"].Desc+" As rare as a Mega power-up, and not in the shop.",
+			game.Things["extractor"].Name+": "+game.Things["extractor"].Desc+fmt.Sprintf(" As rare a drop as a Mega power-up; the shop sells them for %s slopcoin.", commas(game.Price("extractor"))),
 		),
 	}}
 }

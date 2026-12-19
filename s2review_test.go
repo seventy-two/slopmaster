@@ -154,3 +154,14 @@ func TestNoPoisonOnVorpal(t *testing.T) {
 	}
 	t.Fatal("no Vorpal in 1,000 messages")
 }
+
+// TestShopSellsExtractors (T9).
+func TestShopSellsExtractors(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.TouchUser("a", "Name a"))
+	setCoins(t, s, "a", 6000)
+	_, err := s.Buy("a", "extractor", t0)
+	require.NoError(t, err)
+	assert.True(t, bagHas(t, s, "a", "Extractor"))
+	assert.Equal(t, int64(1000), coins(t, s, "a"))
+}
