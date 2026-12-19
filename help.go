@@ -94,14 +94,12 @@ func helpExchange() HelpSection {
 		hours[i] = fmt.Sprint(h)
 	}
 	return HelpSection{ID: "exchange", Title: "The Slop Exchange", Blocks: []HelpBlock{
-		p("Players auction Weapons of Power to each other for slopcoin. Press Sell on one in your bag and choose Auction it."),
+		p("Players sell power-ups to each other for slopcoin, at a price the seller sets. Press Sell on a power-up in your bag and choose Put it on the Exchange. Weapons can't go on the Exchange."),
 		list(
-			fmt.Sprintf("Listing: set a minimum bid, an optional buy-now price and a length (%s hours). The weapon leaves your bag until the auction ends. It has to have been worn once, so buyers can see what it is. Up to %d auctions at once.", strings.Join(hours, ", "), MaxListings),
-			"Bidding: the least you can bid is the minimum, then 5% over the top bid. Your bid is taken straight away and handed back if someone outbids you. A bid in the last 2 minutes keeps the auction open 2 more minutes.",
-			"Buy now: pays the buy-now price and ends the auction at once. A bid at or over it does the same.",
-			fmt.Sprintf("Tiers: a listed weapon shows no tier. Whoever buys it gets it at their own tier (their boss number), or its old tier if that's lower: a sale never raises a tier. The DPC shown is what it would do for you. A bought weapon can go back on the Exchange, and sells to the game for %d slopcoin.", ExchangeSellValue),
-			"Ending early: the seller can accept the top bid at any time, or take the weapon back if nobody has bid.",
-			"At the end: the top bidder gets the weapon and the seller the slopcoin. With no bids, it goes back to the seller's bag.",
+			fmt.Sprintf("Listing: set a price and a length (%s hours). The power-up leaves your bag while it's for sale. Up to %d listings at once.", strings.Join(hours, ", "), MaxListings),
+			"Buying: pay the price and it's yours at once, in your bag. The seller gets the slopcoin straight away. There's no fee.",
+			"Taking it back: the seller can take a listing down at any time. Unsold at the end, it comes back to their bag by itself.",
+			"Bots put only the rarest power-ups up for sale (the Megas, Super Crit, Super Echo, Padding and the like), at five times the game's price, halved each time one comes back unsold.",
 		),
 	}}
 }
@@ -115,7 +113,7 @@ func helpBasics() HelpSection {
 			fmt.Sprintf("Messages over %d characters or %d lines do nothing: they're nearly always pasted walls of text. Rows inside a ``` code block don't count as lines (a short table is fine), and colour codes count for nothing. Bot commands (starting ! or /) don't count either.", MaxMessageChars, MaxLines),
 			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage. Crit and Super Crit power-ups and Keen weapons raise the chance, Crit Damage power-ups and Overkill make crits hit harder, and the Focus and Deadeye artefacts multiply the chance or make every message crit.", game.BaseCrit, multiple(game.BaseCritDamage)),
 			"Weaknesses and resistances: every boss rolls its own when it spawns, 0 to 2 of each, from poison, crits, echoes and Vorpal. A weakness doubles that thing against the boss (triples with Weakspot) and a resistance halves it: poison damage, the extra a crit adds, echo damage, and the Vorpal and Mega Vorpal chances (1 in 100 against a boss weak to Vorpal, 1 in 400 if it resists).",
-			"Bots: Evelyn and Rosamund play too (BOT in the Players list), by the same rules: their chat hits like anyone's, but never Evelyn's Slopmaster posts. Their bags run on autopilot every couple of minutes: they wear their best weapon, slot power-ups (damage first), open chests, use kits and artefacts, sell what they don't need, and put spare Legendary and better weapons on the Slop Exchange (half the price each time one comes back unsold). They never bid, and never take a top-three bonus from a person.",
+			"Bots: Evelyn and Rosamund play too (BOT in the Players list), by the same rules: their chat hits like anyone's, but never Evelyn's Slopmaster posts. Their bags run on autopilot every couple of minutes: they wear their best weapon, slot power-ups (damage first), open chests, use kits and artefacts, sell what they don't need, and put spare rare power-ups on the Slop Exchange (half the price each time one comes back unsold). They never buy, and never take a top-three bonus from a person.",
 			"Autopilot: until you first open this page, the autopilot wears your best weapon that can't be cursed for you, and does nothing else. Bots and players on autopilot aren't named in Discord, except for Mythic and better raid drops.",
 			"Welcome Pack: your first message puts one in your bag: Repair Kits, Medkits, and three chests with their keys.",
 			fmt.Sprintf("Voice: talking in a voice channel with at least one other person (both unmuted and undeafened) deals about %s damage an hour, times your DPC. It's plain damage: no crits, weaknesses, weapon effects, poison, finds or adrenaline.", commas(VoicePerHour)),

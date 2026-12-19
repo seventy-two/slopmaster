@@ -71,7 +71,7 @@ type ItemView struct {
 	Why string `json:"why,omitempty"`
 	// Sell is what it sells for in slopcoin (0: it can't be sold now).
 	Sell int64 `json:"sell,omitempty"`
-	// Listable: Sell offers the Slop Exchange as well (an identified Weapon of Power).
+	// Listable: Sell offers the Slop Exchange as well (a power-up).
 	Listable bool `json:"listable,omitempty"`
 	// DPC is an identified weapon's damage per character (game.Weapon.DPC).
 	DPC float64 `json:"dpc,omitempty"`

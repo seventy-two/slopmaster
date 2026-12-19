@@ -479,6 +479,15 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .listing.leading { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok, #3fbf6a) 60%, transparent); }
 .listing .item-actions { margin-top: 5px; flex-wrap: nowrap; gap: 6px; }
 .listing .item-actions .buy-now { margin-left: auto; }
+.listings > li { min-width: 0; }
+.listing.pu { display: flex; align-items: center; gap: 8px; padding: 4px 8px; }
+.listing.pu .item-head { flex: 1; min-width: 0; width: auto; }
+.listing.pu .icon { width: 32px; height: 32px; flex: none; }
+.listing.pu .ltext { min-width: 0; }
+.listing.pu .item-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.listing.pu .who-line .left { color: var(--accent-2); font-family: var(--num-font); font-weight: 600; }
+.listing.pu .item-actions { margin: 0; flex: none; }
+.listing.pu > .bid { color: var(--coin); font-weight: 700; }
 .listing .item-actions .armed, .sell-dialog .armed { color: #1d1b22; background: #e8b931; }
 .bid-input, .sell-dialog input, .sell-dialog select {
     font: inherit; font-family: var(--num-font); font-weight: 600; font-size: 14px; color: var(--ink);

@@ -12,8 +12,9 @@ import (
 // Bots that play (Evelyn and Rosamund, 15 Dec 2026, the user's design) chat
 // like anyone else, but can't use the page, so their gear runs on autopilot:
 // RunBots plays each bot's bag through the same actions a player has, so
-// every rule still applies. They sell spare Legendary+ weapons on the Exchange
-// (Mythic+ until 18 Dec 2026, the user), sell the rest, and never buy.
+// every rule still applies. They sell spare weapons to the game, put spare
+// rare power-ups (game.RarePowerUp) on the Exchange (19 Dec 2026, the user:
+// only rare ones, or it floods), sell the rest, and never buy.
 
 // BotAutopilotEvery is how often the bots look at their bags.
 const BotAutopilotEvery = 2 * time.Minute
@@ -32,8 +33,9 @@ var botPowerUps = []string{"damage5", "damage", "megacritdmg", "megacrit", "supe
 // first (a weaker one is refused while it runs), then the rest.
 var botArtefacts = []string{"qd", "td", "dd", "deadeye", "analyser", "focus", "echo", "vedge", "venom", "scavenger", "midas", "charm"}
 
-// botListMult is a bot's minimum bid on the Exchange: the game's price times this.
-const botListMult = 2
+// botListMult is a bot's price on the Exchange: the game's price times this,
+// halved each time it came back unsold (never below the game's price).
+const botListMult = 5
 
 // RunBots runs the autopilot for every bot that plays. It returns how many
 // things the bots did.
@@ -232,11 +234,7 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 		}
 	}
 
-	// Spare weapons: Legendary and better go on the Exchange, the rest are sold.
-	open, err := s.openListings(id)
-	if err != nil {
-		return false, err
-	}
+	// Spare weapons are sold.
 	for _, it := range weapons {
 		if it.DPC == 0 && it.Rarity <= game.Common && !repairKit && it.Sell > 0 {
 			_, err := s.Sell(id, it.ID) // cheap and maybe cursed: not worth the risk
@@ -245,14 +243,6 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 		if it.DPC == 0 || it.Why != "" && !strings.HasPrefix(it.Why, "Your weapon is cursed") {
 			continue // unidentified (waiting for a Repair Kit), or not wearable for some other reason: keep
 		}
-		if it.Rarity >= game.Legendary && it.Listable {
-			if open >= MaxListings {
-				continue // wait for a slot
-			}
-			// Each time it came back unsold, half the price (16 Dec 2026).
-			_, err := s.List(id, it.ID, max(1, it.Sell*botListMult>>min(it.Relists, 30)), 0, 24, now)
-			return err == nil, err
-		}
 		if it.Sell > 0 {
 			_, err := s.Sell(id, it.ID)
 			return err == nil, err
@@ -260,9 +250,25 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 	}
 	// Power-ups the worn Weapon of Power has no room for (slots full, or at
 	// that power-up's cap). Without a Weapon of Power they're kept: a Gold
-	// Upgrade Kit may turn up.
+	// Upgrade Kit may turn up. Rare ones go on the Exchange instead (when
+	// there's a free listing), the rest are sold.
+	open, err := s.openListings(id)
+	if err != nil {
+		return false, err
+	}
 	for _, it := range pus {
-		if (strings.Contains(it.Why, "slots are all full") || strings.Contains(it.Why, "as many")) && it.Sell > 0 {
+		if !strings.Contains(it.Why, "slots are all full") && !strings.Contains(it.Why, "as many") {
+			continue
+		}
+		if game.RarePowerUp(it.Thing) && it.Listable {
+			if open >= MaxListings {
+				continue // wait for a free listing
+			}
+			price := max(it.Sell, 1, it.Sell*botListMult>>min(it.Relists, 30))
+			_, err := s.List(id, it.ID, price, 24, now)
+			return err == nil, err
+		}
+		if it.Sell > 0 {
 			_, err := s.Sell(id, it.ID)
 			return err == nil, err
 		}

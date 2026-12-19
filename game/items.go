@@ -810,6 +810,18 @@ var powerUpTable = []weighted{
 	{"megaecho", 1}, {"secondwind", 16}, {"opener", 12}, {"thorns", 24}, {"megalucky", 1},
 }
 
+// RarePowerUp says whether a power-up is one of the rarest (weight 4 or
+// less in powerUpTable: the Megas, Super Crit, Super Echo, Padding and
+// the like). Bots put only these on the Exchange (19 Dec 2026).
+func RarePowerUp(thing string) bool {
+	for _, t := range powerUpTable {
+		if t.id == thing {
+			return t.w <= 4
+		}
+	}
+	return false
+}
+
 // extraTable is a boss's extra drop, and a lucky find: power-ups mostly,
 // then kits, keys and chests.
 var extraTable = []weighted{

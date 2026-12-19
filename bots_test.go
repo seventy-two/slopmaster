@@ -130,24 +130,39 @@ func TestBotAutopilot(t *testing.T) {
 	for _, it := range me.Items {
 		assert.NotEqual(t, game.KindChest, it.Kind, "chest opened")
 	}
-	// The spare Ancient (below Legendary) was sold, not listed.
+	// The spare Ancient was sold.
 	assert.False(t, ids[spareID])
 	var listed int
 	require.NoError(t, s.db.QueryRow(`SELECT count(*) FROM listings WHERE seller = 'bot'`).Scan(&listed))
 	assert.Zero(t, listed)
 
-	// A spare Legendary goes on the Exchange at twice what the game would pay.
+	// A spare Legendary is sold too: weapons don't go on the Exchange.
 	other := wop()
 	other.Rarity = game.Legendary
 	other.Weapon.Level = 0
 	other.Weapon.Identified = true
 	otherID := give(t, s, "bot", other)
-	_, err = s.RunBots(t0.Add(time.Minute))
-	require.NoError(t, err)
-	var min int64
-	require.NoError(t, s.db.QueryRow(`SELECT min_price FROM listings WHERE seller = 'bot'`).Scan(&min))
-	assert.Equal(t, 2*sellValue(StoredItem{Item: other}), min)
+	// A second Mega Crit has no room (one per weapon): it's rare, so it goes
+	// on the Exchange at five times the game's price; a spare Super Damage
+	// isn't, so it's sold.
+	give(t, s, "bot", thing("megacrit"))
+	give(t, s, "bot", thing("megacrit"))
+	give(t, s, "bot", thing("damage5"))
+	give(t, s, "bot", thing("damage5"))
+	for i := range 10 {
+		_, err = s.RunBots(t0.Add(time.Duration(i+1) * time.Second))
+		require.NoError(t, err)
+	}
+	assert.False(t, bagHas(t, s, "bot", other.Name()))
 	_ = otherID
+	var price int64
+	var data string
+	require.NoError(t, s.db.QueryRow(`SELECT min_price, data FROM listings WHERE seller = 'bot'`).Scan(&price, &data))
+	assert.Contains(t, data, `"megacrit"`)
+	assert.Equal(t, 5*game.SellValue(thing("megacrit")), price)
+	for _, it := range mine(t, s, "bot").Items {
+		assert.NotEqual(t, "damage5", it.Thing, "a spare common power-up is sold")
+	}
 
 	// Nothing left to do: a second run does nothing.
 	n, err = s.RunBots(t0.Add(2 * time.Minute))

@@ -1,9 +1,9 @@
 package main
 
-// The Slop Exchange: players auction their Weapons of Power to each other.
-// A listed weapon leaves the seller's bag until the auction ends. A bid is
-// taken from the bidder straight away and handed back if someone outbids
-// them, so a winning bid can always be paid.
+// The Slop Exchange: players sell power-ups to each other at a fixed price
+// (19 Dec 2026, the user; it was an auction of Weapons of Power until then).
+// A listed power-up leaves the seller's bag until someone buys it, the
+// seller takes it back, or the listing runs out.
 
 import (
 	"database/sql"
@@ -18,39 +18,21 @@ import (
 
 // Listing rules.
 var (
-	// ListingHours are the auction lengths a seller can pick.
+	// ListingHours are the listing lengths a seller can pick.
 	ListingHours = []int{1, 6, 12, 24, 48}
 )
 
 const (
-	// MaxListings is how many auctions one player can have open at once.
-	MaxListings = 5
+	// MaxListings is how many listings one player can have open at once.
+	MaxListings = 10
 	// MaxPrice caps prices, so a typo can't ask for the moon.
 	MaxPrice = 10_000_000
-	// LastCall: a bid this close to the end pushes the end back to this far
-	// off, so nobody can snipe it in the final second.
-	LastCall = 2 * time.Minute
 )
-
-// NextBid is the least the next bid can be: the minimum price with no bids,
-// otherwise 5% (at least 1) over the current bid.
-func NextBid(minPrice, bid int64) int64 {
-	if bid == 0 {
-		return minPrice
-	}
-	return bid + max(1, bid/20)
-}
 
 // Listable says why a bag item can't go on the Exchange ("" if it can).
 func Listable(it StoredItem) string {
-	w := it.Weapon
-	switch {
-	case it.Kind != game.KindWeapon || w == nil || !w.Power:
-		return "Only Weapons of Power can go on the Slop Exchange."
-	case !w.Identified:
-		return "Wear it once first, so buyers can see what it is."
-	case it.Equipped:
-		return fmt.Sprintf("Take the %s off before listing it.", it.Name())
+	if it.Kind != game.KindPowerUp {
+		return "Only power-ups can go on the Slop Exchange."
 	}
 	return ""
 }
@@ -71,19 +53,18 @@ type listing struct {
 	Status   string
 }
 
-// ExchangeSource is the source of a weapon bought on the Slop Exchange. Such
-// a weapon can be listed again, sells to the game for ExchangeSellValue, and
-// a sale never raises its tier: the buyer gets it at their own tier or its
-// old one, whichever is lower (16 Dec 2026, the user).
+// ExchangeSource is the source of an item bought on the Slop Exchange. A
+// weapon bought there (before 19 Dec 2026) sells to the game for
+// ExchangeSellValue.
 const ExchangeSource = "the Slop Exchange"
 
 // ExchangeSellValue is what the game pays for a weapon bought on the Exchange.
 const ExchangeSellValue = 50
 
-// sellValue is what the game pays for an item: ExchangeSellValue for one
-// bought on the Exchange.
+// sellValue is what the game pays for an item: ExchangeSellValue for a
+// weapon bought on the Exchange.
 func sellValue(it StoredItem) int64 {
-	if it.Source == ExchangeSource {
+	if it.Source == ExchangeSource && it.Kind == game.KindWeapon {
 		return ExchangeSellValue
 	}
 	return game.SellValue(it.Item)
@@ -103,11 +84,11 @@ func scanListing(row interface{ Scan(...any) error }) (listing, error) {
 	return l, nil
 }
 
-// openListing reads an auction that is still running.
+// openListing reads a listing that is still up.
 func openListing(q querier, id int64, now time.Time) (listing, error) {
 	l, err := scanListing(q.QueryRow(`SELECT `+listingCols+` FROM listings WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && (l.Status != "open" || l.Ends <= now.Unix())) {
-		return l, refuse("That auction has ended.")
+		return l, refuse("That's no longer for sale.")
 	}
 	return l, err
 }
@@ -123,15 +104,12 @@ func addCoins(q querier, user string, n int64) error {
 	return err
 }
 
-// List puts a Weapon of Power from the bag up for auction: bids from
-// minPrice, sold at once to anyone paying buyout (0: no buy-now price),
-// for hours hours.
-func (s *Store) List(user string, itemID, minPrice, buyout int64, hours int, now time.Time) (string, error) {
+// List puts a power-up from the bag up for sale at price slopcoin for
+// hours hours.
+func (s *Store) List(user string, itemID, price int64, hours int, now time.Time) (string, error) {
 	switch {
-	case minPrice < 1 || minPrice > MaxPrice:
-		return "", refuse("The minimum bid has to be between 1 and %s slopcoin.", commas(MaxPrice))
-	case buyout != 0 && (buyout <= minPrice || buyout > MaxPrice):
-		return "", refuse("The buy-now price has to be more than the minimum bid.")
+	case price < 1 || price > MaxPrice:
+		return "", refuse("The price has to be between 1 and %s slopcoin.", commas(MaxPrice))
 	case !slices.Contains(ListingHours, hours):
 		return "", refuse("Pick a length: 1, 6, 12, 24 or 48 hours.")
 	}
@@ -152,29 +130,26 @@ func (s *Store) List(user string, itemID, minPrice, buyout int64, hours int, now
 		return "", err
 	}
 	if open >= MaxListings {
-		return "", refuse("You already have %d auctions running, the most at once.", MaxListings)
+		return "", refuse("You already have %d things for sale, the most at once.", MaxListings)
 	}
 	b, _ := json.Marshal(it.Item)
 	ends := now.Add(time.Duration(hours) * time.Hour).Unix()
+	// The price is kept in both min_price and buyout (columns from the auctions).
 	if _, err := tx.Exec(`INSERT INTO listings (seller, data, source, min_price, buyout, started, ends) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		user, string(b), it.Source, minPrice, buyout, now.Unix(), ends); err != nil {
+		user, string(b), it.Source, price, price, now.Unix(), ends); err != nil {
 		return "", err
 	}
 	if err := deleteItem(tx, it.ID); err != nil {
 		return "", err
 	}
-	// New listings aren't posted to Discord or noted anywhere (16 Dec 2026,
-	// the user): the auction itself shows in the Exchange panel.
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Your %s is on the Slop Exchange for %d hours.", it.Name(), hours), nil
+	return fmt.Sprintf("Your %s is on the Slop Exchange for %s slopcoin, for %d hours.", it.Name(), commas(price), hours), nil
 }
 
-// Bid offers amount slopcoin for a listing, taken from the bidder now and
-// handed back if they're outbid. A bid at or over the buy-now price buys it
-// at that price.
-func (s *Store) Bid(user string, id, amount int64, now time.Time) (string, error) {
+// BuyListing buys a listing at its price.
+func (s *Store) BuyListing(user string, id int64, now time.Time) (string, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return "", err
@@ -184,88 +159,41 @@ func (s *Store) Bid(user string, id, amount int64, now time.Time) (string, error
 	if err != nil {
 		return "", err
 	}
-	switch {
-	case l.Seller == user:
-		return "", refuse("You can't bid on your own auction.")
-	case l.Bidder == user:
-		return "", refuse("You're already the top bidder.")
+	if l.Seller == user {
+		return "", refuse("That's yours: take it back instead.")
 	}
-	if l.Buyout > 0 && amount >= l.Buyout {
-		return s.buyNow(tx, user, l, now)
-	}
-	if least := NextBid(l.MinPrice, l.Bid); amount < least {
-		return "", refuse("The least you can bid is %s slopcoin.", commas(least))
-	}
-	if err := s.pay(tx, user, amount); err != nil {
+	if err := s.pay(tx, user, l.MinPrice); err != nil {
 		return "", err
 	}
-	if l.Bidder != "" {
-		if err := addCoins(tx, l.Bidder, l.Bid); err != nil {
-			return "", err
-		}
+	if _, err := addItem(tx, user, l.Item, ExchangeSource, now); err != nil {
+		return "", err
 	}
-	ends := l.Ends
-	if last := now.Add(LastCall).Unix(); ends < last {
-		ends = last
+	if err := addCoins(tx, l.Seller, l.MinPrice); err != nil {
+		return "", err
 	}
-	if _, err := tx.Exec(`UPDATE listings SET bid = ?, bidder = ?, bids = bids + 1, ends = ? WHERE id = ?`, amount, user, ends, l.ID); err != nil {
+	if _, err := tx.Exec(`UPDATE listings SET status = 'sold', bid = ?, bidder = ?, closed = ? WHERE id = ?`, l.MinPrice, user, now.Unix(), l.ID); err != nil {
+		return "", err
+	}
+	buyer, err := playerName(tx, user)
+	if err != nil {
+		return "", err
+	}
+	seller, err := playerName(tx, l.Seller)
+	if err != nil {
+		return "", err
+	}
+	if err := addEvent(tx, "exchange", fmt.Sprintf("🏷️ %s bought %s's %s for %s slopcoin.", buyer, seller, l.Item.Name(), commas(l.MinPrice)), false, now); err != nil {
 		return "", err
 	}
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("You're the top bidder on the %s at %s slopcoin. It's held until the auction ends, and handed back if you're outbid.", l.Item.Name(), commas(amount)), nil
+	return fmt.Sprintf("Bought the %s for %s slopcoin. It's in your bag.", l.Item.Name(), commas(l.MinPrice)), nil
 }
 
-// BuyNow buys a listing at its buy-now price.
-func (s *Store) BuyNow(user string, id int64, now time.Time) (string, error) {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return "", err
-	}
-	defer tx.Rollback()
-	l, err := openListing(tx, id, now)
-	if err != nil {
-		return "", err
-	}
-	switch {
-	case l.Buyout == 0:
-		return "", refuse("That auction has no buy-now price.")
-	case l.Seller == user:
-		return "", refuse("You can't buy your own weapon.")
-	}
-	return s.buyNow(tx, user, l, now)
-}
-
-func (s *Store) buyNow(tx *sql.Tx, user string, l listing, now time.Time) (string, error) {
-	// The top bidder buying outright: their bid counts towards it.
-	if l.Bidder == user {
-		if err := addCoins(tx, user, l.Bid); err != nil {
-			return "", err
-		}
-		l.Bidder, l.Bid = "", 0
-	}
-	if err := s.pay(tx, user, l.Buyout); err != nil {
-		return "", err
-	}
-	if l.Bidder != "" {
-		if err := addCoins(tx, l.Bidder, l.Bid); err != nil {
-			return "", err
-		}
-	}
-	l.Bidder, l.Bid = user, l.Buyout
-	if err := settle(tx, l, now); err != nil {
-		return "", err
-	}
-	if err := tx.Commit(); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("Bought the %s for %s slopcoin. It's in your bag.", l.Item.Name(), commas(l.Buyout)), nil
-}
-
-// Accept ends the seller's own auction now: sold to the top bidder at their
-// bid, or with no bids, the weapon comes back to the bag.
-func (s *Store) Accept(user string, id int64, now time.Time) (string, error) {
+// Withdraw takes the seller's own listing down: the power-up comes back to
+// their bag.
+func (s *Store) Withdraw(user string, id int64, now time.Time) (string, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return "", err
@@ -276,18 +204,15 @@ func (s *Store) Accept(user string, id int64, now time.Time) (string, error) {
 		return "", err
 	}
 	if l.Seller != user {
-		return "", refuse("That's not your auction.")
+		return "", refuse("That's not yours.")
 	}
-	if err := settle(tx, l, now); err != nil {
+	if err := unlist(tx, l, "withdrawn", now); err != nil {
 		return "", err
 	}
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	if l.Bidder == "" {
-		return fmt.Sprintf("Took the %s off the Exchange; it's back in your bag.", l.Item.Name()), nil
-	}
-	return fmt.Sprintf("Sold the %s for %s slopcoin.", l.Item.Name(), commas(l.Bid)), nil
+	return fmt.Sprintf("Took the %s off the Exchange; it's back in your bag.", l.Item.Name()), nil
 }
 
 // pay takes slopcoin from a player, refusing if they haven't enough.
@@ -303,59 +228,34 @@ func (s *Store) pay(tx *sql.Tx, user string, n int64) error {
 	return err
 }
 
-// settle ends an auction: the weapon goes to the top bidder and their bid
-// (already taken from them) to the seller, or with no bidder back to the
-// seller's bag. Noted in Recent, not posted.
-func settle(tx *sql.Tx, l listing, now time.Time) error {
-	seller, err := playerName(tx, l.Seller)
-	if err != nil {
+// unlist ends a listing without a sale: the item goes back to the seller's
+// bag, and a top bid left from the old auctions goes back to its bidder.
+func unlist(q querier, l listing, status string, now time.Time) error {
+	if status == "unsold" {
+		l.Item.Relists++ // a bot halves its price next time
+	}
+	if _, err := addItem(q, l.Seller, l.Item, l.Source, now); err != nil {
 		return err
 	}
-	name := l.Item.Name()
-	if l.Bidder == "" {
-		status := "unsold"
-		if l.Ends > now.Unix() {
-			status = "withdrawn"
-		} else {
-			l.Item.Relists++ // a bot halves its price next time
-		}
-		if _, err := addItem(tx, l.Seller, l.Item, l.Source, now); err != nil {
+	if l.Bidder != "" && l.Bid > 0 {
+		if err := addCoins(q, l.Bidder, l.Bid); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`UPDATE listings SET status = ?, closed = ? WHERE id = ?`, status, now.Unix(), l.ID); err != nil {
-			return err
-		}
-		if status == "withdrawn" {
-			return nil
-		}
-		return addEvent(tx, "exchange", fmt.Sprintf("🏷️ No bids for %s's %s; it's back in their bag.", seller, name), false, now)
 	}
-	// The buyer gets it at their own tier, unless its old one is lower.
-	tier, err := buyerTier(tx, l.Bidder)
-	if err != nil {
-		return err
-	}
-	l.Item = retiered(l.Item, tier)
-	if _, err := addItem(tx, l.Bidder, l.Item, ExchangeSource, now); err != nil {
-		return err
-	}
-	if err := addCoins(tx, l.Seller, l.Bid); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`UPDATE listings SET status = 'sold', bid = ?, bidder = ?, closed = ? WHERE id = ?`, l.Bid, l.Bidder, now.Unix(), l.ID); err != nil {
-		return err
-	}
-	buyer, err := playerName(tx, l.Bidder)
-	if err != nil {
-		return err
-	}
-	return addEvent(tx, "exchange", fmt.Sprintf("🏷️ %s bought %s's %s for %s slopcoin.", buyer, seller, name, commas(l.Bid)), false, now)
+	_, err := q.Exec(`UPDATE listings SET status = ?, closed = ? WHERE id = ?`, status, now.Unix(), l.ID)
+	return err
 }
 
-// SettleExchange ends every auction whose time is up, and says how many.
+// SettleExchange ends every listing whose time is up (the item goes back to
+// its seller), and says how many.
 func (s *Store) SettleExchange(now time.Time) (int, error) {
+	return s.endListings(`ends <= ?`, now.Unix(), "unsold", now)
+}
+
+// endListings ends the open listings matching where (with one argument).
+func (s *Store) endListings(where string, arg any, status string, now time.Time) (int, error) {
 	var n int
-	if err := s.db.QueryRow(`SELECT count(*) FROM listings WHERE status = 'open' AND ends <= ?`, now.Unix()).Scan(&n); err != nil || n == 0 {
+	if err := s.db.QueryRow(`SELECT count(*) FROM listings WHERE status = 'open' AND `+where, arg).Scan(&n); err != nil || n == 0 {
 		return 0, err
 	}
 	tx, err := s.db.Begin()
@@ -363,7 +263,7 @@ func (s *Store) SettleExchange(now time.Time) (int, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	rows, err := tx.Query(`SELECT `+listingCols+` FROM listings WHERE status = 'open' AND ends <= ? ORDER BY ends`, now.Unix())
+	rows, err := tx.Query(`SELECT `+listingCols+` FROM listings WHERE status = 'open' AND `+where+` ORDER BY ends`, arg)
 	if err != nil {
 		return 0, err
 	}
@@ -378,52 +278,42 @@ func (s *Store) SettleExchange(now time.Time) (int, error) {
 	}
 	rows.Close()
 	for _, l := range due {
-		if err := settle(tx, l, now); err != nil {
+		if err := unlist(tx, l, status, now); err != nil {
 			return 0, err
+		}
+		if status == "unsold" {
+			seller, err := playerName(tx, l.Seller)
+			if err != nil {
+				return 0, err
+			}
+			if err := addEvent(tx, "exchange", fmt.Sprintf("🏷️ Nobody bought %s's %s; it's back in their bag.", seller, l.Item.Name()), false, now); err != nil {
+				return 0, err
+			}
 		}
 	}
 	return len(due), tx.Commit()
 }
 
-// ListingView is an auction on the Exchange, for the page.
+// EndWeaponListings takes every weapon still on the Exchange back to its
+// seller and refunds any bid on it: weapons left the Exchange on 19 Dec 2026.
+// Runs at start-up; does nothing once they're all gone.
+func (s *Store) EndWeaponListings(now time.Time) (int, error) {
+	return s.endListings(`json_extract(data, '$.kind') != ?`, string(game.KindPowerUp), "withdrawn", now)
+}
+
+// ListingView is a listing on the Exchange, for the page.
 type ListingView struct {
-	ID      int64    `json:"id"`
-	Item    ItemView `json:"item"`
-	Seller  string   `json:"seller"`
-	Min     int64    `json:"min"`
-	Buyout  int64    `json:"buyout,omitempty"`
-	Bid     int64    `json:"bid,omitempty"`
-	Bidder  string   `json:"bidder,omitempty"`
-	Bids    int      `json:"bids"`
-	NextBid int64    `json:"next_bid"`
-	Left    int64    `json:"left"` // seconds
-	Mine    bool     `json:"mine,omitempty"`
-	Leading bool     `json:"leading,omitempty"` // the viewer is the top bidder
+	ID     int64    `json:"id"`
+	Item   ItemView `json:"item"`
+	Seller string   `json:"seller"`
+	Price  int64    `json:"price"`
+	Left   int64    `json:"left"` // seconds
+	Mine   bool     `json:"mine,omitempty"`
 }
 
-// retiered is it as a player on boss tier would get it from the Exchange:
-// at that tier, or its own if that's lower. A tier never goes up in a sale.
-func retiered(it game.Item, tier int) game.Item {
-	if it.Weapon != nil {
-		w := *it.Weapon
-		w.Tier = min(max(1, w.Tier), tier)
-		it.Weapon = &w
-	}
-	return it
-}
-
-// buyerTier is a player's tier on the Exchange: their ladder boss number.
-func buyerTier(q querier, user string) (int, error) {
-	var ladder int
-	if err := q.QueryRow(`SELECT ladder FROM users WHERE id = ?`, user).Scan(&ladder); err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return 0, err
-	}
-	return ladder + 1, nil
-}
-
-// exchange reads the running auctions, ending soonest first.
+// exchange reads the open listings, cheapest first within each power-up.
 func (s *Store) exchange(user string, now time.Time) ([]ListingView, error) {
-	rows, err := s.db.Query(`SELECT `+listingCols+` FROM listings WHERE status = 'open' AND ends > ? ORDER BY ends`, now.Unix())
+	rows, err := s.db.Query(`SELECT `+listingCols+` FROM listings WHERE status = 'open' AND ends > ? ORDER BY json_extract(data, '$.thing'), min_price, ends`, now.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -440,34 +330,15 @@ func (s *Store) exchange(user string, now time.Time) ([]ListingView, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	// Weapons show the DPC they'd have in the viewer's hands, at the tier
-	// they'd get (see retiered; boss 1 logged out).
-	level, tier := 1, 1
-	if user != "" {
-		if tier, err = buyerTier(s.db, user); err != nil {
-			return nil, err
-		}
-		v, err := loadVitals(s.db, user, now)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, err
-		}
-		level = max(1, v.level)
-	}
 	out := []ListingView{}
 	for _, l := range ls {
 		seller, err := playerName(s.db, l.Seller)
 		if err != nil {
 			return nil, err
 		}
-		v := ListingView{ID: l.ID, Item: itemView(StoredItem{Item: retiered(l.Item, tier), Source: l.Source}, level), Seller: seller,
-			Min: l.MinPrice, Buyout: l.Buyout, Bid: l.Bid, Bids: l.Bids, NextBid: NextBid(l.MinPrice, l.Bid),
-			Left: l.Ends - now.Unix(), Mine: user != "" && l.Seller == user, Leading: user != "" && l.Bidder == user}
-		v.Item.ID, v.Item.Tier = 0, 0 // listed weapons have no tier
-		if l.Bidder != "" {
-			if v.Bidder, err = playerName(s.db, l.Bidder); err != nil {
-				return nil, err
-			}
-		}
+		v := ListingView{ID: l.ID, Item: itemView(StoredItem{Item: l.Item, Source: l.Source}, 1), Seller: seller,
+			Price: l.MinPrice, Left: l.Ends - now.Unix(), Mine: user != "" && l.Seller == user}
+		v.Item.ID = 0
 		out = append(out, v)
 	}
 	return out, nil

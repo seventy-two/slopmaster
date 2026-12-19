@@ -331,10 +331,10 @@ func TestTryOnAndSellUnknown(t *testing.T) {
 
 func TestBotsRelistCheaperAndQuietly(t *testing.T) {
 	s := openTestStore(t)
-	id := give(t, s, "bot", wop())
+	id := give(t, s, "bot", thing("megacrit"))
 	_, err := s.db.Exec(`UPDATE users SET bot = 1 WHERE id = 'bot'`)
 	require.NoError(t, err)
-	_, err = s.List("bot", id, 400, 0, 1, t0)
+	_, err = s.List("bot", id, 400, 1, t0)
 	require.NoError(t, err)
 	news, err := s.News(0)
 	require.NoError(t, err)

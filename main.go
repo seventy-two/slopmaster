@@ -77,6 +77,11 @@ func main() {
 	if _, err := ingest(store, in, mu); err != nil {
 		log.Fatalf("ingesting %s: %v", logPath, err)
 	}
+	if n, err := store.EndWeaponListings(time.Now()); err != nil {
+		log.Fatalf("ending weapon listings: %v", err)
+	} else if n > 0 {
+		log.Printf("took %d weapons off the Exchange", n)
+	}
 	if n, err := store.CatchUpLadders(time.Now()); err != nil {
 		log.Fatalf("catching up ladders: %v", err)
 	} else if n > 0 {

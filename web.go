@@ -61,9 +61,8 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("POST /api/sell", s.sell)
 	s.mux.HandleFunc("POST /api/buy", s.buy)
 	s.mux.HandleFunc("POST /api/exchange/list", s.list)
-	s.mux.HandleFunc("POST /api/exchange/bid", s.bid)
-	s.mux.HandleFunc("POST /api/exchange/buy", s.buyNow)
-	s.mux.HandleFunc("POST /api/exchange/accept", s.accept)
+	s.mux.HandleFunc("POST /api/exchange/buy", s.buyListing)
+	s.mux.HandleFunc("POST /api/exchange/withdraw", s.withdraw)
 	// Review 3 (16 Dec 2026).
 	s.mux.HandleFunc("POST /api/revive", s.revive)
 	s.mux.HandleFunc("POST /api/extract", s.extract)
@@ -279,68 +278,48 @@ func (s *Server) sell(w http.ResponseWriter, r *http.Request) {
 	s.actionResult(w, user, msg, err)
 }
 
-// list puts a Weapon of Power on the Slop Exchange.
+// list puts a power-up on the Slop Exchange at a fixed price.
 func (s *Server) list(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ID     int64 `json:"id"`
-		Min    int64 `json:"min"`
-		Buyout int64 `json:"buyout"`
-		Hours  int   `json:"hours"`
+		ID    int64 `json:"id"`
+		Price int64 `json:"price"`
+		Hours int   `json:"hours"`
 	}
 	user, ok := s.player(w, r, &body)
 	if !ok {
 		return
 	}
 	s.Mu.Lock()
-	msg, err := s.Store.List(user, body.ID, body.Min, body.Buyout, body.Hours, s.Now())
+	msg, err := s.Store.List(user, body.ID, body.Price, body.Hours, s.Now())
 	s.Mu.Unlock()
 	s.actionResult(w, user, msg, err)
 }
 
-// bid bids on an auction; at or over its buy-now price it buys it.
-func (s *Server) bid(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ID     int64 `json:"id"`
-		Amount int64 `json:"amount"`
+// exchangeAction runs a Store call on one listing.
+func (s *Server) exchangeAction(do func(user string, id int64, now time.Time) (string, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			ID int64 `json:"id"`
+		}
+		user, ok := s.player(w, r, &body)
+		if !ok {
+			return
+		}
+		s.Mu.Lock()
+		msg, err := do(user, body.ID, s.Now())
+		s.Mu.Unlock()
+		s.actionResult(w, user, msg, err)
 	}
-	user, ok := s.player(w, r, &body)
-	if !ok {
-		return
-	}
-	s.Mu.Lock()
-	msg, err := s.Store.Bid(user, body.ID, body.Amount, s.Now())
-	s.Mu.Unlock()
-	s.actionResult(w, user, msg, err)
 }
 
-// buyNow buys an auction at its buy-now price.
-func (s *Server) buyNow(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ID int64 `json:"id"`
-	}
-	user, ok := s.player(w, r, &body)
-	if !ok {
-		return
-	}
-	s.Mu.Lock()
-	msg, err := s.Store.BuyNow(user, body.ID, s.Now())
-	s.Mu.Unlock()
-	s.actionResult(w, user, msg, err)
+// buyListing buys a listing at its price.
+func (s *Server) buyListing(w http.ResponseWriter, r *http.Request) {
+	s.exchangeAction(s.Store.BuyListing)(w, r)
 }
 
-// accept ends the seller's auction now, at the current bid.
-func (s *Server) accept(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ID int64 `json:"id"`
-	}
-	user, ok := s.player(w, r, &body)
-	if !ok {
-		return
-	}
-	s.Mu.Lock()
-	msg, err := s.Store.Accept(user, body.ID, s.Now())
-	s.Mu.Unlock()
-	s.actionResult(w, user, msg, err)
+// withdraw takes the seller's own listing down.
+func (s *Server) withdraw(w http.ResponseWriter, r *http.Request) {
+	s.exchangeAction(s.Store.Withdraw)(w, r)
 }
 
 func (s *Server) buy(w http.ResponseWriter, r *http.Request) {
