@@ -234,22 +234,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
     }
     /* A list with more below fades out at the bottom edge (markMore). */
     .side .more { mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
-    /* Shop rows: sprite, name and a one-line blurb (all of it on hover), Buy on the right. */
-    .side .shop { grid-template-columns: 1fr; gap: 4px; }
-    .side .shop .item {
-        display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; align-items: center;
-        padding: 4px 8px;
-    }
-    .side .shop .item-head { display: contents; }
-    .side .shop .item-head .icon { width: 32px; height: 32px; grid-row: 1 / 3; }
-    .side .shop .item-name { grid-column: 2; font-size: 14px; line-height: 1.2; }
-    .side .shop .lines {
-        grid-column: 2; grid-row: 2; font-size: 12px; line-height: 1.25;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .side .shop .item-actions { grid-column: 3; grid-row: 1 / 3; margin: 0; padding: 0; }
-    /* One width for every Buy, so they line up down the list ("Buy · 300" is the widest). */
-    .side .shop .item-actions button { width: 92px; padding-left: 0; padding-right: 0; text-align: center; }
+    .side .shop { grid-template-columns: 1fr; }
 }
 /* 1260-1499: a narrower middle, so smaller boss sprites. */
 @media (min-width: 1260px) and (max-width: 1499px) {
@@ -794,8 +779,27 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .mini span { display: block; height: 100%; background: #3fbf4a; }
 .mini.low span { background: var(--hp-low); }
 
-.shop { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-.shop .item-head .icon { width: 48px; height: 48px; }
+/* Shop rows, at every width: sprite, name and a one-line blurb, Buy on the
+   right. The full card shows on hover and pins open on a click or tap
+   (pinCard), as a folded bag item's does. */
+.shop { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 8px; }
+.shop .item.row {
+    display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; align-items: center;
+    padding: 4px 8px; cursor: pointer;
+}
+.shop .item.row:hover, .shop .item.row[aria-expanded="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.shop .row .item-head { display: contents; }
+.shop .row .item-head .icon { width: 32px; height: 32px; grid-row: 1 / 3; }
+.shop .row .item-name { grid-column: 2; font-size: 14px; line-height: 1.2; }
+.shop .row .lines {
+    grid-column: 2; grid-row: 2; font-size: 12px; line-height: 1.25;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.shop .row .item-actions { grid-column: 3; grid-row: 1 / 3; margin: 0; padding: 0; }
+/* One width for every Buy, so they line up down the list ("Buy · 5,000" is the widest). */
+.shop .row .item-actions button { width: 92px; padding-left: 0; padding-right: 0; text-align: center; }
+/* The full card (hover or pinned): the sprite bigger, the whole blurb. */
+.shop-item:not(.row) .item-head .icon { width: 48px; height: 48px; }
 
 /* The You panel: hit points, level and adrenaline side by side. */
 .stats { display: grid; grid-template-columns: repeat(3, 1fr) minmax(150px, auto); gap: 16px; }
@@ -1075,8 +1079,8 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
     margin-left: auto; padding: 0 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em;
     background: #e8b931; color: #1d1b22; white-space: nowrap;
 }
-.side .shop .item.deal .deal-tag { display: none; }
-.side .shop .item.deal .item-name::after { content: " · today"; color: #c99a1a; font-size: 11px; text-transform: uppercase; }
+.shop .row.deal .deal-tag { display: none; }
+.shop .row.deal .item-name::after { content: " · today"; color: #c99a1a; font-size: 11px; text-transform: uppercase; }
 /* Players with no weapon or on autopilot: one line each. */
 .player-list li.compact {
     display: grid; grid-template-columns: minmax(0, 1fr) 20px 44px 56px; align-items: center; column-gap: 6px;
