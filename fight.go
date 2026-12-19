@@ -160,7 +160,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	if len(taunters) > 0 {
 		ts = taunters
 	}
-	share := game.SweepShare(step, boss.Variant, sweepKills(idx))
+	share := game.MutatedSweep(game.SweepShare(step, boss.Variant, sweepKills(idx)), boss.Mutator)
 	if boss.CanRage() && rng.Float64() < game.RageChance {
 		t := pickByDamage(rng, ts)
 		if blocked, err := useShield(tx, t.id, at); err != nil || blocked {
@@ -200,7 +200,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		} else if blocked {
 			shielded = append(shielded, t.name)
 			// Thorns still hit back when a Shield takes the sweep (16 Dec 2026, the user).
-			if err := thorns(tx, t.id, at); err != nil {
+			if err := thorns(tx, t.id, at, boss.Mutator); err != nil {
 				return err
 			}
 			continue
@@ -214,7 +214,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 			return err
 		}
 		dmg := share * float64(v.max)
-		if err := thorns(tx, t.id, at); err != nil {
+		if err := thorns(tx, t.id, at, boss.Mutator); err != nil {
 			return err
 		}
 		if v.hp-dmg <= 0 {
@@ -291,9 +291,9 @@ func secondWind(tx *sql.Tx, user string, at time.Time) (bool, error) {
 // thorns queues a player's Thorns hit back at the raid boss: game.ThornsChars
 // characters of plain damage a Thorns power-up. It lands at once, through
 // the poison queue (a hit can't start inside the attack that caused it).
-func thorns(tx *sql.Tx, user string, at time.Time) error {
+func thorns(tx *sql.Tx, user string, at time.Time, mut game.Mutator) error {
 	lo, _, err := loadout(tx, user)
-	if err != nil || lo.Thorns == 0 {
+	if err != nil || lo.Thorns == 0 || mut == game.Arena { // a power-up: nothing in Arena
 		return err
 	}
 	d, _ := game.Damage(game.Msg{Chars: game.ThornsChars * lo.Thorns}, lo, 1, 1, 1)
@@ -342,6 +342,9 @@ func reviveAll(tx *sql.Tx, at time.Time) error {
 // useMedkit restores half the player's HP, or gets a knocked-out player back
 // up at full HP.
 func useMedkit(tx querier, user string, it StoredItem, now time.Time) (string, error) {
+	if err := medkitsAllowed(tx); err != nil {
+		return "", err
+	}
 	v, err := loadVitals(tx, user, now)
 	if err != nil {
 		return "", err
@@ -372,6 +375,9 @@ func (s *Store) Revive(user, friend string, now time.Time) (string, error) {
 	defer tx.Rollback()
 	if friend == user {
 		return "", refuse("Use a Medkit from your bag on yourself.")
+	}
+	if err := medkitsAllowed(tx); err != nil {
+		return "", err
 	}
 	kits, err := items(tx, user, `AND kind = ? AND json_extract(data, '$.thing') = 'medkit'`, game.KindKit)
 	if err != nil {
@@ -420,6 +426,21 @@ func (s *Store) Revive(user, friend string, now time.Time) (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf("You used a Medkit on %s: back at full health (%d HP).", name, v.max), nil
+}
+
+// medkitsAllowed refuses Medkits and revives while a Last Man Standing raid
+// boss is up (M3).
+func medkitsAllowed(q querier) error {
+	if lms, err := lastManUp(q); err != nil || !lms {
+		return err
+	}
+	return refuse("Last Man Standing: no Medkits or revives until this raid boss dies.")
+}
+
+// lastManUp says whether the raid boss up has the Last Man Standing mutator.
+func lastManUp(q querier) (bool, error) {
+	_, _, b, err := currentRaid(q)
+	return b.Mutator == game.LastMan, err
 }
 
 // Buy buys a thing from the shop with slopcoin.

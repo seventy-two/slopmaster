@@ -197,6 +197,8 @@ func helpBosses() HelpSection {
 		p("Raid bosses tire: from %d hours old one loses hit points evenly, and at %d hours it has none left, so the next hit kills it (the damage already on it counts). A boss only dies when it's hit. The killing hit ends with the kill: whatever is left of it doesn't carry on to the next boss, which arrives %d seconds later. Raid damage in that minute doesn't count (your own boss still takes it).", game.TireFrom/3600, game.TireTo/3600, game.RaidArrivalSecs),
 		p("Rally: every other player (not a bot) who has hit the raid boss, isn't knocked out and has chatted in the last hour adds %s to your raid damage, up to %s. That extra goes under their names, shared equally: it counts as their raid damage, on the boss card and in the top three, and for their share of the loot.", pct(game.RallyPerPlayer), pct(game.RallyMax)),
 		p("Who you meet is shuffled: the ladder and the raids each draw from every boss in a random order, meeting them all once before any comes round again. Hover over a boss's name or picture for who they were."),
+		p("Mutators: about %s of raid bosses spawn with a mutator, shown on the raid card, that bends the rules for that fight (your own boss isn't affected):", pct(game.MutatorChance)),
+		list(mutatorLines()...),
 		p("Any boss can spawn as a variant, with more hit points and better drops. Every %s raid boss is always %s, %s or %s:", "sixth", "Mecha", "Nuclear", "Void"),
 		table([]string{"Variant", "Chance", "Hit points", "Drop luck"}, variants),
 		p("Raid bosses hit back. Each time one loses another %d%% of its hit points, it hits everyone who has hurt it for a share of their own hit points: %s of your max at the first attack, %s more each attack after, more for variants, never over %s. Early raids hit softer: the first raid boss's attacks are %s of that, %s more with each raid kill, full size from the %s raid. A hit that crosses several of those points sets off one attack, not several. A variant raid boss sometimes (%s of the time) flies into a rage instead and knocks out one player, picked by damage, whatever their hit points. A Shield blocks attacks and rages.",
@@ -210,6 +212,14 @@ func helpBosses() HelpSection {
 			"A Medkit can get a knocked-out friend back up: the Medkit button by their name in the Players list.",
 		),
 	}}
+}
+
+func mutatorLines() []string {
+	var out []string
+	for _, m := range game.Mutators {
+		out = append(out, m.Name+": "+m.Desc)
+	}
+	return out
 }
 
 func variantTotal() float64 {

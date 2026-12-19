@@ -182,35 +182,57 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		return err
 	}
 	lo.LevelMult = game.LevelMult(vit.level)
+	// A raid boss's mutator (M3) bends the rules for the raid hit only: lr is
+	// the loadout it uses (Arena: the gun without its power-ups).
+	mut := raidBoss.Mutator
+	lr := lo
+	if mut == game.Arena {
+		lr = game.LoadoutOf(game.ArenaWeapon(weapon))
+		lr.LevelMult = lo.LevelMult
+	}
 	if h.Voice {
-		return applyVoice(tx, h, lo, raidBoss, vit, boost)
+		return applyVoice(tx, h, lo, lr, raidBoss, vit, boost)
 	}
 	fx, err := effects(tx, h.UserID, h.At)
 	if err != nil {
 		return err
 	}
-	if fx[game.EffectLuck] > 0 {
-		lo.FindPct *= game.CharmMult
+	for _, l := range []*game.Loadout{&lo, &lr} {
+		if fx[game.EffectLuck] > 0 {
+			l.FindPct *= game.CharmMult
+		}
+		if fx[game.EffectVenom] > 0 {
+			l.PoisonPct *= game.VenomMult
+		}
+		if fx[game.EffectFocus] > 0 {
+			l.CritChanceMult = game.FocusMult
+		}
+		l.AlwaysCrit = fx[game.EffectDeadeye] > 0
+		l.Analyser = fx[game.EffectAnalyse] > 0
 	}
-	if fx[game.EffectVenom] > 0 {
-		lo.PoisonPct *= game.VenomMult
+	// Instagib: every message crits, and poison and echoes do nothing.
+	instagib := mut == game.Instagib
+	if instagib {
+		lr.AlwaysCrit, lr.PoisonPct = true, 0
 	}
-	if fx[game.EffectFocus] > 0 {
-		lo.CritChanceMult = game.FocusMult
-	}
-	lo.AlwaysCrit = fx[game.EffectDeadeye] > 0
-	lo.Analyser = fx[game.EffectAnalyse] > 0
 	// Weaknesses and resistances (rolled per boss): x2 (x3 with Weakspot)
 	// or x0.5 on crits, echoes, poison and the Vorpal chance.
 	rt, lt := raidBoss.Traits, p.traits
-	rm := func(x game.Trait) float64 { return rt.MultFor(x, lo) }
+	rm := func(x game.Trait) float64 { return rt.MultFor(x, lr) }
 	lm := func(x game.Trait) float64 { return lt.MultFor(x, lo) }
-	rd, crit := game.Damage(m, lo, rm(game.TraitCrit), critRoll, boost)
-	ld, _ := game.Damage(m, lo, lm(game.TraitCrit), critRoll, boost)
+	// One crit roll for both hits; they differ only when a mutator changes
+	// the raid hit's chance.
+	rd, crit := game.Damage(m, lr, rm(game.TraitCrit), critRoll, boost)
+	ld, lcrit := game.Damage(m, lo, lm(game.TraitCrit), critRoll, boost)
 	var special []string
 	// Opener: the first message after a quiet spell hits triple.
-	if lo.Opener && h.At.Unix()-p.lastMsgAt >= game.OpenerGapSecs {
-		rd, ld = rd*game.OpenerMult, ld*game.OpenerMult
+	if quiet := h.At.Unix()-p.lastMsgAt >= game.OpenerGapSecs; quiet && (lr.Opener || lo.Opener) {
+		if lr.Opener {
+			rd *= game.OpenerMult
+		}
+		if lo.Opener {
+			ld *= game.OpenerMult
+		}
 		special = append(special, "opener")
 	}
 
@@ -231,9 +253,14 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		}
 	}
 	// Chain Crit: a crit may crit again, and again.
-	if crit && lo.ChainCrit {
+	if (crit || lcrit) && lo.ChainCrit {
 		for i := 0; i < game.ChainCritMax && rng.Float64() < game.ChainCritOdds; i++ {
-			rd, ld = rd*2, ld*2
+			if crit {
+				rd *= 2
+			}
+			if lcrit {
+				ld *= 2
+			}
 			special = append(special, "chain")
 		}
 	}
@@ -250,13 +277,17 @@ func applyHit(tx *sql.Tx, h Hit) error {
 
 	// Vorpal: the player's own boss and the next die outright (past the
 	// wall: just the one), and the raid boss loses a quarter.
-	vorpalChance := game.VorpalChance * float64(lo.Vorpal)
-	if fx[game.EffectVorpal] > 0 {
-		vorpalChance += game.VorpalEdgeChance
+	vorpalOf := func(l game.Loadout) float64 {
+		c := game.VorpalChance * float64(l.Vorpal)
+		if fx[game.EffectVorpal] > 0 {
+			c += game.VorpalEdgeChance
+		}
+		return c
 	}
+	vorpalChance, raidChance := vorpalOf(lo), vorpalOf(lr)
 	// One roll each, checked against each boss's own chance.
 	vr := rng.Float64()
-	raidVorpal := vorpalChance > 0 && vr < vorpalChance*rm(game.TraitVorpal)
+	raidVorpal := raidChance > 0 && vr < raidChance*rm(game.TraitVorpal)
 	ladderVorpal := vorpalChance > 0 && vr < vorpalChance*lm(game.TraitVorpal)
 	vorpal := raidVorpal || ladderVorpal
 	// Mega Vorpal: six of your bosses (two past the wall) and half the raid
@@ -265,7 +296,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if lo.MegaVorpal {
 		mr = rng.Float64()
 	}
-	raidMega := mr < game.MegaVorpalChance*rm(game.TraitVorpal)
+	raidMega := lr.MegaVorpal && mr < game.MegaVorpalChance*rm(game.TraitVorpal)
 	megaVorpal := mr < game.MegaVorpalChance*lm(game.TraitVorpal)
 	if raidMega || raidVorpal {
 		bites += int64(float64(raidBoss.HP) * game.VorpalRaidShare(raidMega))
@@ -283,29 +314,56 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	}
 
 	// Echo (the artefact and the power-ups): the message may echo for
-	// 1-100% of its damage, and each echo may echo again.
-	echoChance := lo.EchoPct / 100
-	if fx[game.EffectEcho] > 0 {
-		echoChance += game.EchoChance
-	}
-	echoChance = math.Min(game.EchoChanceMax, echoChance)
-	if echoChance > 0 {
-		for i := 0; i < game.EchoMax && rng.Float64() < echoChance; i++ {
-			share := 0.01 + 0.99*rng.Float64()
-			if lo.MegaEcho {
-				share = 1
-			}
-			rd += int64(float64(lineRd) * share * rm(game.TraitEcho))
-			ld += int64(float64(lineLd) * share * lm(game.TraitEcho))
-			special = append(special, "echo")
+	// 1-100% of its damage, and each echo may echo again. One chain of
+	// rolls for both hits, each going on while its own chance holds.
+	echoOf := func(l game.Loadout) float64 {
+		c := l.EchoPct / 100
+		if fx[game.EffectEcho] > 0 {
+			c += game.EchoChance
 		}
+		return math.Min(game.EchoChanceMax, c)
+	}
+	echoL, echoR := echoOf(lo), echoOf(lr)
+	if instagib {
+		echoR = 0
+	}
+	for i, onR, onL := 0, echoR > 0, echoL > 0; i < game.EchoMax && (onR || onL); i++ {
+		u := rng.Float64()
+		onR, onL = onR && u < echoR, onL && u < echoL
+		if !onR && !onL {
+			break
+		}
+		share := 0.01 + 0.99*rng.Float64()
+		if onR {
+			sr := share
+			if lr.MegaEcho {
+				sr = 1
+			}
+			rd += int64(float64(lineRd) * sr * rm(game.TraitEcho))
+		}
+		if onL {
+			sl := share
+			if lo.MegaEcho {
+				sl = 1
+			}
+			ld += int64(float64(lineLd) * sl * lm(game.TraitEcho))
+		}
+		special = append(special, "echo")
 	}
 
 	// Critical Echo: a crit echoes in full.
-	if crit && lo.CritEcho {
-		rd += int64(float64(lineRd) * rm(game.TraitEcho))
-		ld += int64(float64(lineLd) * lm(game.TraitEcho))
+	if lo.CritEcho && ((crit && !instagib) || lcrit) {
+		if crit && !instagib {
+			rd += int64(float64(lineRd) * rm(game.TraitEcho))
+		}
+		if lcrit {
+			ld += int64(float64(lineLd) * lm(game.TraitEcho))
+		}
 		special = append(special, "echo")
+	}
+	// Berserk: everyone does half as much again to the raid boss.
+	if mut == game.Berserk {
+		rd = int64(float64(rd) * game.BerserkMult)
 	}
 
 	// Rally (Season 2, S6): others in the fight raise your raid damage, and
@@ -351,7 +409,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if err := dealRaidSplit(tx, parts, true, rng, h.At); err != nil {
 		return err
 	}
-	if err := heal(tx, h.UserID, game.Heal(rd, raidBoss.HP, vit.max, lo), h.At); err != nil {
+	if err := heal(tx, h.UserID, game.Heal(rd, raidBoss.HP, vit.max, lr), h.At); err != nil {
 		return err
 	}
 	kills, err := dealLadder(tx, h.UserID, ld, rng, h.At)
@@ -375,7 +433,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		if err := dealRaid(tx, h.UserID, plain, rng, h.At); err != nil {
 			return err
 		}
-		if err := heal(tx, h.UserID, game.Heal(plain, raidBoss.HP, vit.max, lo), h.At); err != nil {
+		if err := heal(tx, h.UserID, game.Heal(plain, raidBoss.HP, vit.max, lr), h.At); err != nil {
 			return err
 		}
 		rd += plain
@@ -388,9 +446,9 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	// slices of the raid boss Vorpal and Thunderclap take, nor on the bosses
 	// Vorpal kills outright: with a big poison build one Mega Vorpal was
 	// taking 225% of a raid boss, and a Vorpal past the wall killing three.
-	if lo.PoisonPct > 0 {
+	if lo.PoisonPct > 0 || lr.PoisonPct > 0 {
 		// In floats: rd x PoisonPct overflowed int64 for hits past ~7e15 (B3).
-		pr := int64(float64(own) * float64(lo.PoisonPct) / 100 * rm(game.TraitPoison))
+		pr := int64(float64(own) * float64(lr.PoisonPct) / 100 * rm(game.TraitPoison))
 		pl := int64(float64(ld-ldVorpal) * float64(lo.PoisonPct) / 100 * lm(game.TraitPoison))
 		for i := int64(1); i <= PoisonTicks; i++ {
 			tr, tl := pr/PoisonTicks, pl/PoisonTicks
@@ -472,11 +530,14 @@ func applyHit(tx *sql.Tx, h Hit) error {
 // crits, weaknesses, unique effects, poison, finds or adrenaline, and it
 // isn't a message. The tick's own ID seeds the ladder's variant and loot
 // rolls, as a message's does.
-func applyVoice(tx *sql.Tx, h Hit, lo game.Loadout, raidBoss game.Boss, vit vitals, boost int) error {
+func applyVoice(tx *sql.Tx, h Hit, lo, lr game.Loadout, raidBoss game.Boss, vit vitals, boost int) error {
 	rng := rand.New(rand.NewPCG(h.MsgID, rngSalt))
 	m := game.Msg{Chars: h.Chars}
-	rd, _ := game.Damage(m, lo, 1, 1, boost)
-	ld := rd
+	rd, _ := game.Damage(m, lr, 1, 1, boost) // lr: the raid boss's mutator's loadout
+	ld, _ := game.Damage(m, lo, 1, 1, boost)
+	if raidBoss.Mutator == game.Berserk {
+		rd = int64(float64(rd) * game.BerserkMult)
+	}
 	idx, _, _, err := currentRaid(tx)
 	if err != nil {
 		return err
@@ -489,7 +550,7 @@ func applyVoice(tx *sql.Tx, h Hit, lo game.Loadout, raidBoss game.Boss, vit vita
 	if err := dealRaid(tx, h.UserID, rd, rng, h.At); err != nil {
 		return err
 	}
-	if err := heal(tx, h.UserID, game.Heal(rd, raidBoss.HP, vit.max, lo), h.At); err != nil {
+	if err := heal(tx, h.UserID, game.Heal(rd, raidBoss.HP, vit.max, lr), h.At); err != nil {
 		return err
 	}
 	if _, err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
@@ -789,8 +850,9 @@ func currentRaid(q querier) (int, int64, game.Boss, error) {
 	var v game.Variant
 	var power float64
 	var traits string
-	err := q.QueryRow(`SELECT idx, dmg, variant, power, traits FROM raids WHERE ended IS NULL ORDER BY idx DESC LIMIT 1`).Scan(&idx, &dmg, &v, &power, &traits)
-	b := game.Raid(idx).With(v).Scaled(power)
+	var mut game.Mutator
+	err := q.QueryRow(`SELECT idx, dmg, variant, power, traits, mutator FROM raids WHERE ended IS NULL ORDER BY idx DESC LIMIT 1`).Scan(&idx, &dmg, &v, &power, &traits, &mut)
+	b := game.Raid(idx).With(v).Scaled(power).Mutated(mut)
 	b.Traits = game.ParseTraits(traits)
 	return idx, dmg, b, err
 }
@@ -824,7 +886,8 @@ func loadout(q querier, user string) (game.Loadout, bool, error) {
 // returns the next boss.
 func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Rand, at time.Time) (game.Boss, error) {
 	var firstBlood string
-	if err := tx.QueryRow(`SELECT first_blood FROM raids WHERE idx = ?`, idx).Scan(&firstBlood); err != nil {
+	var wasMut game.Mutator
+	if err := tx.QueryRow(`SELECT first_blood, mutator FROM raids WHERE idx = ?`, idx).Scan(&firstBlood, &wasMut); err != nil {
 		return game.Boss{}, err
 	}
 	// Only those who hurt it (a Medic's revives alone make a row too).
@@ -857,6 +920,18 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	}
 	rows.Close()
 	awards := raidAwards(fighters)
+	// Last Man Standing (M3): everyone still on their feet at the kill.
+	if wasMut == game.LastMan {
+		for _, f := range fighters {
+			v, err := loadVitals(tx, f.id, at)
+			if err != nil {
+				return game.Boss{}, err
+			}
+			if !v.out {
+				awards = append(awards, Award{Award: AwardLastMan, Name: f.name, ID: f.id})
+			}
+		}
+	}
 
 	var top []TopHit
 	var drops []Drop
@@ -940,7 +1015,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	if err := tx.QueryRow(`SELECT power, variant FROM raids WHERE idx = ?`, idx).Scan(&size, &was); err != nil {
 		return game.Boss{}, err
 	}
-	spawned := game.Raid(idx).With(was).Scaled(size)
+	spawned := game.Raid(idx).With(was).Scaled(size).Mutated(wasMut)
 	done := 1.0
 	if spawned.HP > 0 {
 		done = float64(total) / float64(spawned.HP)
@@ -952,11 +1027,13 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 		v = game.RollStrongVariant(rng)
 	}
 	traits := rollTraits(rng)
+	mut := rollMutator(rng) // one in three bends the rules (M3)
 	// It arrives a minute later (T6), and is counted from then.
-	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power, traits) VALUES (?, ?, ?, ?, ?)`, idx+1, at.Unix()+raidArrival(), v, power, traits.Encode()); err != nil {
+	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power, traits, mutator) VALUES (?, ?, ?, ?, ?, ?)`,
+		idx+1, at.Unix()+raidArrival(), v, power, traits.Encode(), mut); err != nil {
 		return game.Boss{}, err
 	}
-	next := game.Raid(idx + 1).With(v).Scaled(power)
+	next := game.Raid(idx + 1).With(v).Scaled(power).Mutated(mut)
 	next.Traits = traits
 	// Discord hears about every RaidPostEvery-th raid boss only (18 Dec
 	// 2026, the user).
@@ -1112,3 +1189,7 @@ func catchUp(tx *sql.Tx, now time.Time) (int, error) {
 var sweepKills = func(idx int) int { return idx }
 
 var rollTraits = func(r game.RNG) game.Traits { return game.RollTraits(r) }
+
+// rollMutator rolls a new raid boss's mutator (a seam: tests have none
+// unless they're testing mutators).
+var rollMutator = func(r game.RNG) game.Mutator { return game.RollMutator(r) }

@@ -27,6 +27,10 @@ type BossView struct {
 	History    string       `json:"history,omitempty"` // on hover
 	Variant    game.Variant `json:"variant,omitempty"`
 	Sprite     string       `json:"sprite,omitempty"` // "" for the placeholder
+	// Mutator is a raid boss's mutator (M3): its name and what it does.
+	Mutator     game.Mutator `json:"mutator,omitempty"`
+	MutatorName string       `json:"mutator_name,omitempty"`
+	MutatorDesc string       `json:"mutator_desc,omitempty"`
 }
 
 // BossSprite says where a boss's picture is ("" for none); main sets it
@@ -38,8 +42,12 @@ var BossSprite = func(id string, v game.Variant) string { return "" }
 var PetSprite = func(id string) string { return "" }
 
 func bossView(idx int, b game.Boss, dmg int64) BossView {
-	return BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, WeakText: b.Traits.WeakText(), ResistText: b.Traits.ResistText(),
+	v := BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, WeakText: b.Traits.WeakText(), ResistText: b.Traits.ResistText(),
 		Blurb: b.Blurb, History: b.History, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant)}
+	if mi, ok := game.MutatorOf(b.Mutator); ok {
+		v.Mutator, v.MutatorName, v.MutatorDesc = mi.ID, mi.Name, mi.Desc
+	}
+	return v
 }
 
 // PowerUpView is a power-up slotted into a weapon.
@@ -319,13 +327,13 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	}
 	if step := game.Step(raid.HP, dmg) + 1; step < 100/game.AttackEvery {
 		st.Threat.NextPct = game.StepPct(step)
-		st.Threat.Share = int(math.Round(100 * game.SweepShare(step, raid.Variant, sweepKills(idx))))
+		st.Threat.Share = int(math.Round(100 * game.MutatedSweep(game.SweepShare(step, raid.Variant, sweepKills(idx)), raid.Mutator)))
 	}
 	var started int64
 	if err := s.db.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started); err != nil {
 		return nil, err
 	}
-	st.Threat.TireFrom, st.Threat.TireTo = started+game.TireFrom, started+game.TireTo
+	st.Threat.TireFrom, st.Threat.TireTo = started+raid.TireFromSecs(), started+game.TireTo
 	if started > now.Unix() {
 		st.Threat.Arrives = started
 	}
@@ -543,12 +551,16 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		m.Effects = append(m.Effects, EffectView{e, effectNames[e], until - now.Unix()})
 	}
 	slices.SortFunc(m.Effects, func(a, b EffectView) int { return cmp.Compare(a.Name, b.Name) })
+	noMedkits, err := lastManUp(s.db)
+	if err != nil {
+		return nil, err
+	}
 	for _, it := range its {
 		v := itemView(it, vit.level)
 		if it.Equipped && it.Kind == game.KindWeapon {
 			v.withVorpalDry(it.Weapon, vorpalDry)
 		}
-		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit)
+		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit, noMedkits)
 		if !it.Equipped {
 			v.Sell = sellValue(it)
 			v.Listable = Listable(it) == ""
@@ -562,7 +574,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 }
 
 // action is what tapping an item does, and why it can't now ("" if it can).
-func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline float64, vit vitals) (string, string) {
+func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline float64, vit vitals, noMedkits bool) (string, string) {
 	switch it.Kind {
 	case game.KindWeapon, game.KindPet:
 		if it.Equipped {
@@ -583,6 +595,9 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 	case game.KindKit:
 		switch {
 		case it.Thing == "medkit":
+			if noMedkits {
+				return "Use", "Last Man Standing: no Medkits"
+			}
 			if !vit.out && vit.hp >= float64(vit.max) {
 				return "Use", "You're at full health"
 			}
@@ -635,7 +650,7 @@ func (s *Store) Announcements(after int64) ([]KillView, error) {
 
 func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 	rows, err := s.db.Query(`SELECT k.id, k.kind, k.boss_idx, k.boss, COALESCE(u.name, ''), k.top, k.drops,
-		k.next_idx, k.next_variant, COALESCE(r.power, 1), k.finisher, k.awards, k.at
+		k.next_idx, k.next_variant, COALESCE(r.power, 1), COALESCE(r.mutator, ''), k.finisher, k.awards, k.at
 		FROM kills k LEFT JOIN users u ON u.id = k.user LEFT JOIN raids r ON r.idx = k.next_idx `+tail, args...)
 	if err != nil {
 		return nil, err
@@ -648,11 +663,12 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 		var nextIdx int
 		var nextVariant game.Variant
 		var nextPower float64
-		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &k.Finisher, &awards, &k.At); err != nil {
+		var nextMut game.Mutator
+		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &nextMut, &k.Finisher, &awards, &k.At); err != nil {
 			return nil, err
 		}
 		if nextIdx >= 0 {
-			next := bossView(nextIdx, game.Raid(nextIdx).With(nextVariant).Scaled(nextPower), 0)
+			next := bossView(nextIdx, game.Raid(nextIdx).With(nextVariant).Scaled(nextPower).Mutated(nextMut), 0)
 			k.Next = &next
 		}
 		if err := json.Unmarshal([]byte(top), &k.Top); err != nil {

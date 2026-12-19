@@ -97,8 +97,9 @@ type Boss struct {
 	Blurb   string  `json:"blurb,omitempty"`   // flavour: a joke at their expense, on the boss card
 	History string  `json:"history,omitempty"` // who they were, on hover
 	Variant Variant `json:"variant,omitempty"`
-	Luck    float64 `json:"-"` // extra drop luck (variants)
-	Pet     *PetDef `json:"-"` // the pet only this boss drops, if any
+	Mutator Mutator `json:"mutator,omitempty"` // raid bosses only (M3)
+	Luck    float64 `json:"-"`                 // extra drop luck (variants)
+	Pet     *PetDef `json:"-"`                 // the pet only this boss drops, if any
 }
 
 // PetDef is a boss's pet: a cosmetic only that boss drops, very rarely.
@@ -274,19 +275,23 @@ const (
 const RaidArrivalSecs = 60
 
 // Fatigue is the share of its hit points a raid boss age seconds old still has.
-func Fatigue(age int64) float64 {
+func Fatigue(age int64) float64 { return FatigueFrom(age, TireFrom) }
+
+// FatigueFrom is Fatigue for a boss that starts tiring from seconds old
+// (Sudden Death starts sooner).
+func FatigueFrom(age, from int64) float64 {
 	switch {
-	case age <= TireFrom:
+	case age <= from:
 		return 1
 	case age >= TireTo:
 		return 0
 	}
-	return float64(TireTo-age) / float64(TireTo-TireFrom)
+	return float64(TireTo-age) / float64(TireTo-from)
 }
 
 // Tired is the boss as it is age seconds after it spawned (at least 1 HP).
 func (b Boss) Tired(age int64) Boss {
-	if f := Fatigue(age); f < 1 {
+	if f := FatigueFrom(age, b.TireFromSecs()); f < 1 {
 		b.HP = max(1, int64(math.Floor(float64(b.HP)*f)))
 	}
 	return b

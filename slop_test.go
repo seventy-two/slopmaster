@@ -183,6 +183,8 @@ func openTestStore(t *testing.T) *Store {
 	// Neutral bosses: weaknesses and resistances are random and would move
 	// every damage figure. TestBossTraits turns them on.
 	rollTraits = func(game.RNG) game.Traits { return game.Traits{} }
+	// No mutators either; TestMutators turns them on.
+	rollMutator = func(game.RNG) game.Mutator { return game.NoMutator }
 	// Full-size sweeps: most fight tests predate the early ramp, which
 	// TestEarlyRaidsHitSofter covers.
 	sweepKills = func(int) int { return 10 }

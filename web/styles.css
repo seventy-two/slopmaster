@@ -778,6 +778,18 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .threat .tiring { color: var(--muted); font-size: 12px; margin-top: 1px; }
 .threat .tired { color: var(--rage); }
 .threat .rally { color: var(--coin); white-space: nowrap; }
+/* A raid boss's mutator (M3): its name as a bevelled tag, what it does beside it. */
+.weak .mutator { margin: 2px 0 4px; font-size: 13px; line-height: 1.35; }
+.weak .mutator .mut-name {
+    display: inline-block; padding: 0 6px; margin-right: 2px;
+    font-family: "Silkscreen", "Petrov Sans", monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em;
+    color: #fff; background: linear-gradient(#b8326e, #7a1446); border: 1px solid #e0679c; border-bottom-color: #4a0b2a;
+}
+.weak .mutator.mut-instagib .mut-name { background: linear-gradient(#4f43c9, #2a1f86); border-color: #8a80ff #8a80ff #160f55; }
+.weak .mutator.mut-arena .mut-name { background: linear-gradient(#7a7f89, #4b5059); border-color: #a9aeb8 #a9aeb8 #2b2f36; }
+.weak .mutator.mut-berserk .mut-name { background: linear-gradient(#c8461c, #85260b); border-color: #ff8a5c #ff8a5c #4d1504; }
+.weak .mutator.mut-lastman .mut-name { background: linear-gradient(#2f8a4a, #185a2c); border-color: #6fd08c #6fd08c #0b3318; }
+.weak .mutator .mut-desc { color: var(--muted); }
 /* Raid awards on a kill in Recent (M2). */
 .feed .awards { font-size: 12px; color: var(--muted); margin-top: 1px; }
 .feed .awards .award { color: var(--accent); text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em; white-space: nowrap; }

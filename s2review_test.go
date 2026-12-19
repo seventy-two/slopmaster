@@ -3,6 +3,7 @@ package main
 import (
 	"compress/gzip"
 	"encoding/json"
+	"math/rand/v2"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -175,8 +176,8 @@ func TestWallCarriesOn(t *testing.T) {
 	require.NoError(t, err)
 	_, err = s.db.Exec(`INSERT INTO raids (idx, started) VALUES (19, ?)`, t0.Unix())
 	require.NoError(t, err)
-	require.NoError(t, setMeta(s.db, "version", "24"))
-	require.NoError(t, migrate(s.db))
+	_, err = s.db.Exec(migrations[25-1])
+	require.NoError(t, err)
 	v, ok, err := getMeta(s.db, "wall_base")
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -354,4 +355,122 @@ func TestMedicAndPunchingBag(t *testing.T) {
 	}
 	assert.Equal(t, "Name b", names[AwardMedic])
 	assert.Equal(t, "Name a", names[AwardPunchingBag], "both took one; a did more damage")
+}
+
+// setMutator gives the raid boss up a mutator.
+func setMutator(t *testing.T, s *Store, m game.Mutator) {
+	t.Helper()
+	_, err := s.db.Exec(`UPDATE raids SET mutator = ? WHERE ended IS NULL`, m)
+	require.NoError(t, err)
+}
+
+// lastHit is a player's newest hit's raid and ladder damage.
+func lastHit(t *testing.T, s *Store, user string) (raid, ladder int64, crit bool) {
+	t.Helper()
+	require.NoError(t, s.db.QueryRow(`SELECT raid, ladder, crit FROM hits WHERE user = ? AND kind = 'hit' ORDER BY id DESC LIMIT 1`, user).Scan(&raid, &ladder, &crit))
+	return raid, ladder, crit
+}
+
+// TestMutators (M3): each bends the raid fight's rules, and only the raid's.
+func TestMutators(t *testing.T) {
+	t.Run("instagib", func(t *testing.T) {
+		s := openTestStore(t)
+		wearNew(t, s, "a", weapon(0, true, "poison5"))
+		setMutator(t, s, game.Instagib)
+		for i := range 5 {
+			require.NoError(t, s.Apply([]Hit{hit(uint64(10+i), "a", 100)}, Cursor{}))
+			rd, _, crit := lastHit(t, s, "a")
+			assert.True(t, crit)
+			assert.Equal(t, int64(200), rd, "every message crits")
+		}
+		var pr, pl int64
+		require.NoError(t, s.db.QueryRow(`SELECT SUM(raid), SUM(ladder) FROM poison`).Scan(&pr, &pl))
+		assert.Zero(t, pr, "no poison on the raid boss")
+		assert.Positive(t, pl, "your own boss still takes it")
+	})
+	t.Run("arena", func(t *testing.T) {
+		s := openTestStore(t)
+		w := weapon(1, true, "damage", "damage", "damage", "damage", "damage", "damage")
+		w.Weapon.Identified = true
+		wearNew(t, s, "a", w)
+		setMutator(t, s, game.Arena)
+		require.NoError(t, s.Apply([]Hit{hit(1, "a", 100)}, Cursor{}))
+		rd, ld, crit := lastHit(t, s, "a")
+		require.False(t, crit)
+		assert.Equal(t, int64(120), rd, "the level's +20% only")
+		assert.Equal(t, int64(180), ld, "power-ups still count on your own boss")
+	})
+	t.Run("berserk", func(t *testing.T) {
+		s := openTestStore(t)
+		setMutator(t, s, game.Berserk)
+		require.NoError(t, s.Apply([]Hit{hit(1, "b", 10), hit(2, "a", 100)}, Cursor{}))
+		rd, ld, _ := lastHit(t, s, "a")
+		assert.Equal(t, int64(150+15), rd, "+50%, then b's rally")
+		assert.Equal(t, int64(100), ld)
+		require.NoError(t, s.Apply([]Hit{hit(3, "a", 400)}, Cursor{})) // past 90%
+		assert.InDelta(t, 100-150*game.SweepShare(1, game.Normal, 10), vitalsAt(t, s, "b", t0).hp, 0.01, "attacks take half as much again")
+	})
+	t.Run("last man standing", func(t *testing.T) {
+		s := openTestStore(t)
+		require.NoError(t, s.Apply([]Hit{hit(1, "a", 10), hit(2, "b", 10)}, Cursor{}))
+		setMutator(t, s, game.LastMan)
+		require.NoError(t, setHP(s.db, "b", 0, t0))
+		give(t, s, "a", thing("medkit"))
+		_, err := s.Revive("a", "b", t0)
+		refused(t, err, "Last Man Standing")
+		me := mine(t, s, "a")
+		for _, it := range me.Items {
+			if it.Thing == "medkit" {
+				assert.Equal(t, "Last Man Standing: no Medkits", it.Why)
+			}
+		}
+		require.NoError(t, s.Apply([]Hit{hit(3, "a", game.RaidBaseHP)}, Cursor{}))
+		ks, err := s.kills(`WHERE k.kind = 'raid'`)
+		require.NoError(t, err)
+		var standing []string
+		for _, a := range ks[0].Awards {
+			if a.Award == AwardLastMan {
+				standing = append(standing, a.Name)
+			}
+		}
+		assert.Equal(t, []string{"Name a"}, standing, "b was knocked out")
+	})
+	t.Run("sudden death", func(t *testing.T) {
+		s := openTestStore(t)
+		setMutator(t, s, game.SuddenDeath)
+		st, err := s.State("", t0)
+		require.NoError(t, err)
+		assert.Equal(t, int64(game.RaidBaseHP*3/2), st.Raid.HP)
+		assert.Equal(t, "Sudden Death", st.Raid.MutatorName)
+		assert.Equal(t, t0.Unix()+game.SuddenDeathTire, st.Threat.TireFrom)
+		st, err = s.State("", t0.Add(3*time.Hour))
+		require.NoError(t, err)
+		assert.Equal(t, int64(game.RaidBaseHP*3/2/2), st.Raid.HP, "half tired by 3 hours")
+	})
+}
+
+// TestRaidBossesRollMutators (M3): about one raid boss in three, shown on
+// the next boss in the kill.
+func TestRaidBossesRollMutators(t *testing.T) {
+	n := 0
+	r := rand.New(rand.NewPCG(1, 2))
+	seen := map[game.Mutator]bool{}
+	for range 3000 {
+		if m := game.RollMutator(r); m != game.NoMutator {
+			n++
+			seen[m] = true
+		}
+	}
+	assert.InDelta(t, 1000, n, 80)
+	assert.Len(t, seen, len(game.Mutators))
+
+	s := openTestStore(t)
+	rollMutator = func(game.RNG) game.Mutator { return game.Berserk }
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", game.RaidBaseHP)}, Cursor{}))
+	st, err := s.State("", t0)
+	require.NoError(t, err)
+	assert.Equal(t, game.Berserk, st.Raid.Mutator)
+	ks, err := s.kills(`WHERE k.kind = 'raid'`)
+	require.NoError(t, err)
+	assert.Equal(t, game.Berserk, ks[0].Next.Mutator)
 }

@@ -19,6 +19,9 @@ const (
 	AwardHeadShot    = "Head Shot"    // the biggest single message on it
 	AwardMedic       = "Medic"        // the most knocked-out friends revived
 	AwardPunchingBag = "Punching Bag" // the most of its attacks taken
+	// AwardLastMan goes to everyone still standing when a Last Man Standing
+	// raid boss dies (the mutator, M3).
+	AwardLastMan = "Last Man Standing"
 )
 
 // fighter is what the awards look at for one person in a raid fight.

@@ -376,6 +376,8 @@ var migrations = []string{
 	 ALTER TABLE raid_dmg ADD COLUMN sweeps INTEGER NOT NULL DEFAULT 0;
 	 ALTER TABLE raids ADD COLUMN first_blood TEXT NOT NULL DEFAULT '';
 	 ALTER TABLE kills ADD COLUMN awards TEXT NOT NULL DEFAULT '[]';`,
+	// 27: raid boss mutators (M3), rolled at spawn; '' for none.
+	`ALTER TABLE raids ADD COLUMN mutator TEXT NOT NULL DEFAULT '';`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

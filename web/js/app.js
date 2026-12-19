@@ -346,6 +346,12 @@ function drawBoss(card, b, mult) {
     const weak = $('[data-weak]', card);
     weak.replaceChildren();
     if (b.blurb) weak.append(el('div', 'blurb', b.blurb));
+    // A raid boss's mutator (M3): it bends the rules for this fight.
+    if (b.mutator_name) {
+        const m = el('div', `mutator mut-${b.mutator}`);
+        m.append(el('span', 'mut-name', b.mutator_name), ' ', el('span', 'mut-desc', b.mutator_desc));
+        weak.append(m);
+    }
     if (b.weak_text) weak.append(el('div', 'weak-tag', `${b.weak_text}\u00a0×${mult}`));
     if (b.resist_text) weak.append(el('div', 'resist-tag', `${b.resist_text}\u00a0×½`));
     if (!b.weak_text && !b.resist_text) weak.append(el('div', '', 'No weaknesses'));
@@ -1191,7 +1197,8 @@ function drawThreat(st) {
     } else {
         life.append(el('span', 'tired', 'Worn out: the next hit kills it'));
     }
-    tip(life, `A raid boss starts tiring 3 hours after it spawns, losing HP evenly until it has none at 4 hours. The damage already on it counts.`).tabIndex = -1;
+    const from = Math.round(4 - (t.tire_to - t.tire_from) / 3600);
+    tip(life, `This raid boss starts tiring ${from} hours after it arrives, losing HP evenly until it has none at 4 hours. The damage already on it counts.`).tabIndex = -1;
     if (t.rally.length) {
         const r = el('span', 'rally', st.me
             ? `Rally +${Math.round(t.rally_bonus * 100)}%`
