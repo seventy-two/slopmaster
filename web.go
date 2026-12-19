@@ -1,15 +1,18 @@
 package main
 
 import (
+	"compress/gzip"
 	"embed"
 	"encoding/json"
 	"errors"
 	"github.com/seventy-two/slopmaster/game"
+	"io"
 	"io/fs"
 	"log"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -146,7 +149,64 @@ func (s *Server) sellBare(w http.ResponseWriter, r *http.Request) {
 	s.actionResult(w, user, msg, err)
 }
 
-func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// The page's JSON goes gzipped (B6, 19 Dec 2026: /api/state averaged
+	// 223 KB, 1.8 GB a day, sent whole on every message). Not the event
+	// stream, which has to flush as it goes.
+	if r.URL.Path != "/api/events" && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		gw := &gzipJSON{ResponseWriter: w}
+		defer gw.Close()
+		w = gw
+	}
+	s.mux.ServeHTTP(w, r)
+}
+
+// gzipJSON gzips a response if it turns out to be JSON (decided when the
+// header is written), and passes anything else through untouched.
+type gzipJSON struct {
+	http.ResponseWriter
+	gz      *gzip.Writer
+	decided bool
+}
+
+func (g *gzipJSON) WriteHeader(code int) {
+	if !g.decided {
+		g.decided = true
+		h := g.Header()
+		h.Add("Vary", "Accept-Encoding")
+		if strings.HasPrefix(h.Get("Content-Type"), "application/json") && h.Get("Content-Encoding") == "" {
+			h.Set("Content-Encoding", "gzip")
+			h.Del("Content-Length")
+			g.gz = gzipPool.Get().(*gzip.Writer)
+			g.gz.Reset(g.ResponseWriter)
+		}
+	}
+	g.ResponseWriter.WriteHeader(code)
+}
+
+func (g *gzipJSON) Write(b []byte) (int, error) {
+	if !g.decided {
+		g.WriteHeader(http.StatusOK)
+	}
+	if g.gz != nil {
+		return g.gz.Write(b)
+	}
+	return g.ResponseWriter.Write(b)
+}
+
+// Close finishes the gzip stream, if there is one.
+func (g *gzipJSON) Close() {
+	if g.gz != nil {
+		g.gz.Close()
+		gzipPool.Put(g.gz)
+		g.gz = nil
+	}
+}
+
+var gzipPool = sync.Pool{New: func() any {
+	w, _ := gzip.NewWriterLevel(io.Discard, gzip.DefaultCompression)
+	return w
+}}
 
 // noCache makes browsers check for a new page or script each time (the files
 // are tiny), so a deploy shows up without a hard refresh.

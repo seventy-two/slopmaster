@@ -1,6 +1,9 @@
 package main
 
 import (
+	"compress/gzip"
+	"encoding/json"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -71,4 +74,33 @@ func TestSwapKeepsTheBar(t *testing.T) {
 	refused(t, err, "with no weapon the bar is 100")
 	_, err = s.Use("a", id, t0.Add(61*time.Minute))
 	require.NoError(t, err, "fine once they've ended")
+}
+
+// TestStateIsGzipped (B6): the page's JSON goes gzipped when the browser
+// takes it; the page itself and the event stream don't.
+func TestStateIsGzipped(t *testing.T) {
+	srv := NewServer(&Server{Store: openTestStore(t)})
+	req := httptest.NewRequest("GET", "/api/state", nil)
+	req.Header.Set("Accept-Encoding", "gzip, deflate, br")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	require.Equal(t, 200, rec.Code)
+	assert.Equal(t, "gzip", rec.Header().Get("Content-Encoding"))
+	zr, err := gzip.NewReader(rec.Body)
+	require.NoError(t, err)
+	var st State
+	require.NoError(t, json.NewDecoder(zr).Decode(&st))
+	assert.NotEmpty(t, st.Raid.Name)
+
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest("GET", "/api/state", nil))
+	assert.Empty(t, rec.Header().Get("Content-Encoding"), "only when asked")
+	assert.True(t, json.Valid(rec.Body.Bytes()))
+
+	req = httptest.NewRequest("GET", "/", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	assert.Empty(t, rec.Header().Get("Content-Encoding"))
+	assert.Contains(t, rec.Body.String(), "Slopmaster")
 }
