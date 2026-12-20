@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"math"
@@ -57,6 +58,11 @@ func (s *Store) Apply(hits []Hit, cur Cursor) error {
 		if err := applyHit(tx, h); err != nil {
 			return err
 		}
+		if BotShadow {
+			if err := shadowHit(tx, h); err != nil {
+				return err
+			}
+		}
 	}
 	if err := setCursor(tx, cur); err != nil {
 		return err
@@ -65,6 +71,69 @@ func (s *Store) Apply(hits []Hit, cur Cursor) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// BotShadow (Season 3, 20 Dec 2026, the user's ask): the bots that play
+// keep pace with an average player, quietly. Their own Discord messages
+// still count, and on top of them each person's message (or voice tick) is
+// also a bot's, with a chance of one in the number of people who chatted in
+// the last day, so each bot sends at least what an average player does, with
+// the same message lengths. The damage is then the bot's own gear's, so a bot
+// climbs and gears up like a middling player, not like the top few.
+var BotShadow = true
+
+// ShadowWindow is how far back a person's last message counts them as
+// chatting, for BotShadow.
+const ShadowWindow = 24 * time.Hour
+
+// shadowHit gives each bot its shadow of a person's hit h, by chance.
+func shadowHit(tx *sql.Tx, h Hit) error {
+	if h.Bot {
+		return nil
+	}
+	var people int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM users WHERE bot = 0 AND last_msg_at >= ?`, h.At.Add(-ShadowWindow).Unix()).Scan(&people); err != nil {
+		return err
+	}
+	people = max(people, 1)
+	rows, err := tx.Query(`SELECT id, name FROM users WHERE bot = 1 ORDER BY id`)
+	if err != nil {
+		return err
+	}
+	type bot struct{ id, name string }
+	var bots []bot
+	for rows.Next() {
+		var b bot
+		if err := rows.Scan(&b.id, &b.name); err != nil {
+			rows.Close()
+			return err
+		}
+		bots = append(bots, b)
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	for _, b := range bots {
+		seed := shadowSeed(h.MsgID, b.id)
+		if rand.New(rand.NewPCG(seed, rngSalt^0x5bad0)).IntN(people) != 0 {
+			continue
+		}
+		sh := Hit{MsgID: seed, UserID: b.id, Name: b.name, Chars: h.Chars, Reply: h.Reply, At: h.At, Voice: h.Voice, Bot: true, Shadow: true}
+		if err := applyHit(tx, sh); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// shadowSeed is a bot's shadow's message ID: the person's mixed with the
+// bot's, so its dice differ from theirs and never repeat.
+func shadowSeed(msgID uint64, bot string) uint64 {
+	x := msgID ^ 0x9e3779b97f4a7c15
+	for _, c := range []byte(bot) {
+		x = (x ^ uint64(c)) * 0x100000001b3
+	}
+	return x
 }
 
 func pruneHits(tx *sql.Tx) error {
@@ -144,6 +213,12 @@ func (p player) boostAt(at time.Time) int {
 func applyHit(tx *sql.Tx, h Hit) error {
 	if err := touchUser(tx, h.UserID, h.Name); err != nil {
 		return err
+	}
+	// A person's message moves the raid boss's chat clock on (R1).
+	if !h.Bot && !h.Voice {
+		if err := tickChatClock(tx, h.At); err != nil {
+			return err
+		}
 	}
 	if h.Bot {
 		if _, err := tx.Exec(`UPDATE users SET bot = 1 WHERE id = ? AND bot = 0`, h.UserID); err != nil {
@@ -374,6 +449,15 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if mut == game.Berserk {
 		rd = int64(float64(rd) * game.BerserkMult)
 	}
+	// Every message counts (R5): a person's message does at least a share
+	// of the raid boss's full hit points for each character it counted.
+	if !h.Bot || h.Shadow {
+		_, _, full, err := currentRaid(tx)
+		if err != nil {
+			return err
+		}
+		rd = max(rd, game.MinRaidHit(full.HP, h.Chars))
+	}
 
 	// Rally (Season 2, S6): others in the fight raise your raid damage, and
 	// the extra is booked to them (M1).
@@ -402,11 +486,13 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	// Rally's extra goes under the names of those rallying, in equal parts
 	// (the Season 2 review, M1): on the boss card, in the top three and in
 	// their loot luck. The hitter keeps the rest, and the killing blow.
-	parts := []credit{{h.UserID, rd}}
+	// Vorpal and Thunderclap's slices are marked: they don't count towards
+	// the next boss's size (R3).
+	parts := []credit{{id: h.UserID, dmg: rd, slice: min(bites, rd)}}
 	if rallyExtra > 0 {
 		each := rallyExtra / int64(len(ralliers))
 		for _, r := range ralliers {
-			parts = append(parts, credit{r.id, each})
+			parts = append(parts, credit{id: r.id, dmg: each})
 			parts[0].dmg -= each
 		}
 	}
@@ -424,10 +510,18 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			}
 		}
 	}
-	if err := dealRaidSplit(tx, parts, true, rng, h.At); err != nil {
+	res, err := dealRaidHit(tx, parts, true, rng, h.At)
+	if err != nil {
 		return err
 	}
-	if err := heal(tx, h.UserID, game.Heal(rd, raidBoss.HP, vit.max, lr), h.At); err != nil {
+	// What Overheat held back never hit the raid boss (R4): the feed and
+	// the ledger count what got through, and the feed says it overheated.
+	if res.overheat > 0 {
+		rd = max(0, rd-res.overheat)
+		special = append(special, "overheat")
+	}
+	// Lifesteal heals on what landed, not on damage lost past a kill (B7).
+	if err := heal(tx, h.UserID, game.Heal(res.landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
 		return err
 	}
 	kills, err := dealLadder(tx, h.UserID, ld, rng, h.At)
@@ -448,10 +542,11 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	}
 	// Aftershock: killing your own boss hits the raid boss again.
 	if lo.Aftershock && kills > 0 && plain > 0 {
-		if err := dealRaid(tx, h.UserID, plain, rng, h.At); err != nil {
+		landed, err := dealRaidAs(tx, h.UserID, plain, true, rng, h.At)
+		if err != nil {
 			return err
 		}
-		if err := heal(tx, h.UserID, game.Heal(plain, raidBoss.HP, vit.max, lr), h.At); err != nil {
+		if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
 			return err
 		}
 		rd += plain
@@ -481,8 +576,9 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			if tr+tl == 0 {
 				continue
 			}
-			if _, err := tx.Exec(`INSERT INTO poison (user, raid, ladder, due, seed) VALUES (?, ?, ?, ?, ?)`,
-				h.UserID, tr, tl, h.At.Add(time.Duration(i)*PoisonEvery).Unix(), tickSeed(h.MsgID, uint64(i))); err != nil {
+			// Each tick knows which raid boss it's for (B3).
+			if _, err := tx.Exec(`INSERT INTO poison (user, raid, ladder, due, seed, raid_idx) VALUES (?, ?, ?, ?, ?, ?)`,
+				h.UserID, tr, tl, h.At.Add(time.Duration(i)*PoisonEvery).Unix(), tickSeed(h.MsgID, uint64(i)), raidIdx); err != nil {
 				return err
 			}
 		}
@@ -573,10 +669,11 @@ func applyVoice(tx *sql.Tx, h Hit, lo, lr game.Loadout, raidBoss game.Boss, vit 
 	} else if vit.out || !ok {
 		rd = 0
 	}
-	if err := dealRaid(tx, h.UserID, rd, rng, h.At); err != nil {
+	landed, err := dealRaidAs(tx, h.UserID, rd, true, rng, h.At)
+	if err != nil {
 		return err
 	}
-	if err := heal(tx, h.UserID, game.Heal(rd, raidBoss.HP, vit.max, lr), h.At); err != nil {
+	if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
 		return err
 	}
 	if _, err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
@@ -597,7 +694,7 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	rows, err := tx.Query(`SELECT p.id, p.user, u.name, p.raid, p.ladder, p.kind, p.due, p.seed FROM poison p JOIN users u ON u.id = p.user
+	rows, err := tx.Query(`SELECT p.id, p.user, u.name, p.raid, p.ladder, p.kind, p.due, p.seed, p.raid_idx FROM poison p JOIN users u ON u.id = p.user
 		WHERE p.due <= ? ORDER BY p.due, p.id`, now.Unix())
 	if err != nil {
 		return 0, err
@@ -607,11 +704,12 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		user, name, kind string
 		raid, ladder     int64
 		due, seed        int64
+		raidIdx          int // the raid boss it was queued on (-1: from before B3)
 	}
 	var ticks []tick
 	for rows.Next() {
 		var t tick
-		if err := rows.Scan(&t.id, &t.user, &t.name, &t.raid, &t.ladder, &t.kind, &t.due, &t.seed); err != nil {
+		if err := rows.Scan(&t.id, &t.user, &t.name, &t.raid, &t.ladder, &t.kind, &t.due, &t.seed, &t.raidIdx); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -642,18 +740,23 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 			return 0, err
 		} else if !ok {
 			t.raid = 0 // the next raid boss isn't here yet (T6)
+		} else if t.raidIdx >= 0 && t.raidIdx != idx {
+			t.raid = 0 // queued on a raid boss that has since died (B3)
 		}
-		if err := dealRaidAs(tx, t.user, t.raid, t.kind != "thorns", rng, now); err != nil {
+		landed, err := dealRaidAs(tx, t.user, t.raid, t.kind != "thorns", rng, now)
+		if err != nil {
 			return 0, err
 		}
 		if _, err := dealLadder(tx, t.user, t.ladder, rng, now); err != nil {
 			return 0, err
 		}
-		if err := ledger(tx, t.user, now, "raid:"+t.kind, t.raid, "ladder:"+t.kind, t.ladder); err != nil {
+		// Booked at what landed: a tick cut short by a kill only counts its
+		// part (B6).
+		if err := ledger(tx, t.user, now, "raid:"+t.kind, landed, "ladder:"+t.kind, t.ladder); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, ?, ?)`,
-			t.user, t.name, t.raid, t.ladder, t.kind, now.Unix()); err != nil {
+			t.user, t.name, landed, t.ladder, t.kind, now.Unix()); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec(`DELETE FROM poison WHERE id = ?`, t.id); err != nil {
@@ -683,41 +786,87 @@ func tickSeed(a, b uint64) int64 {
 // poison tick could kill several), and a new boss takes no damage until
 // it arrives (raidArrival after the kill).
 func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) error {
-	return dealRaidAs(tx, user, dmg, true, rng, at)
+	_, err := dealRaidAs(tx, user, dmg, true, rng, at)
+	return err
 }
 
 // dealRaidAs is dealRaid; with attacks false, crossing a tenth sets off no
 // attack. Thorns damage uses it (17 Dec 2026): it's itself a reply to an
 // attack, and four Thorns each setting off the next attack knocked a raid
 // boss from 90% to 30% in one second, its owner out and 8 bosses up their
-// ladder past the wall.
-func dealRaidAs(tx *sql.Tx, user string, dmg int64, attacks bool, rng *rand.Rand, at time.Time) error {
-	return dealRaidSplit(tx, []credit{{user, dmg}}, attacks, rng, at)
+// ladder past the wall. It returns the damage that landed.
+func dealRaidAs(tx *sql.Tx, user string, dmg int64, attacks bool, rng *rand.Rand, at time.Time) (int64, error) {
+	return dealRaidSplit(tx, []credit{{id: user, dmg: dmg}}, attacks, rng, at)
 }
 
-// credit is a share of a raid hit and whose name it goes under.
+// credit is a share of a raid hit and whose name it goes under. slice is
+// how much of it is Vorpal, Mega Vorpal or Thunderclap taking a fixed share
+// of the boss (R3): luck, which shouldn't make the next boss bigger.
 type credit struct {
-	id  string
-	dmg int64
+	id    string
+	dmg   int64
+	slice int64
 }
 
 // dealRaidSplit is one hit on the raid boss booked to several players (Rally,
 // M1): parts[0] is the hitter, who lands any killing blow. A hit bigger than
 // the HP left is cut down evenly, the hitter taking what rounding leaves.
-func dealRaidSplit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at time.Time) error {
+// It returns the damage that landed: none before the boss arrives, nothing
+// past its last hit point and nothing past Overheat (R4).
+func dealRaidSplit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at time.Time) (int64, error) {
+	h, err := dealRaidHit(tx, parts, attacks, rng, at)
+	return h.landed, err
+}
+
+// raidHit is what a hit on the raid boss did: the damage that landed, and
+// how much Overheat held back (R4).
+type raidHit struct {
+	landed, overheat int64
+}
+
+// overheatOn says whether Overheat holds raid damage back (R4). A seam: most
+// tests predate it; TestOverheat turns it on.
+var overheatOn = true
+
+// dealRaidHit is dealRaidSplit, saying how much Overheat held back too.
+func dealRaidHit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at time.Time) (raidHit, error) {
+	var res raidHit
 	var total int64
 	for _, c := range parts {
 		total += c.dmg
 	}
 	if total <= 0 {
-		return nil
+		return res, nil
 	}
 	raidIdx, raidDmg, boss, err := raidAt(tx, at)
 	if err != nil {
-		return err
+		return res, err
 	}
 	if ok, err := raidArrived(tx, raidIdx, at); err != nil || !ok {
-		return err
+		return res, err
+	}
+	// Overheat (R4): each player's raid damage is capped at a share of the
+	// boss's full hit points in any OverheatSecs; past that their gun has
+	// overheated on the raid (their own boss still takes it all). Slices
+	// cut through. A worn-out boss has nothing left to hold back.
+	if overheatOn && raidDmg < boss.HP {
+		_, _, full, err := currentRaid(tx)
+		if err != nil {
+			return res, err
+		}
+		limit := game.OverheatCap(full.HP)
+		total = 0
+		for i := range parts {
+			held, err := overheat(tx, raidIdx, &parts[i], limit, at)
+			if err != nil {
+				return res, err
+			}
+			res.overheat += held
+			total += parts[i].dmg
+		}
+		if total <= 0 {
+			return res, nil
+		}
 	}
 	// A tired boss may already have less HP than the damage on it: the next
 	// hit kills it (it counts as 1 damage, so the finisher has a share).
@@ -730,39 +879,72 @@ func dealRaidSplit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at 
 		}
 		parts[0].dmg = left
 	}
+	if slice := min(parts[0].slice, parts[0].dmg); slice > 0 {
+		if _, err := tx.Exec(`UPDATE raids SET slices = slices + ? WHERE idx = ?`, slice, raidIdx); err != nil {
+			return res, err
+		}
+	}
 	for _, c := range parts {
 		if c.dmg <= 0 {
 			continue
 		}
 		if _, err := tx.Exec(`UPDATE users SET raid_dealt = raid_dealt + ? WHERE id = ?`, c.dmg, c.id); err != nil {
-			return err
+			return res, err
 		}
 		if _, err := tx.Exec(`INSERT INTO raid_dmg (raid, user, dmg) VALUES (?, ?, ?)
 			ON CONFLICT(raid, user) DO UPDATE SET dmg = dmg + excluded.dmg`, raidIdx, c.id, c.dmg); err != nil {
-			return err
+			return res, err
 		}
 	}
 	// First Blood (M2): the first hit on this boss by a person.
 	if _, err := tx.Exec(`UPDATE raids SET first_blood = ? WHERE idx = ? AND first_blood = ''
 		AND NOT (SELECT bot FROM users WHERE id = ?)`, parts[0].id, raidIdx, parts[0].id); err != nil {
-		return err
+		return res, err
 	}
 	from := game.Step(boss.HP, raidDmg)
 	raidDmg += dealt
 	if raidDmg >= boss.HP {
+		res.landed = dealt
 		_, err := killRaid(tx, raidIdx, boss, parts[0].id, rng, at)
-		return err
+		return res, err
 	}
 	if _, err := tx.Exec(`UPDATE raids SET dmg = ? WHERE idx = ?`, raidDmg, raidIdx); err != nil {
-		return err
+		return res, err
 	}
 	// Each tenth of its HP gone, it hits back: once a hit, at the deepest
 	// threshold crossed (Season 2, S3; a Mega Vorpal used to set off five
 	// sweeps at once).
+	res.landed = dealt
 	if to := game.Step(boss.HP, raidDmg); attacks && to > from {
-		return bossAttack(tx, raidIdx, boss, to, rng, at)
+		return res, bossAttack(tx, raidIdx, boss, to, rng, at)
 	}
-	return nil
+	return res, nil
+}
+
+// overheat cuts a player's part of a raid hit to what Overheat lets through
+// (R4) and says how much it held back. Their heat (raid_dmg.heat) counts
+// the damage that got through since the window opened (heat_at): a window
+// opens with the first hit after the last one closed.
+func overheat(tx *sql.Tx, raidIdx int, c *credit, limit int64, at time.Time) (int64, error) {
+	plain := c.dmg - min(c.slice, c.dmg)
+	if plain <= 0 {
+		return 0, nil
+	}
+	var heat, heatAt int64
+	err := tx.QueryRow(`SELECT heat, heat_at FROM raid_dmg WHERE raid = ? AND user = ?`, raidIdx, c.id).Scan(&heat, &heatAt)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	if at.Unix()-heatAt >= game.OverheatSecs {
+		heat, heatAt = 0, at.Unix()
+	}
+	through := min(plain, max(0, limit-heat))
+	if _, err := tx.Exec(`INSERT INTO raid_dmg (raid, user, dmg, heat, heat_at) VALUES (?, ?, 0, ?, ?)
+		ON CONFLICT(raid, user) DO UPDATE SET heat = excluded.heat, heat_at = excluded.heat_at`, raidIdx, c.id, heat+through, heatAt); err != nil {
+		return 0, err
+	}
+	c.dmg -= plain - through
+	return plain - through, nil
 }
 
 // raidArrived says whether raid boss idx has arrived at a moment: a new one
@@ -771,6 +953,55 @@ func raidArrived(q querier, idx int, at time.Time) (bool, error) {
 	var started int64
 	err := q.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started)
 	return at.Unix() >= started, err
+}
+
+// chatTime says whether raid bosses age on chat time (R1). A seam: most
+// tests predate it and use the wall clock; TestChatClock turns it on.
+var chatTime = true
+
+// chatClock is the chat clock (seconds) at a moment, and when the last
+// message from a person was.
+func chatClock(q querier, at time.Time) (now, last int64, err error) {
+	v, ok, err := getMeta(q, "chat_clock")
+	if err != nil {
+		return 0, 0, err
+	}
+	if !ok { // never set: the wall clock
+		return at.Unix(), at.Unix(), nil
+	}
+	var clock int64
+	if _, err := fmt.Sscanf(v, "%d,%d", &clock, &last); err != nil {
+		return 0, 0, fmt.Errorf("meta chat_clock %q: %w", v, err)
+	}
+	return game.ChatClock(clock, last, at.Unix()), last, nil
+}
+
+func setChatClock(q querier, clock, last int64) error {
+	return setMeta(q, "chat_clock", fmt.Sprintf("%d,%d", clock, last))
+}
+
+// tickChatClock moves the chat clock on for a message from a person at a
+// moment: by the gap since the last one, ChatGapSecs at most.
+func tickChatClock(q querier, at time.Time) error {
+	clock, last, err := chatClock(q, at)
+	if err != nil || at.Unix() <= last {
+		return err
+	}
+	return setChatClock(q, clock, at.Unix())
+}
+
+// raidAge is how old raid boss idx is at a moment, in seconds of chat time
+// (R1; the wall clock with chatTime off). It's what tiring and sizing go by.
+func raidAge(q querier, idx int, at time.Time) (int64, error) {
+	var started, clockStart int64
+	if err := q.QueryRow(`SELECT started, COALESCE(clock_start, started) FROM raids WHERE idx = ?`, idx).Scan(&started, &clockStart); err != nil {
+		return 0, err
+	}
+	if !chatTime {
+		return at.Unix() - started, nil
+	}
+	clock, _, err := chatClock(q, at)
+	return clock - clockStart, err
 }
 
 // raidArrival is how long after a raid kill the next boss arrives (a seam:
@@ -837,11 +1068,11 @@ func raidAt(q querier, at time.Time) (int, int64, game.Boss, error) {
 	if err != nil {
 		return idx, dmg, b, err
 	}
-	var started int64
-	if err := q.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started); err != nil {
+	age, err := raidAge(q, idx, at)
+	if err != nil {
 		return idx, dmg, b, err
 	}
-	return idx, dmg, b.Tired(at.Unix() - started), nil
+	return idx, dmg, b.Tired(age), nil
 }
 
 // rallier is someone raising a player's Rally.
@@ -974,12 +1205,30 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 
 	var top []TopHit
 	var drops []Drop
-	// A boss dead inside ten minutes of arriving pays a quarter of the XP (T8).
-	var started int64
-	if err := tx.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started); err != nil {
+	// A boss dead inside ten minutes of arriving pays a quarter of the XP
+	// (T8). Ten minutes of chat time (R1), like its age.
+	age, err := raidAge(tx, idx, at)
+	if err != nil {
 		return game.Boss{}, err
 	}
-	fast := at.Unix()-started < game.FastKillSecs
+	fast := age < game.FastKillSecs
+	// How it ended (R2): killed, wounded or got away, by the share of it as
+	// it spawned that players took off.
+	var size float64
+	var was game.Variant
+	var slices int64
+	if err := tx.QueryRow(`SELECT power, variant, slices FROM raids WHERE idx = ?`, idx).Scan(&size, &was, &slices); err != nil {
+		return game.Boss{}, err
+	}
+	spawned := game.Raid(idx).With(was).Scaled(size).Mutated(wasMut)
+	done := 1.0
+	if spawned.HP > 0 {
+		done = math.Min(1, float64(total)/float64(spawned.HP))
+	}
+	outcome := game.OutcomeOf(done)
+	if outcome == game.Escaped {
+		awards = nil // nothing is paid for a boss that got away
+	}
 	// The highest level among the hitters, for the catch-up XP.
 	levels := map[string]int{}
 	topLevel := 1
@@ -1011,9 +1260,20 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 			place = rank
 			rank++
 		}
-		xp := game.KillXP(place, levels[h.id], topLevel, fast)
+		xp := outcome.XP(game.KillXP(place, levels[h.id], topLevel, fast), done)
 		if _, err := tx.Exec(`UPDATE users SET xp = xp + ? WHERE id = ?`, xp, h.id); err != nil {
 			return game.Boss{}, err
+		}
+		// A boss that got away gives one extra each and nothing more: no
+		// weapon, and no Finisher or award extras (R2).
+		if outcome == game.Escaped {
+			for _, it := range game.EscapedLoot(rng, cursed) {
+				if _, err := addItem(tx, h.id, it, boss.Name, at); err != nil {
+					return game.Boss{}, err
+				}
+				drops = append(drops, dropOf(h.name, it))
+			}
+			continue
 		}
 		loot := game.RaidLoot(rng, float64(h.dmg)/float64(total), lo.Trophy, boss, cursed, tier)
 		if h.id == finisher {
@@ -1040,26 +1300,30 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	} else if !q {
 		finishedBy, _ = playerName(tx, finisher)
 	}
-	if _, err := tx.Exec(`UPDATE raids SET dmg = ?, ended = ? WHERE idx = ?`, boss.HP, at.Unix(), idx); err != nil {
+	// A dead boss's dmg is its hit points as it spawned, not what was left
+	// of it after tiring (B5), so the season's biggest boss reads true.
+	if _, err := tx.Exec(`UPDATE raids SET dmg = ?, ended = ? WHERE idx = ?`, spawned.HP, at.Unix(), idx); err != nil {
 		return game.Boss{}, err
 	}
 	if err := reviveAll(tx, at); err != nil {
 		return game.Boss{}, err
 	}
-	// The next raid boss is sized by how this fight went (Season 2, S5):
-	// how long it took, and how much of it the players took off before it
-	// tired.
-	var size float64
-	var was game.Variant
-	if err := tx.QueryRow(`SELECT power, variant FROM raids WHERE idx = ?`, idx).Scan(&size, &was); err != nil {
+	// The wall moves by how it ended (R2): from here on it carries on from
+	// where it stands, a kill at a time.
+	wall, err := wallAt(tx, idx)
+	if err != nil {
 		return game.Boss{}, err
 	}
-	spawned := game.Raid(idx).With(was).Scaled(size).Mutated(wasMut)
-	done := 1.0
-	if spawned.HP > 0 {
-		done = float64(total) / float64(spawned.HP)
+	if err := setMeta(tx, "wall_base", fmt.Sprintf("%d,%d", wall+outcome.WallMove(), idx+1)); err != nil {
+		return game.Boss{}, err
 	}
-	power := max(1, size*game.NextRaidSize(at.Unix()-started, done))
+	// The next raid boss is sized by how this fight went (Season 2, S5):
+	// how long it took, and how much damage players did, in sizes of a
+	// plain boss of this size (R3, B2: a Mecha killed on time shows the
+	// players can take twice the boss), leaving out Vorpal and Thunderclap's
+	// slices (R3: luck shouldn't make the next boss bigger).
+	plain := game.Raid(idx).Scaled(size).HP
+	power := max(1, size*game.NextRaidSize(age, float64(max(0, total-slices))/float64(plain)))
 	power = min(power, game.HPCap/(game.RaidBaseHP*4)) // never near the int64 limit, even as a Void
 	v := game.RollVariant(rng)
 	if game.StrongRaid(idx + 1) {
@@ -1067,9 +1331,14 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	}
 	traits := rollTraits(rng)
 	mut := rollMutator(rng) // one in three bends the rules (M3)
-	// It arrives a minute later (T6), and is counted from then.
-	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power, traits, mutator) VALUES (?, ?, ?, ?, ?, ?)`,
-		idx+1, at.Unix()+raidArrival(), v, power, traits.Encode(), mut); err != nil {
+	// It arrives a minute later (T6), and is counted from then, on the wall
+	// clock and the chat clock.
+	clock, _, err := chatClock(tx, at)
+	if err != nil {
+		return game.Boss{}, err
+	}
+	if _, err := tx.Exec(`INSERT INTO raids (idx, started, clock_start, variant, power, traits, mutator) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		idx+1, at.Unix()+raidArrival(), clock+raidArrival(), v, power, traits.Encode(), mut); err != nil {
 		return game.Boss{}, err
 	}
 	next := game.Raid(idx + 1).With(v).Scaled(power).Mutated(mut)
@@ -1077,7 +1346,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	// Discord hears about every RaidPostEvery-th raid boss only (18 Dec
 	// 2026, the user).
 	loud := (idx+1)%game.RaidPostEvery == 0
-	if err := addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, loud, idx + 1, v, finishedBy, awards}, at); err != nil {
+	if err := addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, loud, idx + 1, v, finishedBy, awards, outcome, done}, at); err != nil {
 		return game.Boss{}, err
 	}
 	// The wall has moved on: bosses it made cheaper than the damage already
@@ -1120,7 +1389,7 @@ func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Ti
 		}
 		drops = append(drops, dropOf(p.name, it))
 	}
-	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, false, -1, "", "", nil}, at)
+	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, false, -1, "", "", nil, "", 1}, at)
 }
 
 // kill is a boss kill to record. Next is the raid boss that came after a
@@ -1136,6 +1405,8 @@ type kill struct {
 	nextVariant game.Variant
 	finisher    string // raid kills: who landed the killing blow ("" to leave unnamed)
 	awards      []Award
+	outcome     game.RaidOutcome // raid kills: killed, wounded or got away (R2)
+	done        float64          // raid kills: the share of it players took off
 }
 
 func addKill(tx *sql.Tx, k kill, at time.Time) error {
@@ -1155,9 +1426,9 @@ func addKill(tx *sql.Tx, k kill, at time.Time) error {
 	if k.user != "" {
 		u = k.user
 	}
-	_, err := tx.Exec(`INSERT INTO kills (kind, boss_idx, boss, user, top, drops, announce, next_idx, next_variant, finisher, awards, at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		k.kind, k.idx, k.boss, u, string(t), string(d), boolInt(k.announce), k.nextIdx, k.nextVariant, k.finisher, string(aw), at.Unix())
+	_, err := tx.Exec(`INSERT INTO kills (kind, boss_idx, boss, user, top, drops, announce, next_idx, next_variant, finisher, awards, outcome, done, at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		k.kind, k.idx, k.boss, u, string(t), string(d), boolInt(k.announce), k.nextIdx, k.nextVariant, k.finisher, string(aw), k.outcome, k.done, at.Unix())
 	return err
 }
 

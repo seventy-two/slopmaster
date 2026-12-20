@@ -6,20 +6,22 @@
 <title>Slopmaster</title>
 <meta name="description" content="An idle boss game powered by Discord chat.">
 <link rel="icon" type="image/png" href="/sprites/guns/rocket-launcher.png">
-<meta name="theme-color" content="#c9ced6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e9e1ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0b16" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/fonts/petrov-sans.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Rajdhani:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Rajdhani:wght@600&family=DotGothic16&display=swap">
 <link rel="stylesheet" href="/styles.css">
 <script type="module" src="/js/app.js"></script>
 </head>
 <body>
 <header class="top">
-  <h1><img class="logo" src="/title.png" alt="Slopmaster: Season Two" width="524" height="210"></h1>
+  <h1><img class="logo" id="logo" src="/title.png" alt="Slopmaster: Season Three" width="528" height="254"></h1>
   <div class="who-row">
-    <a class="help-link" id="help-link" href="#help">Help</a>
+    <nav class="views" aria-label="Pages">
+      <a class="help-link" href="#" data-view="game">Game</a><a class="help-link" href="#season" data-view="season">Season</a><a class="help-link" href="#changes" data-view="changes">Changes</a><a class="help-link" id="help-link" href="#help" data-view="help">Help</a>
+    </nav>
     <div id="who" class="who"></div>
   </div>
 </header>
@@ -36,9 +38,11 @@
         <h2 id="raid-title">Raid</h2>
         <span class="tag" id="everyone">Everyone in the channel</span>
       </div>
+      <div class="cutin" id="cutin" hidden></div>
       <div class="boss">
         <div class="sprite" data-sprite></div>
         <div class="boss-info">
+          <div class="np-title" data-title></div>
           <div class="boss-name" data-name></div>
           <div class="weak" data-weak></div>
           <div class="threat" id="threat"></div>
@@ -52,6 +56,21 @@
       </div>
     </section>
 
+    <section class="card how" id="how" aria-labelledby="how-title" hidden>
+      <div class="card-head">
+        <h2 id="how-title">How to play</h2>
+        <span class="tag">Takes no effort at all</span>
+      </div>
+      <ol class="steps">
+        <li><div><b>Just chat.</b> Every message in <span data-channel>the channel</span> hits the raid boss and your own boss for its length.</div></li>
+        <li><div><b>Type <code>/slop</code> in Discord.</b> Evelyn sends your own link: your boss, your loot, your gear.</div></li>
+        <li><div><b>Wear what drops.</b> Better guns, more damage, further up your own ladder of villainesses.</div></li>
+      </ol>
+      <h3>This season</h3>
+      <ul class="cast-strip" id="cast-strip"></ul>
+      <p class="how-more"><a href="#help">How it all works, in Help</a> · <a href="#season">This season's bosses</a></p>
+    </section>
+
     <section class="card boss-card" id="mine" aria-labelledby="mine-title" hidden>
       <div class="card-head">
         <h2 id="mine-title">Your boss</h2>
@@ -60,6 +79,7 @@
       <div class="boss">
         <div class="sprite" data-sprite></div>
         <div class="boss-info">
+          <div class="np-title" data-title></div>
           <div class="boss-name" data-name></div>
           <div class="weak" data-weak></div>
           <div class="bar" role="meter" aria-valuemin="0" data-bar><span data-fill></span></div>
@@ -74,6 +94,7 @@
         <span class="tag" id="you-level"></span>
         <span class="you-loot" id="you-loot" role="status" aria-live="polite" hidden></span>
       </div>
+      <p class="next-step" id="next-step" role="status" hidden></p>
       <p class="ko" id="ko" hidden></p>
       <div class="stats">
         <div>
@@ -125,6 +146,13 @@
       </div>
       <ul id="shop-list" class="bag shop"></ul>
     </section>
+    <section class="card" id="pot" aria-labelledby="pot-title" hidden>
+      <div class="card-head">
+        <h2 id="pot-title">Melting Pot</h2>
+        <span class="tag tip-help" id="pot-help">How it works</span>
+      </div>
+      <ul id="pots" class="pots"></ul>
+    </section>
     <section class="card" id="exchange" aria-labelledby="exchange-title">
       <div class="card-head">
         <h2 id="exchange-title">Slop Exchange</h2>
@@ -162,6 +190,42 @@
   </aside>
 </div>
 
+<div id="season" class="season" hidden>
+  <section class="card season-head" aria-labelledby="season-title">
+    <div class="card-head"><h2 id="season-title">Season</h2><span class="tag" id="season-tag"></span></div>
+    <p class="season-sum" id="season-sum"></p>
+  </section>
+  <section class="card" id="bestiary" aria-labelledby="bestiary-title">
+    <div class="card-head"><h2 id="bestiary-title">Bosses</h2><span class="tag" id="bestiary-tag"></span></div>
+    <ul class="best" id="best"></ul>
+  </section>
+  <section class="card" id="board-card" aria-labelledby="board-title">
+    <div class="card-head"><h2 id="board-title">Scoreboard</h2><span class="tag">This season</span></div>
+    <div class="help-table-wrap"><table class="help-table board" id="board"></table></div>
+  </section>
+  <section class="card" id="ledger-card" aria-labelledby="ledger-title">
+    <div class="card-head"><h2 id="ledger-title">Where the damage came from</h2><span class="tag">The ledger</span></div>
+    <div id="ledger"></div>
+  </section>
+  <section class="card" id="awards-card" aria-labelledby="awards-title">
+    <div class="card-head"><h2 id="awards-title">Raid awards</h2><span class="tag">An extra drop each</span></div>
+    <ul class="feed" id="awards"></ul>
+  </section>
+  <section class="card" id="past-card" aria-labelledby="past-title">
+    <div class="card-head"><h2 id="past-title">Past seasons</h2></div>
+    <div id="past"></div>
+  </section>
+</div>
+
+<div id="changes" class="changes" hidden>
+  <section class="card" aria-labelledby="changes-title">
+    <div class="card-head"><h2 id="changes-title">Changes</h2><span class="tag">Newest first</span></div>
+    <div id="changes-body"></div>
+  </section>
+</div>
+
+<dialog id="boss-dialog" class="sell-dialog boss-dialog" aria-label="Boss"></dialog>
+
 <div id="help" class="help" hidden>
   <nav class="card help-index" aria-label="Help sections">
     <div class="card-head"><h2>Help</h2><span class="tag">Numbers straight from the game</span></div>
@@ -171,6 +235,22 @@
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<div class="hud" id="hud" aria-hidden="true" hidden>
+  <div class="hc hp"><span class="hl">Health</span><span class="hv" data-v></span><span class="hb"><i data-b></i></span></div>
+  <div class="hc ad"><span class="hl">Adrenaline</span><span class="hv" data-v></span><span class="hb"><i data-b></i></span></div>
+  <div class="hc raid"><span class="hl" data-l>Raid</span><span class="hv" data-v></span><span class="hb"><i data-b></i><b class="tick" data-t></b></span></div>
+  <div class="hc mine"><span class="hl" data-l>Your boss</span><span class="hv" data-v></span><span class="hb"><i data-b></i></span></div>
+  <div class="hc gun"><img alt="" data-g width="64" height="64"><span class="hv" data-v></span><span class="hl">DPC</span></div>
+</div>
+
+<nav class="tabbar" id="tabbar" aria-label="Sections">
+  <button type="button" data-tab="fight">Fight</button>
+  <button type="button" data-tab="bag" data-me>Bag<span class="badge" hidden></span></button>
+  <button type="button" data-tab="shop">Shop</button>
+  <button type="button" data-tab="feed">Feed<span class="badge" hidden></span></button>
+  <button type="button" data-tab="players">Players</button>
+</nav>
 
 <footer>
   Every message in <span data-channel>the channel</span> hits the raid boss and your own boss for its length in characters.

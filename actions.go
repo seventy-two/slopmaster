@@ -129,8 +129,15 @@ func barHolds(q querier, user string, w *game.Weapon, now time.Time) error {
 
 // Unequip takes off whatever is worn in a slot, unless it's cursed (or,
 // for a weapon, the bare bar can't hold the artefacts running).
+// It reads, checks and writes in one transaction (B7), like every other
+// bag action, so a message landing in between can't slip past the checks.
 func (s *Store) Unequip(user, slot string, now time.Time) (string, error) {
-	cur, err := worn(s.db, user, slot)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	cur, err := worn(tx, user, slot)
 	if err != nil {
 		return "", err
 	}
@@ -141,11 +148,14 @@ func (s *Store) Unequip(user, slot string, now time.Time) (string, error) {
 		return "", refuse("Your %s is cursed: you can't let go of it until you use a Repair Kit.", cur.Name())
 	}
 	if slot == "weapon" {
-		if err := barHolds(s.db, user, nil, now); err != nil {
+		if err := barHolds(tx, user, nil, now); err != nil {
 			return "", err
 		}
 	}
-	if _, err := s.db.Exec(`UPDATE items SET equipped = 0 WHERE id = ?`, cur.ID); err != nil {
+	if _, err := tx.Exec(`UPDATE items SET equipped = 0 WHERE id = ?`, cur.ID); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("You put the %s away.", cur.Name()), nil
@@ -351,7 +361,10 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	case game.EffectVorpal:
 		msg = fmt.Sprintf("+%g%% Vorpal chance a message for the next %d minutes.", game.VorpalEdgeChance*100, mins)
 	case game.EffectMidas:
-		msg = fmt.Sprintf("1 slopcoin for every %d characters for the next %d minutes.", game.MidasCharsPerCoin, mins)
+		msg = fmt.Sprintf("1 slopcoin for every character for the next %d minutes.", mins)
+		if game.MidasCharsPerCoin > 1 {
+			msg = fmt.Sprintf("1 slopcoin for every %d characters for the next %d minutes.", game.MidasCharsPerCoin, mins)
+		}
 	case game.EffectEcho:
 		msg = fmt.Sprintf("Your messages can echo for the next %d minutes.", mins)
 	case game.EffectFocus:
@@ -361,7 +374,7 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	case game.EffectAnalyse:
 		msg = fmt.Sprintf("Every boss counts as weak to everything you do for the next %d minutes.", mins)
 	case game.EffectTaunt:
-		msg = fmt.Sprintf("Raid attacks and rages land on you alone for the next %d minutes.", mins)
+		msg = fmt.Sprintf("Raid attacks and rages land on you alone for the next %d minutes, and attacks take half as much.", mins)
 	case game.EffectScavenge:
 		msg = fmt.Sprintf("Your own boss kills drop an extra for the next %d minutes.", mins)
 	case game.EffectHourglass:

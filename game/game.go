@@ -62,9 +62,8 @@ func Damage(m Msg, lo Loadout, critMult float64, critRoll float64, boost int) (d
 	if m.Chars <= 0 {
 		return 0, false
 	}
-	pct := max(10, 100+lo.DamagePct) // a cursed weapon never takes it below 10%
 	// Padding counts a short message as longer.
-	d := float64(max(m.Chars, lo.MinChars)) * float64(pct) / 100
+	d := float64(max(m.Chars, lo.MinChars)) * lo.GunMult()
 	if lo.LevelMult > 0 {
 		d *= lo.LevelMult
 	}
@@ -100,6 +99,40 @@ type Boss struct {
 	Mutator Mutator `json:"mutator,omitempty"` // raid bosses only (M3)
 	Luck    float64 `json:"-"`                 // extra drop luck (variants)
 	Pet     *PetDef `json:"-"`                 // the pet only this boss drops, if any
+	Look    Look    `json:"-"`                 // title, colour and lines (Season 3)
+}
+
+// Look is how a boss is presented (Season 3, U3/U4/U6): all optional, so an
+// older roster without them still works.
+type Look struct {
+	Title  string   `json:"title,omitempty"`  // "The Steel Shogun", over the name
+	Colour string   `json:"colour,omitempty"` // "#e0344a": her portrait frame, title and feed name
+	Lines  []string `json:"lines,omitempty"`  // short taunts, said when she hits back
+	// Verbs are her knockout verbs; "%s" is who she knocked out ("freezes
+	// %s solid"), or they follow the verb ("ratios").
+	Verbs []string `json:"verbs,omitempty"`
+}
+
+// KnockLine is "<verb> <who>" for one of the boss's knockout verbs, picked
+// by i (any number: it wraps), or generic[i] when she has none of her own.
+func (l Look) KnockLine(i int, generic []string, who string) string {
+	verbs := l.Verbs
+	if len(verbs) == 0 {
+		verbs = generic
+	}
+	v := verbs[((i%len(verbs))+len(verbs))%len(verbs)]
+	if strings.Contains(v, "%s") {
+		return fmt.Sprintf(v, who)
+	}
+	return v + " " + who
+}
+
+// Line is one of her taunts, picked by i (it wraps); "" if she has none.
+func (l Look) Line(i uint64) string {
+	if len(l.Lines) == 0 {
+		return ""
+	}
+	return l.Lines[i%uint64(len(l.Lines))]
 }
 
 // PetDef is a boss's pet: a cosmetic only that boss drops, very rarely.
@@ -117,6 +150,7 @@ type BossDef struct {
 	Blurb   string  `json:"blurb,omitempty"`   // flavour text, shown on the boss card
 	History string  `json:"history,omitempty"` // why they're evil, shown on hover
 	Pet     *PetDef `json:"pet,omitempty"`
+	Look
 }
 
 // Roster is who the bosses are: everyone's own line in order (repeating
@@ -150,8 +184,9 @@ func poolPick(pool []BossDef, salt uint64, n int) BossDef {
 }
 
 // Season is the season being played. It's mixed into the boss order, so
-// each season deals the pool afresh (Season 2, S12).
-const Season = 2
+// each season deals the pool afresh (Season 2, S12), and it labels the
+// Season tab.
+const Season = 3
 
 const (
 	ladderSalt = 0x51a0d1ad + Season
@@ -188,6 +223,20 @@ func SetRoster(r Roster) error {
 	}
 	roster = r
 	return nil
+}
+
+// Cast is every boss in the roster once, in roster order (the pool, or the
+// ladder then the raid bosses), for the bestiary.
+func Cast() []BossDef {
+	var out []BossDef
+	seen := map[string]bool{}
+	for _, d := range append(append(append([]BossDef{}, roster.Pool...), roster.Ladder...), roster.Raid...) {
+		if !seen[d.ID+"|"+d.Name] {
+			seen[d.ID+"|"+d.Name] = true
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // named is boss n's name: the roster's, numbered if it asks for it ("Boss
@@ -239,7 +288,7 @@ func Ladder(n, wall int) Boss {
 	} else {
 		d = roster.Ladder[n%len(roster.Ladder)]
 	}
-	return Boss{ID: d.ID, Name: named(d, n), HP: LadderHP(n+1, wall), Blurb: d.Blurb, History: d.History, Pet: d.Pet}
+	return Boss{ID: d.ID, Name: named(d, n), HP: LadderHP(n+1, wall), Blurb: d.Blurb, History: d.History, Pet: d.Pet, Look: d.Look}
 }
 
 // RaidBaseHP is a raid boss at size 1. Every raid boss is this times its
@@ -256,7 +305,7 @@ func Raid(n int) Boss {
 	} else {
 		d = roster.Raid[n%len(roster.Raid)]
 	}
-	return Boss{ID: d.ID, Name: named(d, n), Blurb: d.Blurb, History: d.History, Pet: d.Pet, HP: RaidBaseHP}
+	return Boss{ID: d.ID, Name: named(d, n), Blurb: d.Blurb, History: d.History, Pet: d.Pet, Look: d.Look, HP: RaidBaseHP}
 }
 
 // Tiring (Season 2, S4, the user: a raid boss is dead by 4 hours old): from
@@ -268,6 +317,17 @@ const (
 	TireFrom = 3 * 60 * 60
 	TireTo   = 4 * 60 * 60
 )
+
+// Chat time (Season 3, R1, the user's yes): a raid boss ages only while
+// people are chatting. Each gap between messages from people (not bots,
+// not voice) counts ChatGapSecs at most, so a quiet night or weekend no
+// longer runs a boss down. Tiring (TireFrom, TireTo) and sizing
+// (NextRaidSize) both use this clock.
+const ChatGapSecs = 10 * 60
+
+// ChatClock is the chat clock at now, when it read clock at the last
+// message from a person, at last.
+func ChatClock(clock, last, now int64) int64 { return clock + min(max(0, now-last), ChatGapSecs) }
 
 // RaidArrivalSecs: a new raid boss arrives this long after the last one died
 // (the Season 2 review, T6), so a kill has its moment on the page and one
@@ -304,25 +364,30 @@ func (b Boss) Tired(age int64) Boss {
 // six bosses before the size caught up and took two timeouts to come back
 // down):
 //
-//	next = this x RaidOnTarget x share players did x RaidTargetHours / hours it lasted
+//	next = this x RaidOnTarget x damage done x RaidTargetHours / hours it lasted
 //
-// counting at most TireTo hours, kept between RaidSizeMin and RaidSizeMax
-// times this one. RaidOnTarget is about what a raid kill's move of the wall
-// adds to a player's damage (T7: 1.2 when the wall moved 5).
+// counting at most TireTo hours (of chat time, R1), kept between RaidSizeMin
+// and RaidSizeMax times this one. Since Season 3 (R3) the damage done is
+// counted in plain bosses of this size, so a Mecha's (x2 HP) full kill is
+// 2, and Vorpal and Thunderclap's slices are left out; the steps were x0.25
+// to x4, which swung x0.25, x0.25, x4 in a row. RaidOnTarget is about what a
+// raid kill's move of the wall adds to a player's damage (T7: 1.2 when the
+// wall moved 5).
 const (
 	RaidOnTarget    = 1.1
 	RaidTargetHours = 3.5
-	RaidSizeMin     = 0.25
-	RaidSizeMax     = 4.0
+	RaidSizeMin     = 0.5
+	RaidSizeMax     = 2.0
 )
 
 // NextRaidSize is how much bigger (or smaller) the next raid boss is than
-// one that died age seconds old with done (0-1) of its spawned hit points
-// taken off by players. A boss that only died because it tired shrinks
-// (B4: one 5% done that fell over at 3 h 57 m used to grow x1.2).
+// one that died age seconds old with done plain bosses' worth of damage
+// taken off by players (1 for all of a plain boss; a Mecha killed outright
+// is 2). A boss that only died because it tired shrinks (B4: one 5% done
+// that fell over at 3 h 57 m used to grow x1.2).
 func NextRaidSize(age int64, done float64) float64 {
 	hours := math.Min(float64(max(age, 60))/3600, TireTo/3600)
-	x := RaidOnTarget * math.Max(0, math.Min(1, done)) * RaidTargetHours / hours
+	x := RaidOnTarget * math.Max(0, done) * RaidTargetHours / hours
 	return math.Max(RaidSizeMin, math.Min(RaidSizeMax, x))
 }
 

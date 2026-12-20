@@ -31,6 +31,15 @@ type BossView struct {
 	Mutator     game.Mutator `json:"mutator,omitempty"`
 	MutatorName string       `json:"mutator_name,omitempty"`
 	MutatorDesc string       `json:"mutator_desc,omitempty"`
+	// Weak and Resist are the traits behind WeakText and ResistText, one
+	// chip each on the card (U11).
+	Weak   []game.Trait `json:"weak,omitempty"`
+	Resist []game.Trait `json:"resist,omitempty"`
+	// Title, Colour and Lines are from the roster (Season 3): her title over
+	// the name, her portrait's colour, and what she says when she hits back.
+	Title  string   `json:"title,omitempty"`
+	Colour string   `json:"colour,omitempty"`
+	Lines  []string `json:"lines,omitempty"`
 }
 
 // BossSprite says where a boss's picture is ("" for none); main sets it
@@ -43,7 +52,8 @@ var PetSprite = func(id string) string { return "" }
 
 func bossView(idx int, b game.Boss, dmg int64) BossView {
 	v := BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, WeakText: b.Traits.WeakText(), ResistText: b.Traits.ResistText(),
-		Blurb: b.Blurb, History: b.History, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant)}
+		Blurb: b.Blurb, History: b.History, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant),
+		Weak: b.Traits.Weak, Resist: b.Traits.Resist, Title: b.Look.Title, Colour: b.Look.Colour, Lines: b.Look.Lines}
 	if mi, ok := game.MutatorOf(b.Mutator); ok {
 		v.Mutator, v.MutatorName, v.MutatorDesc = mi.ID, mi.Name, mi.Desc
 	}
@@ -81,6 +91,8 @@ type ItemView struct {
 	Sell int64 `json:"sell,omitempty"`
 	// Listable: Sell offers the Slop Exchange as well (a power-up).
 	Listable bool `json:"listable,omitempty"`
+	// Pot is what one goes into the Melting Pot for (0: it doesn't).
+	Pot int `json:"pot,omitempty"`
 	// DPC is an identified weapon's damage per character (game.Weapon.DPC).
 	DPC float64 `json:"dpc,omitempty"`
 	// AllIn is its average per character with its own crits, echoes and
@@ -223,6 +235,43 @@ type MeView struct {
 	SecondWind string `json:"second_wind,omitempty"`
 	// Jobs are today's daily jobs with your progress (M6).
 	Jobs []JobView `json:"jobs"`
+	// RaidKills is how many raid bosses this player hit that died this
+	// season: the page's "next step" tips (U20) stop after ten.
+	RaidKills int `json:"raid_kills"`
+	// Heat is their Overheat on the raid boss up now (R4).
+	Heat HeatView `json:"heat"`
+}
+
+// HeatView is a player's Overheat on the raid boss (R4): the raid damage
+// they've done in the window open now, the most it lets through, and when
+// the window closes (unix seconds; 0 with no window open).
+type HeatView struct {
+	Dealt int64 `json:"dealt"`
+	Cap   int64 `json:"cap"`
+	Cools int64 `json:"cools,omitempty"`
+}
+
+// heatOf is a player's Overheat on the raid boss up now.
+func heatOf(q querier, user string, now time.Time) (HeatView, error) {
+	idx, _, full, err := currentRaid(q)
+	if err != nil {
+		return HeatView{}, err
+	}
+	hv := HeatView{Cap: game.OverheatCap(full.HP)}
+	if !overheatOn {
+		return hv, nil
+	}
+	var heat, heatAt int64
+	err = q.QueryRow(`SELECT heat, heat_at FROM raid_dmg WHERE raid = ? AND user = ?`, idx, user).Scan(&heat, &heatAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return hv, nil
+	} else if err != nil {
+		return hv, err
+	}
+	if now.Unix()-heatAt < game.OverheatSecs {
+		hv.Dealt, hv.Cools = heat, heatAt+game.OverheatSecs
+	}
+	return hv, nil
 }
 
 // ShopView is something the shop sells.
@@ -242,9 +291,14 @@ type RaidThreat struct {
 	Share   int  `json:"share"`    // percent of each player's max HP it takes
 	Rage    bool `json:"rage"`     // a variant: it can fly into a rage
 	// TireFrom and TireTo are when the boss starts tiring and when it has
-	// no HP left (unix seconds; Season 2, S4).
-	TireFrom int64 `json:"tire_from"`
-	TireTo   int64 `json:"tire_to"`
+	// no HP left (unix seconds; Season 2, S4), if chat carries on. Its clock
+	// runs on chat time (R1): ClockStops is when it stops if nobody else
+	// chats (0: it runs on the wall clock), and At is the server's time
+	// they were worked out at.
+	TireFrom   int64 `json:"tire_from"`
+	TireTo     int64 `json:"tire_to"`
+	ClockStops int64 `json:"clock_stops,omitempty"`
+	At         int64 `json:"at"`
 	// Rally is who raises the viewer's raid damage (everyone rallying, logged
 	// out) and the bonus (0.3 = +30%).
 	Rally      []string `json:"rally"`
@@ -290,7 +344,12 @@ type KillView struct {
 	Finisher string `json:"finisher,omitempty"`
 	// Awards are a raid kill's named awards (M2), an extra drop each.
 	Awards []Award `json:"awards,omitempty"`
-	At     int64   `json:"at"`
+	// Outcome is how a raid boss ended (R2): "killed", "wounded" (it got
+	// away with 30-60% done) or "escaped" (under 30%); "" for ladder kills
+	// and raid kills from before Season 3. Done is the share players did.
+	Outcome game.RaidOutcome `json:"outcome,omitempty"`
+	Done    float64          `json:"done,omitempty"`
+	At      int64            `json:"at"`
 }
 
 // ChannelName is the game's Discord channel as the page shows it (main sets it).
@@ -308,8 +367,8 @@ type State struct {
 	Threat  RaidThreat   `json:"threat"`
 	Events  []EventView  `json:"events"`
 	Shop    []ShopView   `json:"shop"`
-	// Forge is what the Forge takes (M5), cheapest first.
-	Forge []game.ForgeRecipe `json:"forge"`
+	// Pots is the player's two Melting Pots, power-ups first (none logged out).
+	Pots []PotView `json:"pots"`
 	// Exchange is the Slop Exchange's running auctions.
 	Exchange []ListingView `json:"exchange"`
 	// ExchangeNews is the newest sales and unsold auctions, for the Exchange
@@ -337,7 +396,19 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if err := s.db.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started); err != nil {
 		return nil, err
 	}
-	st.Threat.TireFrom, st.Threat.TireTo = started+raid.TireFromSecs(), started+game.TireTo
+	age, err := raidAge(s.db, idx, now)
+	if err != nil {
+		return nil, err
+	}
+	st.Threat.At = now.Unix()
+	st.Threat.TireFrom, st.Threat.TireTo = now.Unix()+raid.TireFromSecs()-age, now.Unix()+game.TireTo-age
+	if chatTime {
+		_, last, err := chatClock(s.db, now)
+		if err != nil {
+			return nil, err
+		}
+		st.Threat.ClockStops = last + game.ChatGapSecs
+	}
 	if started > now.Unix() {
 		st.Threat.Arrives = started
 	}
@@ -361,7 +432,11 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if st.ExchangeNews, err = s.events(`WHERE kind = 'exchange' AND post = 0 ORDER BY id DESC LIMIT 4`); err != nil {
 		return nil, err
 	}
-	st.Forge = game.ForgeRecipes
+	if user != "" {
+		if st.Pots, err = potViews(s.db, user); err != nil {
+			return nil, err
+		}
+	}
 	for _, sh := range game.Shop {
 		t := game.Things[sh.Thing]
 		st.Shop = append(st.Shop, ShopView{Thing: sh.Thing, Name: t.Name, Desc: t.Desc, Price: sh.Price, Kind: t.Kind})
@@ -504,7 +579,13 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	lb := game.Ladder(ladder, wall).With(v)
 	lb.Traits = game.ParseTraits(traits)
 	m.Boss = bossView(ladder, lb, ladderDmg)
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM raid_dmg r JOIN raids ON raids.idx = r.raid WHERE r.user = ? AND r.dmg > 0 AND raids.ended IS NOT NULL`, user).Scan(&m.RaidKills); err != nil {
+		return nil, err
+	}
 	m.LadderHP, m.Ladder10HP = game.Ladder(ladder, wall).HP, game.Ladder(ladder+10, wall).HP
+	if m.Heat, err = heatOf(s.db, user, now); err != nil {
+		return nil, err
+	}
 	vit, err := loadVitals(s.db, user, now)
 	if err != nil {
 		return nil, err
@@ -572,6 +653,9 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		if !it.Equipped {
 			v.Sell = sellValue(it)
 			v.Listable = Listable(it) == ""
+			if it.Kind == game.KindPowerUp || it.Kind == game.KindArtefact {
+				v.Pot = game.PotPoints(it.Thing)
+			}
 		}
 		m.Items = append(m.Items, v)
 	}
@@ -660,7 +744,7 @@ func (s *Store) Announcements(after int64) ([]KillView, error) {
 
 func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 	rows, err := s.db.Query(`SELECT k.id, k.kind, k.boss_idx, k.boss, COALESCE(u.name, ''), k.top, k.drops,
-		k.next_idx, k.next_variant, COALESCE(r.power, 1), COALESCE(r.mutator, ''), k.finisher, k.awards, k.at
+		k.next_idx, k.next_variant, COALESCE(r.power, 1), COALESCE(r.mutator, ''), k.finisher, k.awards, k.outcome, k.done, k.at
 		FROM kills k LEFT JOIN users u ON u.id = k.user LEFT JOIN raids r ON r.idx = k.next_idx `+tail, args...)
 	if err != nil {
 		return nil, err
@@ -674,7 +758,7 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 		var nextVariant game.Variant
 		var nextPower float64
 		var nextMut game.Mutator
-		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &nextMut, &k.Finisher, &awards, &k.At); err != nil {
+		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &nextMut, &k.Finisher, &awards, &k.Outcome, &k.Done, &k.At); err != nil {
 			return nil, err
 		}
 		if nextIdx >= 0 {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"path/filepath"
 	"strings"
@@ -254,8 +255,8 @@ func TestNewSeason(t *testing.T) {
 		}
 	}
 	all := strings.Join(text, "\n")
-	assert.Contains(t, all, "Season 2.")
-	assert.Contains(t, all, "Season 1 ended on 9 December 2026: 0 raid bosses killed")
+	assert.Contains(t, all, fmt.Sprintf("Season %d.", game.Season))
+	assert.Contains(t, all, fmt.Sprintf("Season %d ended on 9 December 2026: 0 raid bosses killed", game.Season-1))
 	assert.Contains(t, all, "Name a")
 	_, err = NewSeason(oldPath, newPath, t0)
 	assert.Error(t, err, "never over an existing database")

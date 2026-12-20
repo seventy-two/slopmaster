@@ -1,25 +1,72 @@
 /* Slopmaster: a 2004 game HUD. Gunmetal panels with bevelled, notched
-   corners, orange and cyan highlights, faint scanlines, segmented bars, and
-   a pixel font (Silkscreen) for headings, labels and numbers; body text stays
-   in Petrov Sans. Dark by default; a brushed-steel light version for light
-   mode. */
+   corners, a pink-to-violet strip and cyan highlights, faint scanlines,
+   segmented bars, and a pixel font (Silkscreen) for headings and labels;
+   numbers in Rajdhani, body text in Petrov Sans. Dark by default; a pale
+   lilac steel ("sakura paper") for light mode. */
+
+/* The season's colours, all in one place: a new season swaps this block
+   (Season 3: sakura pink and ice cyan on indigo gunmetal, U1). Bars, rarity
+   colours and slopcoin gold stay the same from season to season. */
+:root {
+    --season-bg: #e9e1ea;
+    --season-bg-grid: rgb(60 0 60 / 0.05);
+    --season-panel: linear-gradient(180deg, #f8f3f8, #e8dfe9);
+    --season-panel-solid: #efe8f0;
+    --season-inset: #ddd3df;
+    --season-ink: #1b1420;
+    --season-muted: #5b4f62;
+    --season-line: #b5a6b9;
+    --season-bevel-hi: #ffffff;
+    --season-bevel-lo: #8b7b90;
+    --season-accent: #b3246a;    /* sakura pink, dark enough for text on lilac (4.5:1) */
+    --season-accent-2: #3b4fc2;  /* the sub-heading colour */
+    --season-strip-2: #6d3fd0;   /* where each card's top strip fades to */
+    --season-glow: rgb(179 36 106 / 0);
+    --season-logo-glow: rgb(179 36 106 / 0.25);
+    --season-bar-bg: #2a2433;
+    --season-well: #1b1726;      /* the dark well boss pictures sit in */
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --season-bg: #0d0b16;
+        --season-bg-grid: rgb(255 180 230 / 0.025);
+        --season-panel: linear-gradient(180deg, #2a2639, #1b1927);
+        --season-panel-solid: #221f30;
+        --season-inset: #120f1c;
+        --season-ink: #ece6f2;
+        --season-muted: #9a90ab;
+        --season-line: #3b3550;
+        --season-bevel-hi: #544c6b;
+        --season-bevel-lo: #07060c;
+        --season-accent: #ff7eb6;
+        --season-accent-2: #6fe3ff;
+        --season-strip-2: #a77bff;
+        --season-glow: rgb(255 126 182 / 0.4);
+        --season-logo-glow: rgb(255 126 182 / 0.45);
+        --season-bar-bg: #0a0812;
+        --season-well: #120f1c;
+    }
+}
+
 :root {
     --num-font: "Rajdhani", "Petrov Sans", system-ui, sans-serif;
-    --bg: #c9ced6;
-    --bg-grid: rgb(0 0 0 / 0.05);
-    --panel: linear-gradient(180deg, #e9ecf0, #d5dae1);
-    --panel-solid: #dfe3e8;
-    --inset: #d0d5db;
-    --ink: #14181d;
-    --muted: #4c5562;
-    --line: #9aa3ae;
-    --bevel-hi: #ffffff;
-    --bevel-lo: #7d8692;
-    --accent: #a34d00;      /* orange, dark enough for text on steel (4.5:1) */
-    --accent-2: #006a92;    /* cyan */
-    --glow: rgb(194 94 0 / 0);
-    --logo-glow: rgb(0 0 0 / 0.15);
-    --bar-bg: #2a3038;
+    --bg: var(--season-bg);
+    --bg-grid: var(--season-bg-grid);
+    --panel: var(--season-panel);
+    --panel-solid: var(--season-panel-solid);
+    --inset: var(--season-inset);
+    --ink: var(--season-ink);
+    --muted: var(--season-muted);
+    --line: var(--season-line);
+    --bevel-hi: var(--season-bevel-hi);
+    --bevel-lo: var(--season-bevel-lo);
+    --accent: var(--season-accent);
+    --accent-2: var(--season-accent-2);
+    --strip-2: var(--season-strip-2);
+    --glow: var(--season-glow);
+    --logo-glow: var(--season-logo-glow);
+    --bar-bg: var(--season-bar-bg);
+    --well: var(--season-well);
     --hp: #d6453d;
     --hp-hi: #ff8a4c;
     --hp-low: #a32a24;
@@ -52,21 +99,6 @@
 }
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #0b0d10;
-        --bg-grid: rgb(255 255 255 / 0.025);
-        --panel: linear-gradient(180deg, #262b33, #1a1e24);
-        --panel-solid: #1f242b;
-        --inset: #12151a;
-        --ink: #e4e8ee;
-        --muted: #8d97a5;
-        --line: #353c47;
-        --bevel-hi: #4a525e;
-        --bevel-lo: #07090b;
-        --accent: #ff9a1f;
-        --accent-2: #3fd0ff;
-        --glow: rgb(255 154 31 / 0.35);
-        --logo-glow: rgb(63 208 255 / 0.35);
-        --bar-bg: #090b0e;
         --hp: #e5432f;
         --hp-hi: #ff9a3c;
         --hp-low: #ff5a4a;
@@ -110,7 +142,8 @@ body {
     background:
         linear-gradient(var(--bg-grid) 1px, transparent 1px) 0 0 / 24px 24px,
         linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px) 0 0 / 24px 24px,
-        radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 15% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 85% 5%, color-mix(in srgb, var(--strip-2) 12%, transparent), transparent 70%),
         var(--bg);
     background-attachment: fixed;
 }
@@ -131,10 +164,11 @@ h2, h3, .tag, .help-table th, .slot-name, button, .boost, .chip {
     max-width: var(--page); margin: 0 auto; padding: 16px 16px 6px;
 }
 h1 { margin: 0; min-width: 0; max-width: 100%; }
-/* The logo: the title art as pixels (262 px wide, shown at 2x), shrinking
-   to fit a phone. */
+/* The logo: the title art as pixels at 2x (its width and height attributes;
+   fitLogo in app.js resets them from the picture itself, so new art of any
+   shape drops in), shrinking to fit a phone. */
 .logo {
-    display: block; width: min(524px, calc(100vw - 32px)); height: auto;
+    display: block; max-width: min(100%, calc(100vw - 32px)); height: auto;
     image-rendering: pixelated;
     filter: drop-shadow(0 0 8px var(--logo-glow));
 }
@@ -158,7 +192,7 @@ button:hover:not(:disabled) { color: var(--accent); box-shadow: inset 0 0 0 1px 
 button:active:not(:disabled) { border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo); }
 /* Keyboard focus: an inset ring, since the notched corners clip any outline. */
 button:focus-visible { outline: none; color: var(--accent-2); box-shadow: inset 0 0 0 2px var(--accent-2); }
-a:focus-visible, [data-tip]:focus-visible, .bag-toggle:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+a:focus-visible, [data-tip]:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 
 .notice {
     width: min(calc(var(--page) - 32px), calc(100% - 32px)); margin: 8px auto 0; padding: 10px 14px;
@@ -186,16 +220,17 @@ a:focus-visible, [data-tip]:focus-visible, .bag-toggle:focus-visible { outline: 
     scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
 }
 main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-width: 0; align-content: start; }
-.layout > .players { grid-column: 1; grid-row: 1 / span 4; }
+.layout > .players { grid-column: 1; grid-row: 1 / span 5; }
 .layout > main { grid-column: 2; grid-row: 1; }
 /* The shop and Recent: under the game until there's room for a column. */
 .side { display: contents; }
 .side > #shop { grid-column: 2; grid-row: 2; }
-.side > #exchange { grid-column: 2; grid-row: 3; }
-.side > #feed { grid-column: 2; grid-row: 4; }
+.side > #pot { grid-column: 2; grid-row: 3; }
+.side > #exchange { grid-column: 2; grid-row: 4; }
+.side > #feed { grid-column: 2; grid-row: 5; }
 @media (max-width: 960px) {
     .layout { grid-template-columns: 1fr; }
-    .layout > .players, .layout > main, .side > #shop, .side > #exchange, .side > #feed { grid-column: auto; grid-row: auto; }
+    .layout > .players, .layout > main, .side > #shop, .side > #pot, .side > #exchange, .side > #feed { grid-column: auto; grid-row: auto; }
     .players .player-list { flex: none; overflow: visible; margin-right: 0; padding-right: 0; }
 }
 @media (max-width: 700px) { main { grid-template-columns: minmax(0, 1fr); } }
@@ -236,6 +271,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
     }
+    .side > #pot { flex: none; }
     /* The Exchange under the shop: its auctions scroll inside when the column runs out. */
     .side > #exchange {
         flex: 0 1 auto; min-height: 110px;
@@ -258,7 +294,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 }
 /* 1260-1499: a narrower middle, so smaller boss sprites. */
 @media (min-width: 1260px) and (max-width: 1499px) {
-    .sprite { width: 96px; height: 96px; }
+    .sprite { width: 120px; height: 140px; }
+    .sprite .boss-art { width: 108px; height: 108px; bottom: 6px; }
+    .v-mega .boss-art { width: 118px; height: 118px; }
     .boss { gap: 10px; }
 }
 @media (min-width: 1500px) {
@@ -272,13 +310,15 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
     main:not(.guest) #raid .raid-top { grid-column: 2; grid-row: 2; }
     main:not(.guest) #raid .raid-top h3 { margin-top: 0; }
 }
-/* Logged out on a wide screen: the raid boss at 2x, with a bigger name and bar. */
-@media (min-width: 1500px) {
-    .guest #raid .sprite { width: 256px; height: 256px; }
-    .guest #raid .sprite .crown { width: 72px; height: 36px; top: -28px; }
-    .guest #raid .boss-name { font-size: 26px; }
+/* Logged out on a very wide screen: the raid boss at 2x, with a bigger name and bar. */
+@media (min-width: 1900px) {
+    .guest #raid .sprite { width: 224px; height: 260px; }
+    .guest #raid .sprite .boss-art { width: 208px; height: 208px; bottom: 10px; }
+    .guest #raid .sprite.v-mega .boss-art { width: 224px; height: 224px; }
+    .guest #raid .sprite .crown { width: 72px; height: 36px; top: -24px; }
+    .guest #raid .boss-name { font-size: 32px; margin-bottom: 4px; }
     .guest #raid .bar { height: 22px; }
-    .guest #raid-top { max-height: calc(8 * var(--top-row)); }
+    .guest #raid-top { max-height: calc(5 * var(--top-row)); }
 }
 
 /* Phones and narrow windows: a strip of jump links that stays at the top. */
@@ -297,7 +337,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
     .card, .bag-head { scroll-margin-top: 52px; }
 }
 
-/* HUD panels: bevelled gunmetal with notched corners and an orange strip
+/* HUD panels: bevelled gunmetal with notched corners and a coloured strip
    along the top. */
 .card {
     position: relative; min-width: 0; padding: 14px;
@@ -306,11 +346,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
     clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
     box-shadow: inset 0 0 0 1px var(--line);
 }
-/* The orange strip follows the notched corner: 3px thick along the top and
+/* The strip (pink into violet) follows the notched corner: 3px thick along the top and
    down the 45-degree cut (3 x root 2 = 4.24px across, measured flat). */
 .card::before {
     content: ""; position: absolute; left: 0; right: 0; top: 0; height: 19px; pointer-events: none;
-    background: linear-gradient(90deg, var(--accent), transparent 70%);
+    background: linear-gradient(90deg, var(--accent), var(--strip-2) 35%, transparent 75%);
     clip-path: polygon(0 14px, 14px 0, 100% 0, 100% 3px, 15.24px 3px, 0 18.24px);
 }
 #you, #gear { grid-column: 1 / -1; }
@@ -320,41 +360,80 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 }
 h2 { margin: 0; font-size: 15px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); text-shadow: 0 0 8px var(--glow); }
 h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-2); text-transform: uppercase; letter-spacing: 0.08em; }
-.tag { color: var(--muted); font-size: 10px; text-align: right; text-transform: uppercase; letter-spacing: 0.04em; }
+/* Card-head tags (U22): a size up from 10 px and halfway from muted to ink, so the numbers in them read. */
+.tag { color: color-mix(in srgb, var(--muted), var(--ink)); font-size: 11px; text-align: right; text-transform: uppercase; letter-spacing: 0.06em; }
 
-/* A boss: its sprite on a dark inset, then its name, weakness and hit points. */
-.boss { display: flex; gap: 14px; align-items: center; }
+/* A boss: her portrait, then her title, name, rules and hit points. */
+.boss { display: flex; gap: 14px; align-items: flex-start; }
+/* The portrait frame (U4): a backdrop in the boss's own colour (--sig, from
+   the roster; the season's pink without one), fine diagonal hatching, a
+   glow, a notched corner like the cards, and her rank on a ribbon. The
+   frame is drawn on ::before, so damage numbers and the Mega crown can still
+   float outside the box; hits shake the whole box, and effects measure it. */
+.boss-card { --sig: var(--accent); }
 .sprite {
-    width: 128px; height: 128px; flex: none; position: relative;
-    background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 65%), var(--inset);
-    border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+    width: 148px; height: 172px; flex: none; position: relative;
 }
-.sprite .boss-art { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.sprite::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+        radial-gradient(ellipse 70% 55% at 50% 62%, color-mix(in srgb, var(--sig) 55%, transparent), transparent 72%),
+        repeating-linear-gradient(135deg, color-mix(in srgb, var(--sig) 10%, transparent) 0 6px, transparent 6px 12px),
+        linear-gradient(180deg, color-mix(in srgb, var(--sig) 30%, #120f1c), #0d0b14);
+    border: 2px solid color-mix(in srgb, var(--sig) 70%, #fff);
+    box-shadow: inset 0 0 18px color-mix(in srgb, var(--sig) 35%, transparent), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+/* The rank ribbon: "RAID 3", "BOSS 21". */
+.sprite::after {
+    content: attr(data-rank); position: absolute; left: 2px; right: 2px; top: 2px; padding: 3px 0 2px; pointer-events: none;
+    font: 9px "Silkscreen", monospace; letter-spacing: 0.12em; text-align: center; color: #fff; text-transform: uppercase;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sig) 80%, #000), transparent);
+}
+.sprite:not([data-rank])::after { content: none; }
+.sprite .boss-art {
+    position: absolute; left: 50%; bottom: 8px; width: 132px; height: 132px; transform: translateX(-50%);
+    display: block; image-rendering: pixelated;
+}
 .sprite svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
-@media (max-width: 520px) { .sprite { width: 96px; height: 96px; } }
-/* Light theme: the sprite sits in a dark well, so effects' glow (made for dark) still shows. */
-@media (prefers-color-scheme: light) {
-    .sprite { background: radial-gradient(circle at 50% 70%, rgb(0 119 163 / 0.18), transparent 65%), #1d2229; }
+@media (max-width: 520px) {
+    .sprite { width: 112px; height: 132px; }
+    .sprite .boss-art { width: 104px; height: 104px; bottom: 6px; }
+    #mine .sprite { width: 84px; height: 100px; }
+    #mine .sprite .boss-art { width: 80px; height: 80px; bottom: 4px; }
+    #mine .sprite::after { font-size: 8px; letter-spacing: 0.06em; }
 }
 
-/* Variants: Mega is bigger with a crown, Mecha has its own picture (or the
-   normal one in metal), Nuclear glows green, Void is black and purple. The
-   look goes on the picture inside, so hits can still shake the box. */
+/* Variants change the frame, not the girl (U4): Mega a gold frame with a
+   crown and a bigger picture, Mecha a HUD scan grid, Nuclear a green aura,
+   Void a starfield. A variant without art of its own also tints the picture
+   (Mecha cold, Void an inverted silhouette); one with its own art is shown
+   as drawn. */
 .v-mega { --vc: #f5c542; } .v-mecha { --vc: #7fd3ff; } .v-nuclear { --vc: #7cff3a; } .v-void { --vc: #a64dff; }
-.v-mega .boss-art { transform: scale(1.18); transform-origin: 50% 100%; filter: drop-shadow(0 0 6px var(--vc)); }
-.sprite .crown { position: absolute; left: 50%; top: -14px; width: 36px; height: 18px; transform: translateX(-50%); shape-rendering: crispEdges; }
-.v-mecha .boss-art { filter: drop-shadow(0 0 6px var(--vc)); }
-.v-mecha-tint .boss-art { filter: grayscale(1) contrast(1.25) brightness(1.1) drop-shadow(0 0 6px var(--vc)); }
-.v-nuclear .boss-art { filter: sepia(1) hue-rotate(50deg) saturate(5) brightness(1.05) drop-shadow(0 0 8px #7cff3a); animation: nuke 1.6s ease-in-out infinite; }
-.v-void .boss-art { filter: brightness(0.5) sepia(1) hue-rotate(225deg) saturate(6) drop-shadow(0 0 10px #a64dff); animation: voidflick 2.4s steps(1) infinite; }
-@keyframes nuke { 50% { filter: sepia(1) hue-rotate(50deg) saturate(6) brightness(1.3) drop-shadow(0 0 16px #a6ff3a); } }
-@keyframes voidflick { 0%, 100% { opacity: 1; } 92% { opacity: 0.55; } 94% { opacity: 1; } 96% { opacity: 0.7; } }
-@media (prefers-reduced-motion: reduce) { .v-nuclear .boss-art, .v-void .boss-art { animation: none; } }
-/* Variant art drawn for the boss: just a glow in the variant's colour. */
-.own-art .boss-art { transform: none; animation: none; }
-.own-art.v-mega .boss-art, .own-art.v-mecha .boss-art { filter: drop-shadow(0 0 6px var(--vc)); }
-.own-art.v-nuclear .boss-art { filter: drop-shadow(0 0 8px var(--vc)); }
-.own-art.v-void .boss-art { filter: drop-shadow(0 0 10px var(--vc)); }
+.sprite[class*="v-"]::before { border-color: var(--vc); }
+.v-mega::before { box-shadow: inset 0 0 0 2px #7a5a00, inset 0 0 22px #f5c542; }
+.v-mega .boss-art { width: 146px; height: 146px; bottom: 4px; }
+.sprite .crown { position: absolute; left: 50%; top: -12px; width: 36px; height: 18px; transform: translateX(-50%); shape-rendering: crispEdges; z-index: 1; }
+.v-mecha::before {
+    background:
+        linear-gradient(rgb(127 211 255 / 0.18) 1px, transparent 1px) 0 0 / 100% 6px,
+        linear-gradient(90deg, transparent 48%, rgb(127 211 255 / 0.3) 50%, transparent 52%),
+        radial-gradient(ellipse 70% 55% at 50% 62%, rgb(127 211 255 / 0.35), transparent 72%),
+        linear-gradient(180deg, #10283a, #0d0b14);
+}
+.v-mecha:not(.own-art) .boss-art { filter: saturate(0.3) brightness(1.1) sepia(0.2) hue-rotate(170deg); }
+.v-nuclear::before { box-shadow: inset 0 0 26px #3fae2a, inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.v-nuclear .boss-art { filter: drop-shadow(0 0 6px #7cff3a) saturate(1.3); }
+.v-void::before {
+    background:
+        radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px),
+        radial-gradient(circle at 70% 20%, #fff 0 1px, transparent 2px),
+        radial-gradient(circle at 80% 70%, #d9b3ff 0 1px, transparent 2px),
+        radial-gradient(circle at 35% 80%, #fff 0 1px, transparent 2px),
+        radial-gradient(ellipse at 50% 60%, #3b1066, #05020a 70%);
+}
+.v-void:not(.own-art) .boss-art { filter: invert(1) hue-rotate(180deg) brightness(0.7) drop-shadow(0 0 6px #a64dff); }
+.v-void.own-art .boss-art { filter: drop-shadow(0 0 6px #a64dff); }
 .boss-name.vn-mega { color: var(--v-mega); }
 .boss-name.vn-mecha { color: var(--v-mecha); }
 .boss-name.vn-nuclear { color: var(--v-nuclear); }
@@ -373,14 +452,43 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 @media (prefers-reduced-motion: reduce) { .sprite.hit, .sprite.arrive { animation: none; } }
 
 .boss-info { flex: 1; min-width: 0; }
+/* The nameplate (U3): her title in small capitals in her colour, then her
+   name in DotGothic16 (a pixel font made for Japanese games), mixed case
+   with a hard shadow. DotGothic16 is for boss names, speech and the cut-in only. */
+.np-title {
+    font: 10px "Silkscreen", "Petrov Sans", monospace; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--sig); margin-bottom: 1px; text-shadow: 0 0 8px color-mix(in srgb, var(--sig) 50%, transparent);
+}
+.np-title:empty { display: none; }
 .boss-name {
-    font-family: "Silkscreen", "Petrov Sans", monospace; font-size: 18px; line-height: 1.2;
-    text-transform: uppercase; color: var(--ink);
+    font-family: "DotGothic16", "Petrov Sans", sans-serif; font-size: 24px; line-height: 1.1; letter-spacing: 0.02em;
+    color: var(--ink);
+    text-shadow: 2px 2px 0 #000, 0 0 12px color-mix(in srgb, var(--sig) 50%, transparent);
     overflow-wrap: anywhere; /* one very long word breaks instead of running out of the card */
 }
-.weak { color: var(--muted); font-size: 13px; min-height: 1.45em; margin-top: 2px; }
-.weak .weak-tag { color: var(--weak); font-weight: 700; }
-.weak .resist-tag { color: var(--muted); font-weight: 700; }
+@media (prefers-color-scheme: light) {
+    .boss-name { text-shadow: 1px 1px 0 #fff; }
+    .np-title { color: color-mix(in srgb, var(--sig) 65%, #000); text-shadow: none; }
+}
+@media (max-width: 520px) { .boss-name { font-size: 20px; } }
+.weak { color: var(--muted); font-size: 13px; margin-top: 2px; }
+/* The fight's rules as one row of chips (U11): the mutator in its colour,
+   each weakness red, each resistance grey; the full sentence on hover or tap. */
+.mods { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.mods .m {
+    font: 10px "Silkscreen", "Petrov Sans", monospace; letter-spacing: 0.04em; text-transform: uppercase;
+    padding: 2px 6px 1px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap;
+}
+.mods .m .num { font-size: 1.15em; }
+.mods .m.wk { color: var(--weak); border-color: color-mix(in srgb, var(--weak) 60%, transparent); background: color-mix(in srgb, var(--weak) 12%, transparent); }
+.mods .m.none { border-style: dashed; }
+.mods .m.mut { color: #fff; background: linear-gradient(#b8326e, #7a1446); border-color: #e0679c #e0679c #4a0b2a; }
+.mods .m.mut-instagib { background: linear-gradient(#4f43c9, #2a1f86); border-color: #8a80ff #8a80ff #160f55; }
+.mods .m.mut-arena { background: linear-gradient(#7a7f89, #4b5059); border-color: #a9aeb8 #a9aeb8 #2b2f36; }
+.mods .m.mut-berserk { background: linear-gradient(#c8461c, #85260b); border-color: #ff8a5c #ff8a5c #4d1504; }
+.mods .m.mut-lastman { background: linear-gradient(#2f8a4a, #185a2c); border-color: #6fd08c #6fd08c #0b3318; }
+/* The flavour line hides on phones: it's in the hover and the bestiary. */
+@media (max-width: 520px) { .boss-card .weak .blurb { display: none; } }
 
 /* Segmented bars, like an old HUD's health readout. */
 .bar {
@@ -401,11 +509,24 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .bar.low span { background: linear-gradient(180deg, #ffb0a0, var(--hp-low)); animation: lowhp 0.8s steps(1) infinite; }
 @keyframes lowhp { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .bar.low span { animation: none; } }
-/* The raid bar's tick: where the boss next hits back. */
+/* The raid boss's gauge (U7): taller, with a mark at every tenth where it
+   hits back. Marks it has passed are dim, the next one is lit cyan, the
+   rest grey. No percentage, as before. */
+#raid .bar { height: 22px; }
 .bar .mark {
-    position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; z-index: 1;
-    background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2);
+    position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; z-index: 1;
+    background: color-mix(in srgb, var(--muted) 70%, transparent);
 }
+.bar .mark.past { background: color-mix(in srgb, var(--line) 80%, transparent); }
+.bar .mark.next { width: 3px; background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2); }
+/* Recent damage: a pale ghost of what the fill just lost, draining a moment
+   after the hit, as fighting games do, so a big hit reads. */
+.bar .ghost {
+    position: absolute; left: 2px; top: 2px; bottom: 2px; z-index: 0; pointer-events: none;
+    background: rgb(255 255 255 / 0.55); transition: width 0.4s ease-in 0.9s;
+}
+.bar > [data-fill] { position: relative; z-index: 0; }
+@media (prefers-reduced-motion: reduce) { .bar .ghost { display: none; } }
 .hp { color: var(--muted); }
 
 /* Damage numbers float up off a boss. */
@@ -550,9 +671,9 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     button { min-height: 34px; padding: 6px 14px; }
     .item-actions { gap: 10px; }
     .item-actions button { padding: 6px 14px; }
-    /* A bag group's heading (it folds the group) and the sell-up-to picker, as tall as the buttons. */
-    .bag-toggle { min-height: 0; margin-top: 6px; padding: 10px 0; }
+    /* The sell-up-to picker, as tall as the buttons. */
     .bag-tools select { min-height: 34px; }
+    .bag-mini li.fold-item { min-height: 36px; }
 }
 .item.cursed {
     border-color: var(--hp); box-shadow: 0 0 10px color-mix(in srgb, var(--hp) 40%, transparent);
@@ -634,10 +755,10 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .toast {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 40;
     max-width: min(520px, calc(100vw - 32px)); padding: 10px 16px;
-    background: linear-gradient(100deg, #2a1d0c, #10141a 50%); color: #e4e8ee; border: 1px solid var(--accent);
+    background: linear-gradient(100deg, #2e0f22, #120f1c 50%); color: #ece6f2; border: 1px solid var(--accent);
     box-shadow: 0 0 20px rgb(0 0 0 / 0.5), 0 0 12px var(--glow);
 }
-.toast.bad { border-color: var(--hp); background: linear-gradient(100deg, #3a1210, #10141a 50%); }
+.toast.bad { border-color: var(--hp); background: linear-gradient(100deg, #3a1210, #120f1c 50%); }
 /* "You got ...": a HUD pickup line, each thing with its sprite and in its own colour. */
 /* New loot: a line in the You panel's heading, where the level line was. */
 .you-loot {
@@ -655,7 +776,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .loot-dim.off { opacity: 0; }
 @keyframes lootdim { from { opacity: 0; } }
 .loot-banner { position: fixed; left: 50%; transform: translateX(-50%); z-index: 11; pointer-events: none; text-align: center; width: max-content; max-width: calc(100vw - 24px); }
-.loot-banner .lb-title { font-family: Silkscreen, monospace; font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: #ff9a1f; text-shadow: 0 0 10px rgb(255 154 31 / 0.5), 2px 2px 0 #000; }
+.loot-banner .lb-title { font-family: Silkscreen, monospace; font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: #ff7eb6; text-shadow: 0 0 10px rgb(255 126 182 / 0.5), 2px 2px 0 #000; }
 .loot-banner .lb-names { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; margin-top: 6px; font-weight: 700; font-size: 17px; text-shadow: 2px 2px 0 #000, 0 0 12px currentColor; opacity: 0; transform: translateY(6px); transition: opacity 0.15s, transform 0.15s; }
 .loot-banner.on .lb-names { opacity: 1; transform: none; }
 @media (prefers-color-scheme: light) { .loot-banner .lb-names span { filter: brightness(1.6) saturate(1.2); } }
@@ -780,39 +901,121 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     background: linear-gradient(100deg, color-mix(in srgb, var(--hp) 45%, var(--inset)), var(--inset) 70%);
     border: 1px solid var(--hp);
 }
-/* Under the weakness: when the raid boss next hits back, in the cyan of the bar's tick. */
-.threat { margin: 0 0 2px; font-size: 13px; color: var(--accent-2); }
-.threat .tiring { color: var(--muted); font-size: 12px; margin-top: 1px; }
-.threat .tired { color: var(--rage); }
+/* Under the chips, one status line (U11): tiring, when it next hits back (in
+   the cyan of the bar's lit mark) and Rally. */
+.threat { margin: 2px 0 0; font-size: 13px; color: var(--accent-2); }
+.threat .tiring { color: var(--muted); }
+.threat .tired { color: var(--rage); font-weight: 600; }
 .threat .rally { color: var(--coin); white-space: nowrap; }
-/* A raid boss's mutator (M3): its name as a bevelled tag, what it does beside it. */
-.weak .mutator { margin: 2px 0 4px; font-size: 13px; line-height: 1.35; }
-.weak .mutator .mut-name {
-    display: inline-block; padding: 0 6px; margin-right: 2px;
-    font-family: "Silkscreen", "Petrov Sans", monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em;
-    color: #fff; background: linear-gradient(#b8326e, #7a1446); border: 1px solid #e0679c; border-bottom-color: #4a0b2a;
-}
-.weak .mutator.mut-instagib .mut-name { background: linear-gradient(#4f43c9, #2a1f86); border-color: #8a80ff #8a80ff #160f55; }
-.weak .mutator.mut-arena .mut-name { background: linear-gradient(#7a7f89, #4b5059); border-color: #a9aeb8 #a9aeb8 #2b2f36; }
-.weak .mutator.mut-berserk .mut-name { background: linear-gradient(#c8461c, #85260b); border-color: #ff8a5c #ff8a5c #4d1504; }
-.weak .mutator.mut-lastman .mut-name { background: linear-gradient(#2f8a4a, #185a2c); border-color: #6fd08c #6fd08c #0b3318; }
-.weak .mutator .mut-desc { color: var(--muted); }
-/* The Forge's buttons on a power-up stack (M5). */
+.threat .sep { color: var(--muted); }
+/* Overheat (R4): your heat on the raid boss, red once you've hit the cap. */
+.threat .heat { color: var(--accent-2); white-space: nowrap; }
+.threat .heat.hot { color: var(--rage); font-weight: 600; }
+/* A raid boss that got away (R2), in Recent. */
+.got-away { color: var(--muted); }
+/* The Forge's button on a power-up stack (M5), and its chooser (U13). */
 .item-actions button.forge { color: var(--coin); }
+.forge-list { display: grid; gap: 6px; margin: 4px 0 6px; }
+.forge-opt {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left;
+    text-transform: none; letter-spacing: 0; font: 13px/1.35 "Petrov Sans", system-ui, sans-serif; padding: 8px 10px; clip-path: none;
+}
+.forge-opt .fo-what { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.forge-opt .fo-in { font: 600 20px/1 var(--num-font); color: var(--accent); flex: none; }
+.forge-opt .fo-text { display: grid; }
+.forge-opt .fo-text b { font-weight: 600; }
+.forge-opt .fo-text small { color: var(--muted); font-size: 12px; }
+.forge-opt .fo-price { font: 600 16px/1 var(--num-font); color: var(--coin); white-space: nowrap; }
+.forge-opt.no { opacity: 0.45; }
+.forge-opt.no .fo-price { color: var(--muted); font-size: 13px; }
 /* Raid awards on a kill in Recent (M2). */
 .feed .awards { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 12px; color: var(--muted); margin-top: 1px; }
 .feed .awards .aw { min-width: 0; overflow-wrap: anywhere; }
 .feed .awards .award { color: var(--accent); text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em; white-space: nowrap; }
 /* A new raid boss on its way (a minute after a kill): the countdown, and the boss faded in. */
-.threat .arrives { color: var(--accent); font-family: var(--num-font); font-size: 16px; }
-#raid.arriving .boss .sprite { opacity: 0.45; filter: grayscale(0.6); transition: opacity 0.6s, filter 0.6s; }
+/* A new raid boss on her way (the minute after a kill, U5): a fighting-game
+   cut-in fills the boss's place. First the dead boss greys out under a K.O.
+   stamp for a few seconds, then a slanted band in the new boss's colour
+   slides in once with her big, her name, title, flavour and mutator, and
+   holds until she arrives. Reduced motion: the same layout, no slide. */
+#raid.arriving > .boss { display: none; }
+.cutin { position: relative; height: 214px; overflow: hidden; margin: -4px -14px 0; color: #fff; }
+.cutin .band {
+    position: absolute; left: -5%; right: -5%; top: 28px; height: 160px; transform: skewY(-4deg);
+    background: linear-gradient(90deg, var(--sig) 0%, color-mix(in srgb, var(--sig) 45%, #120410) 45%, #12060f 100%);
+    box-shadow: 0 0 0 3px #000, 0 0 0 5px color-mix(in srgb, var(--sig) 50%, #fff);
+}
+.cutin .band::after {
+    content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.06) 0 2px, transparent 2px 14px);
+}
+.cutin .big {
+    position: absolute; left: 3%; bottom: -6px; width: 200px; height: 200px; image-rendering: pixelated;
+    filter: drop-shadow(5px 0 0 #000);
+}
+.cutin .txt { position: absolute; left: 40%; right: 12px; top: 46px; transform: skewY(-4deg); }
+.cutin .incoming { font: 11px "Silkscreen", monospace; letter-spacing: 0.24em; color: color-mix(in srgb, var(--sig) 30%, #fff); text-transform: uppercase; }
+.cutin .incoming .num { font-size: 1.3em; letter-spacing: 0.04em; }
+.cutin .nm { font: 32px/1.05 "DotGothic16", "Petrov Sans", sans-serif; text-shadow: 3px 3px 0 #000, 0 0 18px var(--sig); overflow-wrap: anywhere; }
+.cutin .ep { font: 12px "Silkscreen", monospace; letter-spacing: 0.16em; text-transform: uppercase; color: color-mix(in srgb, var(--sig) 40%, #fff); margin-top: 4px; }
+.cutin .fl { font-style: italic; font-size: 13px; line-height: 1.35; color: #f4e9f0; margin-top: 6px; max-width: 32em; text-shadow: 1px 1px 0 #000; }
+.cutin .mods { position: absolute; right: 4%; bottom: 14px; margin: 0; transform: skewY(-4deg); }
+.cutin.slide .band { animation: band-in 0.35s cubic-bezier(.2,.8,.3,1) both; }
+.cutin.slide .big { animation: big-in 0.45s 0.15s cubic-bezier(.2,.8,.3,1) both; }
+.cutin.slide .txt, .cutin.slide .mods { animation: txt-in 0.4s 0.3s ease-out both; }
+@keyframes band-in { from { transform: skewY(-4deg) translateX(-105%); } }
+@keyframes big-in { from { transform: translateX(-140px); opacity: 0; } }
+@keyframes txt-in { from { opacity: 0; translate: 30px 0; } }
+@media (prefers-reduced-motion: reduce) { .cutin.slide :is(.band, .big, .txt, .mods) { animation: none; } }
+/* The K.O.: the defeated portrait, grey, under a stamp. */
+.ko-panel { position: absolute; inset: 8px 14px; display: flex; gap: 18px; align-items: center; }
+.ko-panel .sprite { filter: grayscale(1) brightness(0.65); }
+.ko-panel .stamp {
+    position: absolute; left: 74px; top: 50%; transform: translate(-50%, -50%) rotate(-14deg); z-index: 2;
+    font: 28px "Silkscreen", monospace; color: #ff4d6d; border: 3px solid #ff4d6d; padding: 2px 10px;
+    background: rgb(13 11 20 / 0.6); text-shadow: 0 0 10px #ff4d6d;
+}
+.ko-panel .ko-what { font: 11px "Silkscreen", monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.ko-panel .ko-name { font: 26px/1.1 "DotGothic16", "Petrov Sans", sans-serif; color: var(--muted); }
+.ko-panel .ko-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.ko-panel .ko-sub .num { color: var(--accent); }
+@media (max-width: 520px) {
+    .cutin { height: 184px; }
+    .cutin .band { top: 24px; height: 136px; }
+    .cutin .big { width: 144px; height: 144px; left: 0; }
+    .cutin .txt { left: 36%; top: 36px; }
+    .cutin .nm { font-size: 26px; }
+    .cutin .fl { display: none; }
+    .ko-panel .stamp { left: 56px; font-size: 22px; }
+    .ko-panel .ko-name { font-size: 20px; }
+}
+/* Logged out on a wide screen the raid card is big: so is the cut-in. */
+@media (min-width: 1500px) {
+    .guest .cutin { height: 300px; }
+    .guest .cutin .band { top: 40px; height: 220px; }
+    .guest .cutin .big { width: 300px; height: 300px; }
+    .guest .cutin .nm { font-size: 48px; }
+}
 #mine-num.past-wall { color: var(--rage); }
-.rage-tag, .feed .ev-rage span:first-child { color: var(--rage); font-weight: 700; }
+.rage-tag { color: var(--rage); font-weight: 700; }
 .rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
-.feed .ev-attack span:first-child { color: var(--muted); }
-.feed .ev-knockout span:first-child { color: var(--hp); font-weight: 700; }
+/* Recent's boss attacks (U15): plain, the boss's name in her colour; red
+   and bold only when the line is about you. */
+.feed .ev { min-width: 0; }
+.feed .ev-attack .ev { color: var(--muted); }
+.feed .ev-me .ev { color: var(--hp); font-weight: 700; }
+.feed .ev-me .bname { color: inherit; }
+.feed .ev-icon { font-variant-emoji: text; }
+.feed .ev-run summary { display: inline; cursor: pointer; list-style: none; }
+.feed .ev-run summary::-webkit-details-marker { display: none; }
+.feed .ev-run summary::after { content: " +"; font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); }
+.feed .ev-run[open] summary::after { content: " –"; }
+.feed .ev-run { display: inline; }
+.feed .ev-run .ev-one { font-size: 13px; padding-left: 12px; }
+/* Her line, under a knockout or rage. */
+.feed .said { font: 14px "DotGothic16", "Petrov Sans", sans-serif; font-weight: 400; color: var(--muted); margin-top: 1px; }
 /* On light steel the bright red is too pale to read: the weakness's dark red. */
-@media (prefers-color-scheme: light) { .feed .ev-knockout span:first-child { color: var(--weak); } }
+@media (prefers-color-scheme: light) { .feed .ev-me .ev { color: var(--weak); } }
 
 .player-list .plife { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: 2px 0; }
 .player-list .plevel { font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); flex: none; }
@@ -879,6 +1082,58 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
 }
 .help-link:hover { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+/* Game · Season · Help (U14): the page you're on is lit. */
+.views { display: flex; gap: 4px; }
+.views .help-link[aria-current="page"] { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); background: var(--inset); }
+
+/* The Season tab (U14): the season's numbers, out of Help. */
+.season { max-width: var(--page); margin: 0 auto; padding: 12px 16px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.season-sum { margin: 0; color: var(--muted); }
+.season-sum b { font: 600 18px/1 var(--num-font); color: var(--ink); }
+@media (min-width: 1100px) {
+    .season { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+    .season-head, #bestiary { grid-column: 1 / -1; }
+}
+.board td.me { color: var(--accent-2); }
+.ledger-row { display: grid; grid-template-columns: minmax(7em, 11em) minmax(0, 1fr) 4.5em; gap: 4px 10px; align-items: center; font-size: 14px; margin: 4px 0; }
+.ledger-row .lbar { height: 12px; background: var(--bar-bg); border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo); padding: 1px; }
+.ledger-row .lbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--strip-2)); }
+.ledger-row .lbar.ladder i { background: linear-gradient(90deg, var(--accent-2), color-mix(in srgb, var(--accent-2) 50%, var(--strip-2))); }
+.ledger-row .pct { font: 600 15px/1 var(--num-font); text-align: right; }
+.ledger h3 { margin: 12px 0 4px; }
+.ledger-note { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.past-season { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+
+/* The bestiary (U8): a card for each of the season's bosses; ones you
+   haven't met are silhouettes. Click one for her lore and the variants seen. */
+.best { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+@media (max-width: 520px) { .best { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+.bc {
+    all: unset; box-sizing: border-box; display: block; width: 100%; height: 100%; cursor: pointer; position: relative; padding: 8px; text-align: center;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sig) 24%, var(--well)), var(--well));
+    border: 1px solid color-mix(in srgb, var(--sig) 50%, #000); color: #ece6f2;
+}
+.bc:hover, .bc:focus-visible { box-shadow: 0 0 0 1px var(--sig), 0 0 12px color-mix(in srgb, var(--sig) 50%, transparent); }
+.bc img { display: block; width: 96px; height: 96px; margin: 0 auto; image-rendering: pixelated; }
+.bc .e { font: 9px "Silkscreen", monospace; color: var(--sig); letter-spacing: 0.08em; text-transform: uppercase; margin-top: 4px; }
+.bc .n { font: 17px/1.15 "DotGothic16", "Petrov Sans", sans-serif; margin-top: 2px; }
+.bc .k { font-size: 12px; color: #a59cb5; margin-top: 4px; }
+.bc .k .num { color: #ece6f2; }
+.bc.unmet img { filter: brightness(0) drop-shadow(0 0 1px #8a7fa0); }
+.bc.unmet .n { color: #8a7fa0; }
+.bc.unmet { --sig: #5b5070; }
+/* Her page: the portrait big, her lore, and each variant you've met her as. */
+.boss-dialog { width: min(460px, calc(100vw - 24px)); }
+.boss-dialog .bd-top { display: flex; gap: 14px; align-items: flex-start; }
+.boss-dialog .sprite { flex: none; }
+.boss-dialog .boss-name { margin-bottom: 4px; }
+.boss-dialog .blurb { font-style: italic; color: var(--muted); font-size: 14px; }
+.boss-dialog .lore { font-size: 14px; margin: 10px 0; }
+.boss-dialog .vrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.boss-dialog .vrow .sprite { width: 74px; height: 86px; }
+.boss-dialog .vrow .sprite .boss-art { width: 66px; height: 66px; bottom: 4px; }
+.boss-dialog .vrow .sprite::after { font-size: 7px; letter-spacing: 0.04em; }
+.boss-dialog .vrow .sprite .crown { width: 24px; height: 12px; top: -8px; }
 @media (pointer: coarse) { .help-link { min-height: 34px; padding: 8px 14px; } }
 
 /* The help page: a contents card, then a card per section. */
@@ -927,7 +1182,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 
 /* Tooltips (power-up chips): a small HUD panel floating over the page. */
 .tip {
-    position: fixed; z-index: 70; /* above a pinned card (60), whose buttons have tips too */ max-width: 260px; padding: 6px 9px;
+    position: fixed; z-index: 70; /* above a pinned card (60), whose buttons have tips too */ max-width: 260px; padding: 6px 9px; white-space: pre-line;
     font-size: 12px; line-height: 1.4; color: var(--ink);
     background: var(--panel-solid); border: 1px solid var(--accent);
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); pointer-events: none;
@@ -935,7 +1190,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 [data-tip] { cursor: help; }
 /* A player's weapon card in the tip box: the card is its own frame, with the
    page's text size (not the small tooltip's), so it matches the same card in the bag. */
-.tip.card-tip { max-width: none; width: 280px; padding: 0; border: 0; background: var(--panel-solid); font-size: 15px; line-height: 1.45; }
+.tip.card-tip { white-space: normal; max-width: none; width: 280px; padding: 0; border: 0; background: var(--panel-solid); font-size: 15px; line-height: 1.45; }
 .tip.card-tip .item { margin: 0; }
 /* Low rarities have no glow, so give the floating card an edge. */
 .tip.card-tip > .item:not(.r6, .r7, .r8, .r9, .cursed) { border-color: var(--accent); }
@@ -984,32 +1239,47 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 
 /* Logged out there's no Your boss card, so the raid takes the full width:
    the boss on the left, top damage beside it. */
+/* Logged out, How to play sits beside the raid boss (U19); top damage goes
+   under her. */
+.how .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 8px; }
+.how .steps li {
+    counter-increment: step; display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 8px; padding: 10px 12px 10px 6px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 12%, var(--inset)), var(--inset) 60%);
+    border: 1px solid var(--line); line-height: 1.4;
+}
+.how .steps li::before { content: counter(step); font: 600 26px/1 var(--num-font); color: var(--accent); text-align: center; padding-top: 2px; }
+.how .steps b { display: block; }
+.how code { font: 13px ui-monospace, monospace; padding: 1px 5px; color: var(--ink); background: var(--inset); border: 1px solid var(--line); }
+.cast-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cast-strip li {
+    width: 52px; height: 58px; display: grid; place-items: center; overflow: hidden;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sig, var(--accent)) 30%, var(--well)), var(--well));
+    border: 1px solid color-mix(in srgb, var(--sig, var(--accent)) 55%, var(--line));
+}
+.cast-strip img { width: 64px; height: 64px; image-rendering: pixelated; }
+.cast-strip li.unmet { background: var(--well); border-color: var(--line); }
+.cast-strip li.unmet img { filter: brightness(0); opacity: 0.75; }
+@media (prefers-color-scheme: light) { .cast-strip li.unmet img { filter: brightness(0); opacity: 0.55; } }
+.how-more { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
 @media (min-width: 701px) {
-    .guest #raid { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
-    .guest #raid .card-head { grid-column: 1 / -1; }
-    .guest #raid .raid-top { grid-column: 2; grid-row: 2 / 3; }
-    .guest #raid .raid-top h3 { margin-top: 0; }
-    .guest #raid-top { max-height: calc(5 * var(--top-row)); }
+    .guest #raid { grid-column: 1; }
+    .guest #how { grid-column: 2; }
 }
 
-/* Bag groups fold away. Folded, a group is a short list of what's in it:
-   sprite, name and count, no descriptions or buttons. */
-.bag-toggle {
-    all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
-    display: flex; align-items: baseline; gap: 8px;
-    margin: 12px 0 6px; padding: 4px 0; border-bottom: 1px solid var(--line);
+/* The bag as tabs (U12): one kind at a time, each with its count and a dot
+   for loot you haven't looked at. Weapons are cards along the top row and
+   short lines under them; the other tabs are short lines: sprite, name and
+   count, the card on hover or pinned open on a click. */
+.bagtabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.bagtabs button {
+    position: relative; font-size: 11px; padding: 6px 10px; color: var(--muted); background: var(--inset); clip-path: none;
+    border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
 }
-.bag-toggle h3 { margin: 0; }
-.bag-toggle::before {
-    content: "–"; font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); width: 1em;
-}
-.bag-group.closed .bag-toggle::before { content: "+"; }
-.bag-toggle .tag { margin-left: auto; }
-.bag-toggle:hover h3 { color: var(--accent); }
-.bag-group.closed > .bag { display: none; }
-.bag-group:not(.closed) > .bag-mini:not(.bag-rest) { display: none; }
-.bag-group.closed > .bag-rest { display: none; }
+.bagtabs button .num { color: var(--accent); }
+.bagtabs button.on { color: var(--ink); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 25%, transparent), transparent), var(--inset); box-shadow: inset 0 -2px 0 var(--accent); }
+.bagtabs .dot { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; background: #ff4d6d; box-shadow: 0 0 6px #ff4d6d; }
 .bag-rest { margin-top: 4px; }
+.bag-mini li.new .fold-name { text-decoration: underline 2px color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
 .bag-mini {
     list-style: none; margin: 0 0 6px; padding: 0;
     display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px;
@@ -1118,7 +1388,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
    idle (no input for a while), the window isn't focused or the tab is hidden
    (html.still, set in app.js); one-off effects (hits, damage numbers, loot)
    still play. */
-html.still :is(.v-nuclear .boss-art, .v-void .boss-art, .bar.low span, .icon.pet,
+html.still :is(.bar.low span, .icon.pet,
     .item.r7, .item.r8, .item.r9, .item-name, .pline .r8, .pline .r9) { animation-play-state: paused; }
 /* The light sweep would freeze as a stripe across the tile, so it goes. */
 html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none; opacity: 0; }
@@ -1135,7 +1405,6 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 /* Try on all / Sell unidentified, under the Weapons heading. */
 .bag-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0 0 8px; align-items: center; }
 .bag-tools:empty { display: none; }
-.bag-group.closed .bag-tools { display: none; }
 .bag-tools select { font: inherit; font-size: 13px; padding: 3px 4px; background: var(--inset); color: var(--ink); border: 1px solid var(--line); }
 /* The daily deal: a gold wash and a tag. */
 .shop-item.deal { background: linear-gradient(100deg, color-mix(in srgb, #e8b931 22%, transparent), transparent 70%), var(--panel-2, transparent); }
@@ -1173,7 +1442,184 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
         position: sticky; top: 12px; height: calc(100vh - 24px);
     }
 }
-.feed .events span:first-child { font-variant-emoji: text; }
 .item-actions .too-high { font-size: 12px; align-self: center; }
 .boss-name.has-history { cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 4px; }
 .weak .blurb { font-style: italic; margin-bottom: 2px; }
+/* A boss's name in her own colour (Recent, the Season tab). */
+.bname { color: var(--sig, var(--ink)); font-weight: 600; }
+@media (prefers-color-scheme: light) { .bname { color: color-mix(in srgb, var(--sig, var(--ink)) 60%, #000); } }
+/* A boss's speech bubble when she hits back (U6): white, DotGothic16, a hard
+   shadow in her colour, beside her portrait for 4 seconds. */
+.boss { position: relative; }
+.bark {
+    position: absolute; left: 150px; top: 56px; z-index: 3; max-width: min(250px, calc(100% - 160px)); pointer-events: none;
+    background: #fff; color: #1b0f17; padding: 6px 10px; font: 15px/1.3 "DotGothic16", "Petrov Sans", sans-serif;
+    border: 2px solid #000; box-shadow: 3px 3px 0 var(--sig);
+    animation: bark-in 0.18s steps(3) both;
+}
+.bark::after { content: ""; position: absolute; left: -14px; top: 12px; border: 6px solid transparent; border-right: 8px solid #000; }
+@keyframes bark-in { from { transform: scale(0.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bark { animation: none; } }
+@media (min-width: 1260px) and (max-width: 1499px) { .bark { left: 124px; max-width: calc(100% - 134px); } }
+@media (max-width: 520px) { .bark { left: 116px; top: 8px; max-width: calc(100% - 120px); font-size: 14px; } }
+/* The shop's two groups (U18): crates and chests fold to one line. */
+.shop .shop-fold { grid-column: 1 / -1; }
+.shop-toggle {
+    all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: baseline; gap: 8px;
+    margin: 6px 0 2px; padding: 6px 0 4px; border-bottom: 1px solid var(--line);
+}
+.shop-toggle::before { content: "+"; font: 11px "Silkscreen", monospace; color: var(--accent); width: 1em; }
+.shop-toggle[aria-expanded="true"]::before { content: "–"; }
+.shop-toggle .st-name { font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); }
+.shop-toggle .tag { margin-left: auto; }
+.shop-toggle:hover .st-name { color: var(--accent); }
+.shop-toggle:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+@media (pointer: coarse) { .shop-toggle { padding: 10px 0 8px; } }
+
+/* ---- The HUD strip along the bottom (U9): your numbers while the raid card
+   is out of view. Health and adrenaline left, the raid boss's bar (with her
+   next attack's tick) in the middle, your boss's bar, your gun and DPC. ---- */
+.hud {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-template-columns: 1fr 1fr 1.6fr 1fr auto; gap: 18px; align-items: end;
+    padding: 8px max(16px, calc((100vw - var(--page)) / 2 + 16px)) 10px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--panel-solid) 88%, transparent), var(--panel-solid));
+    border-top: 1px solid var(--bevel-hi); box-shadow: 0 -1px 0 var(--accent), 0 -8px 24px rgb(0 0 0 / 0.25);
+    backdrop-filter: blur(4px);
+}
+.hud[hidden] { display: none; }
+.hud .hc { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: end; min-width: 0; }
+.hud .hl {
+    grid-column: 1 / -1; font: 9px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hud .hv { font: 600 22px/1 var(--num-font); }
+.hud .hb { position: relative; height: 8px; align-self: center; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
+.hud .hb i { position: absolute; inset: 0 auto 0 0; transition: width 0.3s; }
+.hud .hp .hv { color: var(--hp); }
+.hud .hp .hb i { background: linear-gradient(90deg, color-mix(in srgb, var(--hp) 70%, #000), var(--hp)); }
+.hud .hp.low .hv { color: var(--weak); }
+.hud .ad .hv { color: var(--coin); }
+.hud .ad .hb i { background: linear-gradient(90deg, color-mix(in srgb, var(--coin) 70%, #000), var(--coin)); }
+.hud .raid .hv { color: var(--sig); }
+.hud .raid .hb i { background: linear-gradient(90deg, color-mix(in srgb, var(--sig) 60%, #000), var(--sig)); }
+.hud .raid .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2); }
+.hud .mine .hv { color: var(--accent-2); }
+.hud .mine .hb i { background: linear-gradient(90deg, color-mix(in srgb, var(--accent-2) 60%, #000), var(--accent-2)); }
+.hud .gun { display: flex; align-items: center; gap: 6px; }
+.hud .gun img { width: 64px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+.hud .gun .hl { font-size: 10px; }
+.hud .gun .hv { color: var(--ink); }
+.hud.hurt { animation: hud-hurt 0.6s steps(4); }
+@keyframes hud-hurt { 0%, 50% { box-shadow: 0 -1px 0 var(--weak), inset 0 0 0 2px var(--weak), 0 -12px 30px color-mix(in srgb, var(--weak) 40%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .hud .hb i { transition: none; } }
+body.has-hud { padding-bottom: 64px; }
+@media (max-width: 960px) { .hud { grid-template-columns: 1fr 1fr 1.4fr 1fr; } .hud .gun { display: none; } }
+
+/* ---- Phones (under 700 px): one part of the game at a time, chosen from a
+   tab bar along the bottom (U17): Fight (the raid, your boss, you and your
+   worn gun), Bag, Shop (and the Exchange), Feed (Recent) and Players. The
+   jump strip goes; above 700 px nothing changes. ---- */
+.tabbar { display: none; }
+@media (max-width: 699px) {
+    .jump { display: none; }
+    body[data-view="game"] .tabbar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+        padding: 0 0 env(safe-area-inset-bottom); background: var(--panel-solid);
+        border-top: 1px solid var(--bevel-hi); box-shadow: 0 -1px 0 var(--accent);
+    }
+    .tabbar button {
+        position: relative; clip-path: none; border: 0; background: none; min-height: 52px; padding: 0 2px;
+        font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+    }
+    .tabbar button[hidden] { display: none; }
+    .tabbar button[aria-current="page"] { color: var(--accent); background: linear-gradient(0deg, transparent, color-mix(in srgb, var(--accent) 16%, transparent)); box-shadow: inset 0 2px 0 var(--accent); }
+    .tabbar .badge {
+        position: absolute; top: 5px; left: calc(50% + 14px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+        font: 600 12px/16px var(--num-font); color: #fff; background: #e0243f; text-align: center;
+    }
+    .tabbar .badge[hidden] { display: none; }
+    body[data-view="game"] { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+    body[data-view="game"].has-hud { padding-bottom: calc(56px + 86px + env(safe-area-inset-bottom)); }
+    /* The strip sits on the tab bar: two rows, the raid and your boss first. */
+    .hud {
+        bottom: calc(53px + env(safe-area-inset-bottom)); grid-template-columns: 1fr 1fr; gap: 4px 14px; padding: 6px 12px 8px;
+        box-shadow: 0 -1px 0 var(--line), 0 -8px 24px rgb(0 0 0 / 0.2);
+    }
+    .hud .raid { order: -2; } .hud .mine { order: -1; }
+    .hud .hv { font-size: 18px; }
+
+    /* Each tab shows only its own part. */
+    body[data-tab] .layout > .players, body[data-tab] main > section, body[data-tab] .side > section { display: none; }
+    body[data-tab="fight"] #raid, body[data-tab="fight"] #how:not([hidden]), body[data-tab="fight"] #mine:not([hidden]), body[data-tab="fight"] #you:not([hidden]), body[data-tab="fight"] #gear:not([hidden]) { display: block; }
+    body[data-tab="fight"] #gear > .bag-head, body[data-tab="fight"] #bag { display: none; }
+    body[data-tab="bag"] #gear:not([hidden]) { display: block; }
+    body[data-tab="bag"] #gear > .card-head:first-child, body[data-tab="bag"] #slots { display: none; }
+    body[data-tab="bag"] #gear > .bag-head { margin-top: 0; }
+    body[data-tab="shop"] #shop:not([hidden]), body[data-tab="shop"] #pot:not([hidden]), body[data-tab="shop"] #exchange { display: block; }
+    body[data-tab="feed"] #feed { display: block; }
+    body[data-tab="players"] .layout > .players { display: flex; }
+    body[data-tab]:not([data-tab="fight"]) #notice { display: none; }
+}
+
+/* ---- Phone header (U16): the title small, Season/Help and Log out beside
+   it, coins under them, so the raid card starts near the top. ---- */
+@media (max-width: 699px) {
+    .top { flex-wrap: nowrap; align-items: center; gap: 10px; padding: 10px 12px 4px; }
+    h1 { flex: 0 1 170px; }
+    .top .logo { width: 170px !important; max-width: 100%; height: auto !important; }
+    .who-row { flex: 1 1 0; gap: 4px; }
+    .views { gap: 3px; }
+    .views .help-link { padding: 7px 8px; font-size: 10px; }
+    .who { flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; row-gap: 4px; }
+    .who strong { flex: 1 1 100%; text-align: right; font-size: 13px; }
+    .who .coins { font-size: 13px; }
+    .who button { padding: 6px 8px; font-size: 10px; }
+}
+/* The pinned columns stop above the strip while it shows. */
+@media (min-width: 1260px) {
+    body.has-hud .side, body.has-hud .players { max-height: calc(100vh - 24px - 60px); }
+}
+@media (min-width: 1260px) and (max-width: 1499px) { .how .card-head .tag { display: none; } }
+/* The next step for a new player (U20): one line at the top of the You card. */
+.next-step {
+    display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; padding: 8px 10px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--accent-2) 20%, var(--inset)), var(--inset) 70%);
+    border: 1px solid var(--line); font-size: 14px; line-height: 1.4;
+}
+.next-step[hidden] { display: none; }
+.next-step .ns-label { flex: none; font: 11px "Silkscreen", monospace; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-2); }
+.next-step .ns-text { flex: 1; min-width: 0; }
+.next-step button { flex: none; padding: 3px 8px; font-size: 10px; }
+@media (max-width: 520px) { .next-step { flex-wrap: wrap; } .next-step .ns-text { flex-basis: 100%; order: 1; } .next-step button { margin-left: auto; } }
+/* Jargon (U21): a dotted underline; the tip explains it, a click opens Help. */
+.term { text-decoration: underline dotted 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); cursor: help; }
+.m.term, .mods .term { text-decoration: none; }
+
+/* The Melting Pot: a row a pot, the chest it makes, a bar to the next one, Melt. */
+.pots { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pot { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.pot-chest { width: 40px; height: 40px; image-rendering: pixelated; }
+.pot-chest.dim { opacity: 0.35; filter: grayscale(1); }
+.pot-head { display: flex; justify-content: space-between; gap: 8px; }
+.pot-name { font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); }
+.pot-pts { font: 600 15px/1 var(--num-font); color: var(--accent); }
+.pot-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 5px 0 4px; }
+.pot-seg {
+    height: 8px; background: var(--bar-bg); position: relative;
+    border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+}
+.pot-seg::before {
+    content: ""; position: absolute; inset: 0; width: calc(var(--f, 0) * 100%);
+    background: linear-gradient(180deg, #ffd866, #e8a21e);
+}
+.pot-seg.full::before { box-shadow: 0 0 6px color-mix(in srgb, #f0b424 60%, transparent); }
+.pot-note { font-size: 12px; color: var(--muted); }
+.pot-melt { min-width: 60px; }
+#pot-help { cursor: help; }
+
+/* The Changes view: one block a day, newest first. */
+.changes { max-width: 860px; margin: 0 auto; padding: 12px 16px; }
+.changes .change + .change { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--bevel-lo); }
+.change-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 15px; }
+.changes .help-list { line-height: 1.5; }

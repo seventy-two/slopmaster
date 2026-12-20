@@ -117,7 +117,7 @@ func OpenStore(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("migrating: %w", err)
 	}
-	if _, err := db.Exec(`INSERT OR IGNORE INTO raids (idx, started) VALUES (0, ?)`, time.Now().Unix()); err != nil {
+	if _, err := db.Exec(`INSERT OR IGNORE INTO raids (idx, started, clock_start) VALUES (0, ?, ?)`, time.Now().Unix(), time.Now().Unix()); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -396,6 +396,38 @@ var migrations = []string{
 		n INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (day, user, key)
 	);`,
+	// 30: Season 3, B3: a poison or Thorns tick remembers which raid boss it
+	// was queued on, so one for a boss that has died doesn't land on the
+	// next (-1: queued before this).
+	`ALTER TABLE poison ADD COLUMN raid_idx INTEGER NOT NULL DEFAULT -1;`,
+	// 31: Season 3, R1: raid bosses age on chat time. meta chat_clock is
+	// "<clock>,<at>": the chat clock (seconds) at the last message from a
+	// person, and when that was. It starts at the wall clock, so a boss
+	// already up keeps its age; raids.clock_start is the chat clock when a
+	// boss arrived.
+	`ALTER TABLE raids ADD COLUMN clock_start INTEGER;
+	 UPDATE raids SET clock_start = started;
+	 INSERT OR IGNORE INTO meta (key, value) VALUES ('chat_clock', strftime('%s', 'now') || ',' || strftime('%s', 'now'));`,
+	// 32: the Melting Pot (20 Dec 2026): each player's points in each pot
+	// (kind: powerup or artefact) and how many things went in.
+	`CREATE TABLE pots (
+		user TEXT NOT NULL,
+		kind TEXT NOT NULL,
+		points INTEGER NOT NULL DEFAULT 0,
+		n INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (user, kind)
+	);`,
+	// 32: Season 3, R2: how a raid boss ended (killed, wounded or escaped;
+	// '' before this and for ladder kills) and the share of it players did.
+	`ALTER TABLE kills ADD COLUMN outcome TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE kills ADD COLUMN done REAL NOT NULL DEFAULT 1;`,
+	// 33: Season 3, R3: how much of a raid boss was Vorpal, Mega Vorpal or
+	// Thunderclap slices, left out when sizing the next one.
+	`ALTER TABLE raids ADD COLUMN slices INTEGER NOT NULL DEFAULT 0;`,
+	// 34: Season 3, R4: Overheat. Each player's raid damage in the current
+	// window (heat) and when the window opened (heat_at, unix seconds).
+	`ALTER TABLE raid_dmg ADD COLUMN heat INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE raid_dmg ADD COLUMN heat_at INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

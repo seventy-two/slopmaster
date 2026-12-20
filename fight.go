@@ -146,7 +146,9 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	if err != nil || len(ts) == 0 {
 		return err
 	}
-	// Taunt: while anyone has one running, attacks and rages land on them alone.
+	// Taunt: while anyone has one running, attacks and rages land on them
+	// alone, and attacks take half as much (Season 3, R12: taking nine
+	// attacks alone just knocked you out). A rage still knocks out.
 	var taunters []target
 	for _, t := range ts {
 		var n int
@@ -157,10 +159,11 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 			taunters = append(taunters, t)
 		}
 	}
+	share := game.MutatedSweep(game.SweepShare(step, boss.Variant, sweepKills(idx)), boss.Mutator)
 	if len(taunters) > 0 {
 		ts = taunters
+		share *= game.TauntShare
 	}
-	share := game.MutatedSweep(game.SweepShare(step, boss.Variant, sweepKills(idx)), boss.Mutator)
 	if boss.CanRage() && rng.Float64() < game.RageChance {
 		t := pickByDamage(rng, ts)
 		if blocked, err := useShield(tx, t.id, at); err != nil || blocked {
@@ -189,7 +192,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		if err := setHP(tx, t.id, 0, at); err != nil {
 			return err
 		}
-		text := fmt.Sprintf("💢 %s flies into a rage and goes for %s: %d damage. %s is out of the raid.", boss.Name, t.name, int(math.Ceil(v.hp)), t.name)
+		text := fmt.Sprintf("💢 %s flies into a rage and goes for %s: %d damage. %s is out of the raid.%s", boss.Name, t.name, int(math.Ceil(v.hp)), t.name, taunt(boss, idx, step))
 		return addEventShort(tx, "rage", text, fmt.Sprintf("💢 Rage: %s knocked out", t.name), !t.quiet, at)
 	}
 
@@ -200,7 +203,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		} else if blocked {
 			shielded = append(shielded, t.name)
 			// Thorns still hit back when a Shield takes the sweep (16 Dec 2026, the user).
-			if err := thorns(tx, t.id, at, boss.Mutator); err != nil {
+			if err := thorns(tx, t.id, idx, at, boss.Mutator); err != nil {
 				return err
 			}
 			continue
@@ -214,7 +217,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 			return err
 		}
 		dmg := share * float64(v.max)
-		if err := thorns(tx, t.id, at, boss.Mutator); err != nil {
+		if err := thorns(tx, t.id, idx, at, boss.Mutator); err != nil {
 			return err
 		}
 		if v.hp-dmg <= 0 {
@@ -240,7 +243,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		who = hit[0]
 	}
 	sp := int(math.Round(share * 100))
-	text := fmt.Sprintf("%s hits back at %d%%: %d%% of the HP of %s.", boss.Name, pct, sp, who)
+	text := fmt.Sprintf("%s hits back at %d%%: %d%% of the HP of %s.%s", boss.Name, pct, sp, who, taunt(boss, idx, step))
 	short := fmt.Sprintf("%d%%: %d%% HP off %s", pct, sp, who)
 	if len(shielded) > 0 {
 		text += fmt.Sprintf(" %s blocked it with a Shield.", andList(shielded))
@@ -262,12 +265,14 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	}
 	// Discord hears only about people (no bots, nobody on autopilot); the
 	// page's feed lists everyone.
-	verb := knockVerbs[rng.IntN(len(knockVerbs))]
+	// Her own knockout verbs (Season 3, U6), else the generic ones; the
+	// same one roll as before either way.
+	verb := rng.IntN(len(knockVerbs))
 	named := loudDowned
 	if len(named) == 0 { // not posted, so the page's own copy names them
 		named = downed
 	}
-	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s %s.", boss.Name, verb, andList(named)),
+	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s.%s", boss.Name, boss.Look.KnockLine(verb, knockVerbs, andList(named)), taunt(boss, idx, step)),
 		fmt.Sprintf("☠️ %s knocked out", andList(downed)), false && len(loudDowned) > 0, at) // not posted for now (18 Dec 2026, the user)
 }
 
@@ -291,7 +296,7 @@ func secondWind(tx *sql.Tx, user string, at time.Time) (bool, error) {
 // thorns queues a player's Thorns hit back at the raid boss: game.ThornsChars
 // characters of plain damage a Thorns power-up. It lands at once, through
 // the poison queue (a hit can't start inside the attack that caused it).
-func thorns(tx *sql.Tx, user string, at time.Time, mut game.Mutator) error {
+func thorns(tx *sql.Tx, user string, idx int, at time.Time, mut game.Mutator) error {
 	lo, _, err := loadout(tx, user)
 	if err != nil || lo.Thorns == 0 || mut == game.Arena { // a power-up: nothing in Arena
 		return err
@@ -299,9 +304,22 @@ func thorns(tx *sql.Tx, user string, at time.Time, mut game.Mutator) error {
 	d, _ := game.Damage(game.Msg{Chars: game.ThornsChars * lo.Thorns}, lo, 1, 1, 1)
 	h := fnv.New64a()
 	h.Write([]byte("thorns:" + user))
-	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind, seed) VALUES (?, ?, ?, ?, 'thorns', ?)`,
-		user, d, d, at.Unix(), tickSeed(h.Sum64(), uint64(at.UnixNano())))
+	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind, seed, raid_idx) VALUES (?, ?, ?, ?, 'thorns', ?, ?)`,
+		user, d, d, at.Unix(), tickSeed(h.Sum64(), uint64(at.UnixNano())), idx)
 	return err
+}
+
+// taunt is what the boss says as she hits back at a step, quoted after a
+// space (Season 3, U6), or "" if the roster gives her no lines. It's picked
+// from the raid and step rather than the fight's random numbers, so adding
+// lines changes no roll; the page shows it in a speech bubble.
+func taunt(b game.Boss, idx, step int) string {
+	h := fnv.New64a()
+	fmt.Fprintf(h, "taunt:%d:%d", idx, step)
+	if l := b.Look.Line(h.Sum64()); l != "" {
+		return fmt.Sprintf(" \"%s\"", l)
+	}
+	return ""
 }
 
 // knockVerbs vary Evelyn's knockout lines.
@@ -339,8 +357,8 @@ func reviveAll(tx *sql.Tx, at time.Time) error {
 	return err
 }
 
-// useMedkit restores half the player's HP, or gets a knocked-out player back
-// up at full HP.
+// useMedkit heals the player to full HP, and gets a knocked-out player back
+// up (always to full since 15 Dec 2026; it was half unless knocked out).
 func useMedkit(tx querier, user string, it StoredItem, now time.Time) (string, error) {
 	if err := medkitsAllowed(tx); err != nil {
 		return "", err

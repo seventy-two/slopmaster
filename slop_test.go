@@ -192,6 +192,10 @@ func openTestStore(t *testing.T) *Store {
 	sweepKills = func(int) int { return 10 }
 	// The next raid boss arrives at once; TestNoRaidOverflow covers the minute.
 	raidArrival = func() int64 { return 0 }
+	// The wall clock for raid bosses' age; TestChatClock covers chat time.
+	chatTime = false
+	// No Overheat; TestOverheat covers it.
+	overheatOn = false
 	// Every raid kill posts; TestRaidPostsEveryFifth covers the real rule.
 	game.RaidPostEvery = 1
 	s, err := OpenStore(filepath.Join(t.TempDir(), "test.db"))
@@ -203,8 +207,9 @@ func openTestStore(t *testing.T) *Store {
 		UPDATE users SET joined = 1, welcomed = 1 WHERE id = NEW.id; END`)
 	require.NoError(t, err)
 	// The first raid boss spawned at t0, when test hits land.
-	_, err = s.db.Exec(`UPDATE raids SET started = ? WHERE idx = 0`, t0.Unix())
+	_, err = s.db.Exec(`UPDATE raids SET started = ?, clock_start = ? WHERE idx = 0`, t0.Unix(), t0.Unix())
 	require.NoError(t, err)
+	require.NoError(t, setChatClock(s.db, t0.Unix(), t0.Unix()))
 	return s
 }
 
@@ -466,10 +471,10 @@ func TestPowerUpsAndKits(t *testing.T) {
 	w := find(mine(t, s, "a"), plain)
 	require.Len(t, w.PowerUps, 1)
 	assert.Equal(t, "Super Damage", w.PowerUps[0].Name)
-	// +20% from the level and +50% from Super Damage: message 3 does 170.
+	// +20% from the level, times +50% from Super Damage (R11): message 3 does 180.
 	require.NoError(t, s.Apply([]Hit{hit(3, "a", 100)}, Cursor{}))
 	st, _ := s.State("a", t0)
-	assert.Equal(t, int64(170), st.Hits[0].Raid)
+	assert.Equal(t, int64(180), st.Hits[0].Raid)
 }
 
 func TestSell(t *testing.T) {

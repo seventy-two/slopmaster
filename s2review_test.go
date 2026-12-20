@@ -270,6 +270,7 @@ func TestQuickKillsPayAQuarter(t *testing.T) {
 // TestRallyIsBookedToTheRalliers (M1): Rally's extra tenth goes under the
 // names of those rallying, in equal parts; the hitter keeps their own.
 func TestRallyIsBookedToTheRalliers(t *testing.T) {
+	noShadows(t)
 	s := openTestStore(t)
 	bot := hit(3, "bot", 10)
 	bot.Bot = true
@@ -398,7 +399,7 @@ func TestMutators(t *testing.T) {
 		rd, ld, crit := lastHit(t, s, "a")
 		require.False(t, crit)
 		assert.Equal(t, int64(120), rd, "the level's +20% only")
-		assert.Equal(t, int64(180), ld, "power-ups still count on your own boss")
+		assert.Equal(t, int64(192), ld, "power-ups still count on your own boss (x1.2 x1.6)")
 	})
 	t.Run("berserk", func(t *testing.T) {
 		s := openTestStore(t)
@@ -499,47 +500,6 @@ func TestGoldKitRetunes(t *testing.T) {
 	refused(t, err, "as high as the boss")
 }
 
-// TestForge (M5): five of a power-up and 500 slopcoin, or ten and 2,000,
-// make one power-up from a rich chest's odds.
-func TestForge(t *testing.T) {
-	s := openTestStore(t)
-	require.NoError(t, s.Apply([]Hit{hit(1, "a", 10)}, Cursor{}))
-	for range 12 {
-		give(t, s, "a", thing("damage"))
-	}
-	give(t, s, "a", thing("crit"))
-	_, err := s.Forge("a", "damage", 0, t0)
-	refused(t, err, "costs 500")
-	setCoins(t, s, "a", 2600)
-	_, err = s.Forge("a", "crit", 0, t0)
-	refused(t, err, "you have 1")
-	_, err = s.Forge("a", "medkit", 0, t0)
-	refused(t, err, "Only power-ups")
-	msg, err := s.Forge("a", "damage", 1, t0)
-	require.NoError(t, err)
-	assert.Contains(t, msg, "The Forge melts 10 Damage into a")
-	assert.Equal(t, int64(600), coins(t, s, "a"))
-	_, err = s.Forge("a", "damage", 0, t0)
-	refused(t, err, "you have 2")
-	n := 0
-	for _, it := range mine(t, s, "a").Items {
-		if it.Kind == game.KindPowerUp {
-			n++
-		}
-	}
-	assert.Equal(t, 2+1+1, n, "two Damage, the Crit and the new one")
-
-	// The Epic odds make rare power-ups much likelier than a drop.
-	r := rand.New(rand.NewPCG(3, 4))
-	mega := 0
-	for range 10000 {
-		if game.Forge(r, game.ForgeRecipes[1]).Thing == "megavorpal" {
-			mega++
-		}
-	}
-	assert.InDelta(t, 200, mega, 60, "about 2%")
-}
-
 // TestDailyJobs (M6): three jobs a day from the date, two your own and one
 // for everyone; finishing one pays once, and the group job pays everyone
 // who helped, bots excepted.
@@ -629,7 +589,7 @@ func TestLedger(t *testing.T) {
 	assert.Positive(t, l["raid:poison"])
 	assert.Positive(t, l["ladder:poison"])
 
-	setCoins(t, s, "a", 100)
+	setCoins(t, s, "a", game.Price("medkit"))
 	_, err = s.Buy("a", "medkit", t0)
 	require.NoError(t, err)
 	l = ledgerOf(t, s, "a")

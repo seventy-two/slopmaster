@@ -113,14 +113,15 @@ func helpBasics() HelpSection {
 			fmt.Sprintf("Messages over %d characters or %d lines do nothing: they're nearly always pasted walls of text. Rows inside a ``` code block don't count as lines (a short table is fine), and colour codes count for nothing. Bot commands (starting ! or /) don't count either.", MaxMessageChars, MaxLines),
 			fmt.Sprintf("Crits: every message has a %d%% chance to do %s damage. Crit and Super Crit power-ups and Keen weapons raise the chance, Crit Damage power-ups and Overkill make crits hit harder, and the Focus and Deadeye artefacts multiply the chance or make every message crit.", game.BaseCrit, multiple(game.BaseCritDamage)),
 			"Weaknesses and resistances: every boss rolls its own when it spawns, 0 to 2 of each, from poison, crits, echoes and Vorpal. A weakness doubles that thing against the boss (triples with Weakspot) and a resistance halves it: poison damage, the extra a crit adds, echo damage, and the Vorpal and Mega Vorpal chances (1 in 100 against a boss weak to Vorpal, 1 in 400 if it resists).",
-			"Bots: Evelyn and Rosamund play too (BOT in the Players list), by the same rules: their chat hits like anyone's, but never Evelyn's Slopmaster posts. Their bags run on autopilot every couple of minutes: they wear their best weapon, slot power-ups (damage first), open chests, use kits and artefacts, sell what they don't need, and put spare rare power-ups on the Slop Exchange (half the price each time one comes back unsold). They never buy, and never take a top-three bonus from a person.",
+			"Bots: Evelyn and Rosamund play too (BOT in the Players list). Their bags run on autopilot every couple of minutes: they wear their best weapon, slot power-ups (damage first), open chests, use kits and artefacts, sell what they don't need, and put spare rare power-ups on the Slop Exchange (half the price each time one comes back unsold). They never buy, and never take a top-three bonus from a person.",
 			"Autopilot: until you first open this page, the autopilot wears your best weapon that can't be cursed for you, and does nothing else. Bots and players on autopilot aren't named in Discord, except for Mythic and better raid drops.",
 			"Welcome Pack: your first message puts one in your bag: Repair Kits, Medkits, and three chests with their keys.",
 			fmt.Sprintf("Voice: talking in a voice channel with at least one other person (both unmuted and undeafened) deals about %s damage an hour, times your DPC. It's plain damage: no crits, weaknesses, weapon effects, poison, finds or adrenaline.", commas(VoicePerHour)),
 			fmt.Sprintf("Adrenaline: a bar of %d that doesn't fill from chat. Using an artefact holds its cost of the bar for as long as it runs, and gives it back when it ends (or when you're knocked out), so the bar limits how many artefacts you can run at once. Energy makes the bar bigger: each Energy power-up holds %d more, an Energy weapon %d more a level. Energy is also Lucky for artefacts: each Energy power-up is +1%% chance a message to find one, and an Energy weapon +0.5%% a level. You can have one of each kind running. The same artefact again adds an hour to the one running, up to two hours, and holds its own cost too; a stronger damage artefact replaces a weaker one, and a weaker one has to wait. An Hourglass holds its cost until the last thing it lengthened ends. You can't swap to a weapon (or take yours off) while your artefacts hold more than its bar.",
 				game.MaxAdrenaline, game.MaxAdrenaline*game.EnergyBarPowerUp/100, game.MaxAdrenaline*game.EnergyBarPerLevel/100),
 		),
-		p("DPC (damage per character) is your weapon's level, Damage power-ups and tier together, before crits, weaknesses and artefacts. No weapon is 1.00."),
+		p("DPC (damage per character) is your weapon's level, Damage power-ups and tier together, before crits, weaknesses and artefacts. No weapon is 1.00. Damage power-ups multiply what the gun does: each is +%d%% of it (Super Damage +%d%%), so six on a +9 gun make it ×%g.", game.DamagePowerUp, game.SuperDamagePowerUp, 1+6*float64(game.DamagePowerUp)/100),
+		p("Every message counts on the raid boss: each character you type does at least 1/%s of its full hit points, whatever your gun, so a 30-character message is at least %s of the boss. Whatever your gun does above that is unchanged. Voice doesn't get this.", commas(game.MinHitChars), pct(30.0/game.MinHitChars)),
 	}}
 }
 
@@ -150,10 +151,10 @@ func helpWeapons() HelpSection {
 	}
 
 	pups := [][]string{}
-	pRare, pEpic := game.FlatOdds(true, game.RichChests["pupchest2"]), game.FlatOdds(true, game.RichChests["pupchest3"])
+	pRare, pEpic, pLeg := game.FlatOdds(true, game.RichChests["pupchest2"]), game.FlatOdds(true, game.RichChests["pupchest3"]), game.FlatOdds(true, game.RichChests["pupchest4"])
 	for i, o := range game.PowerUpOdds() {
 		t := game.Things[o.ID]
-		pups = append(pups, []string{t.Name, t.Desc, pct(o.P), pct(pRare[i].P), pct(pEpic[i].P)})
+		pups = append(pups, []string{t.Name, t.Desc, pct(o.P), pct(pRare[i].P), pct(pEpic[i].P), pct(pLeg[i].P), fmt.Sprint(game.PotPoints(o.ID))})
 	}
 
 	return HelpSection{ID: "weapons", Title: "Weapons", Blocks: []HelpBlock{
@@ -165,7 +166,7 @@ func helpWeapons() HelpSection {
 		p("Mythic and better weapons are Weapons of Power: 5 power-up slots plus one a level, and special effects (Mythic and Ancient one, Legendary two, Ultimate three):"),
 		list(uniques...),
 		p("Power-ups go into a Weapon of Power's slots for good. When a power-up drops, it's:"),
-		table([]string{"Power-up", "Effect", "Chance", "Rare chest", "Epic chest"}, pups),
+		table([]string{"Power-up", "Effect", "Chance", "Rare chest", "Epic chest", "Legendary chest", "Pot points"}, pups),
 		list(
 			game.Things["repair"].Name+": "+game.Things["repair"].Desc,
 			game.Things["upgrade"].Name+": "+game.Things["upgrade"].Desc,
@@ -187,14 +188,18 @@ func helpBosses() HelpSection {
 		variants = append(variants, []string{v.Prefix, pct(v.Chance), fmt.Sprintf("×%g", v.HP), "+" + pct(v.Luck)})
 	}
 	return HelpSection{ID: "bosses", Title: "Bosses", Blocks: []HelpBlock{
-		p("Your ladder is your own endless line of bosses. Up to the wall it's quick: each boss has %s%% more hit points than the last, about what a tier adds to a weapon, so blitz it for guns. Past the wall each boss is %d%% tougher again. The wall starts at boss %d and every raid kill moves it %d bosses on for everyone, so bosses you're stuck on get cheaper.",
+		p("Your ladder is your own endless line of bosses. Up to the wall it's quick: each boss has %s%% more hit points than the last, about what a tier adds to a weapon, so blitz it for guns. Past the wall each boss is %d%% tougher again. The wall starts at boss %d and every raid boss killed moves it %d bosses on for everyone (one that gets away wounded, 1; one that gets away, none), so bosses you're stuck on get cheaper.",
 			fmt.Sprintf("%g", math.Round((game.LadderRate-1)*1000)/10), int(math.Round((game.WallRate-1)*100)), game.WallStart, game.WallPerRaid),
 		table([]string{"Ladder boss", fmt.Sprintf("HP, wall at %d", w1), fmt.Sprintf("HP, wall at %d", w2), "Drop luck"}, ladder),
 		p("Vorpal kills %d of your own bosses outright (%d past the wall) and takes %d%% of the raid boss, wherever you are on the ladder. Mega Vorpal kills %d (%d past the wall) and takes %d%% of the raid boss. Once you pass the wall the extra kills stop at the past-the-wall count. Poison works only on a message's own damage: the bosses Vorpal kills and the slices Vorpal and Thunderclap take off the raid boss carry none.", game.VorpalKills, game.VorpalKillsPastWall, game.VorpalRaidPct, game.MegaVorpalKills, game.MegaVorpalKillsPastWall, game.MegaVorpalRaidPct),
-		p("The raid boss is shared. The first has %s hit points; each after it is sized by how the last fight went: %g× its size, times the share of it players took off (rather than it tiring), times %g hours over the hours it lasted (four at most). So a boss killed in %g hours makes the next %g× bigger, one killed in half an hour %g×, and one that tired out half done %g×. The next is never more than %g× or less than %g× this one.",
+		p("The raid boss is shared. The first has %s hit points; each after it is sized by how the last fight went: %g× its size, times the damage players did (not its tiring) counted in plain bosses of its size, times %g hours over the hours of chat it lasted (four at most). A variant's extra hit points count: killing a Mecha (twice the hit points) is two plain bosses' worth. Vorpal, Mega Vorpal and Thunderclap's slices don't count, so a lucky Vorpal never makes the next boss bigger. So a plain boss killed in %g hours makes the next %g× bigger, one that tired out half done %g×. The next is never more than %g× or less than %g× this one.",
 			commas(game.RaidBaseHP), game.RaidOnTarget, game.RaidTargetHours, game.RaidTargetHours, game.RaidOnTarget,
-			game.NextRaidSize(30*60, 1), math.Round(game.NextRaidSize(game.TireTo, 0.5)*100)/100, game.RaidSizeMax, game.RaidSizeMin),
-		p("Raid bosses tire: from %d hours old one loses hit points evenly, and at %d hours it has none left, so the next hit kills it (the damage already on it counts). A boss only dies when it's hit. The killing hit ends with the kill: whatever is left of it doesn't carry on to the next boss, which arrives %d seconds later. Raid damage in that minute doesn't count (your own boss still takes it).", game.TireFrom/3600, game.TireTo/3600, game.RaidArrivalSecs),
+			math.Round(game.NextRaidSize(game.TireTo, 0.5)*100)/100, game.RaidSizeMax, game.RaidSizeMin),
+		p("A raid boss's clock runs on chat time: it ages only while people are chatting (bots and voice don't count), and any gap between messages counts as %d minutes at most, so a quiet night or weekend doesn't wear it down. Raid bosses tire: from %d hours of that one loses hit points evenly, and at %d hours it has none left, so the next hit kills it (the damage already on it counts). A boss only dies when it's hit. The killing hit ends with the kill: whatever is left of it doesn't carry on to the next boss, which arrives %d seconds later. Raid damage in that minute doesn't count (your own boss still takes it).", game.ChatGapSecs/60, game.TireFrom/3600, game.TireTo/3600, game.RaidArrivalSecs),
+		p("A raid boss pays by how much of it players took off (of its hit points as it spawned), not by how it died. %s or more: killed, and everything below as usual. %s to %s: it got away wounded: half the XP, the wall moves %d, loot as usual. Under %s: it got away: XP times the share done (10%% done, a tenth), one extra each and no weapon (no Finisher or award extras either), and the wall stays.",
+			pct(game.KilledShare), pct(game.WoundedShare), pct(game.KilledShare), game.Wounded.WallMove(), pct(game.WoundedShare)),
+		p("Overheat: one player can take at most %s of a raid boss's full hit points in any %d minutes. Past that your gun has overheated on the raid: your messages, poison and Thorns still hit your own boss in full but not the raid boss, until %d minutes after your first hit of that spell. The raid card shows your heat and when it cools. Vorpal, Mega Vorpal and Thunderclap cut through, and Rally's extra counts against whoever it's credited to. So a raid boss can't fall faster than about %d minutes to one player, or %d to two: more people is the way to speed it up.",
+			pct(game.OverheatShare), game.OverheatSecs/60, game.OverheatSecs/60, int(math.Round(game.OverheatSecs/60/game.OverheatShare)), int(math.Round(game.OverheatSecs/60/game.OverheatShare/2))),
 		p("Rally: every other player (not a bot) who has hit the raid boss, isn't knocked out and has chatted in the last hour adds %s to your raid damage, up to %s. That extra goes under their names, shared equally: it counts as their raid damage, on the boss card and in the top three, and for their share of the loot.", pct(game.RallyPerPlayer), pct(game.RallyMax)),
 		p("Who you meet is shuffled: the ladder and the raids each draw from every boss in a random order, meeting them all once before any comes round again. Hover over a boss's name or picture for who they were."),
 		p("Mutators: about %s of raid bosses spawn with a mutator, shown on the raid card, that bends the rules for that fight (your own boss isn't affected):", pct(game.MutatorChance)),
@@ -205,7 +210,7 @@ func helpBosses() HelpSection {
 			game.AttackEvery, pct(game.SweepShare(1, game.Normal, 99)), pct(game.SweepStep), pct(game.SweepMax), pct(game.SweepRampStart), pct(game.SweepRampPer), "eleventh", pct(game.RageChance)),
 		list(
 			"Bosses never heal: damage on a raid boss or your own boss stays until it dies.",
-			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid kills: when a raid boss dies everyone who hit it gets %s XP, the top %d by damage %s more, and anyone under half the level of the highest-level hitter double. A raid boss killed within %d minutes of arriving pays a quarter of that. Each level takes %s XP. You regenerate from nothing to full in %d hours, except while knocked out, and everyone is healed to full whenever a raid boss dies.",
+			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid kills: when a raid boss dies everyone who hit it gets %s XP, the top %d by damage %s more, and anyone under half the level of the highest-level hitter double. A raid boss killed within %d minutes (of chat time) of arriving pays a quarter of that. Each level takes %s XP. You regenerate from nothing to full in %d hours, except while knocked out, and everyone is healed to full whenever a raid boss dies.",
 				game.BaseHP, game.HPPerLevel, commas(game.RaidKillXP), game.TopHitters, commas(game.TopBonusXP), game.FastKillSecs/60, commas(game.XPPerLevel), game.RegenSeconds/3600),
 			fmt.Sprintf("At 0 hit points you're knocked out: any artefacts you have running stop, and your messages still hit your own boss but not the raid, until the raid boss dies, you use a Medkit, or %d hours pass. Each way brings you back at full hit points.", game.KnockoutSeconds/3600),
 			"Vampiric weapons and Vampire power-ups heal you: each tenth of the raid boss you take off heals your lifesteal % of your max hit points.",
@@ -262,11 +267,11 @@ func helpDrops() HelpSection {
 	}
 
 	arts := [][]string{}
-	aRare, aEpic := game.FlatOdds(false, game.RichChests["artchest2"]), game.FlatOdds(false, game.RichChests["artchest3"])
+	aRare, aEpic, aLeg := game.FlatOdds(false, game.RichChests["artchest2"]), game.FlatOdds(false, game.RichChests["artchest3"]), game.FlatOdds(false, game.RichChests["artchest4"])
 	for i, o := range game.ArtefactOdds() {
 		t := game.Things[o.ID]
 		_, does, _ := strings.Cut(t.Desc, ": ") // the Desc after "Holds N adrenaline while it runs: "
-		arts = append(arts, []string{t.Name, commas(int64(t.Cost)), does, pct(o.P), pct(aRare[i].P), pct(aEpic[i].P)})
+		arts = append(arts, []string{t.Name, commas(int64(t.Cost)), does, pct(o.P), pct(aRare[i].P), pct(aEpic[i].P), pct(aLeg[i].P), fmt.Sprint(game.PotPoints(o.ID))})
 	}
 	extras := [][]string{}
 	normal, cursed := game.ExtraOdds(false), game.ExtraOdds(true)
@@ -295,7 +300,7 @@ func helpDrops() HelpSection {
 				pct(game.PetLadderChance), oneIn(game.PetLadderChance), pct(game.PetRaidChance), pct(game.PetRaidChance+game.PetRaidShare), 1+2*game.Variants[len(game.Variants)-1].Luck),
 		),
 		p("Artefacts, from an Artefact Chest or loose, and how much adrenaline each holds while it runs:"),
-		table([]string{"Artefact", "Costs", "Does", "Chance", "Rare chest", "Epic chest"}, arts),
+		table([]string{"Artefact", "Costs", "Does", "Chance", "Rare chest", "Epic chest", "Legendary chest", "Pot points"}, arts),
 	}}
 }
 
@@ -318,7 +323,24 @@ func helpCoins() HelpSection {
 		table([]string{"Shop", "Price", "Sells back for"}, shop),
 		p("The daily deal: one power-up or artefact a day, the same for everyone, at %d times what it sells for. One each a day; a new one at midnight (UTC).", game.DealMult),
 		p("Daily jobs: three small jobs a day, the same for everyone, in your You card: two your own (pay %s) and one the whole server fills together, which pays %s to everyone who helped (and anyone who helps after it's done that day). They count messages that hit the raid boss, crits on it, your own bosses killed, raid kills with %d or more players and artefacts used. Bots don't take jobs. New ones at midnight (UTC).", game.PersonalRewardsText(), game.GroupReward.Describe(), game.BigKillPlayers),
-		p("The Forge: melt %d of the same power-up and %s slopcoin into one new power-up rolled on the Rare Power-up Chest's odds, or %d and %s on the Epic chest's (the odds are in the power-up table under Weapons). The buttons are on a stack in your bag; slotted power-ups don't count.",
-			game.ForgeRecipes[0].Melt, commas(game.ForgeRecipes[0].Price), game.ForgeRecipes[1].Melt, commas(game.ForgeRecipes[1].Price)),
+		p("The Melting Pot (its own panel, under the shop): put power-ups or artefacts from your bag in for points, by how rare they are (Pot points in the power-up table under Weapons and the artefact table under Drop rates). Melt empties the pot into the best chest its points reach; points past that chest are lost, so save up for a better one. Slotted power-ups and running artefacts don't go in."),
+		table([]string{"Points", "Power-ups make", "Artefacts make"}, potRows()),
 	}}
+}
+
+// potRows is the Melting Pot's chests by points, for help.
+func potRows() [][]string {
+	var rows [][]string
+	for i, t := range game.PowerUpPot {
+		a := game.ArtefactPot[i]
+		pu, art := t.Name, a.Name
+		if t.Key != "" {
+			pu += " + " + game.Things[t.Key].Name
+		}
+		if a.Key != "" {
+			art += " + " + game.Things[a.Key].Name
+		}
+		rows = append(rows, []string{fmt.Sprintf("%d+", t.Points), pu, art})
+	}
+	return rows
 }

@@ -30,8 +30,9 @@ type Attr string
 
 const (
 	AttrNone Attr = "" // the level is damage: +20% a level
-	// AttrEnergy: +20% adrenaline a level. Every attribute's level is damage
-	// too, like a plain weapon's (15 Dec 2026, the user).
+	// AttrEnergy: the adrenaline bar holds EnergyBarPerLevel% more and +0.5%
+	// chance a message to find an artefact, a level. Every attribute's level
+	// is damage too, like a plain weapon's (15 Dec 2026, the user).
 	AttrEnergy Attr = "energy"
 	AttrLucky  Attr = "lucky"  // +0.5% chance a message to find something, a level
 	AttrPoison Attr = "poison" // 5% of each hit again as poison, a level
@@ -149,7 +150,14 @@ func (w *Weapon) Cursed() bool { return w != nil && w.Level < 0 }
 // player's level multiplier.
 func (w *Weapon) DPC(level int) float64 {
 	lo := LoadoutOf(w)
-	return float64(max(10, 100+lo.DamagePct)) / 100 * lo.TierMult * LevelMult(level)
+	return lo.GunMult() * lo.TierMult * LevelMult(level)
+}
+
+// GunMult is a loadout's damage multiplier from the weapon itself: its level
+// and attribute (DamagePct, a cursed weapon never below 10%), times its
+// Damage power-ups (PowerDamagePct).
+func (lo Loadout) GunMult() float64 {
+	return float64(max(10, 100+lo.DamagePct)) / 100 * (1 + float64(lo.PowerDamagePct)/100)
 }
 
 // Count is how many of a power-up are slotted in.
@@ -304,8 +312,8 @@ type Thing struct {
 // Things are every power-up, kit, key, chest and artefact.
 var Things = map[string]Thing{
 	// Power-ups: slotted into a Weapon of Power, one slot each, for good.
-	"damage":  {Kind: KindPowerUp, Name: "Damage", Desc: "+10% damage. Up to 10 on a weapon.", Color: "#b03ad8", Cap: 10},
-	"damage5": {Kind: KindPowerUp, Name: "Super Damage", Desc: "+50% damage. One per weapon.", Color: "#d83a6a", Cap: 1},
+	"damage":  {Kind: KindPowerUp, Name: "Damage", Desc: "+10% of your gun's damage, on top of its level. Up to 10 on a weapon.", Color: "#b03ad8", Cap: 10},
+	"damage5": {Kind: KindPowerUp, Name: "Super Damage", Desc: "+50% of your gun's damage, on top of its level. One per weapon.", Color: "#d83a6a", Cap: 1},
 	"poison":  {Kind: KindPowerUp, Name: "Poison", Desc: "10% of each hit again as poison over 2 minutes. Up to 5.", Color: "#5fbf3a", Cap: 5},
 	"poison5": {Kind: KindPowerUp, Name: "Super Poison", Desc: "50% of each hit again as poison over 2 minutes. One per weapon.", Color: "#3a9f2a", Cap: 1},
 	// Added 11 Dec 2026 (the user's ask): rarer, stronger poison.
@@ -322,7 +330,7 @@ var Things = map[string]Thing{
 	"superecho": {Kind: KindPowerUp, Name: "Super Echo", Desc: "+30% chance a message echoes for 1-100% of its damage, and an echo can echo. One per weapon.", Color: "#7c5cff", Cap: 1},
 	"padding":   {Kind: KindPowerUp, Name: "Padding", Desc: "Every message counts as at least 20 characters. One per weapon.", Color: "#e88fc0", Cap: 1},
 	// Crits, added 15 Dec 2026 (the user's ask; the Megas are the user's).
-	"crit":      {Kind: KindPowerUp, Name: "Crit", Desc: "+2% crit chance. Up to 5.", Color: "#ff5a3c", Cap: 5},
+	"crit":      {Kind: KindPowerUp, Name: "Crit", Desc: "+4% crit chance. Up to 5.", Color: "#ff5a3c", Cap: 5},
 	"critdmg":   {Kind: KindPowerUp, Name: "Crit Damage", Desc: "+50% crit damage. Up to 4.", Color: "#ff8f3c", Cap: 4},
 	"supercrit": {Kind: KindPowerUp, Name: "Super Crit", Desc: "+10% crit chance and +100% crit damage. One per weapon.", Color: "#ff3c8f", Cap: 1},
 	"megacrit":  {Kind: KindPowerUp, Name: "Mega Crit", Desc: "+20% crit chance. One per weapon.", Color: "#ff2a2a", Cap: 1},
@@ -363,6 +371,9 @@ var Things = map[string]Thing{
 	"pupchest3": {Kind: KindChest, Name: "Epic Power-up Chest", Desc: "Three power-ups, rare ones likelier still. No key needed."},
 	"artchest2": {Kind: KindChest, Name: "Rare Artefact Chest", Desc: "An artefact, rarer ones likelier. No key needed."},
 	"artchest3": {Kind: KindChest, Name: "Epic Artefact Chest", Desc: "An artefact, rare ones likelier still. No key needed."},
+	// The Melting Pot's best (Season 3, 20 Dec 2026): made only there.
+	"pupchest4": {Kind: KindChest, Name: "Legendary Power-up Chest", Desc: "Three power-ups, the rarest likeliest of all. Only from the Melting Pot. No key needed."},
+	"artchest4": {Kind: KindChest, Name: "Legendary Artefact Chest", Desc: "An artefact, the rarest likeliest of all. Only from the Melting Pot. No key needed."},
 	// The Welcome Pack (15 Dec 2026, the user's gift to every player): no key.
 	"welcome": {Kind: KindChest, Name: "Welcome Pack", Desc: "5 Repair Kits, 5 Medkits, and an Artefact Chest, Power-up Chest and Weapons Crate with their keys. No key needed."},
 
@@ -376,14 +387,14 @@ var Things = map[string]Thing{
 	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Holds 30 adrenaline while it runs: back to full HP, then three times the healing for an hour.", Cost: 30, Effect: EffectRegen},
 	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Holds 60 adrenaline while it runs: twice your poison for an hour.", Cost: 60, Effect: EffectVenom},
 	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Holds 100 adrenaline while it runs: +2% Vorpal chance a message for an hour, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
-	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Holds 50 adrenaline while it runs: 1 slopcoin for every 10 characters you type for an hour.", Cost: 50, Effect: EffectMidas},
+	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Holds 50 adrenaline while it runs: 1 slopcoin for every character you type for an hour.", Cost: 50, Effect: EffectMidas},
 	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Holds 60 adrenaline while it runs: for an hour each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
 	// Crit artefacts, 15 Dec 2026.
 	"focus":   {Kind: KindArtefact, Name: "Focus", Desc: "Holds 50 adrenaline while it runs: four times your crit chance for an hour.", Cost: 50, Effect: EffectFocus},
 	"deadeye": {Kind: KindArtefact, Name: "Deadeye", Desc: "Holds 150 adrenaline while it runs: every message crits for an hour.", Cost: 150, Effect: EffectDeadeye},
 	// 16 Dec 2026, from review 3 (the user's picks).
 	"analyser":  {Kind: KindArtefact, Name: "Analyser", Desc: "Holds 100 adrenaline while it runs: for an hour every boss counts as weak to everything you do, and its resistances don't apply.", Cost: 100, Effect: EffectAnalyse},
-	"taunt":     {Kind: KindArtefact, Name: "Taunt", Desc: "Holds 40 adrenaline while it runs: for an hour raid attacks and rages land on you alone.", Cost: 40, Effect: EffectTaunt},
+	"taunt":     {Kind: KindArtefact, Name: "Taunt", Desc: "Holds 40 adrenaline while it runs: for an hour raid attacks and rages land on you alone, and attacks take half as much.", Cost: 40, Effect: EffectTaunt},
 	"hourglass": {Kind: KindArtefact, Name: "Hourglass", Desc: "Holds 80 adrenaline while it runs: 30 more minutes on every artefact you have running.", Cost: 80, Effect: EffectHourglass},
 	"scavenger": {Kind: KindArtefact, Name: "Scavenger", Desc: "Holds 40 adrenaline while it runs: for an hour each of your own boss kills drops an extra.", Cost: 40, Effect: EffectScavenge},
 }
@@ -424,7 +435,8 @@ const (
 	VenomMult         = 2    // Venom: × poison (3 until the Season 2 review, T4)
 	RegenMult         = 3    // Booster: × healing
 	VorpalEdgeChance  = 0.02 // Vorpal Edge: added Vorpal chance a message
-	MidasCharsPerCoin = 10   // Midas Charm: characters a slopcoin
+	MidasCharsPerCoin = 1    // Midas Charm: characters a slopcoin (10 until Season 3, R12)
+	TauntShare        = 0.5  // Taunt: × the attacks that land on you (Season 3, R12)
 	EchoChance        = 0.5  // Echo: chance a message (or an echo) echoes
 	EchoMax           = 10   // Echo: most echoes of one message
 )
@@ -457,15 +469,19 @@ func AdrenalineCap(lo Loadout) float64 {
 
 // Loadout is what a player's weapon adds up to.
 type Loadout struct {
-	LevelMult  float64 // the player's level's damage multiplier (0 counts as 1)
-	TierMult   float64 // the weapon tier's damage multiplier (0 counts as 1)
-	DamagePct  int     // +% damage
-	PoisonPct  int     // % of each hit again as poison
-	Vorpal     int     // vorpal power-ups
-	MegaVorpal bool    // Mega Vorpal slotted
-	FindPct    float64 // % chance a message finds something
-	SuperLucky bool    // finds can be chests
-	EnergyPct  int     // +% adrenaline
+	LevelMult float64 // the player's level's damage multiplier (0 counts as 1)
+	TierMult  float64 // the weapon tier's damage multiplier (0 counts as 1)
+	DamagePct int     // +% damage: the weapon's level and attribute
+	// PowerDamagePct is the Damage power-ups' +%, which multiplies the gun's
+	// damage (Season 3, R11: it used to add to DamagePct, so six of them on
+	// a +9 gun were about +20%; now they're x1.6).
+	PowerDamagePct int
+	PoisonPct      int     // % of each hit again as poison
+	Vorpal         int     // vorpal power-ups
+	MegaVorpal     bool    // Mega Vorpal slotted
+	FindPct        float64 // % chance a message finds something
+	SuperLucky     bool    // finds can be chests
+	EnergyPct      int     // +% adrenaline
 	// ArtefactPct is the % chance a message finds an artefact: Energy is
 	// Lucky for artefacts (15 Dec 2026, the user).
 	ArtefactPct float64
@@ -543,9 +559,9 @@ func LoadoutOf(w *Weapon) Loadout {
 	for _, p := range w.PowerUps {
 		switch p {
 		case "damage":
-			lo.DamagePct += 10
+			lo.PowerDamagePct += DamagePowerUp
 		case "damage5":
-			lo.DamagePct += 50
+			lo.PowerDamagePct += SuperDamagePowerUp
 		case "poison":
 			lo.PoisonPct += 10
 		case "poison5":
@@ -577,7 +593,7 @@ func LoadoutOf(w *Weapon) Loadout {
 		case "padding":
 			lo.MinChars = PaddingChars
 		case "crit":
-			lo.CritPct += 2
+			lo.CritPct += CritPowerUp
 		case "critdmg":
 			lo.CritDmgPct += 50
 		case "supercrit":
@@ -601,6 +617,14 @@ func LoadoutOf(w *Weapon) Loadout {
 	}
 	return lo
 }
+
+// Damage and Crit power-ups (Season 3, R11: they were the two most
+// left-over power-ups; Crit was +2%).
+const (
+	DamagePowerUp      = 10 // Damage: +% of the gun's damage
+	SuperDamagePowerUp = 50 // Super Damage: likewise
+	CritPowerUp        = 4  // Crit: +% crit chance
+)
 
 // Crit sizes. A crit does BaseCritDamage% (×2) plus CritDmgPct.
 const (
@@ -847,8 +871,11 @@ func RarePowerUp(thing string) bool {
 var extraTable = []weighted{
 	{"powerup", 550},
 	// Repair Kits halved from 150 (the Season 2 review, T11): Mythic and
-	// better are never cursed, and 425 sat unused in bags.
-	{"repair", 75}, {"upgrade", 50}, {"gold", 40}, {"medkit", 80},
+	// better are never cursed, and 425 sat unused in bags. Season 3 (R8):
+	// Repair Kits 75 -> 20 and Medkits 80 -> 30: 437 of 465 Repair Kits
+	// dropped in Season 2 were still in bags, and more Medkits sat in bags
+	// than had dropped, so being knocked out cost nothing.
+	{"repair", 20}, {"upgrade", 50}, {"gold", 40}, {"medkit", 30},
 	{"redkey", 50}, {"orangekey", 60}, {"crowbar", 40},
 	{"artchest", 100}, {"pupchest", 60}, {"crate", 40},
 	// Loose artefacts, about 1 extra in 30 (14 Dec 2026, the user's ask; Artefact
@@ -882,7 +909,7 @@ func thing(id string) Item {
 func RollPowerUp(r RNG) Item { return thing(pick(r, powerUpTable)) }
 
 // CursedRepairBoost multiplies the Repair Kit's weight in extra drops while
-// the player is wearing a cursed weapon: about 6% of extras normally, 21%
+// the player is wearing a cursed weapon: about 2% of extras normally, 7%
 // when cursed.
 const CursedRepairBoost = 4
 
@@ -1025,7 +1052,7 @@ var TieredCrates = map[string]Rarity{"crate7": Ancient, "crate8": Legendary, "cr
 // RichChests flatten the power-up or artefact odds: each thing's weight is
 // raised to this power, so rare things gain the most (Rare 0.5: a Mega
 // power-up 0.8% -> 4.7% a roll; Epic 0.25: 10%).
-var RichChests = map[string]float64{"pupchest2": 0.5, "pupchest3": 0.25, "artchest2": 0.5, "artchest3": 0.25}
+var RichChests = map[string]float64{"pupchest2": 0.5, "pupchest3": 0.25, "pupchest4": 0.1, "artchest2": 0.5, "artchest3": 0.25, "artchest4": 0.05}
 
 // pickFlat picks from a table with each weight raised to exp.
 func pickFlat(r RNG, table []weighted, exp float64) string {
@@ -1075,10 +1102,10 @@ func OpenChest(r RNG, chest string, tier int, luck float64) []Item {
 	case "crate7", "crate8", "crate9":
 		rarity := max(TieredCrates[chest], RollRarityBoosted(r, math.Max(CrateLuck, luck), CrateBoost))
 		return []Item{RollWeapon(r, rarity, WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
-	case "pupchest2", "pupchest3":
+	case "pupchest2", "pupchest3", "pupchest4":
 		e := RichChests[chest]
 		return []Item{thing(pickFlat(r, powerUpTable, e)), thing(pickFlat(r, powerUpTable, e)), thing(pickFlat(r, powerUpTable, e))}
-	case "artchest2", "artchest3":
+	case "artchest2", "artchest3", "artchest4":
 		return []Item{thing(pickFlat(r, artefactTable, RichChests[chest]))}
 	case "welcome":
 		var out []Item
@@ -1105,6 +1132,7 @@ var thingCoins = map[string]int64{
 	"artchest": 30, "pupchest": 30, "crate": 30, "welcome": 50,
 	"crate7": 500, "crate8": 1000, "crate9": 5000,
 	"pupchest2": 100, "pupchest3": 250, "artchest2": 100, "artchest3": 250,
+	"pupchest4": 500, "artchest4": 500,
 	"dd": 50, "td": 100, "qd": 150,
 	"charm": 40, "shield": 40, "booster": 30, "venom": 60, "vedge": 100, "midas": 50, "echo": 60,
 	"focus": 50, "deadeye": 150,
@@ -1184,22 +1212,91 @@ func ThingCoins(id string) int64 { return thingCoins[id] }
 // for each slotted power-up).
 func RarityCoins(r Rarity) int64 { return rarityCoins[r] }
 
-// The Forge (the Season 2 review, M5, the user's yes): melt spare copies of
-// one power-up into a roll on a rich chest's table. Five and 500 slopcoin
-// roll on the Rare Power-up Chest's odds, ten and 2,000 on the Epic one's.
-// It gives the commonest drop a use and drains coins.
-type ForgeRecipe struct {
-	Melt  int     `json:"melt"`  // copies of one power-up used up
-	Price int64   `json:"price"` // slopcoin
-	Exp   float64 `json:"-"`     // the flattening of the power-up odds (RichChests)
-	Name  string  `json:"name"`  // the chest whose odds it rolls on
+// The Melting Pot (Season 3, 20 Dec 2026, the user's design; it replaces the
+// Forge). Power-ups (or, in the second pot, artefacts) from the bag go in for
+// points by how rare they are; Melt empties the pot into the best chest its
+// points reach. Anything short of the next chest is lost.
+
+// PotTier is a chest the Melting Pot can make.
+type PotTier struct {
+	Points int    `json:"points"` // the least a pot needs
+	Chest  string `json:"chest"`  // a Things id
+	Key    string `json:"key,omitempty"`
+	Name   string `json:"name"`
 }
 
-// ForgeRecipes, cheapest first.
-var ForgeRecipes = []ForgeRecipe{
-	{5, 500, RichChests["pupchest2"], "Rare Power-up Chest"},
-	{10, 2000, RichChests["pupchest3"], "Epic Power-up Chest"},
+// PowerUpPot and ArtefactPot are the pots' chests, cheapest first. The
+// cheapest is the ordinary chest with its key.
+var (
+	PowerUpPot = []PotTier{
+		{20, "pupchest", "orangekey", "Power-up Chest"},
+		{50, "pupchest2", "", "Rare Power-up Chest"},
+		{120, "pupchest3", "", "Epic Power-up Chest"},
+		{300, "pupchest4", "", "Legendary Power-up Chest"},
+	}
+	ArtefactPot = []PotTier{
+		{20, "artchest", "redkey", "Artefact Chest"},
+		{50, "artchest2", "", "Rare Artefact Chest"},
+		{120, "artchest3", "", "Epic Artefact Chest"},
+		{300, "artchest4", "", "Legendary Artefact Chest"},
+	}
+)
+
+// PotPoints is what a power-up or artefact is worth in the Melting Pot, by
+// its weight in the drop table: power-ups 1 (common), 3, 8, 25, 100 (the
+// Megas); artefacts 10, 25, 60 (they drop far less often). 0: not potable.
+func PotPoints(id string) int {
+	for _, t := range powerUpTable {
+		if t.id == id {
+			switch {
+			case t.w >= 40:
+				return 1
+			case t.w >= 16:
+				return 3
+			case t.w >= 8:
+				return 8
+			case t.w >= 2:
+				return 25
+			default:
+				return 100
+			}
+		}
+	}
+	for _, t := range artefactTable {
+		if t.id == id {
+			switch {
+			case t.w >= 20:
+				return 10
+			case t.w >= 8:
+				return 25
+			default:
+				return 60
+			}
+		}
+	}
+	return 0
 }
 
-// Forge rolls one power-up on a recipe's odds.
-func Forge(r RNG, f ForgeRecipe) Item { return thing(pickFlat(r, powerUpTable, f.Exp)) }
+// PotTierFor is the best chest a pot of points makes, or false below the
+// cheapest.
+func PotTierFor(tiers []PotTier, points int) (PotTier, bool) {
+	var best PotTier
+	ok := false
+	for _, t := range tiers {
+		if points >= t.Points {
+			best, ok = t, true
+		}
+	}
+	return best, ok
+}
+
+// RareArtefact says whether an artefact is one of the rare ones (weight 5 or
+// less: Quad Damage, Vorpal Edge, Deadeye, Analyser, Hourglass).
+func RareArtefact(thing string) bool {
+	for _, t := range artefactTable {
+		if t.id == thing {
+			return t.w <= 5
+		}
+	}
+	return false
+}

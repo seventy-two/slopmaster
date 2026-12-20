@@ -181,7 +181,9 @@ func TestLoadoutOf(t *testing.T) {
 
 	lo := LoadoutOf(&Weapon{Level: 6, Power: true, Slots: 11, PowerUps: []string{
 		"damage", "damage", "damage5", "poison", "poison5", "vorpal", "lucky", "superlucky", "energy", "trophy"}})
-	assert.Equal(t, 120+10+10+50, lo.DamagePct)
+	assert.Equal(t, 120, lo.DamagePct, "the level")
+	assert.Equal(t, 10+10+50, lo.PowerDamagePct, "Damage power-ups multiply on top (R11)")
+	assert.InDelta(t, 2.2*1.7, lo.GunMult(), 1e-9)
 	assert.Equal(t, 60, lo.PoisonPct)
 	assert.Equal(t, 1, lo.Vorpal)
 	assert.InDelta(t, 4.0, lo.FindPct, 1e-9)
@@ -350,7 +352,7 @@ func TestRollExtra(t *testing.T) {
 	for i := 0; i < 10000; i++ {
 		kinds[RollExtra(r, true, false).Kind]++
 	}
-	assert.InDelta(t, 1590, kinds[KindChest], 200) // (10+6+4)/126
+	assert.InDelta(t, 1850, kinds[KindChest], 200) // (100+60+40)/1081 since R8
 }
 
 func TestRepairKitsWhenCursed(t *testing.T) {
@@ -364,8 +366,8 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		}
 		return float64(n) / 100000
 	}
-	assert.InDelta(t, 75.0/1186, share(false), 0.004, "about 6% (T11: halved)")
-	assert.InDelta(t, 300.0/1411, share(true), 0.008, "about 21% while cursed")
+	assert.InDelta(t, 20.0/1081, share(false), 0.003, "about 2% (T11 halved it, R8 cut it to 20)")
+	assert.InDelta(t, 80.0/1141, share(true), 0.006, "about 7% while cursed")
 
 	// Per kill of your own boss (one extra, then 50%, 25%... about 1.63 extras).
 	kills := func(cursed bool) float64 {
@@ -382,8 +384,9 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 	}
 	// 14 Dec 2026: more Artefact Chests and loose artefacts made the table bigger.
 	// 16 Dec 2026: a guaranteed extra and a halving chain of more.
-	assert.InDelta(t, 0.103, kills(false), 0.01, "about 1 in 10")
-	assert.InDelta(t, 0.346, kills(true), 0.015, "about one kill in three while cursed")
+	// Season 3 (R8): Repair Kits 75 -> 20.
+	assert.InDelta(t, 0.030, kills(false), 0.006, "about 1 in 33")
+	assert.InDelta(t, 0.114, kills(true), 0.012, "about one kill in nine while cursed")
 }
 
 func TestOpenChest(t *testing.T) {
@@ -551,14 +554,19 @@ func TestRaidSize(t *testing.T) {
 	assert.Equal(t, Raid(0).HP, Raid(0).Scaled(0).HP)
 	h := int64(3600)
 	// T5's table (with T7's 1.1 on target).
-	assert.Equal(t, RaidSizeMax, NextRaidSize(60, 1), "dead in a minute: x4")
-	assert.Equal(t, RaidSizeMax, NextRaidSize(30*60, 1), "dead in half an hour: x4")
-	assert.InDelta(t, 1.1*3.5/1.5, NextRaidSize(90*60, 1), 1e-9)
+	assert.Equal(t, RaidSizeMax, NextRaidSize(60, 1), "dead in a minute: x2 (R3)")
+	assert.Equal(t, RaidSizeMax, NextRaidSize(30*60, 1), "dead in half an hour: x2")
+	assert.Equal(t, RaidSizeMax, NextRaidSize(90*60, 1), "x2.57 is held to x2")
 	assert.InDelta(t, 1.1*3.5/2.5, NextRaidSize(2*h+h/2, 1), 1e-9)
+	assert.InDelta(t, 1.1*1.5*3.5/3.5, NextRaidSize(3*h+h/2, 1.5), 1e-9, "a Mega killed on target: its damage counts 1.5 plain bosses (R3)")
+	assert.Equal(t, RaidSizeMax, NextRaidSize(3*h+h/2, 2), "a Mecha killed on target: x2.2, held to x2")
 	assert.InDelta(t, 1.1, NextRaidSize(3*h+h/2, 1), 1e-9, "on target")
 	assert.InDelta(t, 1.1*0.8, NextRaidSize(3*h+h/2, 0.8), 1e-9, "on target but 80% done: it shrinks (B4)")
-	assert.InDelta(t, 1.1*0.28*3.5/4, NextRaidSize(5*h, 0.28), 1e-9, "tired out: four hours at most")
-	assert.Equal(t, RaidSizeMin, NextRaidSize(10*h, 0), "nobody played: a quarter")
+	assert.InDelta(t, 1.1*0.6*3.5/4, NextRaidSize(5*h, 0.6), 1e-9, "tired out: four hours at most")
+	assert.Equal(t, RaidSizeMin, NextRaidSize(5*h, 0.28), "tired out 28% done: x0.27 is held to x0.5")
+	assert.Equal(t, RaidSizeMin, NextRaidSize(10*h, 0), "nobody played: a half (R3)")
+	assert.Equal(t, 0.5, RaidSizeMin)
+	assert.Equal(t, 2.0, RaidSizeMax)
 	assert.Equal(t, RaidSizeMax, NextRaidSize(-5, 1), "a clock skew counts as quick")
 }
 
@@ -582,7 +590,9 @@ func TestDPC(t *testing.T) {
 	assert.InDelta(t, 1.6, (&Weapon{Level: 3}).DPC(1), 1e-9)
 	assert.InDelta(t, 1.8, (&Weapon{Level: 4, Attr: AttrEnergy}).DPC(1), 1e-9, "an Energy weapon's level is damage too")
 	assert.InDelta(t, 0.8, (&Weapon{Level: -2}).DPC(1), 1e-9)
-	assert.InDelta(t, (1+0.2+0.5+0.1)*1.5, (&Weapon{Level: 1, Power: true, PowerUps: []string{"damage5", "damage"}}).DPC(6), 1e-9, "level 6: x1.5")
+	assert.InDelta(t, 1.2*(1+0.5+0.1)*1.5, (&Weapon{Level: 1, Power: true, PowerUps: []string{"damage5", "damage"}}).DPC(6), 1e-9, "level 6: x1.5; Damage power-ups multiply (R11)")
+	six := &Weapon{Level: 9, Power: true, PowerUps: []string{"damage", "damage", "damage", "damage", "damage", "damage"}}
+	assert.InDelta(t, 2.8*1.6, six.DPC(1), 1e-9, "six Damage on a +9 gun: x1.6, not +60 points")
 }
 
 func TestHelpOddsMatchRolls(t *testing.T) {
@@ -711,7 +721,7 @@ func TestCrits(t *testing.T) {
 		PowerUps: []string{"crit", "crit", "critdmg", "supercrit", "megacrit", "megacritdmg"},
 		Uniques:  []string{"overkill"}}
 	lo := LoadoutOf(w)
-	assert.Equal(t, 5+10+4+10+20, int(CritChance(lo)), "base + Keen +5 + 2 Crit + Super + Mega")
+	assert.Equal(t, 5+10+8+10+20, int(CritChance(lo)), "base + Keen +5 + 2 Crit (+4% each, R11) + Super + Mega")
 	assert.Equal(t, 50+100+200+OverkillPct, lo.CritDmgPct)
 	lo.CritChanceMult = FocusMult
 	assert.Equal(t, 100.0, CritChance(lo), "Focus caps at every message")
@@ -838,4 +848,39 @@ func TestStrongRaids(t *testing.T) {
 		v := RollStrongVariant(r)
 		assert.Contains(t, []Variant{Mecha, Nuclear, Void}, v)
 	}
+}
+
+func TestRaidOutcomes(t *testing.T) {
+	assert.Equal(t, Killed, OutcomeOf(1))
+	assert.Equal(t, Killed, OutcomeOf(0.6))
+	assert.Equal(t, Wounded, OutcomeOf(0.59))
+	assert.Equal(t, Wounded, OutcomeOf(0.3))
+	assert.Equal(t, Escaped, OutcomeOf(0.29))
+	assert.Equal(t, int64(1250), Killed.XP(1250, 0.7))
+	assert.Equal(t, int64(625), Wounded.XP(1250, 0.4))
+	assert.Equal(t, int64(125), Escaped.XP(1250, 0.1))
+	assert.Equal(t, int64(0), Escaped.XP(1250, 0))
+	assert.Equal(t, 2, Killed.WallMove())
+	assert.Equal(t, 1, Wounded.WallMove())
+	assert.Equal(t, 0, Escaped.WallMove())
+}
+
+// TestFewerKits (R8): Repair Kits and Medkits drop less, and Medkits cost
+// more in the shop.
+func TestFewerKits(t *testing.T) {
+	odds := map[string]float64{}
+	for _, o := range ExtraOdds(false) {
+		odds[o.ID] = o.P
+	}
+	assert.InDelta(t, 20.0/1081, odds["repair"], 1e-9)
+	assert.InDelta(t, 30.0/1081, odds["medkit"], 1e-9)
+	assert.Equal(t, int64(250), Price("medkit"))
+	assert.Equal(t, int64(60), Price("repair"))
+	n := 0
+	for _, id := range WelcomePack {
+		if id == "medkit" {
+			n++
+		}
+	}
+	assert.Equal(t, 5, n, "the Welcome Pack keeps its five")
 }

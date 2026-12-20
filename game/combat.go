@@ -166,7 +166,7 @@ const (
 // Early raids hit softer (17 Dec 2026, the user: before Vampire or Lucky
 // the first raids cost too many Medkits): sweeps start at SweepRampStart
 // of their size and grow SweepRampPer with each raid kill, full size from
-// the 10th.
+// the 11th raid boss (after 10 kills).
 const (
 	SweepRampStart = 0.3
 	SweepRampPer   = 0.07
@@ -217,6 +217,34 @@ func Heal(dmg, bossHP int64, maxHP int, lo Loadout) float64 {
 	return float64(maxHP) * float64(max(0, lo.LifestealPct)) / 100 * tenths
 }
 
+// Overheat (Season 3, R4, the user's yes): one player can take at most
+// OverheatShare of a raid boss's full hit points in any OverheatSecs. Past
+// that their gun has overheated on the raid: the rest of their damage still
+// hits their own boss, and Vorpal, Mega Vorpal and Thunderclap slices cut
+// through. Rally's extra counts against whoever it's credited to. In Season
+// 2 one player did 90% or more of 16 of 46 raid bosses; now a boss can't
+// die faster than 100 minutes to one player, 50 to two.
+const (
+	OverheatShare = 0.10
+	OverheatSecs  = 10 * 60
+)
+
+// OverheatCap is the most raid damage one player deals to a boss of hp
+// (as it spawned) in OverheatSecs; at least 1.
+func OverheatCap(hp int64) int64 { return max(1, int64(float64(hp)*OverheatShare)) }
+
+// The minimum hit (Season 3, R5, the user's yes): each character a person
+// (not a bot) types does at least 1/MinHitChars of the raid boss's full hit
+// points, so a newcomer's message shows on the card: 30 characters is at
+// least 0.15%. Whatever a gun does above that is unchanged.
+const MinHitChars = 20000
+
+// MinRaidHit is the least raid damage a person's message of chars counted
+// characters does to a raid boss of hp (as it spawned).
+func MinRaidHit(hp int64, chars int) int64 {
+	return int64(float64(hp) * float64(max(0, chars)) / MinHitChars)
+}
+
 // Rally (Season 2, S6): each other person (not a bot) who has hurt the raid
 // boss, isn't knocked out and has chatted in the last RallyWindow seconds
 // adds RallyPerPlayer to your raid damage, up to RallyMax.
@@ -234,7 +262,8 @@ var Shop = []struct {
 	Thing string
 	Price int64
 }{
-	{"medkit", 50}, {"repair", 60}, {"upgrade", 120}, {"gold", 300},
+	// Medkits 50 -> 250 (Season 3, R8): hit points should matter.
+	{"medkit", 250}, {"repair", 60}, {"upgrade", 120}, {"gold", 300},
 	// The Extractor (the Season 2 review, T9; 45,000 from 20 Dec 2026, the user:
 	// dearer than an Epic Power-up Chest, being a chest you choose from), the
 	// paid way out of a stale gun's power-ups.
