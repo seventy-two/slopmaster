@@ -381,6 +381,15 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if mut == game.Berserk {
 		rd = int64(float64(rd) * game.BerserkMult)
 	}
+	// Every message counts (R5): a person's message does at least a share
+	// of the raid boss's full hit points for each character it counted.
+	if !h.Bot {
+		_, _, full, err := currentRaid(tx)
+		if err != nil {
+			return err
+		}
+		rd = max(rd, game.MinRaidHit(full.HP, h.Chars))
+	}
 
 	// Rally (Season 2, S6): others in the fight raise your raid damage, and
 	// the extra is booked to them (M1).

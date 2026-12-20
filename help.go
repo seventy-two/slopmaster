@@ -121,6 +121,7 @@ func helpBasics() HelpSection {
 				game.MaxAdrenaline, game.MaxAdrenaline*game.EnergyBarPowerUp/100, game.MaxAdrenaline*game.EnergyBarPerLevel/100),
 		),
 		p("DPC (damage per character) is your weapon's level, Damage power-ups and tier together, before crits, weaknesses and artefacts. No weapon is 1.00."),
+		p("Every message counts on the raid boss: each character you type does at least 1/%s of its full hit points, whatever your gun, so a 30-character message is at least %s of the boss. Whatever your gun does above that is unchanged. Bots don't get this, and voice doesn't.", commas(game.MinHitChars), pct(30.0/game.MinHitChars)),
 	}}
 }
 

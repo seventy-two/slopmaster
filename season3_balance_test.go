@@ -435,3 +435,22 @@ func TestOverheatRally(t *testing.T) {
 	assert.Equal(t, int64(100), landed, "b's share is held back, a's lands")
 	assert.Equal(t, limit, raidDealt(t, s, 0, "b"))
 }
+
+// TestMinimumHit (R5): a person's message does at least 1/20,000 of the raid
+// boss's full hit points a character, however weak their gun; a bot's
+// doesn't, and a strong gun is unchanged.
+func TestMinimumHit(t *testing.T) {
+	s := openTestStore(t)
+	_, err := s.db.Exec(`UPDATE raids SET power = 1000 WHERE idx = 0`) // 5 million HP
+	require.NoError(t, err)
+	_, _, boss, err := currentRaid(s.db)
+	require.NoError(t, err)
+	assert.Equal(t, int64(7500), game.MinRaidHit(boss.HP, 30))
+	bot := hit(2, "bot", 30)
+	bot.Bot = true
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 30)}, Cursor{}))
+	assert.Equal(t, int64(7500), raidDealt(t, s, 0, "a"), "0.15% of the boss")
+	require.NoError(t, s.Apply([]Hit{bot}, Cursor{}))
+	assert.Less(t, raidDealt(t, s, 0, "bot"), int64(7500), "bots hit as their guns do")
+	assert.Less(t, ladderDealt(t, s, "a"), int64(7500), "your own boss takes your gun's damage")
+}

@@ -233,6 +233,18 @@ const (
 // (as it spawned) in OverheatSecs; at least 1.
 func OverheatCap(hp int64) int64 { return max(1, int64(float64(hp)*OverheatShare)) }
 
+// The minimum hit (Season 3, R5, the user's yes): each character a person
+// (not a bot) types does at least 1/MinHitChars of the raid boss's full hit
+// points, so a newcomer's message shows on the card: 30 characters is at
+// least 0.15%. Whatever a gun does above that is unchanged.
+const MinHitChars = 20000
+
+// MinRaidHit is the least raid damage a person's message of chars counted
+// characters does to a raid boss of hp (as it spawned).
+func MinRaidHit(hp int64, chars int) int64 {
+	return int64(float64(hp) * float64(max(0, chars)) / MinHitChars)
+}
+
 // Rally (Season 2, S6): each other person (not a bot) who has hurt the raid
 // boss, isn't knocked out and has chatted in the last RallyWindow seconds
 // adds RallyPerPlayer to your raid damage, up to RallyMax.
