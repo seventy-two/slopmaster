@@ -367,6 +367,13 @@ function drawBoss(card, b, mult, rank) {
     bar.setAttribute('aria-label', `${b.name} hit points`);
     bar.classList.toggle('low', left / b.hp < 0.25);
     $('[data-fill]', card).style.width = `${(100 * left) / b.hp}%`;
+    // The ghost of recent damage (U7) follows the fill a moment later.
+    let ghost = $('.ghost', bar);
+    if (!ghost) {
+        ghost = el('i', 'ghost');
+        bar.prepend(ghost);
+    }
+    ghost.style.width = `calc((100% - 4px) * ${left / b.hp})`;
     const hp = $('[data-hp]', card);
     hp.textContent = `${short(left)} / ${short(b.hp)} HP`;
     hp.title = `${fmt(left)} / ${fmt(b.hp)} HP`;
@@ -1248,11 +1255,10 @@ function lifeTip(st) {
     tip(life, text).tabIndex = -1;
 }
 
-/** drawThreat says when the raid boss hits back next. */
-/** The new raid boss's arrival countdown (T6), ticking each second; the
- * state is fetched again when it's here. */
+/** The new raid boss's arrival countdown (T6), ticking each second as
+ * `show(seconds left)`; the state is fetched again when she's here. */
 let arrivalTimer = 0;
-function arrivalClock(e, at) {
+function arrivalClock(at, show) {
     clearInterval(arrivalTimer);
     const tick = () => {
         const left = Math.ceil(at - Date.now() / 1000);
@@ -1261,10 +1267,87 @@ function arrivalClock(e, at) {
             refresh();
             return;
         }
-        e.textContent = `Arrives in ${left}s`;
+        show(left);
     };
     tick();
     arrivalTimer = setInterval(tick, 1000);
+}
+
+/** clock is "0:42" for 42 seconds. */
+const clock = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+
+/** The raid boss just killed, for the K.O. card, and until when it shows. */
+let ko = null;
+const KO_MS = 5000;
+let koTimer = 0;
+
+/**
+ * drawCutin fills the raid card in the minute between raid bosses (U5):
+ * the dead boss under a K.O. stamp for a few seconds, then the new one's
+ * cut-in, which slides in once and holds until she arrives.
+ */
+function drawCutin(st) {
+    const box = $('#cutin');
+    const t = st.threat;
+    clearTimeout(koTimer);
+    if (!t.arrives) {
+        box.hidden = true;
+        box.replaceChildren();
+        delete box.dataset.shown;
+        return;
+    }
+    box.hidden = false;
+    if (ko && Date.now() < ko.until) {
+        if (box.dataset.shown === `ko-${ko.boss.idx}`) return;
+        box.dataset.shown = `ko-${ko.boss.idx}`;
+        box.className = 'cutin';
+        box.style.setProperty('--sig', ko.boss.colour || 'var(--accent)');
+        const panel = el('div', 'ko-panel');
+        const pic = el('div', 'sprite');
+        pic.dataset.rank = `Raid ${fmt(ko.boss.idx + 1)}`;
+        pic.dataset.ko = '';
+        pic.innerHTML = ko.boss.sprite ? `<img class="boss-art" src="${ko.boss.sprite}" alt="" width="128" height="128">` : `<div class="boss-art">${bossSVG()}</div>`;
+        const text = el('div', 'ko-text');
+        const sub = el('div', 'ko-sub');
+        const left = el('span', 'num');
+        sub.append(ko.finisher ? `Finished by ${ko.finisher} · ` : '', 'next boss in ', left);
+        text.append(nums(el('div', 'ko-what'), `Raid ${fmt(ko.boss.idx + 1)} defeated`), el('div', 'ko-name', ko.boss.name), sub);
+        panel.append(pic, el('div', 'stamp', 'K.O.'), text);
+        box.replaceChildren(panel);
+        arrivalClock(t.arrives, (n) => { left.textContent = clock(n); });
+        koTimer = setTimeout(() => drawCutin(state), ko.until - Date.now());
+        return;
+    }
+    const b = st.raid;
+    if (box.dataset.shown === `in-${b.idx}`) return;
+    // It slides in once: not again when the page redraws or reloads mid-minute.
+    const slide = box.dataset.shown !== undefined || Date.now() / 1000 - (t.arrives - 60) < 8;
+    box.dataset.shown = `in-${b.idx}`;
+    box.className = `cutin${slide ? ' slide' : ''}`;
+    box.style.setProperty('--sig', b.colour || 'var(--accent)');
+    const band = el('div', 'band');
+    const parts = [band];
+    if (b.sprite) {
+        const img = el('img', 'big');
+        img.src = b.sprite;
+        img.alt = '';
+        parts.push(img);
+    }
+    const txt = el('div', 'txt');
+    const when = el('div', 'incoming');
+    txt.append(when, el('div', 'nm', b.name));
+    if (b.title) txt.append(el('div', 'ep', b.title));
+    if (b.blurb) txt.append(el('div', 'fl', b.blurb));
+    parts.push(txt);
+    if (b.mutator_name) {
+        const m = el('div', 'mods');
+        const c = el('span', `m mut mut-${b.mutator}`, b.mutator_name);
+        tip(c, `${b.mutator_name}: ${b.mutator_desc}`);
+        m.append(c);
+        parts.push(m);
+    }
+    box.replaceChildren(...parts);
+    arrivalClock(t.arrives, (n) => nums(when, `Incoming · Raid ${fmt(b.idx + 1)} · ${clock(n)}`));
 }
 
 function drawThreat(st) {
@@ -1272,15 +1355,10 @@ function drawThreat(st) {
     const p = $('#threat');
     p.replaceChildren();
     $('#raid').classList.toggle('arriving', !!t.arrives);
-    if (t.arrives) {
-        // A minute between raid bosses: the kill has its moment, and damage
-        // in that minute doesn't count.
-        const c = el('span', 'arrives');
-        p.append(c, el('div', 'tiring', 'Raid damage starts when it arrives'));
-        arrivalClock(c, t.arrives);
-        $('#raid [data-bar] .mark')?.remove();
-        return;
-    }
+    drawCutin(st);
+    // A minute between raid bosses: the kill has its moment, and damage in
+    // that minute doesn't count. The cut-in covers the card meanwhile.
+    if (t.arrives) return;
     clearInterval(arrivalTimer);
     // One status line (U11): tiring first when it matters, then its next
     // attack, then Rally.
@@ -1316,12 +1394,14 @@ function drawThreat(st) {
         if (i) p.append(el('span', 'sep', ' · '));
         p.append(x);
     });
-    // A tick on the raid bar where it next hits back.
+    // A mark at every tenth where it hits back (U7): passed ones dim, the
+    // next one lit.
     const bar = $('#raid [data-bar]');
-    $('.mark', bar)?.remove();
-    if (t.next_pct) {
-        const m = el('i', 'mark');
-        m.style.left = `${t.next_pct}%`;
+    bar.querySelectorAll('.mark').forEach((m) => m.remove());
+    const left = 100 * Math.max(0, st.raid.hp - st.raid.dmg) / st.raid.hp;
+    for (let pct = 90; pct >= 10; pct -= 10) {
+        const m = el('i', `mark${pct === t.next_pct ? ' next' : pct > left ? ' past' : ''}`);
+        m.style.left = `${pct}%`;
         bar.append(m);
     }
 }
@@ -1767,12 +1847,17 @@ function effects(prev, st) {
             play('pickups/collect-burst', gun, { delay, px: 1, palette: ramp('#ff9a3c'), must: true });
         }
     });
-    // The raid boss dies: fireworks, then the next one turns up.
-    if (raidDied) {
-        const k = raidSprite.offsetWidth / 128 || 1;
-        play('explosions/firework-burst', raidSprite, { anchor: [0.5, 0.6], px: k > 1.5 ? 4 : 2, must: true });
+    // The raid boss dies: fireworks over her K.O. card; the next one turns
+    // up with a puff when her minute is over.
+    const koPic = $('#cutin [data-ko]');
+    if (raidDied && koPic) {
+        const k = koPic.offsetWidth / 128 || 1;
+        play('explosions/firework-burst', koPic, { anchor: [0.5, 0.6], px: k > 1.5 ? 4 : 2, must: true });
+    } else if (raidDied) {
+        play('explosions/firework-burst', raidSprite, { anchor: [0.5, 0.6], px: 2, must: true });
         arrival(raidSprite, st.raid, 900);
     }
+    if (prev?.threat.arrives && !st.threat.arrives) arrival(raidSprite, st.raid);
     if (mineDied) arrival(mineSprite, st.me.boss);
     // A raid boss flying into a rage seethes for a few seconds.
     for (const e of st.events.filter((e) => e.id > lastEvent && e.kind === 'rage').slice(0, 1)) {
@@ -1869,6 +1954,11 @@ function draw(st) {
     // Redrawn only when an auction changes (not as its clock runs), so a bid being typed survives.
     const auctions = (st.exchange || []).map(({ left, ...l }) => l);
     if (changed('exchange', [auctions, st.exchange_news, me?.id, me?.slopcoin])) drawExchange(st, me);
+    // A raid kill seen live: her K.O. card shows for a few seconds (U5).
+    if (prev && st.raid.idx > prev.raid.idx && st.threat.arrives) {
+        const k = st.kills.find((x) => x.kind === 'raid');
+        ko = { boss: prev.raid, finisher: k?.finisher || '', until: Date.now() + KO_MS };
+    }
     drawThreat(st);
     drawFeed(st);
 

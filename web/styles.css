@@ -507,11 +507,24 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .bar.low span { background: linear-gradient(180deg, #ffb0a0, var(--hp-low)); animation: lowhp 0.8s steps(1) infinite; }
 @keyframes lowhp { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .bar.low span { animation: none; } }
-/* The raid bar's tick: where the boss next hits back. */
+/* The raid boss's gauge (U7): taller, with a mark at every tenth where it
+   hits back. Marks it has passed are dim, the next one is lit cyan, the
+   rest grey. No percentage, as before. */
+#raid .bar { height: 22px; }
 .bar .mark {
-    position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; z-index: 1;
-    background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2);
+    position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; z-index: 1;
+    background: color-mix(in srgb, var(--muted) 70%, transparent);
 }
+.bar .mark.past { background: color-mix(in srgb, var(--line) 80%, transparent); }
+.bar .mark.next { width: 3px; background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2); }
+/* Recent damage: a pale ghost of what the fill just lost, draining a moment
+   after the hit, as fighting games do, so a big hit reads. */
+.bar .ghost {
+    position: absolute; left: 2px; top: 2px; bottom: 2px; z-index: 0; pointer-events: none;
+    background: rgb(255 255 255 / 0.55); transition: width 0.4s ease-in 0.9s;
+}
+.bar > [data-fill] { position: relative; z-index: 0; }
+@media (prefers-reduced-motion: reduce) { .bar .ghost { display: none; } }
 .hp { color: var(--muted); }
 
 /* Damage numbers float up off a boss. */
@@ -900,8 +913,69 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .feed .awards .aw { min-width: 0; overflow-wrap: anywhere; }
 .feed .awards .award { color: var(--accent); text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em; white-space: nowrap; }
 /* A new raid boss on its way (a minute after a kill): the countdown, and the boss faded in. */
-.threat .arrives { color: var(--accent); font-family: var(--num-font); font-size: 16px; }
-#raid.arriving .boss .sprite { opacity: 0.45; filter: grayscale(0.6); transition: opacity 0.6s, filter 0.6s; }
+/* A new raid boss on her way (the minute after a kill, U5): a fighting-game
+   cut-in fills the boss's place. First the dead boss greys out under a K.O.
+   stamp for a few seconds, then a slanted band in the new boss's colour
+   slides in once with her big, her name, title, flavour and mutator, and
+   holds until she arrives. Reduced motion: the same layout, no slide. */
+#raid.arriving > .boss { display: none; }
+.cutin { position: relative; height: 214px; overflow: hidden; margin: -4px -14px 0; color: #fff; }
+.cutin .band {
+    position: absolute; left: -5%; right: -5%; top: 28px; height: 160px; transform: skewY(-4deg);
+    background: linear-gradient(90deg, var(--sig) 0%, color-mix(in srgb, var(--sig) 45%, #120410) 45%, #12060f 100%);
+    box-shadow: 0 0 0 3px #000, 0 0 0 5px color-mix(in srgb, var(--sig) 50%, #fff);
+}
+.cutin .band::after {
+    content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.06) 0 2px, transparent 2px 14px);
+}
+.cutin .big {
+    position: absolute; left: 3%; bottom: -6px; width: 200px; height: 200px; image-rendering: pixelated;
+    filter: drop-shadow(5px 0 0 #000);
+}
+.cutin .txt { position: absolute; left: 40%; right: 12px; top: 46px; transform: skewY(-4deg); }
+.cutin .incoming { font: 11px "Silkscreen", monospace; letter-spacing: 0.24em; color: color-mix(in srgb, var(--sig) 30%, #fff); text-transform: uppercase; }
+.cutin .incoming .num { font-size: 1.3em; letter-spacing: 0.04em; }
+.cutin .nm { font: 32px/1.05 "DotGothic16", "Petrov Sans", sans-serif; text-shadow: 3px 3px 0 #000, 0 0 18px var(--sig); overflow-wrap: anywhere; }
+.cutin .ep { font: 12px "Silkscreen", monospace; letter-spacing: 0.16em; text-transform: uppercase; color: color-mix(in srgb, var(--sig) 40%, #fff); margin-top: 4px; }
+.cutin .fl { font-style: italic; font-size: 13px; line-height: 1.35; color: #f4e9f0; margin-top: 6px; max-width: 32em; text-shadow: 1px 1px 0 #000; }
+.cutin .mods { position: absolute; right: 4%; bottom: 14px; margin: 0; transform: skewY(-4deg); }
+.cutin.slide .band { animation: band-in 0.35s cubic-bezier(.2,.8,.3,1) both; }
+.cutin.slide .big { animation: big-in 0.45s 0.15s cubic-bezier(.2,.8,.3,1) both; }
+.cutin.slide .txt, .cutin.slide .mods { animation: txt-in 0.4s 0.3s ease-out both; }
+@keyframes band-in { from { transform: skewY(-4deg) translateX(-105%); } }
+@keyframes big-in { from { transform: translateX(-140px); opacity: 0; } }
+@keyframes txt-in { from { opacity: 0; translate: 30px 0; } }
+@media (prefers-reduced-motion: reduce) { .cutin.slide :is(.band, .big, .txt, .mods) { animation: none; } }
+/* The K.O.: the defeated portrait, grey, under a stamp. */
+.ko-panel { position: absolute; inset: 8px 14px; display: flex; gap: 18px; align-items: center; }
+.ko-panel .sprite { filter: grayscale(1) brightness(0.65); }
+.ko-panel .stamp {
+    position: absolute; left: 74px; top: 50%; transform: translate(-50%, -50%) rotate(-14deg); z-index: 2;
+    font: 28px "Silkscreen", monospace; color: #ff4d6d; border: 3px solid #ff4d6d; padding: 2px 10px;
+    background: rgb(13 11 20 / 0.6); text-shadow: 0 0 10px #ff4d6d;
+}
+.ko-panel .ko-what { font: 11px "Silkscreen", monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.ko-panel .ko-name { font: 26px/1.1 "DotGothic16", "Petrov Sans", sans-serif; color: var(--muted); }
+.ko-panel .ko-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.ko-panel .ko-sub .num { color: var(--accent); }
+@media (max-width: 520px) {
+    .cutin { height: 184px; }
+    .cutin .band { top: 24px; height: 136px; }
+    .cutin .big { width: 144px; height: 144px; left: 0; }
+    .cutin .txt { left: 36%; top: 36px; }
+    .cutin .nm { font-size: 26px; }
+    .cutin .fl { display: none; }
+    .ko-panel .stamp { left: 56px; font-size: 22px; }
+    .ko-panel .ko-name { font-size: 20px; }
+}
+/* Logged out on a wide screen the raid card is big: so is the cut-in. */
+@media (min-width: 1500px) {
+    .guest .cutin { height: 300px; }
+    .guest .cutin .band { top: 40px; height: 220px; }
+    .guest .cutin .big { width: 300px; height: 300px; }
+    .guest .cutin .nm { font-size: 48px; }
+}
 #mine-num.past-wall { color: var(--rage); }
 .rage-tag, .feed .ev-rage span:first-child { color: var(--rage); font-weight: 700; }
 .rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
