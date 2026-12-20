@@ -350,7 +350,7 @@ func TestRollExtra(t *testing.T) {
 	for i := 0; i < 10000; i++ {
 		kinds[RollExtra(r, true, false).Kind]++
 	}
-	assert.InDelta(t, 1590, kinds[KindChest], 200) // (10+6+4)/126
+	assert.InDelta(t, 1850, kinds[KindChest], 200) // (100+60+40)/1081 since R8
 }
 
 func TestRepairKitsWhenCursed(t *testing.T) {
@@ -364,8 +364,8 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 		}
 		return float64(n) / 100000
 	}
-	assert.InDelta(t, 75.0/1186, share(false), 0.004, "about 6% (T11: halved)")
-	assert.InDelta(t, 300.0/1411, share(true), 0.008, "about 21% while cursed")
+	assert.InDelta(t, 20.0/1081, share(false), 0.003, "about 2% (T11 halved it, R8 cut it to 20)")
+	assert.InDelta(t, 80.0/1141, share(true), 0.006, "about 7% while cursed")
 
 	// Per kill of your own boss (one extra, then 50%, 25%... about 1.63 extras).
 	kills := func(cursed bool) float64 {
@@ -382,8 +382,9 @@ func TestRepairKitsWhenCursed(t *testing.T) {
 	}
 	// 14 Dec 2026: more Artefact Chests and loose artefacts made the table bigger.
 	// 16 Dec 2026: a guaranteed extra and a halving chain of more.
-	assert.InDelta(t, 0.103, kills(false), 0.01, "about 1 in 10")
-	assert.InDelta(t, 0.346, kills(true), 0.015, "about one kill in three while cursed")
+	// Season 3 (R8): Repair Kits 75 -> 20.
+	assert.InDelta(t, 0.030, kills(false), 0.006, "about 1 in 33")
+	assert.InDelta(t, 0.114, kills(true), 0.012, "about one kill in nine while cursed")
 }
 
 func TestOpenChest(t *testing.T) {
@@ -858,4 +859,24 @@ func TestRaidOutcomes(t *testing.T) {
 	assert.Equal(t, 2, Killed.WallMove())
 	assert.Equal(t, 1, Wounded.WallMove())
 	assert.Equal(t, 0, Escaped.WallMove())
+}
+
+// TestFewerKits (R8): Repair Kits and Medkits drop less, and Medkits cost
+// more in the shop.
+func TestFewerKits(t *testing.T) {
+	odds := map[string]float64{}
+	for _, o := range ExtraOdds(false) {
+		odds[o.ID] = o.P
+	}
+	assert.InDelta(t, 20.0/1081, odds["repair"], 1e-9)
+	assert.InDelta(t, 30.0/1081, odds["medkit"], 1e-9)
+	assert.Equal(t, int64(250), Price("medkit"))
+	assert.Equal(t, int64(60), Price("repair"))
+	n := 0
+	for _, id := range WelcomePack {
+		if id == "medkit" {
+			n++
+		}
+	}
+	assert.Equal(t, 5, n, "the Welcome Pack keeps its five")
 }

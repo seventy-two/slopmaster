@@ -262,7 +262,8 @@ var Shop = []struct {
 	Thing string
 	Price int64
 }{
-	{"medkit", 50}, {"repair", 60}, {"upgrade", 120}, {"gold", 300},
+	// Medkits 50 -> 250 (Season 3, R8): hit points should matter.
+	{"medkit", 250}, {"repair", 60}, {"upgrade", 120}, {"gold", 300},
 	// The Extractor (the Season 2 review, T9): ten times its sell price, the
 	// paid way out of a stale gun's power-ups.
 	{"extractor", 5000},

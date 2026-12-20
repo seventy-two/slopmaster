@@ -848,8 +848,11 @@ func RarePowerUp(thing string) bool {
 var extraTable = []weighted{
 	{"powerup", 550},
 	// Repair Kits halved from 150 (the Season 2 review, T11): Mythic and
-	// better are never cursed, and 425 sat unused in bags.
-	{"repair", 75}, {"upgrade", 50}, {"gold", 40}, {"medkit", 80},
+	// better are never cursed, and 425 sat unused in bags. Season 3 (R8):
+	// Repair Kits 75 -> 20 and Medkits 80 -> 30: 437 of 465 Repair Kits
+	// dropped in Season 2 were still in bags, and more Medkits sat in bags
+	// than had dropped, so being knocked out cost nothing.
+	{"repair", 20}, {"upgrade", 50}, {"gold", 40}, {"medkit", 30},
 	{"redkey", 50}, {"orangekey", 60}, {"crowbar", 40},
 	{"artchest", 100}, {"pupchest", 60}, {"crate", 40},
 	// Loose artefacts, about 1 extra in 30 (14 Dec 2026, the user's ask; Artefact
@@ -883,7 +886,7 @@ func thing(id string) Item {
 func RollPowerUp(r RNG) Item { return thing(pick(r, powerUpTable)) }
 
 // CursedRepairBoost multiplies the Repair Kit's weight in extra drops while
-// the player is wearing a cursed weapon: about 6% of extras normally, 21%
+// the player is wearing a cursed weapon: about 2% of extras normally, 7%
 // when cursed.
 const CursedRepairBoost = 4
 

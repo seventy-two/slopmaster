@@ -175,12 +175,12 @@ func TestMedkit(t *testing.T) {
 func TestShop(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.TouchUser("a", "Name a"))
-	_, err := s.db.Exec(`UPDATE users SET slopcoin = 120`)
+	_, err := s.db.Exec(`UPDATE users SET slopcoin = 320`)
 	require.NoError(t, err)
 
 	msg, err := s.Buy("a", "medkit", t0)
 	require.NoError(t, err)
-	assert.Equal(t, "Bought a Medkit for 50 slopcoin (70 left).", msg)
+	assert.Equal(t, "Bought a Medkit for 250 slopcoin (70 left).", msg)
 	_, err = s.Buy("a", "gold", t0)
 	assert.ErrorContains(t, err, "costs 300 slopcoin; you have 70")
 	_, err = s.Buy("a", "vorpal", t0)

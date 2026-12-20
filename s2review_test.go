@@ -629,7 +629,7 @@ func TestLedger(t *testing.T) {
 	assert.Positive(t, l["raid:poison"])
 	assert.Positive(t, l["ladder:poison"])
 
-	setCoins(t, s, "a", 100)
+	setCoins(t, s, "a", game.Price("medkit"))
 	_, err = s.Buy("a", "medkit", t0)
 	require.NoError(t, err)
 	l = ledgerOf(t, s, "a")
