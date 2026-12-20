@@ -1195,6 +1195,9 @@ function drawGear(me) {
 /** The bag tab showing (U12), kept between visits. */
 const TAB_KEY = 'slop:bag-tab';
 let bagTab = localStorage.getItem(TAB_KEY) || 'weapon';
+/** Whether the bag shows every kind at once instead of tabs (the toggle), kept between visits. */
+const ALL_KEY = 'slop:bag-all';
+let bagAll = localStorage.getItem(ALL_KEY) === '1';
 /** New loot not yet looked at, by item id: a dot on its tab (and a count on the phone's Bag tab). */
 const unseen = new Set();
 
@@ -1223,6 +1226,34 @@ function drawBag(me) {
     // What's in the tab you're looking at counts as seen.
     for (const i of loose) if (i.kind === bagTab) unseen.delete(i.id);
     const tabs = el('div', 'bagtabs');
+    // The toggle (20 Dec 2026, players: "having to click the bag tabs is
+    // annoying"): every kind at once, one under another, or one tab at a time.
+    const toggle = el('button', 'bag-view', bagAll ? 'Tabs' : 'Show all');
+    toggle.type = 'button';
+    tip(toggle, bagAll ? 'Show one kind of thing at a time, in tabs.' : 'Show everything in your bag at once, one kind under another.');
+    toggle.addEventListener('click', () => {
+        bagAll = !bagAll;
+        localStorage.setItem(ALL_KEY, bagAll ? '1' : '');
+        closePin();
+        drawBag(state.me);
+    });
+    if (bagAll) {
+        for (const i of loose) unseen.delete(i.id);
+        tabs.classList.add('all');
+        tabs.append(toggle);
+        bag.append(tabs);
+        for (const [kind, label] of kinds) {
+            const these = loose.filter((i) => i.kind === kind).sort(bagOrder);
+            const head = el('h3', 'bag-kind');
+            head.append(label, ' ', nums(el('span', 'num'), fmt(these.length)));
+            bag.append(head);
+            bagGroup(bag, kind, these);
+        }
+        markTabs();
+        return;
+    }
+    // What's in the tab you're looking at counts as seen.
+    for (const i of loose) if (i.kind === bagTab) unseen.delete(i.id);
     tabs.setAttribute('role', 'tablist');
     for (const [kind, label] of kinds) {
         const n = loose.filter((i) => i.kind === kind).length;
@@ -1243,20 +1274,29 @@ function drawBag(me) {
         });
         tabs.append(t);
     }
+    tabs.append(toggle);
     bag.append(tabs);
-    const these = loose.filter((i) => i.kind === bagTab).sort(bagOrder);
-    const group = el('div', 'bag-group');
+    const group = bagGroup(bag, bagTab, loose.filter((i) => i.kind === bagTab).sort(bagOrder));
     group.setAttribute('role', 'tabpanel');
-    if (bagTab === 'weapon') group.append(weaponTools(these));
+    markTabs();
+}
+
+/**
+ * bagGroup appends one kind's things to the bag: weapons as cards along the
+ * top row and short lines under them, the rest as short lines.
+ */
+function bagGroup(bag, kind, these) {
+    const group = el('div', 'bag-group');
+    if (kind === 'weapon') group.append(weaponTools(these));
     // Weapons and pets are each their own; the rest stack by what they are.
     const groups = new Map();
     for (const it of these) {
-        const key = bagTab === 'weapon' || bagTab === 'pet' ? `#${it.id}` : it.thing;
+        const key = kind === 'weapon' || kind === 'pet' ? `#${it.id}` : it.thing;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(it);
     }
     const fresh = (same) => knownItems && same.some((i) => !knownItems.has(i.id));
-    if (bagTab === 'weapon') {
+    if (kind === 'weapon') {
         const ul = el('ul', 'bag');
         for (const same of groups.values()) {
             const li = el('li');
@@ -1280,7 +1320,7 @@ function drawBag(me) {
         group.append(mini);
         bag.append(group);
     }
-    markTabs();
+    return group;
 }
 
 /* ---- A "next step" line for new players (U20) ---- */

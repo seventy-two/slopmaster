@@ -13,6 +13,9 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-20", "Bag: show everything at once", []string{
+		"The bag has a Show all button next to its tabs: every kind of loot at once, one under another. Tabs switches back. Your choice is remembered.",
+	}},
 	{"2026-12-20", "Season 3", []string{
 		"New season: everyone starts again. Names, logins, pets and the bot flags carry over; Season 2's scores are under Past seasons on the Season tab.",
 		"New bosses: fifteen anime villainesses, each with Mega, Mecha, Nuclear and Void forms, their own lines when they hit back, and a bestiary on the Season tab.",

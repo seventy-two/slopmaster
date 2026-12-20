@@ -1277,6 +1277,11 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 }
 .bagtabs button .num { color: var(--accent); }
 .bagtabs button.on { color: var(--ink); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 25%, transparent), transparent), var(--inset); box-shadow: inset 0 -2px 0 var(--accent); }
+.bagtabs .bag-view { margin-left: auto; }
+.bagtabs.all { justify-content: flex-end; }
+.bag-kind { font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); margin: 12px 0 6px; }
+.bag-kind:first-of-type { margin-top: 0; }
+.bag-kind .num { color: var(--accent); }
 .bagtabs .dot { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; background: #ff4d6d; box-shadow: 0 0 6px #ff4d6d; }
 .bag-rest { margin-top: 4px; }
 .bag-mini li.new .fold-name { text-decoration: underline 2px color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
