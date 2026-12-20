@@ -1627,6 +1627,16 @@ function drawThreat(st) {
     if (now >= t.tire_from) parts.push(life, attack);
     else parts.push(attack, life);
     if (t.rage) parts.push(el('span', 'rage-tag', 'Can fly into a rage'));
+    // Overheat (R4): your share of the cap this window, and when it cools
+    // once you've hit it.
+    const heat = st.me?.heat;
+    if (heat && heat.dealt > 0 && heat.cools > real) {
+        const full = heat.dealt >= heat.cap;
+        const h = el('span', full ? 'heat hot' : 'heat',
+            full ? `Overheated: cools in ${timeLeft(Math.ceil(heat.cools - real))}` : `Heat ${Math.min(99, Math.floor(100 * heat.dealt / heat.cap))}%`);
+        tip(h, `Overheat: you can take at most a tenth of a raid boss's hit points (${fmt(heat.cap)} on this one) in any ten minutes. Past that your messages still hit your own boss but not the raid boss until your gun cools. Vorpal, Mega Vorpal and Thunderclap cut through.`).tabIndex = -1;
+        parts.push(h);
+    }
     if (t.rally.length) {
         const r = el('span', 'rally', st.me
             ? `Rally +${Math.round(t.rally_bonus * 100)}%`
@@ -2122,7 +2132,7 @@ function drawFeed(st) {
 }
 
 /** SPECIAL names the unique effects in the feed. */
-const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo', chain: 'chain crit', megavorpal: 'MEGA VORPAL', opener: 'opener', aftershock: 'aftershock' };
+const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo', chain: 'chain crit', megavorpal: 'MEGA VORPAL', opener: 'opener', aftershock: 'aftershock', overheat: 'overheated' };
 
 /** bark shows a boss's line in a speech bubble beside her portrait for 4 seconds (U6). */
 function bark(card, line) {

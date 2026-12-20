@@ -194,6 +194,8 @@ func openTestStore(t *testing.T) *Store {
 	raidArrival = func() int64 { return 0 }
 	// The wall clock for raid bosses' age; TestChatClock covers chat time.
 	chatTime = false
+	// No Overheat; TestOverheat covers it.
+	overheatOn = false
 	// Every raid kill posts; TestRaidPostsEveryFifth covers the real rule.
 	game.RaidPostEvery = 1
 	s, err := OpenStore(filepath.Join(t.TempDir(), "test.db"))

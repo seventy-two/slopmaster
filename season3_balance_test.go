@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"math/rand/v2"
 	"path/filepath"
 	"testing"
@@ -359,4 +360,78 @@ func TestSlicesDontGrowTheNextBoss(t *testing.T) {
 	power, _ := raidRow(t, s, 1)
 	assert.InDelta(t, 4*game.NextRaidSize(3*3600, 0.5), power, 1e-9, "half of it was a slice: sized on the other half")
 	assert.Less(t, power, 4*game.NextRaidSize(3*3600, 1))
+}
+
+// raidDealt is a player's damage on raid boss idx.
+func raidDealt(t *testing.T, s *Store, idx int, user string) int64 {
+	t.Helper()
+	var n int64
+	err := s.db.QueryRow(`SELECT dmg FROM raid_dmg WHERE raid = ? AND user = ?`, idx, user).Scan(&n)
+	if err == sql.ErrNoRows {
+		return 0
+	}
+	require.NoError(t, err)
+	return n
+}
+
+// TestOverheat (R4): one player takes at most a tenth of the raid boss in
+// ten minutes; the rest still hits their own boss, slices cut through, and
+// the window opens again after ten minutes.
+func TestOverheat(t *testing.T) {
+	s := openTestStore(t)
+	overheatOn = true
+	t.Cleanup(func() { overheatOn = false })
+	limit := game.OverheatCap(game.RaidBaseHP)
+	require.Equal(t, int64(500), limit)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 1500)}, Cursor{}))
+	assert.Equal(t, limit, raidDealt(t, s, 0, "a"), "a tenth of it")
+	assert.GreaterOrEqual(t, ladderDealt(t, s, "a"), int64(1500), "your own boss takes it all")
+	var raid int64
+	var special string
+	require.NoError(t, s.db.QueryRow(`SELECT raid, special FROM hits WHERE user = 'a' ORDER BY id DESC LIMIT 1`).Scan(&raid, &special))
+	assert.Equal(t, limit, raid, "the feed shows what got through")
+	assert.Contains(t, special, "overheat")
+	me := mineAt(t, s, "a", t0.Add(time.Minute))
+	assert.Equal(t, HeatView{Dealt: limit, Cap: limit, Cools: t0.Unix() + game.OverheatSecs}, me.Heat)
+
+	// Still hot five minutes on: nothing more lands.
+	require.NoError(t, s.Apply([]Hit{chatAt(2, "a", 100, t0.Add(5*time.Minute))}, Cursor{}))
+	assert.Equal(t, limit, raidDealt(t, s, 0, "a"))
+	// Someone else isn't held back by a's heat.
+	require.NoError(t, s.Apply([]Hit{chatAt(3, "b", 100, t0.Add(5*time.Minute))}, Cursor{}))
+	assert.GreaterOrEqual(t, raidDealt(t, s, 0, "b"), int64(100))
+	// A slice cuts through.
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	landed, err := dealRaidSplit(tx, []credit{{id: "a", dmg: 1000, slice: 800}}, false, rand.New(rand.NewPCG(1, 2)), t0.Add(6*time.Minute))
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+	assert.Equal(t, int64(800), landed, "the slice lands; the rest is held back")
+	// Ten minutes after the window opened, it opens again.
+	me = mineAt(t, s, "a", t0.Add(10*time.Minute))
+	assert.Zero(t, me.Heat.Dealt)
+	before := raidDealt(t, s, 0, "a")
+	require.NoError(t, s.Apply([]Hit{chatAt(4, "a", 100, t0.Add(10*time.Minute))}, Cursor{}))
+	assert.GreaterOrEqual(t, raidDealt(t, s, 0, "a")-before, int64(100))
+}
+
+// TestOverheatRally (R4): Rally's extra counts against the heat of whoever
+// it's credited to.
+func TestOverheatRally(t *testing.T) {
+	s := openTestStore(t)
+	overheatOn = true
+	t.Cleanup(func() { overheatOn = false })
+	limit := game.OverheatCap(game.RaidBaseHP)
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	require.NoError(t, touchUser(tx, "a", "Name a"))
+	require.NoError(t, touchUser(tx, "b", "Name b"))
+	// b is already hot: the whole cap used.
+	_, err = dealRaidSplit(tx, []credit{{id: "b", dmg: limit}}, false, rand.New(rand.NewPCG(1, 2)), t0)
+	require.NoError(t, err)
+	landed, err := dealRaidSplit(tx, []credit{{id: "a", dmg: 100}, {id: "b", dmg: 50}}, false, rand.New(rand.NewPCG(1, 3)), t0.Add(time.Minute))
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+	assert.Equal(t, int64(100), landed, "b's share is held back, a's lands")
+	assert.Equal(t, limit, raidDealt(t, s, 0, "b"))
 }

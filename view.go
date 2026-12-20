@@ -236,6 +236,40 @@ type MeView struct {
 	// RaidKills is how many raid bosses this player hit that died this
 	// season: the page's "next step" tips (U20) stop after ten.
 	RaidKills int `json:"raid_kills"`
+	// Heat is their Overheat on the raid boss up now (R4).
+	Heat HeatView `json:"heat"`
+}
+
+// HeatView is a player's Overheat on the raid boss (R4): the raid damage
+// they've done in the window open now, the most it lets through, and when
+// the window closes (unix seconds; 0 with no window open).
+type HeatView struct {
+	Dealt int64 `json:"dealt"`
+	Cap   int64 `json:"cap"`
+	Cools int64 `json:"cools,omitempty"`
+}
+
+// heatOf is a player's Overheat on the raid boss up now.
+func heatOf(q querier, user string, now time.Time) (HeatView, error) {
+	idx, _, full, err := currentRaid(q)
+	if err != nil {
+		return HeatView{}, err
+	}
+	hv := HeatView{Cap: game.OverheatCap(full.HP)}
+	if !overheatOn {
+		return hv, nil
+	}
+	var heat, heatAt int64
+	err = q.QueryRow(`SELECT heat, heat_at FROM raid_dmg WHERE raid = ? AND user = ?`, idx, user).Scan(&heat, &heatAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return hv, nil
+	} else if err != nil {
+		return hv, err
+	}
+	if now.Unix()-heatAt < game.OverheatSecs {
+		hv.Dealt, hv.Cools = heat, heatAt+game.OverheatSecs
+	}
+	return hv, nil
 }
 
 // ForgeView is a Forge recipe for its chooser (U13): what goes in, the chest
@@ -571,6 +605,9 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		return nil, err
 	}
 	m.LadderHP, m.Ladder10HP = game.Ladder(ladder, wall).HP, game.Ladder(ladder+10, wall).HP
+	if m.Heat, err = heatOf(s.db, user, now); err != nil {
+		return nil, err
+	}
 	vit, err := loadVitals(s.db, user, now)
 	if err != nil {
 		return nil, err

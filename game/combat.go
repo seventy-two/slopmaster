@@ -217,6 +217,22 @@ func Heal(dmg, bossHP int64, maxHP int, lo Loadout) float64 {
 	return float64(maxHP) * float64(max(0, lo.LifestealPct)) / 100 * tenths
 }
 
+// Overheat (Season 3, R4, the user's yes): one player can take at most
+// OverheatShare of a raid boss's full hit points in any OverheatSecs. Past
+// that their gun has overheated on the raid: the rest of their damage still
+// hits their own boss, and Vorpal, Mega Vorpal and Thunderclap slices cut
+// through. Rally's extra counts against whoever it's credited to. In Season
+// 2 one player did 90% or more of 16 of 46 raid bosses; now a boss can't
+// die faster than 100 minutes to one player, 50 to two.
+const (
+	OverheatShare = 0.10
+	OverheatSecs  = 10 * 60
+)
+
+// OverheatCap is the most raid damage one player deals to a boss of hp
+// (as it spawned) in OverheatSecs; at least 1.
+func OverheatCap(hp int64) int64 { return max(1, int64(float64(hp)*OverheatShare)) }
+
 // Rally (Season 2, S6): each other person (not a bot) who has hurt the raid
 // boss, isn't knocked out and has chatted in the last RallyWindow seconds
 // adds RallyPerPlayer to your raid damage, up to RallyMax.

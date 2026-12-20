@@ -415,6 +415,10 @@ var migrations = []string{
 	// 33: Season 3, R3: how much of a raid boss was Vorpal, Mega Vorpal or
 	// Thunderclap slices, left out when sizing the next one.
 	`ALTER TABLE raids ADD COLUMN slices INTEGER NOT NULL DEFAULT 0;`,
+	// 34: Season 3, R4: Overheat. Each player's raid damage in the current
+	// window (heat) and when the window opened (heat_at, unix seconds).
+	`ALTER TABLE raid_dmg ADD COLUMN heat INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE raid_dmg ADD COLUMN heat_at INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

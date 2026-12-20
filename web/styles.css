@@ -906,6 +906,11 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .threat .tired { color: var(--rage); font-weight: 600; }
 .threat .rally { color: var(--coin); white-space: nowrap; }
 .threat .sep { color: var(--muted); }
+/* Overheat (R4): your heat on the raid boss, red once you've hit the cap. */
+.threat .heat { color: var(--accent-2); white-space: nowrap; }
+.threat .heat.hot { color: var(--rage); font-weight: 600; }
+/* A raid boss that got away (R2), in Recent. */
+.got-away { color: var(--muted); }
 /* The Forge's button on a power-up stack (M5), and its chooser (U13). */
 .item-actions button.forge { color: var(--coin); }
 .forge-list { display: grid; gap: 6px; margin: 4px 0 6px; }
