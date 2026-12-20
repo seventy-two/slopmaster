@@ -13,6 +13,7 @@ import (
 
 // TestBotsThatPlay: only listed bots count, and never Evelyn's own posts.
 func TestBotsThatPlay(t *testing.T) {
+	noShadows(t)
 	path := filepath.Join(t.TempDir(), "log.jsonl")
 	in := &Ingester{Path: path, GuildID: guild, ChannelID: channel, Bots: map[string]bool{"evelyn": true}}
 	appendLog(t, path, line(1, "a", "before", nil))
@@ -60,6 +61,7 @@ func TestBotsThatPlay(t *testing.T) {
 // TestBotsNeverTakeATopThreeBonus: a bot that out-hits people gets the plain
 // kill XP, and the top three people still get the bonus.
 func TestBotsNeverTakeATopThreeBonus(t *testing.T) {
+	noShadows(t)
 	s := openTestStore(t)
 	oldRaid(t, s) // a real fight: full XP (a kill inside ten minutes pays a quarter, T8)
 	hp := game.Raid(0).HP

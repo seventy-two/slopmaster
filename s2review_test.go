@@ -270,6 +270,7 @@ func TestQuickKillsPayAQuarter(t *testing.T) {
 // TestRallyIsBookedToTheRalliers (M1): Rally's extra tenth goes under the
 // names of those rallying, in equal parts; the hitter keeps their own.
 func TestRallyIsBookedToTheRalliers(t *testing.T) {
+	noShadows(t)
 	s := openTestStore(t)
 	bot := hit(3, "bot", 10)
 	bot.Bot = true

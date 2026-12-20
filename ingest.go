@@ -118,6 +118,10 @@ type Hit struct {
 	Voice bool
 	// Bot marks a playing bot's message (Ingester.Bots).
 	Bot bool
+	// Shadow marks a bot's shadow of a person's message (BotShadow): it
+	// plays by a person's rules (the raid's least hit) but doesn't move the
+	// chat clock or count for jobs.
+	Shadow bool
 }
 
 var (
