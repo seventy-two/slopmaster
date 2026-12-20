@@ -1207,3 +1207,26 @@ var ForgeRecipes = []ForgeRecipe{
 
 // Forge rolls one power-up on a recipe's odds.
 func Forge(r RNG, f ForgeRecipe) Item { return thing(pickFlat(r, powerUpTable, f.Exp)) }
+
+// ArtefactForgeRecipes are the Artefact Forge's (Season 3, R10, the user's
+// yes): the same two recipes for spare artefacts, rolled on the Rare and Epic
+// Artefact Chests' odds. 271 artefacts sat in Season 2's bags, and the
+// power-up Forge was the first slopcoin sink that worked.
+var ArtefactForgeRecipes = []ForgeRecipe{
+	{5, 500, RichChests["artchest2"], "Rare Artefact Chest"},
+	{10, 2000, RichChests["artchest3"], "Epic Artefact Chest"},
+}
+
+// ForgeArtefact rolls one artefact on a recipe's odds.
+func ForgeArtefact(r RNG, f ForgeRecipe) Item { return thing(pickFlat(r, artefactTable, f.Exp)) }
+
+// RareArtefact says whether an artefact is one of the rare ones (weight 5 or
+// less: Quad Damage, Vorpal Edge, Deadeye, Analyser, Hourglass).
+func RareArtefact(thing string) bool {
+	for _, t := range artefactTable {
+		if t.id == thing {
+			return t.w <= 5
+		}
+	}
+	return false
+}

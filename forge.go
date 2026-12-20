@@ -9,23 +9,28 @@ import (
 )
 
 // Forge melts copies of one power-up from the bag (none slotted) and some
-// slopcoin into a new power-up rolled on a rich chest's odds (M5). recipe is
-// an index into game.ForgeRecipes.
+// slopcoin into a new power-up rolled on a rich chest's odds (M5), or copies
+// of one artefact into a new artefact (the Artefact Forge, Season 3, R10).
+// recipe is an index into game.ForgeRecipes or game.ArtefactForgeRecipes.
 func (s *Store) Forge(user, thing string, recipe int, now time.Time) (string, error) {
-	if recipe < 0 || recipe >= len(game.ForgeRecipes) {
+	t, ok := game.Things[thing]
+	if !ok || (t.Kind != game.KindPowerUp && t.Kind != game.KindArtefact) {
+		return "", refuse("Only power-ups and artefacts go in the Forge.")
+	}
+	recipes, roll := game.ForgeRecipes, game.Forge
+	if t.Kind == game.KindArtefact {
+		recipes, roll = game.ArtefactForgeRecipes, game.ForgeArtefact
+	}
+	if recipe < 0 || recipe >= len(recipes) {
 		return "", refuse("The Forge doesn't do that.")
 	}
-	f := game.ForgeRecipes[recipe]
-	t, ok := game.Things[thing]
-	if !ok || t.Kind != game.KindPowerUp {
-		return "", refuse("Only power-ups go in the Forge.")
-	}
+	f := recipes[recipe]
 	tx, err := s.db.Begin()
 	if err != nil {
 		return "", err
 	}
 	defer tx.Rollback()
-	have, err := items(tx, user, `AND kind = ? AND json_extract(data, '$.thing') = ?`, game.KindPowerUp, thing)
+	have, err := items(tx, user, `AND kind = ? AND json_extract(data, '$.thing') = ?`, t.Kind, thing)
 	if err != nil {
 		return "", err
 	}
@@ -55,7 +60,7 @@ func (s *Store) Forge(user, thing string, recipe int, now time.Time) (string, er
 	if err := ledger(tx, user, now, "coins:spent", f.Price, "forge", 1); err != nil {
 		return "", err
 	}
-	got := game.Forge(rand.New(rand.NewPCG(uint64(seed), rngSalt^0xf0e9e)), f)
+	got := roll(rand.New(rand.NewPCG(uint64(seed), rngSalt^0xf0e9e)), f)
 	if _, err := addItem(tx, user, got, "the Forge", now); err != nil {
 		return "", err
 	}

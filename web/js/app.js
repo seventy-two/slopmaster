@@ -991,9 +991,17 @@ function weaponTools(these) {
     return box;
 }
 
-/** forgeable says whether a bag stack is big enough for the Forge (M5). */
+/** recipesFor is the Forge's recipes for a bag item: power-ups (M5) or artefacts (R10). */
+function recipesFor(it) {
+    if (it.kind === 'powerup') return state?.forge || [];
+    if (it.kind === 'artefact') return state?.forge_art || [];
+    return [];
+}
+
+/** forgeable says whether a bag stack is big enough for the Forge. */
 function forgeable(it, count) {
-    return it.kind === 'powerup' && !!state?.me && !!state.forge?.length && count >= state.forge[0].melt;
+    const rs = recipesFor(it);
+    return !!state?.me && !!rs.length && count >= rs[0].melt;
 }
 
 /**
@@ -1003,7 +1011,7 @@ function forgeable(it, count) {
 function forgeButtons(row, it, count) {
     if (!forgeable(it, count)) return;
     const b = el('button', 'forge', 'Forge');
-    tip(b, `Melt spare ${it.name} and slopcoin into one new power-up, likelier to be a rare one.`).tabIndex = 0;
+    tip(b, `Melt spare ${it.name} and slopcoin into one new ${it.kind === 'artefact' ? 'artefact' : 'power-up'}, likelier to be a rare one.`).tabIndex = 0;
     b.addEventListener('click', () => forgeDialog(it, count));
     row.append(b);
 }
@@ -1021,7 +1029,8 @@ function forgeDialog(it, count) {
     d.replaceChildren(el('h2', '', `Forge ${it.name} ×${count}`));
     const coins = state?.me?.slopcoin || 0;
     const list = el('div', 'forge-list');
-    state.forge.forEach((f, i) => {
+    const kind = it.kind === 'artefact' ? 'artefact' : 'power-up';
+    recipesFor(it).forEach((f, i) => {
         const short = count < f.melt ? `need ${f.melt}` : coins < f.price ? `need ${fmt(f.price)} slopcoin` : '';
         const b = el('button', `forge-opt${short ? ' no' : ''}`);
         b.type = 'button';
@@ -1029,8 +1038,8 @@ function forgeDialog(it, count) {
         const what = el('span', 'fo-what');
         what.append(nums(el('span', 'fo-in'), `${f.melt} →`));
         const text = el('span', 'fo-text');
-        text.append(nums(el('b', ''), `1 power-up on the ${f.name}'s odds`),
-            nums(el('small', ''), `Rare power-ups ${pctText(f.rare)} (a normal drop: ${pctText(f.rare_base)})`));
+        text.append(nums(el('b', ''), `1 ${kind} on the ${f.name}'s odds`),
+            nums(el('small', ''), `Rare ${kind}s ${pctText(f.rare)} (a normal drop: ${pctText(f.rare_base)})`));
         what.append(text);
         b.append(what, nums(el('span', 'fo-price'), short || fmt(f.price)));
         b.addEventListener('click', () => {
@@ -1041,7 +1050,9 @@ function forgeDialog(it, count) {
     });
     const cancel = el('button', 'quiet', 'Cancel');
     cancel.addEventListener('click', () => d.close());
-    d.append(el('p', 'muted', `Melt copies of ${it.name} and slopcoin into one new power-up. Slotted ones don't count.`), list, cancel);
+    d.append(el('p', 'muted', it.kind === 'artefact'
+        ? `Melt copies of ${it.name} and slopcoin into one new artefact. Rare ones are Quad Damage, Vorpal Edge, Deadeye, Analyser and Hourglass.`
+        : `Melt copies of ${it.name} and slopcoin into one new power-up. Slotted ones don't count.`), list, cancel);
     d.showModal();
 }
 
@@ -2816,7 +2827,7 @@ function renderSeason(sv) {
             }
         }
         const note = el('p', 'ledger-note');
-        nums(note, `Messages counted: ${fmt(l.msgs)}. Artefacts used: ${fmt(l.artefacts)}. Slopcoin earned: ${fmt(l.coins_earned)}; spent: ${fmt(l.coins_spent)}. Power-ups made in the Forge: ${fmt(l.forge)}.`
+        nums(note, `Messages counted: ${fmt(l.msgs)}. Artefacts used: ${fmt(l.artefacts)}. Slopcoin earned: ${fmt(l.coins_earned)}; spent: ${fmt(l.coins_spent)}. Made in the Forge: ${fmt(l.forge)}.`
             + (l.bought.length ? ` Most bought: ${l.bought.slice(0, 5).map((x) => `${x.name} ×${fmt(x.n)}`).join(', ')}.` : ''));
         led.append(note);
     }

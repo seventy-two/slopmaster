@@ -125,7 +125,7 @@ func TestSeasonData(t *testing.T) {
 }
 
 func TestForgeViewOdds(t *testing.T) {
-	fv := forgeViews()
+	fv := forgeViews(true)
 	require.Len(t, fv, len(game.ForgeRecipes))
 	for i, f := range fv {
 		assert.Equal(t, game.ForgeRecipes[i].Melt, f.Melt)

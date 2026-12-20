@@ -281,21 +281,32 @@ type ForgeView struct {
 	RareBase float64 `json:"rare_base"`
 }
 
-// rareShare is the chance of a rare power-up on a power-up table flattened by exp.
-func rareShare(exp float64) float64 {
+// rareShare is the chance of a rare power-up (or with powerUps false, a
+// rare artefact) on its table flattened by exp.
+func rareShare(powerUps bool, exp float64) float64 {
+	rare := game.RarePowerUp
+	if !powerUps {
+		rare = game.RareArtefact
+	}
 	p := 0.0
-	for _, o := range game.FlatOdds(true, exp) {
-		if game.RarePowerUp(o.ID) {
+	for _, o := range game.FlatOdds(powerUps, exp) {
+		if rare(o.ID) {
 			p += o.P
 		}
 	}
 	return p
 }
 
-func forgeViews() []ForgeView {
+// forgeViews is the power-up Forge's recipes, or with powerUps false the
+// Artefact Forge's (R10).
+func forgeViews(powerUps bool) []ForgeView {
+	recipes := game.ForgeRecipes
+	if !powerUps {
+		recipes = game.ArtefactForgeRecipes
+	}
 	var out []ForgeView
-	for _, f := range game.ForgeRecipes {
-		out = append(out, ForgeView{ForgeRecipe: f, Rare: rareShare(f.Exp), RareBase: rareShare(1)})
+	for _, f := range recipes {
+		out = append(out, ForgeView{ForgeRecipe: f, Rare: rareShare(powerUps, f.Exp), RareBase: rareShare(powerUps, 1)})
 	}
 	return out
 }
@@ -393,8 +404,10 @@ type State struct {
 	Threat  RaidThreat   `json:"threat"`
 	Events  []EventView  `json:"events"`
 	Shop    []ShopView   `json:"shop"`
-	// Forge is what the Forge takes (M5), cheapest first.
-	Forge []ForgeView `json:"forge"`
+	// Forge is what the Forge takes (M5), cheapest first, and ForgeArt the
+	// Artefact Forge (R10).
+	Forge    []ForgeView `json:"forge"`
+	ForgeArt []ForgeView `json:"forge_art"`
 	// Exchange is the Slop Exchange's running auctions.
 	Exchange []ListingView `json:"exchange"`
 	// ExchangeNews is the newest sales and unsold auctions, for the Exchange
@@ -458,7 +471,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if st.ExchangeNews, err = s.events(`WHERE kind = 'exchange' AND post = 0 ORDER BY id DESC LIMIT 4`); err != nil {
 		return nil, err
 	}
-	st.Forge = forgeViews()
+	st.Forge, st.ForgeArt = forgeViews(true), forgeViews(false)
 	for _, sh := range game.Shop {
 		t := game.Things[sh.Thing]
 		st.Shop = append(st.Shop, ShopView{Thing: sh.Thing, Name: t.Name, Desc: t.Desc, Price: sh.Price, Kind: t.Kind})

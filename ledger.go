@@ -105,7 +105,7 @@ func (s *Store) LedgerHelp() ([]HelpBlock, error) {
 	blocks := []HelpBlock{
 		p("The ledger: this season's damage by where it came from, since the ledger started (raid damage counts what each message did, even past the boss's last hit point)."),
 		table([]string{"Source", "Raid damage", "Your own bosses"}, dmg),
-		p("Messages counted: %s. Artefacts used: %s. Slopcoin earned: %s; spent: %s. Power-ups made in the Forge: %s.",
+		p("Messages counted: %s. Artefacts used: %s. Slopcoin earned: %s; spent: %s. Made in the Forge: %s.",
 			commas(l.Msgs), commas(l.Artefacts), commas(l.CoinsEarned), commas(l.CoinsSpent), commas(l.Forge)),
 	}
 	if len(bought) > 0 {

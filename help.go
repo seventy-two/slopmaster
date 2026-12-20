@@ -323,7 +323,8 @@ func helpCoins() HelpSection {
 		table([]string{"Shop", "Price", "Sells back for"}, shop),
 		p("The daily deal: one power-up or artefact a day, the same for everyone, at %d times what it sells for. One each a day; a new one at midnight (UTC).", game.DealMult),
 		p("Daily jobs: three small jobs a day, the same for everyone, in your You card: two your own (pay %s) and one the whole server fills together, which pays %s to everyone who helped (and anyone who helps after it's done that day). They count messages that hit the raid boss, crits on it, your own bosses killed, raid kills with %d or more players and artefacts used. Bots don't take jobs. New ones at midnight (UTC).", game.PersonalRewardsText(), game.GroupReward.Describe(), game.BigKillPlayers),
-		p("The Forge: melt %d of the same power-up and %s slopcoin into one new power-up rolled on the Rare Power-up Chest's odds, or %d and %s on the Epic chest's (the odds are in the power-up table under Weapons). The buttons are on a stack in your bag; slotted power-ups don't count.",
-			game.ForgeRecipes[0].Melt, commas(game.ForgeRecipes[0].Price), game.ForgeRecipes[1].Melt, commas(game.ForgeRecipes[1].Price)),
+		p("The Forge: melt %d of the same power-up and %s slopcoin into one new power-up rolled on the Rare Power-up Chest's odds, or %d and %s on the Epic chest's (the odds are in the power-up table under Weapons). Artefacts go in too: %d of the same artefact and %s slopcoin make one artefact on the Rare Artefact Chest's odds, %d and %s on the Epic one's (the artefact table under Drop rates). The Forge button is on a stack in your bag; slotted power-ups don't count.",
+			game.ForgeRecipes[0].Melt, commas(game.ForgeRecipes[0].Price), game.ForgeRecipes[1].Melt, commas(game.ForgeRecipes[1].Price),
+			game.ArtefactForgeRecipes[0].Melt, commas(game.ArtefactForgeRecipes[0].Price), game.ArtefactForgeRecipes[1].Melt, commas(game.ArtefactForgeRecipes[1].Price)),
 	}}
 }

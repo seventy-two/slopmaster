@@ -454,3 +454,48 @@ func TestMinimumHit(t *testing.T) {
 	assert.Less(t, raidDealt(t, s, 0, "bot"), int64(7500), "bots hit as their guns do")
 	assert.Less(t, ladderDealt(t, s, "a"), int64(7500), "your own boss takes your gun's damage")
 }
+
+// TestArtefactForge (R10): five of one artefact and 500 slopcoin make one
+// artefact on the Rare Artefact Chest's odds, ten and 2,000 on the Epic's.
+func TestArtefactForge(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 10)}, Cursor{}))
+	for range 7 {
+		give(t, s, "a", thing("dd"))
+	}
+	setCoins(t, s, "a", 600)
+	_, err := s.Forge("a", "dd", 1, t0)
+	refused(t, err, "takes 10 Double Damage; you have 7")
+	msg, err := s.Forge("a", "dd", 0, t0)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "The Forge melts 5 Double Damage into a")
+	assert.Equal(t, int64(100), coins(t, s, "a"))
+	arts := 0
+	for _, it := range mine(t, s, "a").Items {
+		if it.Kind == game.KindArtefact {
+			arts++
+		}
+	}
+	assert.Equal(t, 3, arts, "two Double Damage left and the new one")
+	assert.Equal(t, int64(1), ledgerN(t, s, "a", "forge"))
+	_, err = s.Forge("a", "medkit", 0, t0)
+	refused(t, err, "Only power-ups and artefacts")
+
+	st, err := s.State("a", t0)
+	require.NoError(t, err)
+	require.Len(t, st.ForgeArt, 2)
+	assert.Equal(t, "Rare Artefact Chest", st.ForgeArt[0].Name)
+	assert.Equal(t, 10, st.ForgeArt[1].Melt)
+	assert.Greater(t, st.ForgeArt[0].Rare, st.ForgeArt[0].RareBase)
+	assert.Greater(t, st.ForgeArt[1].Rare, st.ForgeArt[0].Rare)
+
+	// The Epic recipe's odds favour the rare ones.
+	r := rand.New(rand.NewPCG(5, 6))
+	rare := 0
+	for range 10000 {
+		if game.RareArtefact(game.ForgeArtefact(r, game.ArtefactForgeRecipes[1]).Thing) {
+			rare++
+		}
+	}
+	assert.InDelta(t, 10000*st.ForgeArt[1].Rare, rare, 250)
+}
