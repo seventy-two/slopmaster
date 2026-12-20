@@ -1180,7 +1180,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 
 /* Tooltips (power-up chips): a small HUD panel floating over the page. */
 .tip {
-    position: fixed; z-index: 20; max-width: 260px; padding: 6px 9px; white-space: pre-line;
+    position: fixed; z-index: 70; /* above a pinned card (60), whose buttons have tips too */ max-width: 260px; padding: 6px 9px; white-space: pre-line;
     font-size: 12px; line-height: 1.4; color: var(--ink);
     background: var(--panel-solid); border: 1px solid var(--accent);
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); pointer-events: none;
