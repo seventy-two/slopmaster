@@ -2161,12 +2161,14 @@ function draw(st) {
         who.append(el('strong', '', me.name), el('span', 'coins', `${fmt(me.slopcoin)} slopcoin`), out);
     }
 
+    // Logged out: How to play beside the raid boss (U19); the notice is
+    // only for a link that has expired.
     const notice = $('#notice');
     const expired = new URLSearchParams(location.search).get('login') === 'expired';
-    notice.hidden = !!me;
-    notice.textContent = expired
-        ? 'That link has expired. Ask Evelyn for a new one with /slop.'
-        : 'Type /slop in Discord to get your own link: your boss, your loot and your gear.';
+    notice.hidden = !!me || !expired;
+    notice.textContent = 'That link has expired. Ask Evelyn for a new one with /slop.';
+    $('#how').hidden = !!me;
+    if (!me) drawCastStrip();
 
     $('#everyone').textContent = `Everyone in ${st.channel}`;
     document.querySelectorAll('[data-channel]').forEach((e) => { e.textContent = st.channel; });
@@ -2693,6 +2695,27 @@ function renderSeason(sv) {
         past.append(wrap);
     }
     markScrolling();
+}
+
+/** drawCastStrip lines up this season's bosses for How to play: the ones met lit, the rest silhouettes. */
+function drawCastStrip() {
+    const ul = $('#cast-strip');
+    const key = cast.map((c) => `${c.id}${c.met ? 1 : 0}`).join();
+    if (ul.dataset.key === key) return;
+    ul.dataset.key = key;
+    ul.replaceChildren();
+    for (const c of cast) {
+        const li = el('li', c.met ? '' : 'unmet');
+        if (c.colour) li.style.setProperty('--sig', c.colour);
+        if (c.sprite) {
+            const img = el('img');
+            img.src = c.sprite;
+            img.alt = c.met ? c.name : 'A boss nobody has met yet';
+            li.append(img);
+        }
+        if (c.met) tip(li, `${c.title ? `${c.title}: ` : ''}${c.name}`);
+        ul.append(li);
+    }
 }
 
 /** bossName is a boss's name in her colour (from the cast), for Recent and the Season tab. */

@@ -308,15 +308,15 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
     main:not(.guest) #raid .raid-top { grid-column: 2; grid-row: 2; }
     main:not(.guest) #raid .raid-top h3 { margin-top: 0; }
 }
-/* Logged out on a wide screen: the raid boss at 2x, with a bigger name and bar. */
-@media (min-width: 1500px) {
+/* Logged out on a very wide screen: the raid boss at 2x, with a bigger name and bar. */
+@media (min-width: 1900px) {
     .guest #raid .sprite { width: 224px; height: 260px; }
     .guest #raid .sprite .boss-art { width: 208px; height: 208px; bottom: 10px; }
     .guest #raid .sprite.v-mega .boss-art { width: 224px; height: 224px; }
     .guest #raid .sprite .crown { width: 72px; height: 36px; top: -24px; }
     .guest #raid .boss-name { font-size: 32px; margin-bottom: 4px; }
     .guest #raid .bar { height: 22px; }
-    .guest #raid-top { max-height: calc(8 * var(--top-row)); }
+    .guest #raid-top { max-height: calc(5 * var(--top-row)); }
 }
 
 /* Phones and narrow windows: a strip of jump links that stays at the top. */
@@ -1232,12 +1232,31 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 
 /* Logged out there's no Your boss card, so the raid takes the full width:
    the boss on the left, top damage beside it. */
+/* Logged out, How to play sits beside the raid boss (U19); top damage goes
+   under her. */
+.how .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 8px; }
+.how .steps li {
+    counter-increment: step; display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 8px; padding: 10px 12px 10px 6px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 12%, var(--inset)), var(--inset) 60%);
+    border: 1px solid var(--line); line-height: 1.4;
+}
+.how .steps li::before { content: counter(step); font: 600 26px/1 var(--num-font); color: var(--accent); text-align: center; padding-top: 2px; }
+.how .steps b { display: block; }
+.how code { font: 13px ui-monospace, monospace; padding: 1px 5px; color: var(--ink); background: var(--inset); border: 1px solid var(--line); }
+.cast-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cast-strip li {
+    width: 52px; height: 58px; display: grid; place-items: center; overflow: hidden;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sig, var(--accent)) 30%, var(--well)), var(--well));
+    border: 1px solid color-mix(in srgb, var(--sig, var(--accent)) 55%, var(--line));
+}
+.cast-strip img { width: 64px; height: 64px; image-rendering: pixelated; }
+.cast-strip li.unmet { background: var(--well); border-color: var(--line); }
+.cast-strip li.unmet img { filter: brightness(0); opacity: 0.75; }
+@media (prefers-color-scheme: light) { .cast-strip li.unmet img { filter: brightness(0); opacity: 0.55; } }
+.how-more { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
 @media (min-width: 701px) {
-    .guest #raid { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
-    .guest #raid .card-head { grid-column: 1 / -1; }
-    .guest #raid .raid-top { grid-column: 2; grid-row: 2 / 3; }
-    .guest #raid .raid-top h3 { margin-top: 0; }
-    .guest #raid-top { max-height: calc(5 * var(--top-row)); }
+    .guest #raid { grid-column: 1; }
+    .guest #how { grid-column: 2; }
 }
 
 /* The bag as tabs (U12): one kind at a time, each with its count and a dot
@@ -1525,7 +1544,7 @@ body.has-hud { padding-bottom: 64px; }
 
     /* Each tab shows only its own part. */
     body[data-tab] .layout > .players, body[data-tab] main > section, body[data-tab] .side > section { display: none; }
-    body[data-tab="fight"] #raid, body[data-tab="fight"] #mine:not([hidden]), body[data-tab="fight"] #you:not([hidden]), body[data-tab="fight"] #gear:not([hidden]) { display: block; }
+    body[data-tab="fight"] #raid, body[data-tab="fight"] #how:not([hidden]), body[data-tab="fight"] #mine:not([hidden]), body[data-tab="fight"] #you:not([hidden]), body[data-tab="fight"] #gear:not([hidden]) { display: block; }
     body[data-tab="fight"] #gear > .bag-head, body[data-tab="fight"] #bag { display: none; }
     body[data-tab="bag"] #gear:not([hidden]) { display: block; }
     body[data-tab="bag"] #gear > .card-head:first-child, body[data-tab="bag"] #slots { display: none; }
@@ -1554,3 +1573,4 @@ body.has-hud { padding-bottom: 64px; }
 @media (min-width: 1260px) {
     body.has-hud .side, body.has-hud .players { max-height: calc(100vh - 24px - 60px); }
 }
+@media (min-width: 1260px) and (max-width: 1499px) { .how .card-head .tag { display: none; } }
