@@ -189,7 +189,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		if err := setHP(tx, t.id, 0, at); err != nil {
 			return err
 		}
-		text := fmt.Sprintf("💢 %s flies into a rage and goes for %s: %d damage. %s is out of the raid.", boss.Name, t.name, int(math.Ceil(v.hp)), t.name)
+		text := fmt.Sprintf("💢 %s flies into a rage and goes for %s: %d damage. %s is out of the raid.%s", boss.Name, t.name, int(math.Ceil(v.hp)), t.name, taunt(boss, idx, step))
 		return addEventShort(tx, "rage", text, fmt.Sprintf("💢 Rage: %s knocked out", t.name), !t.quiet, at)
 	}
 
@@ -240,7 +240,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		who = hit[0]
 	}
 	sp := int(math.Round(share * 100))
-	text := fmt.Sprintf("%s hits back at %d%%: %d%% of the HP of %s.", boss.Name, pct, sp, who)
+	text := fmt.Sprintf("%s hits back at %d%%: %d%% of the HP of %s.%s", boss.Name, pct, sp, who, taunt(boss, idx, step))
 	short := fmt.Sprintf("%d%%: %d%% HP off %s", pct, sp, who)
 	if len(shielded) > 0 {
 		text += fmt.Sprintf(" %s blocked it with a Shield.", andList(shielded))
@@ -262,12 +262,14 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	}
 	// Discord hears only about people (no bots, nobody on autopilot); the
 	// page's feed lists everyone.
-	verb := knockVerbs[rng.IntN(len(knockVerbs))]
+	// Her own knockout verbs (Season 3, U6), else the generic ones; the
+	// same one roll as before either way.
+	verb := rng.IntN(len(knockVerbs))
 	named := loudDowned
 	if len(named) == 0 { // not posted, so the page's own copy names them
 		named = downed
 	}
-	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s %s.", boss.Name, verb, andList(named)),
+	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s.%s", boss.Name, boss.Look.KnockLine(verb, knockVerbs, andList(named)), taunt(boss, idx, step)),
 		fmt.Sprintf("☠️ %s knocked out", andList(downed)), false && len(loudDowned) > 0, at) // not posted for now (18 Dec 2026, the user)
 }
 
@@ -302,6 +304,19 @@ func thorns(tx *sql.Tx, user string, at time.Time, mut game.Mutator) error {
 	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind, seed) VALUES (?, ?, ?, ?, 'thorns', ?)`,
 		user, d, d, at.Unix(), tickSeed(h.Sum64(), uint64(at.UnixNano())))
 	return err
+}
+
+// taunt is what the boss says as she hits back at a step, quoted after a
+// space (Season 3, U6), or "" if the roster gives her no lines. It's picked
+// from the raid and step rather than the fight's random numbers, so adding
+// lines changes no roll; the page shows it in a speech bubble.
+func taunt(b game.Boss, idx, step int) string {
+	h := fnv.New64a()
+	fmt.Fprintf(h, "taunt:%d:%d", idx, step)
+	if l := b.Look.Line(h.Sum64()); l != "" {
+		return fmt.Sprintf(" \"%s\"", l)
+	}
+	return ""
 }
 
 // knockVerbs vary Evelyn's knockout lines.

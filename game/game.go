@@ -100,6 +100,40 @@ type Boss struct {
 	Mutator Mutator `json:"mutator,omitempty"` // raid bosses only (M3)
 	Luck    float64 `json:"-"`                 // extra drop luck (variants)
 	Pet     *PetDef `json:"-"`                 // the pet only this boss drops, if any
+	Look    Look    `json:"-"`                 // title, colour and lines (Season 3)
+}
+
+// Look is how a boss is presented (Season 3, U3/U4/U6): all optional, so an
+// older roster without them still works.
+type Look struct {
+	Title  string   `json:"title,omitempty"`  // "The Steel Shogun", over the name
+	Colour string   `json:"colour,omitempty"` // "#e0344a": her portrait frame, title and feed name
+	Lines  []string `json:"lines,omitempty"`  // short taunts, said when she hits back
+	// Verbs are her knockout verbs; "%s" is who she knocked out ("freezes
+	// %s solid"), or they follow the verb ("ratios").
+	Verbs []string `json:"verbs,omitempty"`
+}
+
+// KnockLine is "<verb> <who>" for one of the boss's knockout verbs, picked
+// by i (any number: it wraps), or generic[i] when she has none of her own.
+func (l Look) KnockLine(i int, generic []string, who string) string {
+	verbs := l.Verbs
+	if len(verbs) == 0 {
+		verbs = generic
+	}
+	v := verbs[((i%len(verbs))+len(verbs))%len(verbs)]
+	if strings.Contains(v, "%s") {
+		return fmt.Sprintf(v, who)
+	}
+	return v + " " + who
+}
+
+// Line is one of her taunts, picked by i (it wraps); "" if she has none.
+func (l Look) Line(i uint64) string {
+	if len(l.Lines) == 0 {
+		return ""
+	}
+	return l.Lines[i%uint64(len(l.Lines))]
 }
 
 // PetDef is a boss's pet: a cosmetic only that boss drops, very rarely.
@@ -117,6 +151,7 @@ type BossDef struct {
 	Blurb   string  `json:"blurb,omitempty"`   // flavour text, shown on the boss card
 	History string  `json:"history,omitempty"` // why they're evil, shown on hover
 	Pet     *PetDef `json:"pet,omitempty"`
+	Look
 }
 
 // Roster is who the bosses are: everyone's own line in order (repeating
@@ -190,6 +225,20 @@ func SetRoster(r Roster) error {
 	return nil
 }
 
+// Cast is every boss in the roster once, in roster order (the pool, or the
+// ladder then the raid bosses), for the bestiary.
+func Cast() []BossDef {
+	var out []BossDef
+	seen := map[string]bool{}
+	for _, d := range append(append(append([]BossDef{}, roster.Pool...), roster.Ladder...), roster.Raid...) {
+		if !seen[d.ID+"|"+d.Name] {
+			seen[d.ID+"|"+d.Name] = true
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 // named is boss n's name: the roster's, numbered if it asks for it ("Boss
 // %d"). A boss met again further round keeps its plain name (the user's
 // choice, 11 Dec 2026: no "(round 2)").
@@ -239,7 +288,7 @@ func Ladder(n, wall int) Boss {
 	} else {
 		d = roster.Ladder[n%len(roster.Ladder)]
 	}
-	return Boss{ID: d.ID, Name: named(d, n), HP: LadderHP(n+1, wall), Blurb: d.Blurb, History: d.History, Pet: d.Pet}
+	return Boss{ID: d.ID, Name: named(d, n), HP: LadderHP(n+1, wall), Blurb: d.Blurb, History: d.History, Pet: d.Pet, Look: d.Look}
 }
 
 // RaidBaseHP is a raid boss at size 1. Every raid boss is this times its
@@ -256,7 +305,7 @@ func Raid(n int) Boss {
 	} else {
 		d = roster.Raid[n%len(roster.Raid)]
 	}
-	return Boss{ID: d.ID, Name: named(d, n), Blurb: d.Blurb, History: d.History, Pet: d.Pet, HP: RaidBaseHP}
+	return Boss{ID: d.ID, Name: named(d, n), Blurb: d.Blurb, History: d.History, Pet: d.Pet, Look: d.Look, HP: RaidBaseHP}
 }
 
 // Tiring (Season 2, S4, the user: a raid boss is dead by 4 hours old): from

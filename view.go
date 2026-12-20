@@ -31,6 +31,15 @@ type BossView struct {
 	Mutator     game.Mutator `json:"mutator,omitempty"`
 	MutatorName string       `json:"mutator_name,omitempty"`
 	MutatorDesc string       `json:"mutator_desc,omitempty"`
+	// Weak and Resist are the traits behind WeakText and ResistText, one
+	// chip each on the card (U11).
+	Weak   []game.Trait `json:"weak,omitempty"`
+	Resist []game.Trait `json:"resist,omitempty"`
+	// Title, Colour and Lines are from the roster (Season 3): her title over
+	// the name, her portrait's colour, and what she says when she hits back.
+	Title  string   `json:"title,omitempty"`
+	Colour string   `json:"colour,omitempty"`
+	Lines  []string `json:"lines,omitempty"`
 }
 
 // BossSprite says where a boss's picture is ("" for none); main sets it
@@ -43,7 +52,8 @@ var PetSprite = func(id string) string { return "" }
 
 func bossView(idx int, b game.Boss, dmg int64) BossView {
 	v := BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, WeakText: b.Traits.WeakText(), ResistText: b.Traits.ResistText(),
-		Blurb: b.Blurb, History: b.History, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant)}
+		Blurb: b.Blurb, History: b.History, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant),
+		Weak: b.Traits.Weak, Resist: b.Traits.Resist, Title: b.Look.Title, Colour: b.Look.Colour, Lines: b.Look.Lines}
 	if mi, ok := game.MutatorOf(b.Mutator); ok {
 		v.Mutator, v.MutatorName, v.MutatorDesc = mi.ID, mi.Name, mi.Desc
 	}
