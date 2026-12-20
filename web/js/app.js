@@ -2757,6 +2757,7 @@ function helpBlock(b) {
 function view() {
     if (location.hash.startsWith('#help')) return 'help';
     if (location.hash.startsWith('#season')) return 'season';
+    if (location.hash.startsWith('#changes')) return 'changes';
     return 'game';
 }
 
@@ -2771,6 +2772,7 @@ function showTab() {
     $('.layout').hidden = v !== 'game';
     $('#help').hidden = v !== 'help';
     $('#season').hidden = v !== 'season';
+    $('#changes').hidden = v !== 'changes';
     document.querySelectorAll('.views [data-view]').forEach((a) => {
         if (a.dataset.view === v) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
@@ -2778,6 +2780,7 @@ function showTab() {
     document.body.dataset.view = v;
     if (state) drawHud(state, null);
     if (v === 'season') loadSeason();
+    if (v === 'changes') loadChanges();
     if (v !== 'help') return;
     if (!helpLoaded) {
         loadHelp();
@@ -2786,6 +2789,28 @@ function showTab() {
     markScrolling();
     const target = location.hash.length > 5 ? document.getElementById(location.hash.slice(1)) : null;
     if (target) target.scrollIntoView();
+}
+
+/** loadChanges fills the Changes view (the changelog), newest first. */
+async function loadChanges() {
+    const body = $('#changes-body');
+    try {
+        const r = await fetch('/api/changes', { cache: 'no-store' });
+        if (!r.ok) throw new Error(r.status);
+        body.replaceChildren();
+        for (const e of await r.json()) {
+            const sec = el('section', 'change');
+            const when = new Date(`${e.date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+            const h = el('h3', 'change-head');
+            h.append(el('span', '', e.title), nums(el('span', 'tag'), when));
+            const ul = el('ul', 'help-list');
+            for (const i of e.items) ul.append(el('li', '', i));
+            sec.append(h, ul);
+            body.append(sec);
+        }
+    } catch {
+        body.replaceChildren(el('p', '', "Couldn't load the changes. Try again in a moment."));
+    }
 }
 
 /* ---- The Season tab (U14) and the bestiary (U8) ---- */

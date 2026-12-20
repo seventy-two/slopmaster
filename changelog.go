@@ -1,0 +1,41 @@
+package main
+
+// The changelog (the Changes view, 20 Dec 2026, the user's ask): what changed
+// and when, newest first. Add an entry whenever a change players would notice
+// goes live, in plain words.
+
+// ChangeEntry is one day's changes.
+type ChangeEntry struct {
+	Date  string   `json:"date"` // YYYY-MM-DD (UTC)
+	Title string   `json:"title"`
+	Items []string `json:"items"`
+}
+
+// Changelog is every entry, newest first.
+var Changelog = []ChangeEntry{
+	{"2026-12-20", "Season 3", []string{
+		"New season: everyone starts again. Names, logins, pets and the bot flags carry over; Season 2's scores are under Past seasons on the Season tab.",
+		"New bosses: fifteen anime villainesses, each with Mega, Mecha, Nuclear and Void forms, their own lines when they hit back, and a bestiary on the Season tab.",
+		"The raid boss's clock runs on chat time: it only ages while people are chatting, so a quiet night doesn't wear it down. It still tires out after 3 to 4 hours of chat.",
+		"A raid boss that gets away pays out by how much was done to it, and the next one is sized from the damage really done, in smaller steps.",
+		"Overheat: no one player can take more than a tenth of the raid boss every ten minutes.",
+		"Every message counts: each one does at least a small share of the raid boss, whatever your gun.",
+		"Damage power-ups now add 10% of the gun's damage each (Super Damage 50%); Crit gives +4% crit chance.",
+		"Midas Charm pays 1 slopcoin a character. Taunt takes every raid attack on you, at half strength.",
+		"Repair Kits and Medkits drop less often, and Medkits cost 250 in the shop.",
+		"The Melting Pot replaces the Forge: put power-ups or artefacts in from your bag for points (rarer ones are worth more) and melt them into a chest. 300 points makes a Legendary chest, found nowhere else.",
+		"A new look: new colours, boss nameplates and frames, a K.O. card on a raid kill, a HUD strip, the bag in tabs, and on phones, tabs along the bottom.",
+		"Fixes: poison and Thorns queued on a dead raid boss no longer land on the next one, and a few smaller things.",
+	}},
+}
+
+// ChangesSince is the entries on or after a date (YYYY-MM-DD), for posts.
+func ChangesSince(date string) []ChangeEntry {
+	var out []ChangeEntry
+	for _, e := range Changelog {
+		if e.Date >= date {
+			out = append(out, e)
+		}
+	}
+	return out
+}

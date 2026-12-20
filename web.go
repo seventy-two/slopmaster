@@ -58,6 +58,7 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("POST /api/logout", s.logout)
 	s.mux.HandleFunc("GET /api/state", s.state)
 	s.mux.HandleFunc("GET /api/help", s.help)
+	s.mux.HandleFunc("GET /api/changes", s.changes)
 	s.mux.HandleFunc("GET /api/season", s.season)
 	s.mux.HandleFunc("GET /api/cast", s.cast)
 	s.mux.Handle("GET /api/events", s.Hub)
@@ -582,6 +583,11 @@ func (in *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // The season's numbers have their own tab since Season 3 (U14, /api/season).
 func (s *Server) help(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, Help())
+}
+
+// changes sends the changelog, newest first.
+func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, Changelog)
 }
 
 // season sends the Season tab: scoreboard, ledger, past seasons, raid awards

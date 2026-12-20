@@ -1617,3 +1617,9 @@ body.has-hud { padding-bottom: 64px; }
 .pot-note { font-size: 12px; color: var(--muted); }
 .pot-melt { min-width: 60px; }
 #pot-help { cursor: help; }
+
+/* The Changes view: one block a day, newest first. */
+.changes { max-width: 860px; margin: 0 auto; padding: 12px 16px; }
+.changes .change + .change { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--bevel-lo); }
+.change-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 15px; }
+.changes .help-list { line-height: 1.5; }
