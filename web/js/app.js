@@ -408,7 +408,14 @@ function icon(it, scale = 2, side = false) {
 
 /** named is an item's name in its rarity colour. */
 function named(it) {
-    return el('span', `r${it.rarity}`, it.name);
+    return el('span', `r${it.rarity}`, keepLevel(it.name));
+}
+
+/** keepLevel joins a weapon's level ("+7", "-3") to the last word of its
+ * name with a non-breaking space, so a wrapped name never leaves the level
+ * alone on the next line. */
+function keepLevel(name) {
+    return name.replace(/ ([+\-−]\d+)$/, '\u00a0$1');
 }
 
 /** chips shows a weapon's power-ups in their colours, then its empty slots. */
@@ -579,7 +586,7 @@ function drawPlayers(players, meId, medkits = 0) {
             const line = el('div', 'pline');
             const w = tipCard(el('span', 'pweapon'), () => itemCard(p.weapon, { column: true }));
             w.append(named(p.weapon));
-            if (p.weapon.cursed) w.append(el('span', 'cursed-tag', ' (cursed)'));
+            if (p.weapon.cursed) w.append(el('span', 'cursed-tag', '\u00a0(cursed)'));
             line.append(w);
             // DPC, with the average (crits, echoes, poison counted) under it.
             if (p.weapon.dpc) {
@@ -925,11 +932,11 @@ function forgeButtons(row, it, count) {
  */
 let pinned = null;
 
-function pinCard(li, it, count) {
+function pinCard(li, draw) {
     closePin();
     hideTip();
     const box = el('div', 'pin-card');
-    box.append(itemCard(it, { count }));
+    box.append(draw());
     document.body.append(box);
     const r = li.getBoundingClientRect(), t = box.getBoundingClientRect();
     // Placed on the page (it scrolls with it), so a phone can scroll down to
@@ -956,6 +963,12 @@ document.addEventListener('click', (ev) => {
     if (pinned && ev.target.isConnected && !pinned.box.contains(ev.target) && !pinned.li.contains(ev.target)) closePin();
 });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closePin(); });
+// A shop card pinned from the side column (wide screens: it stays put while
+// the page scrolls) would be left behind by a scroll, so it closes.
+const wideSide = matchMedia('(min-width: 1260px)');
+const sideScroll = () => { if (pinned && wideSide.matches && pinned.li.closest('.side')) closePin(); };
+addEventListener('scroll', sideScroll, { passive: true });
+$('#shop-list')?.addEventListener('scroll', sideScroll, { passive: true });
 
 /** miniItem is a folded bag group's line for an item: its full card on
  * hover, pinned open (with Use and Sell) on a click. */
@@ -963,7 +976,7 @@ function miniItem(it, count) {
     const li = tipCard(el('li', 'fold-item'), () => itemCard(it, { count }));
     li.setAttribute('role', 'button');
     li.setAttribute('aria-expanded', 'false');
-    li.addEventListener('click', () => (pinned?.li === li ? closePin() : pinCard(li, it, count)));
+    li.addEventListener('click', () => (pinned?.li === li ? closePin() : pinCard(li, () => itemCard(it, { count }))));
     li.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); li.click(); }
     });
@@ -1272,37 +1285,58 @@ function drawThreat(st) {
     }
 }
 
-/** drawShop lists what slopcoin buys. */
+/** drawShop lists what slopcoin buys: a short row each, its full card on
+ * hover and pinned open (blurb whole, with Buy) on a click or tap. */
 function drawShop(st, me) {
     nums($('#shop-coins'), `${fmt(me.slopcoin)} slopcoin`);
     const ul = $('#shop-list');
+    // A card pinned open stays open across a redraw (coins came in), on the new row.
+    const open = pinned && ul.contains(pinned.li) ? pinned.li.dataset.thing : '';
+    if (open) closePin();
     ul.replaceChildren();
     for (const s of st.shop) {
-        const box = el('div', 'item shop-item');
-        const head = el('div', 'item-head');
-        const i = icon({ kind: 'kit', thing: s.thing });
-        if (i) head.append(i);
-        head.append(el('div', 'item-name', s.name));
-        if (s.deal) {
-            box.classList.add('deal');
-            head.append(el('span', 'deal-tag', 'Today'));
-        }
-        // The full blurb on hover too: the wide layout's shop rows cut it to one line.
-        const blurb = tip(el('div', 'lines', s.desc), s.desc);
-        blurb.tabIndex = -1;
-        box.append(head, blurb);
-        const row = el('div', 'item-actions');
-        const b = nums(el('button'), `Buy · ${fmt(s.price)}`);
-        b.disabled = me.slopcoin < s.price || (s.deal && me.deal_bought);
-        if (s.deal && me.deal_bought) b.title = 'Bought today: a new deal at midnight (UTC)';
-        else if (b.disabled) b.title = `Costs ${fmt(s.price)} slopcoin`;
-        b.addEventListener('click', () => act('/api/buy', { thing: s.thing }, b));
-        row.append(b);
-        box.append(row);
+        const row = shopCard(s, me);
+        row.classList.add('row');
+        tipCard(row, () => shopCard(s, me));
+        row.dataset.thing = s.thing;
+        row.setAttribute('role', 'button');
+        row.setAttribute('aria-expanded', 'false');
+        row.addEventListener('click', (ev) => {
+            if (ev.target.closest('button')) return; // Buy buys; the rest of the row opens the card
+            if (pinned?.li === row) closePin();
+            else pinCard(row, () => shopCard(s, me));
+        });
+        row.addEventListener('keydown', (ev) => {
+            if (ev.target === row && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); row.click(); }
+        });
         const li = el('li');
-        li.append(box);
+        li.append(row);
         ul.append(li);
+        if (s.thing === open) pinCard(row, () => shopCard(s, me));
     }
+}
+
+/** shopCard is one thing in the shop: sprite, name, blurb and Buy. */
+function shopCard(s, me) {
+    const box = el('div', 'item shop-item');
+    const head = el('div', 'item-head');
+    const i = icon({ kind: 'kit', thing: s.thing });
+    if (i) head.append(i);
+    head.append(el('div', 'item-name', s.name));
+    if (s.deal) {
+        box.classList.add('deal');
+        head.append(el('span', 'deal-tag', 'Today'));
+    }
+    box.append(head, el('div', 'lines', s.desc));
+    const row = el('div', 'item-actions');
+    const b = nums(el('button'), `Buy · ${fmt(s.price)}`);
+    b.disabled = me.slopcoin < s.price || (s.deal && me.deal_bought);
+    if (s.deal && me.deal_bought) b.title = 'Bought today: a new deal at midnight (UTC)';
+    else if (b.disabled) b.title = `Costs ${fmt(s.price)} slopcoin`;
+    b.addEventListener('click', () => act('/api/buy', { thing: s.thing }, b));
+    row.append(b);
+    box.append(row);
+    return box;
 }
 
 /* ---- The Slop Exchange ---- */
