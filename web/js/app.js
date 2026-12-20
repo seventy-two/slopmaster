@@ -2401,12 +2401,57 @@ function markMore() {
 for (const s of SCROLLERS) $(s)?.addEventListener('scroll', markMore, { passive: true });
 addEventListener('resize', markMore);
 
-/** The tab title: the raid boss's HP left, and a dot while new loot waits unseen. */
+/**
+ * The tab title and icon show the fight (U23): "Rei Kurogane 62% ·
+ * Slopmaster" (or "Knocked out · Slopmaster" when you are), a dot while new
+ * loot waits unseen, and the raid boss's head as the icon.
+ */
 let lootDot = false;
 function drawTitle(st, prev) {
     if (prev && st.me && knownItems && st.me.items.some((i) => !knownItems.has(i.id)) && !(live() && document.hasFocus())) lootDot = true;
     const left = Math.max(0, st.raid.hp - st.raid.dmg) / st.raid.hp;
-    document.title = `${lootDot ? '● ' : ''}${Math.ceil(left * 100)}% · ${st.raid.name} · Slopmaster`;
+    const fight = st.me?.out ? 'Knocked out' : `${st.raid.name} ${Math.ceil(left * 100)}%`;
+    document.title = `${lootDot ? '● ' : ''}${fight} · Slopmaster`;
+    drawFavicon(st.raid.sprite);
+}
+
+/** drawFavicon makes the tab's icon the raid boss's head: a 32 px crop of her sprite's top middle. */
+let faviconFor = '';
+function drawFavicon(src) {
+    if (!src || src === faviconFor) return;
+    faviconFor = src;
+    const img = new Image();
+    img.onload = () => {
+        if (faviconFor !== src) return;
+        const c = Object.assign(document.createElement('canvas'), { width: 32, height: 32 });
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        // Her head: the sprite's top half, middle third, found from its opaque pixels.
+        const w = img.naturalWidth, h = img.naturalHeight;
+        const probe = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
+        probe.drawImage(img, 0, 0);
+        const px = probe.getImageData(0, 0, w, h).data;
+        let top = 0;
+        find: for (; top < h; top++) for (let x = 0; x < w; x++) if (px[(top * w + x) * 4 + 3] > 40) break find;
+        let sx = 0, n = 0; // the middle of her top rows
+        for (let y = top; y < Math.min(h, top + Math.ceil(h / 4)); y++) {
+            for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 40) { sx += x; n++; }
+        }
+        const size = Math.round(Math.min(w, h) * 0.45);
+        const cx = n ? sx / n : w / 2;
+        const x0 = Math.max(0, Math.min(w - size, Math.round(cx - size / 2)));
+        const y0 = Math.max(0, Math.min(h - size, top - Math.round(size * 0.05)));
+        ctx.drawImage(img, x0, y0, size, size, 0, 0, 32, 32);
+        let link = $('link[rel="icon"]');
+        if (!link) {
+            link = el('link');
+            link.rel = 'icon';
+            document.head.append(link);
+        }
+        link.type = 'image/png';
+        link.href = c.toDataURL('image/png');
+    };
+    img.src = src;
 }
 addEventListener('focus', () => {
     if (!lootDot || !state) return;
