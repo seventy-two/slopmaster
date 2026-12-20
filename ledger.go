@@ -1,13 +1,9 @@
 package main
 
 import (
-	"cmp"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
-
-	"github.com/seventy-two/slopmaster/game"
 )
 
 // The season ledger (the Season 2 review, M7, the user's yes): running
@@ -80,28 +76,14 @@ var ledgerSources = []struct{ key, name string }{
 // LedgerHelp is the season ledger as Help blocks: the server's damage by
 // source, then messages, artefacts, slopcoin and the most bought things.
 func (s *Store) LedgerHelp() ([]HelpBlock, error) {
-	rows, err := s.db.Query(`SELECT key, SUM(n) FROM ledger GROUP BY key`)
-	if err != nil {
+	l, err := s.LedgerData()
+	if err != nil || l == nil {
 		return nil, err
 	}
-	sum := map[string]int64{}
-	for rows.Next() {
-		var k string
-		var n int64
-		if err := rows.Scan(&k, &n); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		sum[k] = n
-	}
-	rows.Close()
-	if len(sum) == 0 {
-		return nil, nil
-	}
 	var raidAll, ladderAll int64
-	for _, src := range ledgerSources {
-		raidAll += sum["raid:"+src.key]
-		ladderAll += sum["ladder:"+src.key]
+	for _, src := range l.Sources {
+		raidAll += src.Raid
+		ladderAll += src.Ladder
 	}
 	share := func(n, all int64) string {
 		if all == 0 || n == 0 {
@@ -110,43 +92,21 @@ func (s *Store) LedgerHelp() ([]HelpBlock, error) {
 		return fmt.Sprintf("%s (%s)", short(n), pct(float64(n)/float64(all)))
 	}
 	var dmg [][]string
-	for _, src := range ledgerSources {
-		r, l := sum["raid:"+src.key], sum["ladder:"+src.key]
-		if r == 0 && l == 0 {
-			continue
-		}
-		dmg = append(dmg, []string{src.name, share(r, raidAll), share(l, ladderAll)})
+	for _, src := range l.Sources {
+		dmg = append(dmg, []string{src.Name, share(src.Raid, raidAll), share(src.Ladder, ladderAll)})
 	}
-	var buys []struct {
-		name string
-		n    int64
-	}
-	for k, n := range sum {
-		if t, ok := strings.CutPrefix(k, "buy:"); ok {
-			buys = append(buys, struct {
-				name string
-				n    int64
-			}{game.Things[t].Name, n})
-		}
-	}
-	slices.SortFunc(buys, func(a, b struct {
-		name string
-		n    int64
-	}) int {
-		return cmp.Or(cmp.Compare(b.n, a.n), cmp.Compare(a.name, b.name))
-	})
 	var bought []string
-	for i, b := range buys {
+	for i, b := range l.Bought {
 		if i == 5 {
 			break
 		}
-		bought = append(bought, fmt.Sprintf("%s ×%s", b.name, commas(b.n)))
+		bought = append(bought, fmt.Sprintf("%s ×%s", b.Name, commas(b.N)))
 	}
 	blocks := []HelpBlock{
 		p("The ledger: this season's damage by where it came from, since the ledger started (raid damage counts what each message did, even past the boss's last hit point)."),
 		table([]string{"Source", "Raid damage", "Your own bosses"}, dmg),
 		p("Messages counted: %s. Artefacts used: %s. Slopcoin earned: %s; spent: %s. Power-ups made in the Forge: %s.",
-			commas(sum["msgs"]), commas(sum["artefacts"]), commas(sum["coins:earned"]), commas(sum["coins:spent"]), commas(sum["forge"])),
+			commas(l.Msgs), commas(l.Artefacts), commas(l.CoinsEarned), commas(l.CoinsSpent), commas(l.Forge)),
 	}
 	if len(bought) > 0 {
 		blocks = append(blocks, p("Most bought in the shop: %s.", strings.Join(bought, ", ")))

@@ -58,6 +58,8 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("POST /api/logout", s.logout)
 	s.mux.HandleFunc("GET /api/state", s.state)
 	s.mux.HandleFunc("GET /api/help", s.help)
+	s.mux.HandleFunc("GET /api/season", s.season)
+	s.mux.HandleFunc("GET /api/cast", s.cast)
 	s.mux.Handle("GET /api/events", s.Hub)
 	s.mux.HandleFunc("POST /api/use", s.use)
 	s.mux.HandleFunc("POST /api/unequip", s.unequip)
@@ -561,13 +563,39 @@ func (in *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// help sends the help page's sections (see Help).
+// help sends the help page's sections (see Help): the rules and odds only.
+// The season's numbers have their own tab since Season 3 (U14, /api/season).
 func (s *Server) help(w http.ResponseWriter, r *http.Request) {
-	secs := Help()
-	if season, err := s.Store.SeasonHelp(); err != nil {
-		log.Printf("season help: %v", err)
-	} else {
-		secs = append(secs, season)
+	writeJSON(w, Help())
+}
+
+// season sends the Season tab: scoreboard, ledger, past seasons, raid awards
+// and the bestiary (U14).
+func (s *Server) season(w http.ResponseWriter, r *http.Request) {
+	user, err := s.user(r)
+	if err != nil {
+		serverError(w, err)
+		return
 	}
-	writeJSON(w, secs)
+	sv, err := s.Store.SeasonData(user, s.Now())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, sv)
+}
+
+// cast sends the season's bosses as the viewer knows them (U8, U19).
+func (s *Server) cast(w http.ResponseWriter, r *http.Request) {
+	user, err := s.user(r)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	c, err := s.Store.Cast(user, s.Now())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, c)
 }

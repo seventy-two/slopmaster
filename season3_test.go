@@ -62,3 +62,64 @@ func TestKnockoutUsesHerVerbAndTaunt(t *testing.T) {
 	assert.Equal(t, `Yuki hits back at 90%: 25% of the HP of 2 players. "Chill."`, es[0].Text)
 	assert.Equal(t, `☠️ Yuki freezes Name a solid. "Chill."`, es[1].Text)
 }
+
+func TestCastMetAndKills(t *testing.T) {
+	s3Roster(t, `{"id":"rei","name":"Rei","title":"The Steel Shogun","colour":"#e0344a"},{"id":"yuki","name":"Yuki"},{"id":"mimi","name":"Mimi"},{"id":"luna","name":"Luna"}`)
+	s := openTestStore(t)
+	// Boss 1 on the ladder has 200 HP: a long message kills it.
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 250)}, Cursor{}))
+	cast, err := s.Cast("a", t0)
+	require.NoError(t, err)
+	require.Len(t, cast, 4)
+	assert.Equal(t, "The Steel Shogun", cast[0].Title)
+	byID := map[string]CastView{}
+	for _, c := range cast {
+		byID[c.ID] = c
+	}
+	first, now, raid := game.Ladder(0, 0).ID, game.Ladder(1, 0).ID, game.Raid(0).ID
+	assert.True(t, byID[first].Met)
+	assert.True(t, byID[now].Met, "the boss they're on")
+	assert.True(t, byID[raid].Met, "the raid boss they hit")
+	assert.Equal(t, 1, byID[first].Kills, "one ladder kill")
+	met := 0
+	for _, c := range cast {
+		if c.Met {
+			met++
+			assert.Zero(t, c.Next)
+		} else {
+			assert.Greater(t, c.Next, 2, "where they'll meet her")
+			assert.Equal(t, c.ID, game.Ladder(c.Next-1, 0).ID)
+		}
+	}
+	assert.Less(t, met, 4)
+
+	guest, err := s.Cast("", t0)
+	require.NoError(t, err)
+	for _, c := range guest {
+		assert.Zero(t, c.Kills, "no kills logged out")
+		assert.Zero(t, c.Next)
+	}
+}
+
+func TestSeasonData(t *testing.T) {
+	s := openTestStore(t)
+	newcomers(t, s)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 100), hit(2, "b", 50)}, Cursor{}))
+	sv, err := s.SeasonData("a", t0)
+	require.NoError(t, err)
+	assert.Equal(t, game.Season, sv.Season)
+	require.Len(t, sv.Board, 2)
+	for _, r := range sv.Board {
+		assert.Equal(t, r.Name == "Name a", r.Me)
+		assert.Equal(t, 1, r.Level)
+	}
+	require.NotNil(t, sv.Ledger)
+	assert.Equal(t, int64(2), sv.Ledger.Msgs)
+	assert.NotEmpty(t, sv.Ledger.Sources)
+	assert.NotEmpty(t, sv.Cast)
+	assert.Empty(t, sv.Past)
+
+	for _, sec := range Help() {
+		assert.NotEqual(t, "seasons", sec.ID, "the season's numbers have their own tab")
+	}
+}

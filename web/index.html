@@ -19,7 +19,9 @@
 <header class="top">
   <h1><img class="logo" id="logo" src="/title.png" alt="Slopmaster: Season Three" width="528" height="254"></h1>
   <div class="who-row">
-    <a class="help-link" id="help-link" href="#help">Help</a>
+    <nav class="views" aria-label="Pages">
+      <a class="help-link" href="#" data-view="game">Game</a><a class="help-link" href="#season" data-view="season">Season</a><a class="help-link" id="help-link" href="#help" data-view="help">Help</a>
+    </nav>
     <div id="who" class="who"></div>
   </div>
 </header>
@@ -164,6 +166,35 @@
     <ol id="players" class="player-list"></ol>
   </aside>
 </div>
+
+<div id="season" class="season" hidden>
+  <section class="card season-head" aria-labelledby="season-title">
+    <div class="card-head"><h2 id="season-title">Season</h2><span class="tag" id="season-tag"></span></div>
+    <p class="season-sum" id="season-sum"></p>
+  </section>
+  <section class="card" id="bestiary" aria-labelledby="bestiary-title">
+    <div class="card-head"><h2 id="bestiary-title">Bosses</h2><span class="tag" id="bestiary-tag"></span></div>
+    <ul class="best" id="best"></ul>
+  </section>
+  <section class="card" id="board-card" aria-labelledby="board-title">
+    <div class="card-head"><h2 id="board-title">Scoreboard</h2><span class="tag">This season</span></div>
+    <div class="help-table-wrap"><table class="help-table board" id="board"></table></div>
+  </section>
+  <section class="card" id="ledger-card" aria-labelledby="ledger-title">
+    <div class="card-head"><h2 id="ledger-title">Where the damage came from</h2><span class="tag">The ledger</span></div>
+    <div id="ledger"></div>
+  </section>
+  <section class="card" id="awards-card" aria-labelledby="awards-title">
+    <div class="card-head"><h2 id="awards-title">Raid awards</h2><span class="tag">An extra drop each</span></div>
+    <ul class="feed" id="awards"></ul>
+  </section>
+  <section class="card" id="past-card" aria-labelledby="past-title">
+    <div class="card-head"><h2 id="past-title">Past seasons</h2></div>
+    <div id="past"></div>
+  </section>
+</div>
+
+<dialog id="boss-dialog" class="sell-dialog boss-dialog" aria-label="Boss"></dialog>
 
 <div id="help" class="help" hidden>
   <nav class="card help-index" aria-label="Help sections">
