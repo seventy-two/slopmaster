@@ -405,6 +405,15 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		if err := raidStat(tx, raidIdx, h.UserID, `msgs = msgs + 1, best = MAX(best, ?)`, rd); err != nil {
 			return err
 		}
+		// and the daily jobs (M6)
+		if err := jobDone(tx, h.UserID, game.JobRaidMsgs, 1, h.At); err != nil {
+			return err
+		}
+		if crit {
+			if err := jobDone(tx, h.UserID, game.JobRaidCrits, 1, h.At); err != nil {
+				return err
+			}
+		}
 	}
 	if err := dealRaidSplit(tx, parts, true, rng, h.At); err != nil {
 		return err
@@ -920,6 +929,13 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	}
 	rows.Close()
 	awards := raidAwards(fighters)
+	if len(fighters) >= game.BigKillPlayers { // a daily job (M6)
+		for _, f := range fighters {
+			if err := jobDone(tx, f.id, game.JobBigKill, 1, at); err != nil {
+				return game.Boss{}, err
+			}
+		}
+	}
 	// Last Man Standing (M3): everyone still on their feet at the kill.
 	if wasMut == game.LastMan {
 		for _, f := range fighters {
@@ -1055,6 +1071,9 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Time) error {
 	lo, cursed, err := loadout(tx, p.id)
 	if err != nil {
+		return err
+	}
+	if err := jobDone(tx, p.id, game.JobLadderKills, 1, at); err != nil { // a daily job (M6)
 		return err
 	}
 	if lo.Midas {

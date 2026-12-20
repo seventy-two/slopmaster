@@ -221,6 +221,8 @@ type MeView struct {
 	Ladder10HP int64 `json:"ladder10_hp"`
 	// SecondWind: "ready" or "spent" when their weapon has one.
 	SecondWind string `json:"second_wind,omitempty"`
+	// Jobs are today's daily jobs with your progress (M6).
+	Jobs []JobView `json:"jobs"`
 }
 
 // ShopView is something the shop sells.
@@ -554,6 +556,9 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		m.Effects = append(m.Effects, EffectView{e, effectNames[e], until - now.Unix()})
 	}
 	slices.SortFunc(m.Effects, func(a, b EffectView) int { return cmp.Compare(a.Name, b.Name) })
+	if m.Jobs, err = jobViews(s.db, user, now); err != nil {
+		return nil, err
+	}
 	noMedkits, err := lastManUp(s.db)
 	if err != nil {
 		return nil, err

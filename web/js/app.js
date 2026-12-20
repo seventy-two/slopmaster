@@ -1125,6 +1125,37 @@ function drawFinds(me) {
     }
 }
 
+/**
+ * drawJobs lists today's three daily jobs (M6) with a bar each: two your
+ * own, one everyone fills together, and what each pays.
+ */
+function drawJobs(me) {
+    const jobs = me.jobs || [];
+    $('#jobs').hidden = !jobs.length;
+    const ul = $('#jobs-list');
+    ul.replaceChildren();
+    for (const j of jobs) {
+        const have = j.group ? j.total : j.have;
+        const done = have >= j.target;
+        const li = el('li', ['job', j.group ? 'group' : '', done ? 'done' : ''].filter(Boolean).join(' '));
+        const top = el('div', 'job-top');
+        top.append(el('span', 'job-text', j.text), nums(el('span', 'job-n'), `${fmt(Math.min(have, j.target))}/${fmt(j.target)}`));
+        const bar = el('div', 'bar job-bar');
+        bar.setAttribute('role', 'meter');
+        bar.setAttribute('aria-label', j.text);
+        bar.setAttribute('aria-valuemin', '0');
+        bar.setAttribute('aria-valuemax', String(j.target));
+        bar.setAttribute('aria-valuenow', String(Math.min(have, j.target)));
+        const fill = el('span');
+        fill.style.width = `${Math.min(100, (100 * have) / j.target)}%`;
+        bar.append(fill);
+        let pays = j.paid ? `Done: you got ${j.reward.text}` : `Pays ${j.reward.text}`;
+        if (j.group && !j.paid) pays += done ? ' to everyone who helped; help once to get yours' : ` to everyone who helps${j.have ? ` (you: ${fmt(j.have)})` : ''}`;
+        li.append(top, bar, nums(el('div', 'job-pays'), pays));
+        ul.append(li);
+    }
+}
+
 /** drawLife shows the player's level, hit points and experience. */
 function drawLife(me, prev) {
     // Each part on one line: the tag wraps only between parts on phones.
@@ -1753,6 +1784,7 @@ function draw(st) {
         lifeTip(st);
         drawAdrenaline(me);
         drawFinds(me);
+        if (changed('jobs', me.jobs)) drawJobs(me);
         // The bag, gear and shop are redrawn only when they change, so a
         // focused button or a click isn't lost to someone else's message.
         if (changed('gear', me.items)) drawGear(me);

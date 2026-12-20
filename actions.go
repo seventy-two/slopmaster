@@ -402,6 +402,9 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	if err := deleteItem(tx, it.ID); err != nil {
 		return "", err
 	}
+	if err := jobDone(tx, user, game.JobArtefacts, 1, now); err != nil { // a daily job (M6)
+		return "", err
+	}
 	return fmt.Sprintf("%s! %s", art.Name, msg), nil
 }
 

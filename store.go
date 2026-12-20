@@ -378,6 +378,16 @@ var migrations = []string{
 	 ALTER TABLE kills ADD COLUMN awards TEXT NOT NULL DEFAULT '[]';`,
 	// 27: raid boss mutators (M3), rolled at spawn; '' for none.
 	`ALTER TABLE raids ADD COLUMN mutator TEXT NOT NULL DEFAULT '';`,
+	// 28: daily jobs (M6): each player's count on each of a day's jobs
+	// (game.DailyJobs, by index), and whether they've been paid.
+	`CREATE TABLE jobs (
+		day TEXT NOT NULL,
+		job INTEGER NOT NULL,
+		user TEXT NOT NULL,
+		n INTEGER NOT NULL DEFAULT 0,
+		paid INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (day, job, user)
+	);`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via
