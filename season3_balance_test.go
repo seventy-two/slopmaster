@@ -319,3 +319,44 @@ func TestRaidOutcomePays(t *testing.T) {
 		})
 	}
 }
+
+// TestNextSizeInPlainBosses (R3, B2): a Mecha killed in 3 hours makes the
+// next raid boss twice the size (x2.6, held to x2), where it used to make
+// it x1.3.
+func TestNextSizeInPlainBosses(t *testing.T) {
+	s := openTestStore(t)
+	_, err := s.db.Exec(`UPDATE raids SET power = 3, variant = 'mecha' WHERE idx = 0`)
+	require.NoError(t, err)
+	_, _, boss, err := currentRaid(s.db)
+	require.NoError(t, err)
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	require.NoError(t, touchUser(tx, "a", "Name a"))
+	_, err = dealRaidSplit(tx, []credit{{id: "a", dmg: boss.HP}}, false, rand.New(rand.NewPCG(1, 2)), t0.Add(3*time.Hour)) // before it tires
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+	power, _ := raidRow(t, s, 1)
+	assert.InDelta(t, 3*game.RaidSizeMax, power, 1e-9)
+}
+
+// TestSlicesDontGrowTheNextBoss (R3): Vorpal and Thunderclap's slices of
+// the raid boss are left out of the damage that sizes the next one.
+func TestSlicesDontGrowTheNextBoss(t *testing.T) {
+	s := openTestStore(t)
+	_, err := s.db.Exec(`UPDATE raids SET power = 4 WHERE idx = 0`)
+	require.NoError(t, err)
+	_, _, boss, err := currentRaid(s.db)
+	require.NoError(t, err)
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	require.NoError(t, touchUser(tx, "a", "Name a"))
+	_, err = dealRaidSplit(tx, []credit{{id: "a", dmg: boss.HP, slice: boss.HP / 2}}, false, rand.New(rand.NewPCG(1, 2)), t0.Add(3*time.Hour))
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+	var slices int64
+	require.NoError(t, s.db.QueryRow(`SELECT slices FROM raids WHERE idx = 0`).Scan(&slices))
+	assert.Equal(t, boss.HP/2, slices)
+	power, _ := raidRow(t, s, 1)
+	assert.InDelta(t, 4*game.NextRaidSize(3*3600, 0.5), power, 1e-9, "half of it was a slice: sized on the other half")
+	assert.Less(t, power, 4*game.NextRaidSize(3*3600, 1))
+}

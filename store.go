@@ -412,6 +412,9 @@ var migrations = []string{
 	// '' before this and for ladder kills) and the share of it players did.
 	`ALTER TABLE kills ADD COLUMN outcome TEXT NOT NULL DEFAULT '';
 	 ALTER TABLE kills ADD COLUMN done REAL NOT NULL DEFAULT 1;`,
+	// 33: Season 3, R3: how much of a raid boss was Vorpal, Mega Vorpal or
+	// Thunderclap slices, left out when sizing the next one.
+	`ALTER TABLE raids ADD COLUMN slices INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

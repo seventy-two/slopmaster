@@ -365,25 +365,30 @@ func (b Boss) Tired(age int64) Boss {
 // six bosses before the size caught up and took two timeouts to come back
 // down):
 //
-//	next = this x RaidOnTarget x share players did x RaidTargetHours / hours it lasted
+//	next = this x RaidOnTarget x damage done x RaidTargetHours / hours it lasted
 //
-// counting at most TireTo hours, kept between RaidSizeMin and RaidSizeMax
-// times this one. RaidOnTarget is about what a raid kill's move of the wall
-// adds to a player's damage (T7: 1.2 when the wall moved 5).
+// counting at most TireTo hours (of chat time, R1), kept between RaidSizeMin
+// and RaidSizeMax times this one. Since Season 3 (R3) the damage done is
+// counted in plain bosses of this size, so a Mecha's (x2 HP) full kill is
+// 2, and Vorpal and Thunderclap's slices are left out; the steps were x0.25
+// to x4, which swung x0.25, x0.25, x4 in a row. RaidOnTarget is about what a
+// raid kill's move of the wall adds to a player's damage (T7: 1.2 when the
+// wall moved 5).
 const (
 	RaidOnTarget    = 1.1
 	RaidTargetHours = 3.5
-	RaidSizeMin     = 0.25
-	RaidSizeMax     = 4.0
+	RaidSizeMin     = 0.5
+	RaidSizeMax     = 2.0
 )
 
 // NextRaidSize is how much bigger (or smaller) the next raid boss is than
-// one that died age seconds old with done (0-1) of its spawned hit points
-// taken off by players. A boss that only died because it tired shrinks
-// (B4: one 5% done that fell over at 3 h 57 m used to grow x1.2).
+// one that died age seconds old with done plain bosses' worth of damage
+// taken off by players (1 for all of a plain boss; a Mecha killed outright
+// is 2). A boss that only died because it tired shrinks (B4: one 5% done
+// that fell over at 3 h 57 m used to grow x1.2).
 func NextRaidSize(age int64, done float64) float64 {
 	hours := math.Min(float64(max(age, 60))/3600, TireTo/3600)
-	x := RaidOnTarget * math.Max(0, math.Min(1, done)) * RaidTargetHours / hours
+	x := RaidOnTarget * math.Max(0, done) * RaidTargetHours / hours
 	return math.Max(RaidSizeMin, math.Min(RaidSizeMax, x))
 }
 

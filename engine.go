@@ -408,11 +408,13 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	// Rally's extra goes under the names of those rallying, in equal parts
 	// (the Season 2 review, M1): on the boss card, in the top three and in
 	// their loot luck. The hitter keeps the rest, and the killing blow.
-	parts := []credit{{h.UserID, rd}}
+	// Vorpal and Thunderclap's slices are marked: they don't count towards
+	// the next boss's size (R3).
+	parts := []credit{{id: h.UserID, dmg: rd, slice: min(bites, rd)}}
 	if rallyExtra > 0 {
 		each := rallyExtra / int64(len(ralliers))
 		for _, r := range ralliers {
-			parts = append(parts, credit{r.id, each})
+			parts = append(parts, credit{id: r.id, dmg: each})
 			parts[0].dmg -= each
 		}
 	}
@@ -710,13 +712,16 @@ func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) 
 // boss from 90% to 30% in one second, its owner out and 8 bosses up their
 // ladder past the wall. It returns the damage that landed.
 func dealRaidAs(tx *sql.Tx, user string, dmg int64, attacks bool, rng *rand.Rand, at time.Time) (int64, error) {
-	return dealRaidSplit(tx, []credit{{user, dmg}}, attacks, rng, at)
+	return dealRaidSplit(tx, []credit{{id: user, dmg: dmg}}, attacks, rng, at)
 }
 
-// credit is a share of a raid hit and whose name it goes under.
+// credit is a share of a raid hit and whose name it goes under. slice is
+// how much of it is Vorpal, Mega Vorpal or Thunderclap taking a fixed share
+// of the boss (R3): luck, which shouldn't make the next boss bigger.
 type credit struct {
-	id  string
-	dmg int64
+	id    string
+	dmg   int64
+	slice int64
 }
 
 // dealRaidSplit is one hit on the raid boss booked to several players (Rally,
@@ -749,6 +754,11 @@ func dealRaidSplit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at 
 			left -= parts[i].dmg
 		}
 		parts[0].dmg = left
+	}
+	if slice := min(parts[0].slice, parts[0].dmg); slice > 0 {
+		if _, err := tx.Exec(`UPDATE raids SET slices = slices + ? WHERE idx = ?`, slice, raidIdx); err != nil {
+			return 0, err
+		}
 	}
 	for _, c := range parts {
 		if c.dmg <= 0 {
@@ -1054,7 +1064,8 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	// it spawned that players took off.
 	var size float64
 	var was game.Variant
-	if err := tx.QueryRow(`SELECT power, variant FROM raids WHERE idx = ?`, idx).Scan(&size, &was); err != nil {
+	var slices int64
+	if err := tx.QueryRow(`SELECT power, variant, slices FROM raids WHERE idx = ?`, idx).Scan(&size, &was, &slices); err != nil {
 		return game.Boss{}, err
 	}
 	spawned := game.Raid(idx).With(was).Scaled(size).Mutated(wasMut)
@@ -1155,9 +1166,12 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 		return game.Boss{}, err
 	}
 	// The next raid boss is sized by how this fight went (Season 2, S5):
-	// how long it took, and how much of it the players took off before it
-	// tired.
-	power := max(1, size*game.NextRaidSize(age, done))
+	// how long it took, and how much damage players did, in sizes of a
+	// plain boss of this size (R3, B2: a Mecha killed on time shows the
+	// players can take twice the boss), leaving out Vorpal and Thunderclap's
+	// slices (R3: luck shouldn't make the next boss bigger).
+	plain := game.Raid(idx).Scaled(size).HP
+	power := max(1, size*game.NextRaidSize(age, float64(max(0, total-slices))/float64(plain)))
 	power = min(power, game.HPCap/(game.RaidBaseHP*4)) // never near the int64 limit, even as a Void
 	v := game.RollVariant(rng)
 	if game.StrongRaid(idx + 1) {
