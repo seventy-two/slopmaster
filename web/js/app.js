@@ -317,44 +317,49 @@ function weakMult(me) {
     return w?.lines.some((l) => l.startsWith('★ Weakspot')) ? 3 : 2;
 }
 
-/** drawBoss fills a boss card's sprite, name, weakness and bar. */
-function drawBoss(card, b, mult) {
+/** What each trait's weakness or resistance changes, for its chip's hover. */
+const TRAIT = {
+    poison: ['poison', 'Poison ticks'],
+    crit: ['crits', 'The extra damage a crit adds'],
+    echo: ['echoes', 'Echoes'],
+    vorpal: ['Vorpal', 'The Vorpal chance'],
+};
+
+/** drawBoss fills a boss card: her portrait, title, name, rules and bar. */
+function drawBoss(card, b, mult, rank) {
     const sprite = $('[data-sprite]', card);
-    const key = `${b.name}|${b.sprite || ''}`;
+    const key = `${b.name}|${b.sprite || ''}|${b.variant || ''}`;
+    card.style.setProperty('--sig', b.colour || 'var(--accent)');
     if (sprite.dataset.boss !== key) {
         const art = b.sprite
             ? `<img class="boss-art" src="${b.sprite}" alt="" width="128" height="128">`
             : `<div class="boss-art">${bossSVG()}</div>`;
-        // A variant with its own picture needs no restyling; one without gets
-        // the normal picture with a crown, metal, green or purple treatment.
-        const ownArt = !!b.variant && (b.sprite || '').endsWith(`-${b.variant}.png`);
-        sprite.innerHTML = art + (b.variant === 'mega' && !ownArt ? CROWN : '');
+        // A variant changes the frame (U4); one with its own picture shows it
+        // as drawn, one without gets a tint on the normal picture.
+        const ownArt = !!b.variant && (b.sprite || '').includes(`-${b.variant}.png`);
+        sprite.innerHTML = art + (b.variant === 'mega' ? CROWN : '');
         sprite.dataset.boss = key;
         sprite.className = `sprite${b.variant ? ` v-${b.variant}` : ''}${ownArt ? ' own-art' : ''}`;
-        if (b.variant === 'mecha' && !ownArt) sprite.classList.add('v-mecha-tint');
         if (prevBoss.get(card) && prevBoss.get(card) !== b.name) sprite.classList.add('arrive');
         prevBoss.set(card, b.name);
     }
+    if (rank) sprite.dataset.rank = rank;
+    else delete sprite.dataset.rank;
+    $('[data-title]', card).textContent = b.title || '';
     const name = $('[data-name]', card);
     name.textContent = b.name;
-    name.className = `boss-name${b.variant ? ` vn-${b.variant}` : ''}${b.history ? ' has-history' : ''}`;
-    // Who they were and why they're here: on hover over the name or picture.
+    // Flavour and lore on hover over the name or picture (the flavour line
+    // itself hides on phones).
+    const about = [b.blurb, b.history].filter(Boolean).join('\n\n');
+    name.className = `boss-name${b.variant ? ` vn-${b.variant}` : ''}${about ? ' has-history' : ''}`;
     for (const e of [name, sprite]) {
-        if (b.history) tip(e, b.history);
+        if (about) tip(e, about);
         else { delete e.dataset.tip; e.removeAttribute('tabindex'); }
     }
     const weak = $('[data-weak]', card);
     weak.replaceChildren();
     if (b.blurb) weak.append(el('div', 'blurb', b.blurb));
-    // A raid boss's mutator (M3): it bends the rules for this fight.
-    if (b.mutator_name) {
-        const m = el('div', `mutator mut-${b.mutator}`);
-        m.append(el('span', 'mut-name', b.mutator_name), ' ', el('span', 'mut-desc', b.mutator_desc));
-        weak.append(m);
-    }
-    if (b.weak_text) weak.append(el('div', 'weak-tag', `${b.weak_text}\u00a0×${mult}`));
-    if (b.resist_text) weak.append(el('div', 'resist-tag', `${b.resist_text}\u00a0×½`));
-    if (!b.weak_text && !b.resist_text) weak.append(el('div', '', 'No weaknesses'));
+    weak.append(ruleChips(b, mult));
     const left = Math.max(0, b.hp - b.dmg);
     const bar = $('[data-bar]', card);
     bar.setAttribute('aria-valuemax', b.hp);
@@ -365,6 +370,33 @@ function drawBoss(card, b, mult) {
     const hp = $('[data-hp]', card);
     hp.textContent = `${short(left)} / ${short(b.hp)} HP`;
     hp.title = `${fmt(left)} / ${fmt(b.hp)} HP`;
+}
+
+/**
+ * ruleChips is a boss's rules as one row of chips (U11): the mutator in its
+ * colour, each weakness red, each resistance grey, the full sentence of
+ * each on hover or tap.
+ */
+function ruleChips(b, mult) {
+    const row = el('div', 'mods');
+    const chip = (cls, text, about) => {
+        const c = nums(el('span', `m ${cls}`), text);
+        tip(c, about).tabIndex = 0;
+        row.append(c);
+    };
+    if (b.mutator_name) chip(`mut mut-${b.mutator}`, b.mutator_name, `${b.mutator_name}: ${b.mutator_desc}`);
+    for (const t of b.weak || []) {
+        const [name, what] = TRAIT[t] || [t, t];
+        chip('wk', `Weak: ${name} ×${mult}`, `Weak to ${name}: ${what.toLowerCase()} ×${mult} against this boss${mult === 3 ? ' (×3 with your Weakspot)' : ' (×3 with the Weakspot unique)'}.`);
+    }
+    for (const t of b.resist || []) {
+        const [name, what] = TRAIT[t] || [t, t];
+        chip('rs', `Resists: ${name} ×½`, `Resists ${name}: ${what.toLowerCase()} count half against this boss (Opportunist ignores it).`);
+    }
+    if (!(b.weak || []).length && !(b.resist || []).length) {
+        chip('none', 'No weaknesses', 'Nothing is doubled or halved against this boss.');
+    }
+    return row;
 }
 
 function drawTop(top, meName) {
@@ -1250,31 +1282,40 @@ function drawThreat(st) {
         return;
     }
     clearInterval(arrivalTimer);
-    p.append(t.next_pct
-        ? `Hits back ${t.share}% of your HP at ${t.next_pct}%`
-        : 'No more attacks: finish it off');
-    if (t.rage) p.append(' ', el('span', 'rage-tag', 'Can fly into a rage'));
-    // Tiring (from 3 hours old) and Rally, on a line of their own.
+    // One status line (U11): tiring first when it matters, then its next
+    // attack, then Rally.
+    const parts = [];
     const now = Date.now() / 1000;
-    const life = el('div', 'tiring');
+    let life;
     if (now < t.tire_from) {
-        life.append(`Tires in ${timeLeft(Math.ceil(t.tire_from - now))}`);
+        life = el('span', 'tiring', `Tires in ${timeLeft(Math.ceil(t.tire_from - now))}`);
     } else if (now < t.tire_to) {
         const gone = Math.round((100 * (now - t.tire_from)) / (t.tire_to - t.tire_from));
-        life.append(el('span', 'tired', `Tiring: ${gone}% of its HP gone`));
+        life = el('span', 'tired', `Tiring: ${gone}% of its HP gone`);
     } else {
-        life.append(el('span', 'tired', 'Worn out: the next hit kills it'));
+        life = el('span', 'tired', 'Worn out');
+        life.append(el('span', 'tiring', ': the next hit kills it'));
     }
     const from = Math.round(4 - (t.tire_to - t.tire_from) / 3600);
     tip(life, `This raid boss starts tiring ${from} hours after it arrives, losing HP evenly until it has none at 4 hours. The damage already on it counts.`).tabIndex = -1;
+    const attack = el('span', 'attack', t.next_pct
+        ? `Hits back ${t.share}% of your HP at ${t.next_pct}%`
+        : 'No more attacks');
+    // Worn out or tiring reads first; otherwise the attack does.
+    if (now >= t.tire_from) parts.push(life, attack);
+    else parts.push(attack, life);
+    if (t.rage) parts.push(el('span', 'rage-tag', 'Can fly into a rage'));
     if (t.rally.length) {
         const r = el('span', 'rally', st.me
             ? `Rally +${Math.round(t.rally_bonus * 100)}%`
             : `${t.rally.length} rallying`);
         tip(r, `Rally: each other player who has hit this boss, isn't knocked out and has chatted in the last hour adds 10% to your raid damage, up to 50%, and the extra counts as their damage. Now: ${t.rally.join(', ')}.`).tabIndex = -1;
-        life.append(' · ', r);
+        parts.push(r);
     }
-    p.append(life);
+    parts.forEach((x, i) => {
+        if (i) p.append(el('span', 'sep', ' · '));
+        p.append(x);
+    });
     // A tick on the raid bar where it next hits back.
     const bar = $('#raid [data-bar]');
     $('.mark', bar)?.remove();
@@ -1799,7 +1840,7 @@ function draw(st) {
     document.querySelectorAll('[data-channel]').forEach((e) => { e.textContent = st.channel; });
     $('main').classList.toggle('guest', !me);
     const mult = weakMult(me);
-    drawBoss($('#raid'), st.raid, mult);
+    drawBoss($('#raid'), st.raid, mult, `Raid ${fmt(st.raid.idx + 1)}`);
     drawTop(st.raid_top, me?.name);
     if (changed('players', [st.players, me?.id, me?.medkits])) drawPlayers(st.players, me?.id, me?.medkits || 0);
     $('#mine').hidden = !me;
@@ -1808,7 +1849,7 @@ function draw(st) {
     $('#you').hidden = !me;
     document.querySelectorAll('.jump [data-me]').forEach((a) => { a.hidden = !me; });
     if (me) {
-        drawBoss($('#mine'), me.boss, mult);
+        drawBoss($('#mine'), me.boss, mult, `Boss ${fmt(me.boss.idx + 1)}`);
         const past = me.boss.idx + 1 > st.threat.wall;
         nums($('#mine-num'), `Boss ${fmt(me.boss.idx + 1)} · Wall ${fmt(st.threat.wall)}`);
         $('#mine-num').classList.toggle('past-wall', past);

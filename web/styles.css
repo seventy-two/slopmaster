@@ -292,7 +292,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 }
 /* 1260-1499: a narrower middle, so smaller boss sprites. */
 @media (min-width: 1260px) and (max-width: 1499px) {
-    .sprite { width: 96px; height: 96px; }
+    .sprite { width: 120px; height: 140px; }
+    .sprite .boss-art { width: 108px; height: 108px; bottom: 6px; }
+    .v-mega .boss-art { width: 118px; height: 118px; }
     .boss { gap: 10px; }
 }
 @media (min-width: 1500px) {
@@ -308,9 +310,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 }
 /* Logged out on a wide screen: the raid boss at 2x, with a bigger name and bar. */
 @media (min-width: 1500px) {
-    .guest #raid .sprite { width: 256px; height: 256px; }
-    .guest #raid .sprite .crown { width: 72px; height: 36px; top: -28px; }
-    .guest #raid .boss-name { font-size: 26px; }
+    .guest #raid .sprite { width: 224px; height: 260px; }
+    .guest #raid .sprite .boss-art { width: 208px; height: 208px; bottom: 10px; }
+    .guest #raid .sprite.v-mega .boss-art { width: 224px; height: 224px; }
+    .guest #raid .sprite .crown { width: 72px; height: 36px; top: -24px; }
+    .guest #raid .boss-name { font-size: 32px; margin-bottom: 4px; }
     .guest #raid .bar { height: 22px; }
     .guest #raid-top { max-height: calc(8 * var(--top-row)); }
 }
@@ -357,37 +361,77 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 /* Card-head tags (U22): a size up from 10 px and halfway from muted to ink, so the numbers in them read. */
 .tag { color: color-mix(in srgb, var(--muted), var(--ink)); font-size: 11px; text-align: right; text-transform: uppercase; letter-spacing: 0.06em; }
 
-/* A boss: its sprite on a dark inset, then its name, weakness and hit points. */
-.boss { display: flex; gap: 14px; align-items: center; }
+/* A boss: her portrait, then her title, name, rules and hit points. */
+.boss { display: flex; gap: 14px; align-items: flex-start; }
+/* The portrait frame (U4): a backdrop in the boss's own colour (--sig, from
+   the roster; the season's pink without one), fine diagonal hatching, a
+   glow, a notched corner like the cards, and her rank on a ribbon. The
+   frame is drawn on ::before, so damage numbers and the Mega crown can still
+   float outside the box; hits shake the whole box, and effects measure it. */
+.boss-card { --sig: var(--accent); }
 .sprite {
-    width: 128px; height: 128px; flex: none; position: relative;
-    background: radial-gradient(circle at 50% 75%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 65%), var(--well);
-    border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+    width: 148px; height: 172px; flex: none; position: relative;
 }
-.sprite .boss-art { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.sprite::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+        radial-gradient(ellipse 70% 55% at 50% 62%, color-mix(in srgb, var(--sig) 55%, transparent), transparent 72%),
+        repeating-linear-gradient(135deg, color-mix(in srgb, var(--sig) 10%, transparent) 0 6px, transparent 6px 12px),
+        linear-gradient(180deg, color-mix(in srgb, var(--sig) 30%, #120f1c), #0d0b14);
+    border: 2px solid color-mix(in srgb, var(--sig) 70%, #fff);
+    box-shadow: inset 0 0 18px color-mix(in srgb, var(--sig) 35%, transparent), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+/* The rank ribbon: "RAID 3", "BOSS 21". */
+.sprite::after {
+    content: attr(data-rank); position: absolute; left: 2px; right: 2px; top: 2px; padding: 3px 0 2px; pointer-events: none;
+    font: 9px "Silkscreen", monospace; letter-spacing: 0.12em; text-align: center; color: #fff; text-transform: uppercase;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sig) 80%, #000), transparent);
+}
+.sprite:not([data-rank])::after { content: none; }
+.sprite .boss-art {
+    position: absolute; left: 50%; bottom: 8px; width: 132px; height: 132px; transform: translateX(-50%);
+    display: block; image-rendering: pixelated;
+}
 .sprite svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
-@media (max-width: 520px) { .sprite { width: 96px; height: 96px; } }
-/* Light theme: the sprite sits in a dark well, so effects' glow (made for dark) still shows. */
+@media (max-width: 520px) {
+    .sprite { width: 112px; height: 132px; }
+    .sprite .boss-art { width: 104px; height: 104px; bottom: 6px; }
+    #mine .sprite { width: 84px; height: 100px; }
+    #mine .sprite .boss-art { width: 80px; height: 80px; bottom: 4px; }
+    #mine .sprite::after { font-size: 8px; letter-spacing: 0.06em; }
+}
 
-
-/* Variants: Mega is bigger with a crown, Mecha has its own picture (or the
-   normal one in metal), Nuclear glows green, Void is black and purple. The
-   look goes on the picture inside, so hits can still shake the box. */
+/* Variants change the frame, not the girl (U4): Mega a gold frame with a
+   crown and a bigger picture, Mecha a HUD scan grid, Nuclear a green aura,
+   Void a starfield. A variant without art of its own also tints the picture
+   (Mecha cold, Void an inverted silhouette); one with its own art is shown
+   as drawn. */
 .v-mega { --vc: #f5c542; } .v-mecha { --vc: #7fd3ff; } .v-nuclear { --vc: #7cff3a; } .v-void { --vc: #a64dff; }
-.v-mega .boss-art { transform: scale(1.18); transform-origin: 50% 100%; filter: drop-shadow(0 0 6px var(--vc)); }
-.sprite .crown { position: absolute; left: 50%; top: -14px; width: 36px; height: 18px; transform: translateX(-50%); shape-rendering: crispEdges; }
-.v-mecha .boss-art { filter: drop-shadow(0 0 6px var(--vc)); }
-.v-mecha-tint .boss-art { filter: grayscale(1) contrast(1.25) brightness(1.1) drop-shadow(0 0 6px var(--vc)); }
-.v-nuclear .boss-art { filter: sepia(1) hue-rotate(50deg) saturate(5) brightness(1.05) drop-shadow(0 0 8px #7cff3a); animation: nuke 1.6s ease-in-out infinite; }
-.v-void .boss-art { filter: brightness(0.5) sepia(1) hue-rotate(225deg) saturate(6) drop-shadow(0 0 10px #a64dff); animation: voidflick 2.4s steps(1) infinite; }
-@keyframes nuke { 50% { filter: sepia(1) hue-rotate(50deg) saturate(6) brightness(1.3) drop-shadow(0 0 16px #a6ff3a); } }
-@keyframes voidflick { 0%, 100% { opacity: 1; } 92% { opacity: 0.55; } 94% { opacity: 1; } 96% { opacity: 0.7; } }
-@media (prefers-reduced-motion: reduce) { .v-nuclear .boss-art, .v-void .boss-art { animation: none; } }
-/* Variant art drawn for the boss: just a glow in the variant's colour. */
-.own-art .boss-art { transform: none; animation: none; }
-.own-art.v-mega .boss-art, .own-art.v-mecha .boss-art { filter: drop-shadow(0 0 6px var(--vc)); }
-.own-art.v-nuclear .boss-art { filter: drop-shadow(0 0 8px var(--vc)); }
-.own-art.v-void .boss-art { filter: drop-shadow(0 0 10px var(--vc)); }
+.sprite[class*="v-"]::before { border-color: var(--vc); }
+.v-mega::before { box-shadow: inset 0 0 0 2px #7a5a00, inset 0 0 22px #f5c542; }
+.v-mega .boss-art { width: 146px; height: 146px; bottom: 4px; }
+.sprite .crown { position: absolute; left: 50%; top: -12px; width: 36px; height: 18px; transform: translateX(-50%); shape-rendering: crispEdges; z-index: 1; }
+.v-mecha::before {
+    background:
+        linear-gradient(rgb(127 211 255 / 0.18) 1px, transparent 1px) 0 0 / 100% 6px,
+        linear-gradient(90deg, transparent 48%, rgb(127 211 255 / 0.3) 50%, transparent 52%),
+        radial-gradient(ellipse 70% 55% at 50% 62%, rgb(127 211 255 / 0.35), transparent 72%),
+        linear-gradient(180deg, #10283a, #0d0b14);
+}
+.v-mecha:not(.own-art) .boss-art { filter: saturate(0.3) brightness(1.1) sepia(0.2) hue-rotate(170deg); }
+.v-nuclear::before { box-shadow: inset 0 0 26px #3fae2a, inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.v-nuclear .boss-art { filter: drop-shadow(0 0 6px #7cff3a) saturate(1.3); }
+.v-void::before {
+    background:
+        radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px),
+        radial-gradient(circle at 70% 20%, #fff 0 1px, transparent 2px),
+        radial-gradient(circle at 80% 70%, #d9b3ff 0 1px, transparent 2px),
+        radial-gradient(circle at 35% 80%, #fff 0 1px, transparent 2px),
+        radial-gradient(ellipse at 50% 60%, #3b1066, #05020a 70%);
+}
+.v-void:not(.own-art) .boss-art { filter: invert(1) hue-rotate(180deg) brightness(0.7) drop-shadow(0 0 6px #a64dff); }
+.v-void.own-art .boss-art { filter: drop-shadow(0 0 6px #a64dff); }
 .boss-name.vn-mega { color: var(--v-mega); }
 .boss-name.vn-mecha { color: var(--v-mecha); }
 .boss-name.vn-nuclear { color: var(--v-nuclear); }
@@ -406,14 +450,43 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 @media (prefers-reduced-motion: reduce) { .sprite.hit, .sprite.arrive { animation: none; } }
 
 .boss-info { flex: 1; min-width: 0; }
+/* The nameplate (U3): her title in small capitals in her colour, then her
+   name in DotGothic16 (a pixel font made for Japanese games), mixed case
+   with a hard shadow. DotGothic16 is for boss names, speech and the cut-in only. */
+.np-title {
+    font: 10px "Silkscreen", "Petrov Sans", monospace; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--sig); margin-bottom: 1px; text-shadow: 0 0 8px color-mix(in srgb, var(--sig) 50%, transparent);
+}
+.np-title:empty { display: none; }
 .boss-name {
-    font-family: "Silkscreen", "Petrov Sans", monospace; font-size: 18px; line-height: 1.2;
-    text-transform: uppercase; color: var(--ink);
+    font-family: "DotGothic16", "Petrov Sans", sans-serif; font-size: 24px; line-height: 1.1; letter-spacing: 0.02em;
+    color: var(--ink);
+    text-shadow: 2px 2px 0 #000, 0 0 12px color-mix(in srgb, var(--sig) 50%, transparent);
     overflow-wrap: anywhere; /* one very long word breaks instead of running out of the card */
 }
-.weak { color: var(--muted); font-size: 13px; min-height: 1.45em; margin-top: 2px; }
-.weak .weak-tag { color: var(--weak); font-weight: 700; }
-.weak .resist-tag { color: var(--muted); font-weight: 700; }
+@media (prefers-color-scheme: light) {
+    .boss-name { text-shadow: 1px 1px 0 #fff; }
+    .np-title { color: color-mix(in srgb, var(--sig) 65%, #000); text-shadow: none; }
+}
+@media (max-width: 520px) { .boss-name { font-size: 20px; } }
+.weak { color: var(--muted); font-size: 13px; margin-top: 2px; }
+/* The fight's rules as one row of chips (U11): the mutator in its colour,
+   each weakness red, each resistance grey; the full sentence on hover or tap. */
+.mods { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.mods .m {
+    font: 10px "Silkscreen", "Petrov Sans", monospace; letter-spacing: 0.04em; text-transform: uppercase;
+    padding: 2px 6px 1px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap;
+}
+.mods .m .num { font-size: 1.15em; }
+.mods .m.wk { color: var(--weak); border-color: color-mix(in srgb, var(--weak) 60%, transparent); background: color-mix(in srgb, var(--weak) 12%, transparent); }
+.mods .m.none { border-style: dashed; }
+.mods .m.mut { color: #fff; background: linear-gradient(#b8326e, #7a1446); border-color: #e0679c #e0679c #4a0b2a; }
+.mods .m.mut-instagib { background: linear-gradient(#4f43c9, #2a1f86); border-color: #8a80ff #8a80ff #160f55; }
+.mods .m.mut-arena { background: linear-gradient(#7a7f89, #4b5059); border-color: #a9aeb8 #a9aeb8 #2b2f36; }
+.mods .m.mut-berserk { background: linear-gradient(#c8461c, #85260b); border-color: #ff8a5c #ff8a5c #4d1504; }
+.mods .m.mut-lastman { background: linear-gradient(#2f8a4a, #185a2c); border-color: #6fd08c #6fd08c #0b3318; }
+/* The flavour line hides on phones: it's in the hover and the bestiary. */
+@media (max-width: 520px) { .boss-card .weak .blurb { display: none; } }
 
 /* Segmented bars, like an old HUD's health readout. */
 .bar {
@@ -813,23 +886,13 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     background: linear-gradient(100deg, color-mix(in srgb, var(--hp) 45%, var(--inset)), var(--inset) 70%);
     border: 1px solid var(--hp);
 }
-/* Under the weakness: when the raid boss next hits back, in the cyan of the bar's tick. */
-.threat { margin: 0 0 2px; font-size: 13px; color: var(--accent-2); }
-.threat .tiring { color: var(--muted); font-size: 12px; margin-top: 1px; }
-.threat .tired { color: var(--rage); }
+/* Under the chips, one status line (U11): tiring, when it next hits back (in
+   the cyan of the bar's lit mark) and Rally. */
+.threat { margin: 2px 0 0; font-size: 13px; color: var(--accent-2); }
+.threat .tiring { color: var(--muted); }
+.threat .tired { color: var(--rage); font-weight: 600; }
 .threat .rally { color: var(--coin); white-space: nowrap; }
-/* A raid boss's mutator (M3): its name as a bevelled tag, what it does beside it. */
-.weak .mutator { margin: 2px 0 4px; font-size: 13px; line-height: 1.35; }
-.weak .mutator .mut-name {
-    display: inline-block; padding: 0 6px; margin-right: 2px;
-    font-family: "Silkscreen", "Petrov Sans", monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em;
-    color: #fff; background: linear-gradient(#b8326e, #7a1446); border: 1px solid #e0679c; border-bottom-color: #4a0b2a;
-}
-.weak .mutator.mut-instagib .mut-name { background: linear-gradient(#4f43c9, #2a1f86); border-color: #8a80ff #8a80ff #160f55; }
-.weak .mutator.mut-arena .mut-name { background: linear-gradient(#7a7f89, #4b5059); border-color: #a9aeb8 #a9aeb8 #2b2f36; }
-.weak .mutator.mut-berserk .mut-name { background: linear-gradient(#c8461c, #85260b); border-color: #ff8a5c #ff8a5c #4d1504; }
-.weak .mutator.mut-lastman .mut-name { background: linear-gradient(#2f8a4a, #185a2c); border-color: #6fd08c #6fd08c #0b3318; }
-.weak .mutator .mut-desc { color: var(--muted); }
+.threat .sep { color: var(--muted); }
 /* The Forge's buttons on a power-up stack (M5). */
 .item-actions button.forge { color: var(--coin); }
 /* Raid awards on a kill in Recent (M2). */
@@ -960,7 +1023,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 
 /* Tooltips (power-up chips): a small HUD panel floating over the page. */
 .tip {
-    position: fixed; z-index: 20; max-width: 260px; padding: 6px 9px;
+    position: fixed; z-index: 20; max-width: 260px; padding: 6px 9px; white-space: pre-line;
     font-size: 12px; line-height: 1.4; color: var(--ink);
     background: var(--panel-solid); border: 1px solid var(--accent);
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); pointer-events: none;
@@ -968,7 +1031,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 [data-tip] { cursor: help; }
 /* A player's weapon card in the tip box: the card is its own frame, with the
    page's text size (not the small tooltip's), so it matches the same card in the bag. */
-.tip.card-tip { max-width: none; width: 280px; padding: 0; border: 0; background: var(--panel-solid); font-size: 15px; line-height: 1.45; }
+.tip.card-tip { white-space: normal; max-width: none; width: 280px; padding: 0; border: 0; background: var(--panel-solid); font-size: 15px; line-height: 1.45; }
 .tip.card-tip .item { margin: 0; }
 /* Low rarities have no glow, so give the floating card an edge. */
 .tip.card-tip > .item:not(.r6, .r7, .r8, .r9, .cursed) { border-color: var(--accent); }
@@ -1151,7 +1214,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
    idle (no input for a while), the window isn't focused or the tab is hidden
    (html.still, set in app.js); one-off effects (hits, damage numbers, loot)
    still play. */
-html.still :is(.v-nuclear .boss-art, .v-void .boss-art, .bar.low span, .icon.pet,
+html.still :is(.bar.low span, .icon.pet,
     .item.r7, .item.r8, .item.r9, .item-name, .pline .r8, .pline .r9) { animation-play-state: paused; }
 /* The light sweep would freeze as a stripe across the tile, so it goes. */
 html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none; opacity: 0; }
