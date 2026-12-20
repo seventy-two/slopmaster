@@ -151,10 +151,10 @@ func helpWeapons() HelpSection {
 	}
 
 	pups := [][]string{}
-	pRare, pEpic := game.FlatOdds(true, game.RichChests["pupchest2"]), game.FlatOdds(true, game.RichChests["pupchest3"])
+	pRare, pEpic, pLeg := game.FlatOdds(true, game.RichChests["pupchest2"]), game.FlatOdds(true, game.RichChests["pupchest3"]), game.FlatOdds(true, game.RichChests["pupchest4"])
 	for i, o := range game.PowerUpOdds() {
 		t := game.Things[o.ID]
-		pups = append(pups, []string{t.Name, t.Desc, pct(o.P), pct(pRare[i].P), pct(pEpic[i].P)})
+		pups = append(pups, []string{t.Name, t.Desc, pct(o.P), pct(pRare[i].P), pct(pEpic[i].P), pct(pLeg[i].P), fmt.Sprint(game.PotPoints(o.ID))})
 	}
 
 	return HelpSection{ID: "weapons", Title: "Weapons", Blocks: []HelpBlock{
@@ -166,7 +166,7 @@ func helpWeapons() HelpSection {
 		p("Mythic and better weapons are Weapons of Power: 5 power-up slots plus one a level, and special effects (Mythic and Ancient one, Legendary two, Ultimate three):"),
 		list(uniques...),
 		p("Power-ups go into a Weapon of Power's slots for good. When a power-up drops, it's:"),
-		table([]string{"Power-up", "Effect", "Chance", "Rare chest", "Epic chest"}, pups),
+		table([]string{"Power-up", "Effect", "Chance", "Rare chest", "Epic chest", "Legendary chest", "Pot points"}, pups),
 		list(
 			game.Things["repair"].Name+": "+game.Things["repair"].Desc,
 			game.Things["upgrade"].Name+": "+game.Things["upgrade"].Desc,
@@ -267,11 +267,11 @@ func helpDrops() HelpSection {
 	}
 
 	arts := [][]string{}
-	aRare, aEpic := game.FlatOdds(false, game.RichChests["artchest2"]), game.FlatOdds(false, game.RichChests["artchest3"])
+	aRare, aEpic, aLeg := game.FlatOdds(false, game.RichChests["artchest2"]), game.FlatOdds(false, game.RichChests["artchest3"]), game.FlatOdds(false, game.RichChests["artchest4"])
 	for i, o := range game.ArtefactOdds() {
 		t := game.Things[o.ID]
 		_, does, _ := strings.Cut(t.Desc, ": ") // the Desc after "Holds N adrenaline while it runs: "
-		arts = append(arts, []string{t.Name, commas(int64(t.Cost)), does, pct(o.P), pct(aRare[i].P), pct(aEpic[i].P)})
+		arts = append(arts, []string{t.Name, commas(int64(t.Cost)), does, pct(o.P), pct(aRare[i].P), pct(aEpic[i].P), pct(aLeg[i].P), fmt.Sprint(game.PotPoints(o.ID))})
 	}
 	extras := [][]string{}
 	normal, cursed := game.ExtraOdds(false), game.ExtraOdds(true)
@@ -300,7 +300,7 @@ func helpDrops() HelpSection {
 				pct(game.PetLadderChance), oneIn(game.PetLadderChance), pct(game.PetRaidChance), pct(game.PetRaidChance+game.PetRaidShare), 1+2*game.Variants[len(game.Variants)-1].Luck),
 		),
 		p("Artefacts, from an Artefact Chest or loose, and how much adrenaline each holds while it runs:"),
-		table([]string{"Artefact", "Costs", "Does", "Chance", "Rare chest", "Epic chest"}, arts),
+		table([]string{"Artefact", "Costs", "Does", "Chance", "Rare chest", "Epic chest", "Legendary chest", "Pot points"}, arts),
 	}}
 }
 
@@ -323,8 +323,24 @@ func helpCoins() HelpSection {
 		table([]string{"Shop", "Price", "Sells back for"}, shop),
 		p("The daily deal: one power-up or artefact a day, the same for everyone, at %d times what it sells for. One each a day; a new one at midnight (UTC).", game.DealMult),
 		p("Daily jobs: three small jobs a day, the same for everyone, in your You card: two your own (pay %s) and one the whole server fills together, which pays %s to everyone who helped (and anyone who helps after it's done that day). They count messages that hit the raid boss, crits on it, your own bosses killed, raid kills with %d or more players and artefacts used. Bots don't take jobs. New ones at midnight (UTC).", game.PersonalRewardsText(), game.GroupReward.Describe(), game.BigKillPlayers),
-		p("The Forge: melt %d of the same power-up and %s slopcoin into one new power-up rolled on the Rare Power-up Chest's odds, or %d and %s on the Epic chest's (the odds are in the power-up table under Weapons). Artefacts go in too: %d of the same artefact and %s slopcoin make one artefact on the Rare Artefact Chest's odds, %d and %s on the Epic one's (the artefact table under Drop rates). The Forge button is on a stack in your bag; slotted power-ups don't count.",
-			game.ForgeRecipes[0].Melt, commas(game.ForgeRecipes[0].Price), game.ForgeRecipes[1].Melt, commas(game.ForgeRecipes[1].Price),
-			game.ArtefactForgeRecipes[0].Melt, commas(game.ArtefactForgeRecipes[0].Price), game.ArtefactForgeRecipes[1].Melt, commas(game.ArtefactForgeRecipes[1].Price)),
+		p("The Melting Pot (its own panel, under the shop): put power-ups or artefacts from your bag in for points, by how rare they are (Pot points in the power-up table under Weapons and the artefact table under Drop rates). Melt empties the pot into the best chest its points reach; points past that chest are lost, so save up for a better one. Slotted power-ups and running artefacts don't go in."),
+		table([]string{"Points", "Power-ups make", "Artefacts make"}, potRows()),
 	}}
+}
+
+// potRows is the Melting Pot's chests by points, for help.
+func potRows() [][]string {
+	var rows [][]string
+	for i, t := range game.PowerUpPot {
+		a := game.ArtefactPot[i]
+		pu, art := t.Name, a.Name
+		if t.Key != "" {
+			pu += " + " + game.Things[t.Key].Name
+		}
+		if a.Key != "" {
+			art += " + " + game.Things[a.Key].Name
+		}
+		rows = append(rows, []string{fmt.Sprintf("%d+", t.Points), pu, art})
+	}
+	return rows
 }

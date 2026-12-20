@@ -408,6 +408,15 @@ var migrations = []string{
 	`ALTER TABLE raids ADD COLUMN clock_start INTEGER;
 	 UPDATE raids SET clock_start = started;
 	 INSERT OR IGNORE INTO meta (key, value) VALUES ('chat_clock', strftime('%s', 'now') || ',' || strftime('%s', 'now'));`,
+	// 32: the Melting Pot (20 Dec 2026): each player's points in each pot
+	// (kind: powerup or artefact) and how many things went in.
+	`CREATE TABLE pots (
+		user TEXT NOT NULL,
+		kind TEXT NOT NULL,
+		points INTEGER NOT NULL DEFAULT 0,
+		n INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (user, kind)
+	);`,
 	// 32: Season 3, R2: how a raid boss ended (killed, wounded or escaped;
 	// '' before this and for ladder kills) and the share of it players did.
 	`ALTER TABLE kills ADD COLUMN outcome TEXT NOT NULL DEFAULT '';

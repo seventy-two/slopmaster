@@ -220,16 +220,17 @@ a:focus-visible, [data-tip]:focus-visible { outline: 2px solid var(--accent-2); 
     scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
 }
 main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-width: 0; align-content: start; }
-.layout > .players { grid-column: 1; grid-row: 1 / span 4; }
+.layout > .players { grid-column: 1; grid-row: 1 / span 5; }
 .layout > main { grid-column: 2; grid-row: 1; }
 /* The shop and Recent: under the game until there's room for a column. */
 .side { display: contents; }
 .side > #shop { grid-column: 2; grid-row: 2; }
-.side > #exchange { grid-column: 2; grid-row: 3; }
-.side > #feed { grid-column: 2; grid-row: 4; }
+.side > #pot { grid-column: 2; grid-row: 3; }
+.side > #exchange { grid-column: 2; grid-row: 4; }
+.side > #feed { grid-column: 2; grid-row: 5; }
 @media (max-width: 960px) {
     .layout { grid-template-columns: 1fr; }
-    .layout > .players, .layout > main, .side > #shop, .side > #exchange, .side > #feed { grid-column: auto; grid-row: auto; }
+    .layout > .players, .layout > main, .side > #shop, .side > #pot, .side > #exchange, .side > #feed { grid-column: auto; grid-row: auto; }
     .players .player-list { flex: none; overflow: visible; margin-right: 0; padding-right: 0; }
 }
 @media (max-width: 700px) { main { grid-template-columns: minmax(0, 1fr); } }
@@ -270,6 +271,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
     }
+    .side > #pot { flex: none; }
     /* The Exchange under the shop: its auctions scroll inside when the column runs out. */
     .side > #exchange {
         flex: 0 1 auto; min-height: 110px;
@@ -1554,7 +1556,7 @@ body.has-hud { padding-bottom: 64px; }
     body[data-tab="bag"] #gear:not([hidden]) { display: block; }
     body[data-tab="bag"] #gear > .card-head:first-child, body[data-tab="bag"] #slots { display: none; }
     body[data-tab="bag"] #gear > .bag-head { margin-top: 0; }
-    body[data-tab="shop"] #shop:not([hidden]), body[data-tab="shop"] #exchange { display: block; }
+    body[data-tab="shop"] #shop:not([hidden]), body[data-tab="shop"] #pot:not([hidden]), body[data-tab="shop"] #exchange { display: block; }
     body[data-tab="feed"] #feed { display: block; }
     body[data-tab="players"] .layout > .players { display: flex; }
     body[data-tab]:not([data-tab="fight"]) #notice { display: none; }
@@ -1593,3 +1595,25 @@ body.has-hud { padding-bottom: 64px; }
 /* Jargon (U21): a dotted underline; the tip explains it, a click opens Help. */
 .term { text-decoration: underline dotted 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); cursor: help; }
 .m.term, .mods .term { text-decoration: none; }
+
+/* The Melting Pot: a row a pot, the chest it makes, a bar to the next one, Melt. */
+.pots { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pot { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.pot-chest { width: 40px; height: 40px; image-rendering: pixelated; }
+.pot-chest.dim { opacity: 0.35; filter: grayscale(1); }
+.pot-head { display: flex; justify-content: space-between; gap: 8px; }
+.pot-name { font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); }
+.pot-pts { font: 600 15px/1 var(--num-font); color: var(--accent); }
+.pot-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 5px 0 4px; }
+.pot-seg {
+    height: 8px; background: var(--bar-bg); position: relative;
+    border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+}
+.pot-seg::before {
+    content: ""; position: absolute; inset: 0; width: calc(var(--f, 0) * 100%);
+    background: linear-gradient(180deg, #ffd866, #e8a21e);
+}
+.pot-seg.full::before { box-shadow: 0 0 6px color-mix(in srgb, #f0b424 60%, transparent); }
+.pot-note { font-size: 12px; color: var(--muted); }
+.pot-melt { min-width: 60px; }
+#pot-help { cursor: help; }

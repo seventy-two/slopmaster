@@ -147,6 +147,8 @@ const CHESTS = {
     pupchest3: { key: 'orangekey', keyTip: [19, 29], palette: ['#14041e', '#2e0a4a', '#521486', '#8a32c4', '#c66cff', '#dca6ff', '#f2deff', '#ffffff'] },
     artchest2: { key: 'redkey', keyTip: [29, 26], keyFlip: true, palette: ['#040c1e', '#0a1c4a', '#143686', '#2456c4', '#4c8dff', '#8ab6ff', '#d4e4ff', '#ffffff'] },
     artchest3: { key: 'redkey', keyTip: [29, 26], keyFlip: true, palette: ['#14041e', '#2e0a4a', '#521486', '#8a32c4', '#c66cff', '#dca6ff', '#f2deff', '#ffffff'] },
+    pupchest4: { key: 'orangekey', keyTip: [19, 29], palette: ['#1e1404', '#4a3008', '#86580c', '#c48a12', '#f0b424', '#ffd866', '#fff2c4', '#ffffff'] },
+    artchest4: { key: 'redkey', keyTip: [29, 26], keyFlip: true, palette: ['#1e1404', '#4a3008', '#86580c', '#c48a12', '#f0b424', '#ffd866', '#fff2c4', '#ffffff'] },
     artchest: { key: 'redkey', keyTip: [29, 26], keyFlip: true, palette: ['#1e0606', '#4a0c0c', '#861414', '#c42222', '#f04a3a', '#ff9a80', '#ffe0d0', '#ffffff'] },
 };
 
@@ -888,14 +890,14 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
             row.append(t);
         }
         if (it.sell || it.listable) row.append(sellButton(it));
-        forgeButtons(row, it, count);
+        potButtons(row, it, count);
         // An artefact's reason shows only on hover, on the button.
         if (it.why && it.kind !== 'artefact') row.append(el('span', 'why', it.why));
         box.append(row);
-    } else if (it.sell || it.listable || forgeable(it, count)) {
+    } else if (it.sell || it.listable || (state?.me && it.pot)) {
         const row = el('div', 'item-actions');
         if (it.sell || it.listable) row.append(sellButton(it));
-        forgeButtons(row, it, count);
+        potButtons(row, it, count);
         box.append(row);
     }
     if (column && slotChips) {
@@ -991,69 +993,108 @@ function weaponTools(these) {
     return box;
 }
 
-/** recipesFor is the Forge's recipes for a bag item: power-ups (M5) or artefacts (R10). */
-function recipesFor(it) {
-    if (it.kind === 'powerup') return state?.forge || [];
-    if (it.kind === 'artefact') return state?.forge_art || [];
-    return [];
-}
-
-/** forgeable says whether a bag stack is big enough for the Forge. */
-function forgeable(it, count) {
-    const rs = recipesFor(it);
-    return !!state?.me && !!rs.length && count >= rs[0].melt;
-}
-
-/**
- * forgeButtons adds the Forge's one button to a stack of one power-up big
- * enough for it (U13): it opens a chooser with each recipe.
- */
-function forgeButtons(row, it, count) {
-    if (!forgeable(it, count)) return;
-    const b = el('button', 'forge', 'Forge');
-    tip(b, `Melt spare ${it.name} and slopcoin into one new ${it.kind === 'artefact' ? 'artefact' : 'power-up'}, likelier to be a rare one.`).tabIndex = 0;
-    b.addEventListener('click', () => forgeDialog(it, count));
+/** potButton adds "Pot" to a bag stack that can go into the Melting Pot. */
+function potButtons(row, it, count) {
+    if (!state?.me || !it.pot) return;
+    const b = el('button', 'forge', 'Pot');
+    tip(b, `Put ${it.name} into the Melting Pot: ${it.pot} point${it.pot === 1 ? '' : 's'} each.`).tabIndex = 0;
+    b.addEventListener('click', () => potDialog(it, count));
     row.append(b);
 }
 
-/** pctText is a chance as a short percentage: 12%, 3.4%, 0.6%. */
-const pctText = (p) => `${p >= 0.1 ? Math.round(p * 100) : (p * 100).toFixed(1)}%`;
+/** potOf is the player's pot for a bag item's kind. */
+const potOf = (kind) => (state?.pots || []).find((p) => p.kind === kind);
 
-/**
- * forgeDialog lists the Forge's recipes for a stack (U13): what goes in,
- * what comes out and the odds of a rare one, greyed when you're short of
- * copies or slopcoin.
- */
-function forgeDialog(it, count) {
+/** potTier is the best chest `points` make in a pot, and the next one up. */
+function potTier(p, points) {
+    let best = null;
+    let next = null;
+    for (const t of p.tiers) {
+        if (points >= t.points) best = t;
+        else if (!next) next = t;
+    }
+    return { best, next };
+}
+
+/** potDialog asks how many of a stack go into the pot, and shows what that makes. */
+function potDialog(it, count) {
     const d = $('#sell-dialog');
-    d.replaceChildren(el('h2', '', `Forge ${it.name} ×${count}`));
-    const coins = state?.me?.slopcoin || 0;
+    const p = potOf(it.kind) || { points: 0, tiers: [] };
+    d.replaceChildren(el('h2', '', `${it.name} into the Melting Pot`));
     const list = el('div', 'forge-list');
-    const kind = it.kind === 'artefact' ? 'artefact' : 'power-up';
-    recipesFor(it).forEach((f, i) => {
-        const short = count < f.melt ? `need ${f.melt}` : coins < f.price ? `need ${fmt(f.price)} slopcoin` : '';
-        const b = el('button', `forge-opt${short ? ' no' : ''}`);
+    const opts = count > 1 ? [1, count] : [1];
+    for (const n of opts) {
+        const after = p.points + n * it.pot;
+        const { best } = potTier(p, after);
+        const b = el('button', 'forge-opt');
         b.type = 'button';
-        b.disabled = !!short;
         const what = el('span', 'fo-what');
-        what.append(nums(el('span', 'fo-in'), `${f.melt} →`));
+        what.append(nums(el('span', 'fo-in'), n === count && n > 1 ? `All ${n}` : `${n}`));
         const text = el('span', 'fo-text');
-        text.append(nums(el('b', ''), `1 ${kind} on the ${f.name}'s odds`),
-            nums(el('small', ''), `Rare ${kind}s ${pctText(f.rare)} (a normal drop: ${pctText(f.rare_base)})`));
+        text.append(nums(el('b', ''), `+${fmt(n * it.pot)} points (${fmt(after)} in the pot)`),
+            el('small', '', best ? `Melting then makes a ${best.name}` : `Melting needs ${p.tiers[0]?.points ?? 20} points`));
         what.append(text);
-        b.append(what, nums(el('span', 'fo-price'), short || fmt(f.price)));
+        b.append(what);
         b.addEventListener('click', () => {
             d.close();
-            act('/api/forge', { thing: it.thing, recipe: i });
+            act('/api/pot/add', { thing: it.thing, n: n === count ? 0 : n });
         });
         list.append(b);
-    });
+    }
     const cancel = el('button', 'quiet', 'Cancel');
     cancel.addEventListener('click', () => d.close());
-    d.append(el('p', 'muted', it.kind === 'artefact'
-        ? `Melt copies of ${it.name} and slopcoin into one new artefact. Rare ones are Quad Damage, Vorpal Edge, Deadeye, Analyser and Hourglass.`
-        : `Melt copies of ${it.name} and slopcoin into one new power-up. Slotted ones don't count.`), list, cancel);
+    d.append(el('p', 'muted', `What goes in can't come out. ${it.name} is worth ${it.pot} point${it.pot === 1 ? '' : 's'}.`), list, cancel);
     d.showModal();
+}
+
+/** drawPots fills the Melting Pot card: each pot's points, a bar to its next chest, and Melt. */
+function drawPots(st) {
+    const help = $('#pot-help');
+    if (!help.dataset.tip) {
+        help.dataset.tip = '1';
+        tip(help, 'Put power-ups or artefacts in from your bag (the Pot button) for points: rarer ones are worth more. Melt empties a pot into the best chest its points reach; anything past that chest is lost, so save up for a better one.').tabIndex = 0;
+    }
+    const ul = $('#pots');
+    ul.replaceChildren();
+    for (const p of st.pots || []) {
+        const { best, next } = potTier(p, p.points);
+        const li = el('li', 'pot');
+        const shown = best || p.tiers[0];
+        const pic = el('img', `pot-chest${best ? '' : ' dim'}`);
+        pic.src = `/sprites/items/${shown.chest}.png`;
+        pic.alt = '';
+        const body = el('div', 'pot-body');
+        const head = el('div', 'pot-head');
+        head.append(el('span', 'pot-name', p.kind === 'artefact' ? 'Artefacts' : 'Power-ups'),
+            nums(el('span', 'pot-pts'), `${fmt(p.points)} pts`));
+        // One segment per chest; each fills as the pot climbs from the chest below.
+        const bar = el('div', 'pot-bar');
+        let lo = 0;
+        for (const t of p.tiers) {
+            const seg = el('span', 'pot-seg');
+            const f = Math.max(0, Math.min(1, (p.points - lo) / (t.points - lo)));
+            seg.style.setProperty('--f', String(f));
+            if (f >= 1) seg.classList.add('full');
+            tip(seg, `${t.name}${t.key ? ' and its key' : ''}: ${t.points} points`);
+            bar.append(seg);
+            lo = t.points;
+        }
+        const note = el('div', 'pot-note');
+        if (best) nums(note, `Makes a ${best.name}${next ? ` · ${fmt(next.points - p.points)} more for ${next.name.replace(/ (Power-up|Artefact) Chest$/, '')}` : ''}`);
+        else nums(note, p.points ? `${fmt(shown.points - p.points)} more points for a ${shown.name}` : `Put ${p.kind === 'artefact' ? 'artefacts' : 'power-ups'} in from your bag (the Pot button)`);
+        body.append(head, bar, note);
+        const melt = el('button', 'pot-melt', 'Melt');
+        melt.type = 'button';
+        melt.disabled = !best;
+        if (best) {
+            tip(melt, next ? `Empties the pot into a ${best.name}. The ${fmt(p.points - best.points)} points past it are lost.` : `Empties the pot into a ${best.name}.`);
+            melt.addEventListener('click', () => (p.points > best.points && next
+                ? confirmTwice(melt, 'Sure?', () => act('/api/pot/melt', { kind: p.kind }, melt))
+                : act('/api/pot/melt', { kind: p.kind }, melt)));
+        }
+        li.append(pic, body, melt);
+        ul.append(li);
+    }
 }
 
 /** miniItem is a folded bag group's line for an item: sprite, name, count. */
@@ -2311,6 +2352,7 @@ function draw(st) {
     $('#mine').hidden = !me;
     $('#gear').hidden = !me;
     $('#shop').hidden = !me;
+    $('#pot').hidden = !me;
     $('#you').hidden = !me;
     document.querySelectorAll('.jump [data-me]').forEach((a) => { a.hidden = !me; });
     if (me) {
@@ -2331,6 +2373,7 @@ function draw(st) {
         // focused button or a click isn't lost to someone else's message.
         if (changed('gear', me.items)) drawGear(me);
         if (changed('shop', [st.shop, me.slopcoin, me.deal_bought])) drawShop(st, me);
+        if (changed('pots', st.pots)) drawPots(st);
     }
     // Redrawn only when an auction changes (not as its clock runs), so a bid being typed survives.
     const auctions = (st.exchange || []).map(({ left, ...l }) => l);
@@ -2827,7 +2870,7 @@ function renderSeason(sv) {
             }
         }
         const note = el('p', 'ledger-note');
-        nums(note, `Messages counted: ${fmt(l.msgs)}. Artefacts used: ${fmt(l.artefacts)}. Slopcoin earned: ${fmt(l.coins_earned)}; spent: ${fmt(l.coins_spent)}. Made in the Forge: ${fmt(l.forge)}.`
+        nums(note, `Messages counted: ${fmt(l.msgs)}. Artefacts used: ${fmt(l.artefacts)}. Slopcoin earned: ${fmt(l.coins_earned)}; spent: ${fmt(l.coins_spent)}. Melted in the pot: ${fmt(l.forge)}.`
             + (l.bought.length ? ` Most bought: ${l.bought.slice(0, 5).map((x) => `${x.name} ×${fmt(x.n)}`).join(', ')}.` : ''));
         led.append(note);
     }

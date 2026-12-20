@@ -371,6 +371,9 @@ var Things = map[string]Thing{
 	"pupchest3": {Kind: KindChest, Name: "Epic Power-up Chest", Desc: "Three power-ups, rare ones likelier still. No key needed."},
 	"artchest2": {Kind: KindChest, Name: "Rare Artefact Chest", Desc: "An artefact, rarer ones likelier. No key needed."},
 	"artchest3": {Kind: KindChest, Name: "Epic Artefact Chest", Desc: "An artefact, rare ones likelier still. No key needed."},
+	// The Melting Pot's best (Season 3, 20 Dec 2026): made only there.
+	"pupchest4": {Kind: KindChest, Name: "Legendary Power-up Chest", Desc: "Three power-ups, the rarest likeliest of all. Only from the Melting Pot. No key needed."},
+	"artchest4": {Kind: KindChest, Name: "Legendary Artefact Chest", Desc: "An artefact, the rarest likeliest of all. Only from the Melting Pot. No key needed."},
 	// The Welcome Pack (15 Dec 2026, the user's gift to every player): no key.
 	"welcome": {Kind: KindChest, Name: "Welcome Pack", Desc: "5 Repair Kits, 5 Medkits, and an Artefact Chest, Power-up Chest and Weapons Crate with their keys. No key needed."},
 
@@ -1049,7 +1052,7 @@ var TieredCrates = map[string]Rarity{"crate7": Ancient, "crate8": Legendary, "cr
 // RichChests flatten the power-up or artefact odds: each thing's weight is
 // raised to this power, so rare things gain the most (Rare 0.5: a Mega
 // power-up 0.8% -> 4.7% a roll; Epic 0.25: 10%).
-var RichChests = map[string]float64{"pupchest2": 0.5, "pupchest3": 0.25, "artchest2": 0.5, "artchest3": 0.25}
+var RichChests = map[string]float64{"pupchest2": 0.5, "pupchest3": 0.25, "pupchest4": 0.1, "artchest2": 0.5, "artchest3": 0.25, "artchest4": 0.05}
 
 // pickFlat picks from a table with each weight raised to exp.
 func pickFlat(r RNG, table []weighted, exp float64) string {
@@ -1099,10 +1102,10 @@ func OpenChest(r RNG, chest string, tier int, luck float64) []Item {
 	case "crate7", "crate8", "crate9":
 		rarity := max(TieredCrates[chest], RollRarityBoosted(r, math.Max(CrateLuck, luck), CrateBoost))
 		return []Item{RollWeapon(r, rarity, WeaponOptions{NoCurse: true, Identified: true, Tier: tier})}
-	case "pupchest2", "pupchest3":
+	case "pupchest2", "pupchest3", "pupchest4":
 		e := RichChests[chest]
 		return []Item{thing(pickFlat(r, powerUpTable, e)), thing(pickFlat(r, powerUpTable, e)), thing(pickFlat(r, powerUpTable, e))}
-	case "artchest2", "artchest3":
+	case "artchest2", "artchest3", "artchest4":
 		return []Item{thing(pickFlat(r, artefactTable, RichChests[chest]))}
 	case "welcome":
 		var out []Item
@@ -1129,6 +1132,7 @@ var thingCoins = map[string]int64{
 	"artchest": 30, "pupchest": 30, "crate": 30, "welcome": 50,
 	"crate7": 500, "crate8": 1000, "crate9": 5000,
 	"pupchest2": 100, "pupchest3": 250, "artchest2": 100, "artchest3": 250,
+	"pupchest4": 500, "artchest4": 500,
 	"dd": 50, "td": 100, "qd": 150,
 	"charm": 40, "shield": 40, "booster": 30, "venom": 60, "vedge": 100, "midas": 50, "echo": 60,
 	"focus": 50, "deadeye": 150,
@@ -1208,37 +1212,83 @@ func ThingCoins(id string) int64 { return thingCoins[id] }
 // for each slotted power-up).
 func RarityCoins(r Rarity) int64 { return rarityCoins[r] }
 
-// The Forge (the Season 2 review, M5, the user's yes): melt spare copies of
-// one power-up into a roll on a rich chest's table. Five and 500 slopcoin
-// roll on the Rare Power-up Chest's odds, ten and 2,000 on the Epic one's.
-// It gives the commonest drop a use and drains coins.
-type ForgeRecipe struct {
-	Melt  int     `json:"melt"`  // copies of one power-up used up
-	Price int64   `json:"price"` // slopcoin
-	Exp   float64 `json:"-"`     // the flattening of the power-up odds (RichChests)
-	Name  string  `json:"name"`  // the chest whose odds it rolls on
+// The Melting Pot (Season 3, 20 Dec 2026, the user's design; it replaces the
+// Forge). Power-ups (or, in the second pot, artefacts) from the bag go in for
+// points by how rare they are; Melt empties the pot into the best chest its
+// points reach. Anything short of the next chest is lost.
+
+// PotTier is a chest the Melting Pot can make.
+type PotTier struct {
+	Points int    `json:"points"` // the least a pot needs
+	Chest  string `json:"chest"`  // a Things id
+	Key    string `json:"key,omitempty"`
+	Name   string `json:"name"`
 }
 
-// ForgeRecipes, cheapest first.
-var ForgeRecipes = []ForgeRecipe{
-	{5, 500, RichChests["pupchest2"], "Rare Power-up Chest"},
-	{10, 2000, RichChests["pupchest3"], "Epic Power-up Chest"},
+// PowerUpPot and ArtefactPot are the pots' chests, cheapest first. The
+// cheapest is the ordinary chest with its key.
+var (
+	PowerUpPot = []PotTier{
+		{20, "pupchest", "orangekey", "Power-up Chest"},
+		{50, "pupchest2", "", "Rare Power-up Chest"},
+		{120, "pupchest3", "", "Epic Power-up Chest"},
+		{300, "pupchest4", "", "Legendary Power-up Chest"},
+	}
+	ArtefactPot = []PotTier{
+		{20, "artchest", "redkey", "Artefact Chest"},
+		{50, "artchest2", "", "Rare Artefact Chest"},
+		{120, "artchest3", "", "Epic Artefact Chest"},
+		{300, "artchest4", "", "Legendary Artefact Chest"},
+	}
+)
+
+// PotPoints is what a power-up or artefact is worth in the Melting Pot, by
+// its weight in the drop table: power-ups 1 (common), 3, 8, 25, 100 (the
+// Megas); artefacts 10, 25, 60 (they drop far less often). 0: not potable.
+func PotPoints(id string) int {
+	for _, t := range powerUpTable {
+		if t.id == id {
+			switch {
+			case t.w >= 40:
+				return 1
+			case t.w >= 16:
+				return 3
+			case t.w >= 8:
+				return 8
+			case t.w >= 2:
+				return 25
+			default:
+				return 100
+			}
+		}
+	}
+	for _, t := range artefactTable {
+		if t.id == id {
+			switch {
+			case t.w >= 20:
+				return 10
+			case t.w >= 8:
+				return 25
+			default:
+				return 60
+			}
+		}
+	}
+	return 0
 }
 
-// Forge rolls one power-up on a recipe's odds.
-func Forge(r RNG, f ForgeRecipe) Item { return thing(pickFlat(r, powerUpTable, f.Exp)) }
-
-// ArtefactForgeRecipes are the Artefact Forge's (Season 3, R10, the user's
-// yes): the same two recipes for spare artefacts, rolled on the Rare and Epic
-// Artefact Chests' odds. 271 artefacts sat in Season 2's bags, and the
-// power-up Forge was the first slopcoin sink that worked.
-var ArtefactForgeRecipes = []ForgeRecipe{
-	{5, 500, RichChests["artchest2"], "Rare Artefact Chest"},
-	{10, 2000, RichChests["artchest3"], "Epic Artefact Chest"},
+// PotTierFor is the best chest a pot of points makes, or false below the
+// cheapest.
+func PotTierFor(tiers []PotTier, points int) (PotTier, bool) {
+	var best PotTier
+	ok := false
+	for _, t := range tiers {
+		if points >= t.Points {
+			best, ok = t, true
+		}
+	}
+	return best, ok
 }
-
-// ForgeArtefact rolls one artefact on a recipe's odds.
-func ForgeArtefact(r RNG, f ForgeRecipe) Item { return thing(pickFlat(r, artefactTable, f.Exp)) }
 
 // RareArtefact says whether an artefact is one of the rare ones (weight 5 or
 // less: Quad Damage, Vorpal Edge, Deadeye, Analyser, Hourglass).

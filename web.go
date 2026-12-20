@@ -65,7 +65,8 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("POST /api/unequip", s.unequip)
 	s.mux.HandleFunc("POST /api/sell", s.sell)
 	s.mux.HandleFunc("POST /api/buy", s.buy)
-	s.mux.HandleFunc("POST /api/forge", s.forge)
+	s.mux.HandleFunc("POST /api/pot/add", s.potAdd)
+	s.mux.HandleFunc("POST /api/pot/melt", s.potMelt)
 	s.mux.HandleFunc("POST /api/exchange/list", s.list)
 	s.mux.HandleFunc("POST /api/exchange/buy", s.buyListing)
 	s.mux.HandleFunc("POST /api/exchange/withdraw", s.withdraw)
@@ -399,17 +400,31 @@ func (s *Server) buy(w http.ResponseWriter, r *http.Request) {
 	s.actionResult(w, user, msg, err)
 }
 
-func (s *Server) forge(w http.ResponseWriter, r *http.Request) {
+func (s *Server) potAdd(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Thing  string `json:"thing"`
-		Recipe int    `json:"recipe"`
+		Thing string `json:"thing"`
+		N     int    `json:"n"` // 0: every copy
 	}
 	user, ok := s.player(w, r, &body)
 	if !ok {
 		return
 	}
 	s.Mu.Lock()
-	msg, err := s.Store.Forge(user, body.Thing, body.Recipe, s.Now())
+	msg, err := s.Store.PotAdd(user, body.Thing, body.N, s.Now())
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
+}
+
+func (s *Server) potMelt(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Kind game.Kind `json:"kind"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	msg, err := s.Store.PotMelt(user, body.Kind, s.Now())
 	s.Mu.Unlock()
 	s.actionResult(w, user, msg, err)
 }

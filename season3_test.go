@@ -124,17 +124,6 @@ func TestSeasonData(t *testing.T) {
 	}
 }
 
-func TestForgeViewOdds(t *testing.T) {
-	fv := forgeViews(true)
-	require.Len(t, fv, len(game.ForgeRecipes))
-	for i, f := range fv {
-		assert.Equal(t, game.ForgeRecipes[i].Melt, f.Melt)
-		assert.Greater(t, f.Rare, f.RareBase, "a rich chest's odds favour rare power-ups")
-		assert.Less(t, f.Rare, 1.0)
-	}
-	assert.Greater(t, fv[1].Rare, fv[0].Rare)
-}
-
 func TestMeRaidKills(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.Apply([]Hit{hit(1, "a", 5)}, Cursor{}))

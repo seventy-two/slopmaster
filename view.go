@@ -91,6 +91,8 @@ type ItemView struct {
 	Sell int64 `json:"sell,omitempty"`
 	// Listable: Sell offers the Slop Exchange as well (a power-up).
 	Listable bool `json:"listable,omitempty"`
+	// Pot is what one goes into the Melting Pot for (0: it doesn't).
+	Pot int `json:"pot,omitempty"`
 	// DPC is an identified weapon's damage per character (game.Weapon.DPC).
 	DPC float64 `json:"dpc,omitempty"`
 	// AllIn is its average per character with its own crits, echoes and
@@ -272,45 +274,6 @@ func heatOf(q querier, user string, now time.Time) (HeatView, error) {
 	return hv, nil
 }
 
-// ForgeView is a Forge recipe for its chooser (U13): what goes in, the chest
-// whose odds it rolls on, and the chance of a rare power-up (one of the
-// weight-4-or-less ones, game.RarePowerUp) next to a normal drop's.
-type ForgeView struct {
-	game.ForgeRecipe
-	Rare     float64 `json:"rare"`
-	RareBase float64 `json:"rare_base"`
-}
-
-// rareShare is the chance of a rare power-up (or with powerUps false, a
-// rare artefact) on its table flattened by exp.
-func rareShare(powerUps bool, exp float64) float64 {
-	rare := game.RarePowerUp
-	if !powerUps {
-		rare = game.RareArtefact
-	}
-	p := 0.0
-	for _, o := range game.FlatOdds(powerUps, exp) {
-		if rare(o.ID) {
-			p += o.P
-		}
-	}
-	return p
-}
-
-// forgeViews is the power-up Forge's recipes, or with powerUps false the
-// Artefact Forge's (R10).
-func forgeViews(powerUps bool) []ForgeView {
-	recipes := game.ForgeRecipes
-	if !powerUps {
-		recipes = game.ArtefactForgeRecipes
-	}
-	var out []ForgeView
-	for _, f := range recipes {
-		out = append(out, ForgeView{ForgeRecipe: f, Rare: rareShare(powerUps, f.Exp), RareBase: rareShare(powerUps, 1)})
-	}
-	return out
-}
-
 // ShopView is something the shop sells.
 type ShopView struct {
 	Thing string    `json:"thing"`
@@ -404,10 +367,8 @@ type State struct {
 	Threat  RaidThreat   `json:"threat"`
 	Events  []EventView  `json:"events"`
 	Shop    []ShopView   `json:"shop"`
-	// Forge is what the Forge takes (M5), cheapest first, and ForgeArt the
-	// Artefact Forge (R10).
-	Forge    []ForgeView `json:"forge"`
-	ForgeArt []ForgeView `json:"forge_art"`
+	// Pots is the player's two Melting Pots, power-ups first (none logged out).
+	Pots []PotView `json:"pots"`
 	// Exchange is the Slop Exchange's running auctions.
 	Exchange []ListingView `json:"exchange"`
 	// ExchangeNews is the newest sales and unsold auctions, for the Exchange
@@ -471,7 +432,11 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if st.ExchangeNews, err = s.events(`WHERE kind = 'exchange' AND post = 0 ORDER BY id DESC LIMIT 4`); err != nil {
 		return nil, err
 	}
-	st.Forge, st.ForgeArt = forgeViews(true), forgeViews(false)
+	if user != "" {
+		if st.Pots, err = potViews(s.db, user); err != nil {
+			return nil, err
+		}
+	}
 	for _, sh := range game.Shop {
 		t := game.Things[sh.Thing]
 		st.Shop = append(st.Shop, ShopView{Thing: sh.Thing, Name: t.Name, Desc: t.Desc, Price: sh.Price, Kind: t.Kind})
@@ -688,6 +653,9 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		if !it.Equipped {
 			v.Sell = sellValue(it)
 			v.Listable = Listable(it) == ""
+			if it.Kind == game.KindPowerUp || it.Kind == game.KindArtefact {
+				v.Pot = game.PotPoints(it.Thing)
+			}
 		}
 		m.Items = append(m.Items, v)
 	}
