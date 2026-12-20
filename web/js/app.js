@@ -390,8 +390,9 @@ function ruleChips(b, mult) {
         const c = nums(el('span', `m ${cls}`), text);
         tip(c, about).tabIndex = 0;
         row.append(c);
+        return c;
     };
-    if (b.mutator_name) chip(`mut mut-${b.mutator}`, b.mutator_name, `${b.mutator_name}: ${b.mutator_desc}`);
+    if (b.mutator_name) term(chip(`mut mut-${b.mutator}`, b.mutator_name), 'mutator', `${b.mutator_name}: ${b.mutator_desc}`).tabIndex = 0;
     for (const t of b.weak || []) {
         const [name, what] = TRAIT[t] || [t, t];
         chip('wk', `Weak: ${name} ×${mult}`, `Weak to ${name}: ${what.toLowerCase()} ×${mult} against this boss${mult === 3 ? ' (×3 with your Weakspot)' : ' (×3 with the Weakspot unique)'}.`);
@@ -713,20 +714,69 @@ function vorpalDry(n, chance) {
         : `Messages since the last Vorpal. It hits 1 message in ${Math.round(1 / chance)}, so ${pct}% of players go this long without one.`);
 }
 
+/**
+ * The game's jargon, explained where it shows (U21): a dotted underline, a
+ * one-line tip, and a click (a second tap on a phone) opens its Help section.
+ */
+const TERMS = {
+    dpc: ['Damage per character. Each character you type does this much damage, before crits, weaknesses and artefacts.', 'weapons'],
+    avg: ["Average damage per character with this weapon's own crits, echoes and poison counted (not Vorpal, artefacts or weaknesses). The fair way to compare two guns.", 'weapons'],
+    tier: ['The boss this weapon came from: each tier hits a little harder than the one before.', 'weapons'],
+    wall: ['Bosses up to the wall are quick; past it each is tougher than the last. Every raid kill moves it on.', 'bosses'],
+    free: ['Adrenaline not held by a running artefact: what you can spend on another one now. An artefact holds its cost while it runs and gives it back when it ends.', 'weapons'],
+    mutator: ["This raid boss's rule for the whole fight.", 'bosses'],
+    award: ['A raid award: an extra drop for whoever earned it in that fight.', 'drops'],
+};
+const AWARDS = {
+    'First Blood': 'the first hit on the boss',
+    Chatterbox: 'the most messages that hit it',
+    'Head Shot': 'the biggest single message on it',
+    Medic: 'the most knocked-out friends revived',
+    'Punching Bag': 'the most of its attacks taken',
+    'Last Man Standing': 'everyone still standing when a Last Man Standing boss died',
+};
+
+/** term marks e as a piece of jargon: its tip (or `text`) and a way into Help. */
+function term(e, key, text) {
+    const [what, help] = TERMS[key];
+    e.classList.add('term');
+    e.dataset.help = help;
+    tip(e, `${text || what}\n\nMore in Help: click${matchMedia('(pointer: coarse)').matches ? ' again' : ''}.`);
+    e.tabIndex = -1;
+    return e;
+}
+
+/** award is a raid award's name, explained on hover. */
+function award(name) {
+    return term(el('span', 'award', name), 'award', `${name}: ${AWARDS[name] || 'a raid award'}. An extra drop.`);
+}
+
+// A term's click opens its Help section; on a touch screen the first tap shows the tip.
+let termTipUp = null;
+document.addEventListener('pointerdown', (ev) => {
+    const t = ev.target.closest?.('[data-help]');
+    termTipUp = t && tipFor === t && !tipBox.hidden ? t : null;
+}, true);
+document.addEventListener('click', (ev) => {
+    const t = ev.target.closest?.('[data-help]');
+    if (!t) return;
+    if (matchMedia('(pointer: coarse)').matches && termTipUp !== t) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    hideTip();
+    location.hash = `#help-${t.dataset.help}`;
+});
+
 /** dpc shows a weapon's damage per character, explained on hover. */
 function dpc(n) {
-    const s = tip(el('span', 'dpc', `${dpcText(n)} DPC`),
-        `${n >= 10000 ? `${fmt(n)} DPC: d` : 'D'}amage per character of chat, before crits, weaknesses and artefacts`);
-    s.tabIndex = -1;
-    return s;
+    return term(el('span', 'dpc', `${dpcText(n)} DPC`), 'dpc',
+        n >= 10000 ? `${fmt(n)} DPC: ${TERMS.dpc[0].toLowerCase()}` : undefined);
 }
 
 /** allIn shows a weapon's all-in figure: DPC with its crits, echoes and poison averaged in. */
 function allIn(n) {
-    const s = tip(el('span', 'allin', `Avg ${dpcText(n)}`),
-        `${n >= 10000 ? `${fmt(n)}: a` : 'A'}verage damage per character with this weapon's own crits, echoes and poison counted (not Vorpal, artefacts or weaknesses)`);
-    s.tabIndex = -1;
-    return s;
+    return term(el('span', 'allin', `Avg ${dpcText(n)}`), 'avg',
+        n >= 10000 ? `${fmt(n)}: ${TERMS.avg[0].toLowerCase()}` : undefined);
 }
 
 /** versus is a ▲/▼ chip: how a weapon's all-in compares with the one you're wearing. */
@@ -783,8 +833,11 @@ function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
         // Rarity (unless the name already says it) and tier.
         const bits = [];
         if (it.rarity_name && !it.name.startsWith(it.rarity_name)) bits.push(it.rarity_name);
-        if (it.tier) bits.push(`Tier ${fmt(it.tier)}`);
-        if (bits.length) box.append(nums(el('div', 'source'), bits.join(' · ')));
+        if (bits.length || it.tier) {
+            const src = nums(el('div', 'source'), bits.join(' · '));
+            if (it.tier) src.append(bits.length ? ' · ' : '', term(nums(el('span', ''), `Tier ${fmt(it.tier)}`), 'tier'));
+            box.append(src);
+        }
     }
     if (it.dpc) {
         const d = el('div', 'dpc-line');
@@ -1526,7 +1579,7 @@ function drawCutin(st) {
     if (b.mutator_name) {
         const m = el('div', 'mods');
         const c = el('span', `m mut mut-${b.mutator}`, b.mutator_name);
-        tip(c, `${b.mutator_name}: ${b.mutator_desc}`);
+        term(c, 'mutator', `${b.mutator_name}: ${b.mutator_desc}`);
         m.append(c);
         parts.push(m);
     }
@@ -1871,7 +1924,8 @@ function drawAdrenaline(me) {
     $('span', bar).style.width = `${(100 * a) / cap}%`;
     // What's free, and what running artefacts are holding (nothing said when nothing is held).
     const held = Math.floor(cap) - Math.floor(a);
-    $('#adrenaline-text').textContent = `${fmt(Math.floor(a))} / ${fmt(Math.floor(cap))} free${held > 0 ? ` · ${fmt(held)} held` : ''}`;
+    const at = $('#adrenaline-text');
+    at.replaceChildren(`${fmt(Math.floor(a))} / ${fmt(Math.floor(cap))} `, term(el('span', '', 'free'), 'free'), held > 0 ? ` · ${fmt(held)} held` : '');
     const arts = me.items.filter((i) => i.kind === 'artefact');
     const ready = [...new Set(arts.filter((i) => !i.why).map((i) => i.name))];
     const how = 'An artefact holds its cost of the bar while it runs and gives it back when it ends.';
@@ -1998,7 +2052,7 @@ function drawFeed(st) {
             const aw = el('div', 'awards');
             for (const a of k.awards) {
                 const one = el('span', 'aw');
-                one.append(el('span', 'award', a.award), ` ${a.name}`);
+                one.append(award(a.award), ` ${a.name}`);
                 aw.append(one);
             }
             tip(aw, 'Raid awards: an extra drop each. First Blood landed the first hit, Chatterbox sent the most messages that hit it, Head Shot the biggest one, Medic revived the most friends, Punching Bag took the most of its attacks.').tabIndex = -1;
@@ -2232,9 +2286,9 @@ function draw(st) {
         const past = me.boss.idx + 1 > st.threat.wall;
         nums($('#mine-num'), `Boss ${fmt(me.boss.idx + 1)} · Wall ${fmt(st.threat.wall)}`);
         $('#mine-num').classList.toggle('past-wall', past);
-        tip($('#mine-num'), past
+        term($('#mine-num'), 'wall', past
             ? `You're past the wall (boss ${fmt(st.threat.wall)}): each boss is 20% tougher than the last, and Vorpal kills just the one you're on. Every raid kill moves the wall ${st.threat.wall_per_raid} bosses on.`
-            : `Up to the wall (boss ${fmt(st.threat.wall)}) bosses are quick. Every raid kill moves it ${st.threat.wall_per_raid} bosses on.`).tabIndex = -1;
+            : `Up to the wall (boss ${fmt(st.threat.wall)}) bosses are quick. Every raid kill moves it ${st.threat.wall_per_raid} bosses on.`);
         drawNextStep(me);
         drawLife(me, prev?.me);
         lifeTip(st);
@@ -2711,7 +2765,7 @@ function renderSeason(sv) {
         const list = el('div', 'awards');
         for (const a of k.awards) {
             const one = el('span', 'aw');
-            one.append(el('span', 'award', a.award), ` ${a.name}`);
+            one.append(award(a.award), ` ${a.name}`);
             list.append(one);
         }
         what.append(list);

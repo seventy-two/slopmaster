@@ -1585,3 +1585,6 @@ body.has-hud { padding-bottom: 64px; }
 .next-step .ns-text { flex: 1; min-width: 0; }
 .next-step button { flex: none; padding: 3px 8px; font-size: 10px; }
 @media (max-width: 520px) { .next-step { flex-wrap: wrap; } .next-step .ns-text { flex-basis: 100%; order: 1; } .next-step button { margin-left: auto; } }
+/* Jargon (U21): a dotted underline; the tip explains it, a click opens Help. */
+.term { text-decoration: underline dotted 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); cursor: help; }
+.m.term, .mods .term { text-decoration: none; }
