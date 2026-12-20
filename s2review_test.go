@@ -642,3 +642,11 @@ func TestLedger(t *testing.T) {
 	assert.Contains(t, string(b), "Medkit ×1")
 	assert.Contains(t, string(b), "Poison")
 }
+
+func TestShortNumbers(t *testing.T) {
+	assert.Equal(t, "9,999", short(9999))
+	assert.Equal(t, "40k", short(40000))
+	assert.Equal(t, "800k", short(800000))
+	assert.Equal(t, "1.2M", short(1200000))
+	assert.Equal(t, "3.1Q", short(3.1e15))
+}

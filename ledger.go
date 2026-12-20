@@ -158,11 +158,11 @@ func (s *Store) LedgerHelp() ([]HelpBlock, error) {
 func short(n int64) string {
 	f := float64(n)
 	for _, u := range []struct {
-		at  float64
-		sfx string
-	}{{1e15, "Q"}, {1e12, "T"}, {1e9, "B"}, {1e6, "M"}, {1e4, "k"}} {
+		at, unit float64
+		sfx      string
+	}{{1e15, 1e15, "Q"}, {1e12, 1e12, "T"}, {1e9, 1e9, "B"}, {1e6, 1e6, "M"}, {1e4, 1e3, "k"}} {
 		if f >= u.at {
-			return fmt.Sprintf("%.3g%s", f/u.at, u.sfx)
+			return fmt.Sprintf("%.3g%s", f/u.unit, u.sfx)
 		}
 	}
 	return commas(n)
