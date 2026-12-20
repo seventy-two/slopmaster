@@ -1230,7 +1230,7 @@ function drawBag(me) {
     // annoying"): every kind at once, one under another, or one tab at a time.
     const toggle = el('button', 'bag-view', bagAll ? 'Tabs' : 'Show all');
     toggle.type = 'button';
-    tip(toggle, bagAll ? 'Show one kind of thing at a time, in tabs.' : 'Show everything in your bag at once, one kind under another.');
+    tip(toggle, bagAll ? 'Show one kind of thing at a time, in tabs.' : 'Show everything in your bag at once, every item as a full card with its buttons.');
     toggle.addEventListener('click', () => {
         bagAll = !bagAll;
         localStorage.setItem(ALL_KEY, bagAll ? '1' : '');
@@ -1247,7 +1247,7 @@ function drawBag(me) {
             const head = el('h3', 'bag-kind');
             head.append(label, ' ', nums(el('span', 'num'), fmt(these.length)));
             bag.append(head);
-            bagGroup(bag, kind, these);
+            bagGroup(bag, kind, these, true);
         }
         markTabs();
         return;
@@ -1283,9 +1283,11 @@ function drawBag(me) {
 
 /**
  * bagGroup appends one kind's things to the bag: weapons as cards along the
- * top row and short lines under them, the rest as short lines.
+ * top row and short lines under them, the rest as short lines. With full
+ * (Show all, 20 Dec 2026, players: "three clicks to equip something"), every
+ * one is a whole card with its buttons, as in Season 2.
  */
-function bagGroup(bag, kind, these) {
+function bagGroup(bag, kind, these, full = false) {
     const group = el('div', 'bag-group');
     if (kind === 'weapon') group.append(weaponTools(these));
     // Weapons and pets are each their own; the rest stack by what they are.
@@ -1296,7 +1298,16 @@ function bagGroup(bag, kind, these) {
         groups.get(key).push(it);
     }
     const fresh = (same) => knownItems && same.some((i) => !knownItems.has(i.id));
-    if (kind === 'weapon') {
+    if (full) {
+        const ul = el('ul', 'bag');
+        for (const same of groups.values()) {
+            const li = el('li');
+            li.append(itemCard(same[0], { count: same.length, fresh: fresh(same) }));
+            ul.append(li);
+        }
+        group.append(ul);
+        bag.append(group);
+    } else if (kind === 'weapon') {
         const ul = el('ul', 'bag');
         for (const same of groups.values()) {
             const li = el('li');
@@ -1587,13 +1598,27 @@ function lifeTip(st) {
 /** The new raid boss's arrival countdown (T6), ticking each second as
  * `show(seconds left)`; the state is fetched again when she's here. */
 let arrivalTimer = 0;
+/** The page's clock behind the server's, in seconds (threat.at is the server's now). */
+let skew = 0;
+/** What the running arrival clock writes to, so a redraw can re-arm it. */
+let arrivalShow = null;
+let arrivalKick = 0;
+/**
+ * arrivalClock counts down to a raid boss's arrival on the server's clock,
+ * then fetches. If the fetch still says she's on her way (the page's clock
+ * ran ahead), the redraw re-arms it, and it asks again every two seconds
+ * rather than freezing (20 Dec 2026: a countdown stuck at 0:18).
+ */
 function arrivalClock(at, show) {
     clearInterval(arrivalTimer);
+    arrivalShow = show;
     const tick = () => {
-        const left = Math.ceil(at - Date.now() / 1000);
+        const left = Math.ceil(at - (Date.now() / 1000 + skew));
         if (left <= 0) {
+            show(0);
             clearInterval(arrivalTimer);
-            refresh();
+            const wait = Math.max(0, 2000 - (Date.now() - arrivalKick));
+            setTimeout(() => { arrivalKick = Date.now(); refresh(); }, wait);
             return;
         }
         show(left);
@@ -1618,8 +1643,9 @@ let koTimer = 0;
 function drawCutin(st) {
     const box = $('#cutin');
     const t = st.threat;
-    clearTimeout(koTimer);
+    if (t.at) skew = t.at - Date.now() / 1000;
     if (!t.arrives) {
+        clearTimeout(koTimer);
         box.hidden = true;
         box.replaceChildren();
         delete box.dataset.shown;
@@ -1627,7 +1653,11 @@ function drawCutin(st) {
     }
     box.hidden = false;
     if (ko && Date.now() < ko.until) {
-        if (box.dataset.shown === `ko-${ko.boss.idx}`) return;
+        if (box.dataset.shown === `ko-${ko.boss.idx}`) {
+            if (arrivalShow) arrivalClock(t.arrives, arrivalShow);
+            return;
+        }
+        clearTimeout(koTimer);
         box.dataset.shown = `ko-${ko.boss.idx}`;
         box.className = 'cutin';
         box.style.setProperty('--sig', ko.boss.colour || 'var(--accent)');
@@ -1651,7 +1681,10 @@ function drawCutin(st) {
         return;
     }
     const b = st.raid;
-    if (box.dataset.shown === `in-${b.idx}`) return;
+    if (box.dataset.shown === `in-${b.idx}`) {
+        if (arrivalShow) arrivalClock(t.arrives, arrivalShow);
+        return;
+    }
     // It slides in once: not again when the page redraws or reloads mid-minute.
     const slide = box.dataset.shown !== undefined || Date.now() / 1000 - (t.arrives - 60) < 8;
     box.dataset.shown = `in-${b.idx}`;
