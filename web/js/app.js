@@ -1148,7 +1148,7 @@ function drawJobs(me) {
     const ul = $('#jobs-list');
     ul.replaceChildren();
     for (const j of jobs) {
-        const have = j.group ? j.total : j.have;
+        const have = (j.group ? j.total : j.have) || 0;
         const done = have >= j.target;
         const li = el('li', ['job', j.group ? 'group' : '', done ? 'done' : ''].filter(Boolean).join(' '));
         const top = el('div', 'job-top');
