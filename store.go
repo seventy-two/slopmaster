@@ -396,6 +396,10 @@ var migrations = []string{
 		n INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (day, user, key)
 	);`,
+	// 30: Season 3, B3: a poison or Thorns tick remembers which raid boss it
+	// was queued on, so one for a boss that has died doesn't land on the
+	// next (-1: queued before this).
+	`ALTER TABLE poison ADD COLUMN raid_idx INTEGER NOT NULL DEFAULT -1;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

@@ -30,8 +30,9 @@ type Attr string
 
 const (
 	AttrNone Attr = "" // the level is damage: +20% a level
-	// AttrEnergy: +20% adrenaline a level. Every attribute's level is damage
-	// too, like a plain weapon's (15 Dec 2026, the user).
+	// AttrEnergy: the adrenaline bar holds EnergyBarPerLevel% more and +0.5%
+	// chance a message to find an artefact, a level. Every attribute's level
+	// is damage too, like a plain weapon's (15 Dec 2026, the user).
 	AttrEnergy Attr = "energy"
 	AttrLucky  Attr = "lucky"  // +0.5% chance a message to find something, a level
 	AttrPoison Attr = "poison" // 5% of each hit again as poison, a level

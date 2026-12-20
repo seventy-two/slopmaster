@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math/rand/v2"
 	"path/filepath"
 	"testing"
 	"time"
@@ -85,4 +86,106 @@ func TestBiggestBossIsAsSpawned(t *testing.T) {
 	_, big, err = biggestRaid(s.db)
 	require.NoError(t, err)
 	assert.Equal(t, want, big)
+}
+
+// ledgerN is a player's ledger total for a key (all days).
+func ledgerN(t *testing.T, s *Store, user, key string) int64 {
+	t.Helper()
+	var n int64
+	require.NoError(t, s.db.QueryRow(`SELECT COALESCE(SUM(n), 0) FROM ledger WHERE user = ? AND key = ?`, user, key).Scan(&n))
+	return n
+}
+
+// TestPoisonForADeadBossIsDropped (B3): poison queued on a raid boss that
+// then dies doesn't land on the next one; the ladder part still lands.
+func TestPoisonForADeadBossIsDropped(t *testing.T) {
+	s := openTestStore(t)
+	wearNew(t, s, "a", weapon(0, true, "poisonpp"))
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 50)}, Cursor{}))
+	var queued int
+	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM poison WHERE raid_idx = 0`).Scan(&queued))
+	require.Equal(t, PoisonTicks, queued)
+	killRaidNow(t, s, "b")
+	idx, _, _, err := currentRaid(s.db)
+	require.NoError(t, err)
+	require.Equal(t, 1, idx)
+	dealtBefore := ladderDealt(t, s, "a")
+	_, err = s.ApplyPoison(t0.Add(5 * time.Minute))
+	require.NoError(t, err)
+	_, dmg, _, err := currentRaid(s.db)
+	require.NoError(t, err)
+	assert.Zero(t, dmg, "the new boss takes none of it")
+	assert.Greater(t, ladderDealt(t, s, "a"), dealtBefore, "your own boss still does")
+	assert.Zero(t, ledgerN(t, s, "a", "raid:poison"), "nothing booked that didn't land")
+}
+
+func ladderDealt(t *testing.T, s *Store, user string) int64 {
+	t.Helper()
+	var n int64
+	require.NoError(t, s.db.QueryRow(`SELECT dealt FROM users WHERE id = ?`, user).Scan(&n))
+	return n
+}
+
+// TestLedgerBooksWhatLanded (B6): a poison tick bigger than what's left of
+// the raid boss is booked at what it took off.
+func TestLedgerBooksWhatLanded(t *testing.T) {
+	s := openTestStore(t)
+	_, _, boss, err := currentRaid(s.db)
+	require.NoError(t, err)
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	require.NoError(t, touchUser(tx, "a", "Name a"))
+	require.NoError(t, touchUser(tx, "b", "Name b"))
+	require.NoError(t, dealRaid(tx, "b", boss.HP-100, rand.New(rand.NewPCG(1, 2)), t0))
+	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, seed, raid_idx) VALUES ('a', 5000, 0, ?, 7, 0)`, t0.Unix())
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+	_, err = s.ApplyPoison(t0.Add(time.Second))
+	require.NoError(t, err)
+	assert.Equal(t, int64(100), ledgerN(t, s, "a", "raid:poison"))
+	var fed int64
+	require.NoError(t, s.db.QueryRow(`SELECT raid FROM hits WHERE kind = 'poison' ORDER BY id DESC LIMIT 1`).Scan(&fed))
+	assert.Equal(t, int64(100), fed, "the feed shows it too")
+}
+
+// TestVampireHealsOnWhatLanded (B7): lifesteal counts only the damage that
+// landed, not what was lost past a kill.
+func TestVampireHealsOnWhatLanded(t *testing.T) {
+	s := openTestStore(t)
+	wearNew(t, s, "a", weapon(0, true, "vampire", "vampire", "vampire", "vampire"))
+	_, _, boss, err := currentRaid(s.db)
+	require.NoError(t, err)
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	require.NoError(t, touchUser(tx, "b", "Name b"))
+	// Leave a twentieth of the boss: half a tenth.
+	require.NoError(t, dealRaid(tx, "b", boss.HP-boss.HP/20, rand.New(rand.NewPCG(1, 2)), t0))
+	require.NoError(t, tx.Commit())
+	require.NoError(t, setHP(s.db, "a", 1, t0))
+	// A hit worth the whole boss: it kills, and everyone is healed to full
+	// anyway, so check the heal itself first.
+	v, err := loadVitals(s.db, "a", t0)
+	require.NoError(t, err)
+	lo := game.LoadoutOf(weapon(0, true, "vampire", "vampire", "vampire", "vampire").Weapon)
+	assert.InDelta(t, game.Heal(boss.HP/20, boss.HP, v.max, lo), float64(v.max)*0.8*0.5, 1e-9)
+	tx, err = s.db.Begin()
+	require.NoError(t, err)
+	landed, err := dealRaidAs(tx, "a", boss.HP, true, rand.New(rand.NewPCG(1, 3)), t0)
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+	assert.Equal(t, boss.HP/20, landed, "what a killing hit landed")
+}
+
+// TestUnequip (B7) still takes a weapon off, now in a transaction.
+func TestUnequipInATransaction(t *testing.T) {
+	s := openTestStore(t)
+	wearNew(t, s, "a", weapon(2, false))
+	msg, err := s.Unequip("a", "weapon", t0)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "put the")
+	w, err := wornWeapon(s.db, "a")
+	require.NoError(t, err)
+	assert.Nil(t, w)
+	_, err = s.Unequip("a", "weapon", t0)
+	refused(t, err, "You aren't wearing anything there.")
 }

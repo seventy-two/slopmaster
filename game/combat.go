@@ -166,7 +166,7 @@ const (
 // Early raids hit softer (17 Dec 2026, the user: before Vampire or Lucky
 // the first raids cost too many Medkits): sweeps start at SweepRampStart
 // of their size and grow SweepRampPer with each raid kill, full size from
-// the 10th.
+// the 11th raid boss (after 10 kills).
 const (
 	SweepRampStart = 0.3
 	SweepRampPer   = 0.07

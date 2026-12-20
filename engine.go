@@ -424,10 +424,12 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			}
 		}
 	}
-	if err := dealRaidSplit(tx, parts, true, rng, h.At); err != nil {
+	landed, err := dealRaidSplit(tx, parts, true, rng, h.At)
+	if err != nil {
 		return err
 	}
-	if err := heal(tx, h.UserID, game.Heal(rd, raidBoss.HP, vit.max, lr), h.At); err != nil {
+	// Lifesteal heals on what landed, not on damage lost past a kill (B7).
+	if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
 		return err
 	}
 	kills, err := dealLadder(tx, h.UserID, ld, rng, h.At)
@@ -448,10 +450,11 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	}
 	// Aftershock: killing your own boss hits the raid boss again.
 	if lo.Aftershock && kills > 0 && plain > 0 {
-		if err := dealRaid(tx, h.UserID, plain, rng, h.At); err != nil {
+		landed, err := dealRaidAs(tx, h.UserID, plain, true, rng, h.At)
+		if err != nil {
 			return err
 		}
-		if err := heal(tx, h.UserID, game.Heal(plain, raidBoss.HP, vit.max, lr), h.At); err != nil {
+		if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
 			return err
 		}
 		rd += plain
@@ -481,8 +484,9 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			if tr+tl == 0 {
 				continue
 			}
-			if _, err := tx.Exec(`INSERT INTO poison (user, raid, ladder, due, seed) VALUES (?, ?, ?, ?, ?)`,
-				h.UserID, tr, tl, h.At.Add(time.Duration(i)*PoisonEvery).Unix(), tickSeed(h.MsgID, uint64(i))); err != nil {
+			// Each tick knows which raid boss it's for (B3).
+			if _, err := tx.Exec(`INSERT INTO poison (user, raid, ladder, due, seed, raid_idx) VALUES (?, ?, ?, ?, ?, ?)`,
+				h.UserID, tr, tl, h.At.Add(time.Duration(i)*PoisonEvery).Unix(), tickSeed(h.MsgID, uint64(i)), raidIdx); err != nil {
 				return err
 			}
 		}
@@ -573,10 +577,11 @@ func applyVoice(tx *sql.Tx, h Hit, lo, lr game.Loadout, raidBoss game.Boss, vit 
 	} else if vit.out || !ok {
 		rd = 0
 	}
-	if err := dealRaid(tx, h.UserID, rd, rng, h.At); err != nil {
+	landed, err := dealRaidAs(tx, h.UserID, rd, true, rng, h.At)
+	if err != nil {
 		return err
 	}
-	if err := heal(tx, h.UserID, game.Heal(rd, raidBoss.HP, vit.max, lr), h.At); err != nil {
+	if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
 		return err
 	}
 	if _, err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
@@ -597,7 +602,7 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	rows, err := tx.Query(`SELECT p.id, p.user, u.name, p.raid, p.ladder, p.kind, p.due, p.seed FROM poison p JOIN users u ON u.id = p.user
+	rows, err := tx.Query(`SELECT p.id, p.user, u.name, p.raid, p.ladder, p.kind, p.due, p.seed, p.raid_idx FROM poison p JOIN users u ON u.id = p.user
 		WHERE p.due <= ? ORDER BY p.due, p.id`, now.Unix())
 	if err != nil {
 		return 0, err
@@ -607,11 +612,12 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		user, name, kind string
 		raid, ladder     int64
 		due, seed        int64
+		raidIdx          int // the raid boss it was queued on (-1: from before B3)
 	}
 	var ticks []tick
 	for rows.Next() {
 		var t tick
-		if err := rows.Scan(&t.id, &t.user, &t.name, &t.raid, &t.ladder, &t.kind, &t.due, &t.seed); err != nil {
+		if err := rows.Scan(&t.id, &t.user, &t.name, &t.raid, &t.ladder, &t.kind, &t.due, &t.seed, &t.raidIdx); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -642,18 +648,23 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 			return 0, err
 		} else if !ok {
 			t.raid = 0 // the next raid boss isn't here yet (T6)
+		} else if t.raidIdx >= 0 && t.raidIdx != idx {
+			t.raid = 0 // queued on a raid boss that has since died (B3)
 		}
-		if err := dealRaidAs(tx, t.user, t.raid, t.kind != "thorns", rng, now); err != nil {
+		landed, err := dealRaidAs(tx, t.user, t.raid, t.kind != "thorns", rng, now)
+		if err != nil {
 			return 0, err
 		}
 		if _, err := dealLadder(tx, t.user, t.ladder, rng, now); err != nil {
 			return 0, err
 		}
-		if err := ledger(tx, t.user, now, "raid:"+t.kind, t.raid, "ladder:"+t.kind, t.ladder); err != nil {
+		// Booked at what landed: a tick cut short by a kill only counts its
+		// part (B6).
+		if err := ledger(tx, t.user, now, "raid:"+t.kind, landed, "ladder:"+t.kind, t.ladder); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, ?, ?)`,
-			t.user, t.name, t.raid, t.ladder, t.kind, now.Unix()); err != nil {
+			t.user, t.name, landed, t.ladder, t.kind, now.Unix()); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec(`DELETE FROM poison WHERE id = ?`, t.id); err != nil {
@@ -683,15 +694,16 @@ func tickSeed(a, b uint64) int64 {
 // poison tick could kill several), and a new boss takes no damage until
 // it arrives (raidArrival after the kill).
 func dealRaid(tx *sql.Tx, user string, dmg int64, rng *rand.Rand, at time.Time) error {
-	return dealRaidAs(tx, user, dmg, true, rng, at)
+	_, err := dealRaidAs(tx, user, dmg, true, rng, at)
+	return err
 }
 
 // dealRaidAs is dealRaid; with attacks false, crossing a tenth sets off no
 // attack. Thorns damage uses it (17 Dec 2026): it's itself a reply to an
 // attack, and four Thorns each setting off the next attack knocked a raid
 // boss from 90% to 30% in one second, its owner out and 8 bosses up their
-// ladder past the wall.
-func dealRaidAs(tx *sql.Tx, user string, dmg int64, attacks bool, rng *rand.Rand, at time.Time) error {
+// ladder past the wall. It returns the damage that landed.
+func dealRaidAs(tx *sql.Tx, user string, dmg int64, attacks bool, rng *rand.Rand, at time.Time) (int64, error) {
 	return dealRaidSplit(tx, []credit{{user, dmg}}, attacks, rng, at)
 }
 
@@ -704,20 +716,22 @@ type credit struct {
 // dealRaidSplit is one hit on the raid boss booked to several players (Rally,
 // M1): parts[0] is the hitter, who lands any killing blow. A hit bigger than
 // the HP left is cut down evenly, the hitter taking what rounding leaves.
-func dealRaidSplit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at time.Time) error {
+// It returns the damage that landed: none before the boss arrives, and
+// nothing past its last hit point.
+func dealRaidSplit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at time.Time) (int64, error) {
 	var total int64
 	for _, c := range parts {
 		total += c.dmg
 	}
 	if total <= 0 {
-		return nil
+		return 0, nil
 	}
 	raidIdx, raidDmg, boss, err := raidAt(tx, at)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if ok, err := raidArrived(tx, raidIdx, at); err != nil || !ok {
-		return err
+		return 0, err
 	}
 	// A tired boss may already have less HP than the damage on it: the next
 	// hit kills it (it counts as 1 damage, so the finisher has a share).
@@ -735,34 +749,34 @@ func dealRaidSplit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at 
 			continue
 		}
 		if _, err := tx.Exec(`UPDATE users SET raid_dealt = raid_dealt + ? WHERE id = ?`, c.dmg, c.id); err != nil {
-			return err
+			return 0, err
 		}
 		if _, err := tx.Exec(`INSERT INTO raid_dmg (raid, user, dmg) VALUES (?, ?, ?)
 			ON CONFLICT(raid, user) DO UPDATE SET dmg = dmg + excluded.dmg`, raidIdx, c.id, c.dmg); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	// First Blood (M2): the first hit on this boss by a person.
 	if _, err := tx.Exec(`UPDATE raids SET first_blood = ? WHERE idx = ? AND first_blood = ''
 		AND NOT (SELECT bot FROM users WHERE id = ?)`, parts[0].id, raidIdx, parts[0].id); err != nil {
-		return err
+		return 0, err
 	}
 	from := game.Step(boss.HP, raidDmg)
 	raidDmg += dealt
 	if raidDmg >= boss.HP {
 		_, err := killRaid(tx, raidIdx, boss, parts[0].id, rng, at)
-		return err
+		return dealt, err
 	}
 	if _, err := tx.Exec(`UPDATE raids SET dmg = ? WHERE idx = ?`, raidDmg, raidIdx); err != nil {
-		return err
+		return 0, err
 	}
 	// Each tenth of its HP gone, it hits back: once a hit, at the deepest
 	// threshold crossed (Season 2, S3; a Mega Vorpal used to set off five
 	// sweeps at once).
 	if to := game.Step(boss.HP, raidDmg); attacks && to > from {
-		return bossAttack(tx, raidIdx, boss, to, rng, at)
+		return dealt, bossAttack(tx, raidIdx, boss, to, rng, at)
 	}
-	return nil
+	return dealt, nil
 }
 
 // raidArrived says whether raid boss idx has arrived at a moment: a new one

@@ -200,7 +200,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		} else if blocked {
 			shielded = append(shielded, t.name)
 			// Thorns still hit back when a Shield takes the sweep (16 Dec 2026, the user).
-			if err := thorns(tx, t.id, at, boss.Mutator); err != nil {
+			if err := thorns(tx, t.id, idx, at, boss.Mutator); err != nil {
 				return err
 			}
 			continue
@@ -214,7 +214,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 			return err
 		}
 		dmg := share * float64(v.max)
-		if err := thorns(tx, t.id, at, boss.Mutator); err != nil {
+		if err := thorns(tx, t.id, idx, at, boss.Mutator); err != nil {
 			return err
 		}
 		if v.hp-dmg <= 0 {
@@ -293,7 +293,7 @@ func secondWind(tx *sql.Tx, user string, at time.Time) (bool, error) {
 // thorns queues a player's Thorns hit back at the raid boss: game.ThornsChars
 // characters of plain damage a Thorns power-up. It lands at once, through
 // the poison queue (a hit can't start inside the attack that caused it).
-func thorns(tx *sql.Tx, user string, at time.Time, mut game.Mutator) error {
+func thorns(tx *sql.Tx, user string, idx int, at time.Time, mut game.Mutator) error {
 	lo, _, err := loadout(tx, user)
 	if err != nil || lo.Thorns == 0 || mut == game.Arena { // a power-up: nothing in Arena
 		return err
@@ -301,8 +301,8 @@ func thorns(tx *sql.Tx, user string, at time.Time, mut game.Mutator) error {
 	d, _ := game.Damage(game.Msg{Chars: game.ThornsChars * lo.Thorns}, lo, 1, 1, 1)
 	h := fnv.New64a()
 	h.Write([]byte("thorns:" + user))
-	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind, seed) VALUES (?, ?, ?, ?, 'thorns', ?)`,
-		user, d, d, at.Unix(), tickSeed(h.Sum64(), uint64(at.UnixNano())))
+	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind, seed, raid_idx) VALUES (?, ?, ?, ?, 'thorns', ?, ?)`,
+		user, d, d, at.Unix(), tickSeed(h.Sum64(), uint64(at.UnixNano())), idx)
 	return err
 }
 
@@ -354,8 +354,8 @@ func reviveAll(tx *sql.Tx, at time.Time) error {
 	return err
 }
 
-// useMedkit restores half the player's HP, or gets a knocked-out player back
-// up at full HP.
+// useMedkit heals the player to full HP, and gets a knocked-out player back
+// up (always to full since 15 Dec 2026; it was half unless knocked out).
 func useMedkit(tx querier, user string, it StoredItem, now time.Time) (string, error) {
 	if err := medkitsAllowed(tx); err != nil {
 		return "", err
