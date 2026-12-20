@@ -55,17 +55,6 @@ func (s *Store) Apply(hits []Hit, cur Cursor) error {
 	}
 	defer tx.Rollback()
 	for _, h := range hits {
-		if BotShadow && h.Bot {
-			// A bot's own messages don't count (its shadows do), but still
-			// mark it as a bot that plays.
-			if err := touchUser(tx, h.UserID, h.Name); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(`UPDATE users SET bot = 1 WHERE id = ? AND bot = 0`, h.UserID); err != nil {
-				return err
-			}
-			continue
-		}
 		if err := applyHit(tx, h); err != nil {
 			return err
 		}
@@ -85,11 +74,11 @@ func (s *Store) Apply(hits []Hit, cur Cursor) error {
 }
 
 // BotShadow (Season 3, 20 Dec 2026, the user's ask): the bots that play
-// keep pace with an average player, quietly. Their own Discord messages no
-// longer count; instead each person's message (or voice tick) is also a
-// bot's, with a chance of one in the number of people who chatted in the
-// last day, so each bot sends about what an average player does, with the
-// same message lengths. The damage is then the bot's own gear's, so a bot
+// keep pace with an average player, quietly. Their own Discord messages
+// still count, and on top of them each person's message (or voice tick) is
+// also a bot's, with a chance of one in the number of people who chatted in
+// the last day, so each bot sends at least what an average player does, with
+// the same message lengths. The damage is then the bot's own gear's, so a bot
 // climbs and gears up like a middling player, not like the top few.
 var BotShadow = true
 
