@@ -384,14 +384,14 @@ var Things = map[string]Thing{
 	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Holds 30 adrenaline while it runs: back to full HP, then three times the healing for an hour.", Cost: 30, Effect: EffectRegen},
 	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Holds 60 adrenaline while it runs: twice your poison for an hour.", Cost: 60, Effect: EffectVenom},
 	"vedge":   {Kind: KindArtefact, Name: "Vorpal Edge", Desc: "Holds 100 adrenaline while it runs: +2% Vorpal chance a message for an hour, Vorpal power-up or not.", Cost: 100, Effect: EffectVorpal},
-	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Holds 50 adrenaline while it runs: 1 slopcoin for every 10 characters you type for an hour.", Cost: 50, Effect: EffectMidas},
+	"midas":   {Kind: KindArtefact, Name: "Midas Charm", Desc: "Holds 50 adrenaline while it runs: 1 slopcoin for every character you type for an hour.", Cost: 50, Effect: EffectMidas},
 	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Holds 60 adrenaline while it runs: for an hour each message has a 50% chance to echo for 1-100% of its damage, and an echo can echo.", Cost: 60, Effect: EffectEcho},
 	// Crit artefacts, 15 Dec 2026.
 	"focus":   {Kind: KindArtefact, Name: "Focus", Desc: "Holds 50 adrenaline while it runs: four times your crit chance for an hour.", Cost: 50, Effect: EffectFocus},
 	"deadeye": {Kind: KindArtefact, Name: "Deadeye", Desc: "Holds 150 adrenaline while it runs: every message crits for an hour.", Cost: 150, Effect: EffectDeadeye},
 	// 16 Dec 2026, from review 3 (the user's picks).
 	"analyser":  {Kind: KindArtefact, Name: "Analyser", Desc: "Holds 100 adrenaline while it runs: for an hour every boss counts as weak to everything you do, and its resistances don't apply.", Cost: 100, Effect: EffectAnalyse},
-	"taunt":     {Kind: KindArtefact, Name: "Taunt", Desc: "Holds 40 adrenaline while it runs: for an hour raid attacks and rages land on you alone.", Cost: 40, Effect: EffectTaunt},
+	"taunt":     {Kind: KindArtefact, Name: "Taunt", Desc: "Holds 40 adrenaline while it runs: for an hour raid attacks and rages land on you alone, and attacks take half as much.", Cost: 40, Effect: EffectTaunt},
 	"hourglass": {Kind: KindArtefact, Name: "Hourglass", Desc: "Holds 80 adrenaline while it runs: 30 more minutes on every artefact you have running.", Cost: 80, Effect: EffectHourglass},
 	"scavenger": {Kind: KindArtefact, Name: "Scavenger", Desc: "Holds 40 adrenaline while it runs: for an hour each of your own boss kills drops an extra.", Cost: 40, Effect: EffectScavenge},
 }
@@ -432,7 +432,8 @@ const (
 	VenomMult         = 2    // Venom: × poison (3 until the Season 2 review, T4)
 	RegenMult         = 3    // Booster: × healing
 	VorpalEdgeChance  = 0.02 // Vorpal Edge: added Vorpal chance a message
-	MidasCharsPerCoin = 10   // Midas Charm: characters a slopcoin
+	MidasCharsPerCoin = 1    // Midas Charm: characters a slopcoin (10 until Season 3, R12)
+	TauntShare        = 0.5  // Taunt: × the attacks that land on you (Season 3, R12)
 	EchoChance        = 0.5  // Echo: chance a message (or an echo) echoes
 	EchoMax           = 10   // Echo: most echoes of one message
 )

@@ -119,7 +119,7 @@ func TestEffectsInMessages(t *testing.T) {
 	}
 	require.NoError(t, s.Apply(hits, Cursor{}))
 	me := mine(t, s, "a")
-	assert.Equal(t, int64(800), me.Slopcoin, "2 slopcoin a 25-character message")
+	assert.Equal(t, int64(10000), me.Slopcoin, "25 slopcoin a 25-character message (R12)")
 	assert.Len(t, me.Effects, 4)
 	var echoes, vorpals int
 	rows, err := s.db.Query(`SELECT special, vorpal FROM hits WHERE kind = 'hit'`)
@@ -146,7 +146,7 @@ func TestEffectsInMessages(t *testing.T) {
 	h := hit(1000, "a", 25)
 	h.At = t0.Add(61 * time.Minute)
 	require.NoError(t, s.Apply([]Hit{h}, Cursor{}))
-	assert.Equal(t, int64(800), mine(t, s, "a").Slopcoin)
+	assert.Equal(t, int64(10000), mine(t, s, "a").Slopcoin)
 }
 
 // TestPadding: a short message counts as 20 characters, but weaknesses see

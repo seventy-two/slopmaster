@@ -361,7 +361,10 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	case game.EffectVorpal:
 		msg = fmt.Sprintf("+%g%% Vorpal chance a message for the next %d minutes.", game.VorpalEdgeChance*100, mins)
 	case game.EffectMidas:
-		msg = fmt.Sprintf("1 slopcoin for every %d characters for the next %d minutes.", game.MidasCharsPerCoin, mins)
+		msg = fmt.Sprintf("1 slopcoin for every character for the next %d minutes.", mins)
+		if game.MidasCharsPerCoin > 1 {
+			msg = fmt.Sprintf("1 slopcoin for every %d characters for the next %d minutes.", game.MidasCharsPerCoin, mins)
+		}
 	case game.EffectEcho:
 		msg = fmt.Sprintf("Your messages can echo for the next %d minutes.", mins)
 	case game.EffectFocus:
@@ -371,7 +374,7 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	case game.EffectAnalyse:
 		msg = fmt.Sprintf("Every boss counts as weak to everything you do for the next %d minutes.", mins)
 	case game.EffectTaunt:
-		msg = fmt.Sprintf("Raid attacks and rages land on you alone for the next %d minutes.", mins)
+		msg = fmt.Sprintf("Raid attacks and rages land on you alone for the next %d minutes, and attacks take half as much.", mins)
 	case game.EffectScavenge:
 		msg = fmt.Sprintf("Your own boss kills drop an extra for the next %d minutes.", mins)
 	case game.EffectHourglass:

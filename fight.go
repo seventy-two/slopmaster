@@ -146,7 +146,9 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	if err != nil || len(ts) == 0 {
 		return err
 	}
-	// Taunt: while anyone has one running, attacks and rages land on them alone.
+	// Taunt: while anyone has one running, attacks and rages land on them
+	// alone, and attacks take half as much (Season 3, R12: taking nine
+	// attacks alone just knocked you out). A rage still knocks out.
 	var taunters []target
 	for _, t := range ts {
 		var n int
@@ -157,10 +159,11 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 			taunters = append(taunters, t)
 		}
 	}
+	share := game.MutatedSweep(game.SweepShare(step, boss.Variant, sweepKills(idx)), boss.Mutator)
 	if len(taunters) > 0 {
 		ts = taunters
+		share *= game.TauntShare
 	}
-	share := game.MutatedSweep(game.SweepShare(step, boss.Variant, sweepKills(idx)), boss.Mutator)
 	if boss.CanRage() && rng.Float64() < game.RageChance {
 		t := pickByDamage(rng, ts)
 		if blocked, err := useShield(tx, t.id, at); err != nil || blocked {

@@ -499,3 +499,31 @@ func TestArtefactForge(t *testing.T) {
 	}
 	assert.InDelta(t, 10000*st.ForgeArt[1].Rare, rare, 250)
 }
+
+// TestMidasCharmPaysACharacter (R12): the Midas Charm pays a slopcoin for
+// every character.
+func TestMidasCharmPaysACharacter(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.TouchUser("a", "Name a"))
+	require.NoError(t, startEffect(s.db, "a", game.EffectMidas, t0))
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 57)}, Cursor{}))
+	assert.Equal(t, int64(57), coins(t, s, "a"))
+}
+
+// TestTauntHalvesAttacks (R12): attacks land on the Taunt's holder alone, at
+// half strength.
+func TestTauntHalvesAttacks(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 50), hit(2, "b", 50)}, Cursor{}))
+	require.NoError(t, startEffect(s.db, "a", game.EffectTaunt, t0))
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	_, _, boss, err := currentRaid(tx)
+	require.NoError(t, err)
+	require.NoError(t, bossAttack(tx, 0, boss, 1, rand.New(rand.NewPCG(1, 1)), t0))
+	require.NoError(t, tx.Commit())
+	a := vitalsAt(t, s, "a", t0)
+	full := game.SweepShare(1, boss.Variant, sweepKills(0))
+	assert.InDelta(t, float64(a.max)*(1-full*game.TauntShare), a.hp, 1e-9, "half the attack")
+	assert.InDelta(t, 100, vitalsAt(t, s, "b", t0).hp, 1e-9, "b is spared")
+}
