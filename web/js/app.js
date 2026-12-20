@@ -2074,17 +2074,43 @@ function drawAdrenaline(me) {
     tip(bar, !arts.length ? `${how} You have no artefacts.`
         : ready.length ? `${how} Enough free for: ${ready.join(', ')}.` : `${how} Not enough free for any of your artefacts.`).tabIndex = -1;
     const boost = $('#boost');
-    boost.hidden = me.boost <= 1;
-    if (me.boost > 1) nums(boost, `${me.boost}× damage · ${timeLeft(me.boost_left)} left`);
-    // The other artefacts running, a chip each.
     const fx = $('#effects');
-    fx.replaceChildren(...(me.effects || []).map((e) => nums(el('span', `boost fx fx-${e.effect}`), `${e.name} · ${timeLeft(e.left)}`)));
+    // A × waiting for its second click survives the redraw a message brings.
+    if (boost.querySelector('.armed') || fx.querySelector('.armed')) return;
+    boost.hidden = me.boost <= 1;
+    if (me.boost > 1) {
+        nums(boost, `${me.boost}× damage · ${timeLeft(me.boost_left)} left`);
+        boost.append(stopButton('damage', `${me.boost}× damage`));
+    }
+    // The other artefacts running, a chip each, with a × to stop it.
+    fx.replaceChildren(...(me.effects || []).map((e) => {
+        const c = nums(el('span', `boost fx fx-${e.effect}`), `${e.name} · ${timeLeft(e.left)}`);
+        if (e.effect !== 'hourglass') c.append(stopButton(e.effect, e.name));
+        return c;
+    }));
     if (me.second_wind) {
         fx.append(tip(el('span', `boost fx fx-wind${me.second_wind === 'spent' ? ' spent' : ''}`), me.second_wind === 'ready'
             ? 'Second Wind: the next knockout leaves you on 1 HP instead.'
             : 'Second Wind is spent: it comes back when you kill your own boss.'));
         fx.lastChild.textContent = `Second Wind · ${me.second_wind}`;
     }
+}
+
+/**
+ * stopButton is a running artefact's ×: it ends it early (asks twice), and
+ * what it held of the adrenaline bar is free again, so a gun with a smaller
+ * bar can be worn (20 Dec 2026, the user). No refund.
+ */
+function stopButton(effect, name) {
+    const b = el('button', 'fx-stop', '×');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Stop ${name}`);
+    tip(b, `Stop ${name} now. Its adrenaline is free again; the artefact is used up.`);
+    b.addEventListener('click', () => confirmTwice(b, 'Stop?', () => {
+        b.classList.remove('armed'); // so the redraw that follows isn't held back
+        act('/api/deactivate', { effect }, b);
+    }));
+    return b;
 }
 
 /** timeLeft is a short "7 min" or "1 h 50 min". */

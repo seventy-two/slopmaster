@@ -122,7 +122,7 @@ func barHolds(q querier, user string, w *game.Weapon, now time.Time) error {
 		if w == nil {
 			what = "with no weapon the bar is"
 		}
-		return refuse("Your artefacts are holding %d adrenaline; %s %d. Wait for some to end first.", int(held), what, int(bar))
+		return refuse("Your artefacts are holding %d adrenaline; %s %d. Stop one first (the × on it, under your adrenaline) or wait for it to end.", int(held), what, int(bar))
 	}
 	return nil
 }

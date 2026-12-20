@@ -63,6 +63,7 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("GET /api/cast", s.cast)
 	s.mux.Handle("GET /api/events", s.Hub)
 	s.mux.HandleFunc("POST /api/use", s.use)
+	s.mux.HandleFunc("POST /api/deactivate", s.deactivate)
 	s.mux.HandleFunc("POST /api/unequip", s.unequip)
 	s.mux.HandleFunc("POST /api/sell", s.sell)
 	s.mux.HandleFunc("POST /api/buy", s.buy)
@@ -426,6 +427,20 @@ func (s *Server) potMelt(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Mu.Lock()
 	msg, err := s.Store.PotMelt(user, body.Kind, s.Now())
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
+}
+
+func (s *Server) deactivate(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Effect game.Effect `json:"effect"`
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	msg, err := s.Store.Deactivate(user, body.Effect, s.Now())
 	s.Mu.Unlock()
 	s.actionResult(w, user, msg, err)
 }

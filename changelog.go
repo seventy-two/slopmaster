@@ -13,9 +13,11 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
-	{"2026-12-20", "Bag: show everything at once; a countdown fix", []string{
+	{"2026-12-20", "Show all, stopping artefacts, fixes", []string{
 		"The bag has a Show all button next to its tabs: every kind of loot at once, one under another, each item as a full card with its Wear, Use and Sell buttons, as last season. Tabs switches back. Your choice is remembered.",
 		"Fixed: the countdown before a new raid boss could freeze until you reloaded the page.",
+		"Running artefacts have a × on their chip under your adrenaline: it stops one early and frees what it held, so you can switch to a gun with a smaller bar. The artefact is used up.",
+		"Evelyn's posts never ping @everyone or @here, even when a boss says it.",
 	}},
 	{"2026-12-20", "Season 3", []string{
 		"New season: everyone starts again. Names, logins, pets and the bot flags carry over; Season 2's scores are under Past seasons on the Season tab.",

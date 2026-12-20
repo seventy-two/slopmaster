@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/seventy-two/slopmaster/game"
@@ -72,4 +73,57 @@ func freeAdrenaline(q querier, user string, limit float64, at time.Time) (float6
 func reserve(q querier, user, kind string, cost int, until int64) error {
 	_, err := q.Exec(`INSERT INTO reserves (user, kind, cost, until) VALUES (?, ?, ?, ?)`, user, kind, cost, until)
 	return err
+}
+
+// Deactivate ends one of a player's running artefacts early (20 Dec 2026,
+// the user: holds over a plainer gun's bar locked people to their weapon).
+// effect is an artefact effect, or game.EffectDamage for the damage boost.
+// What it held of the bar is free at once; nothing is refunded. Once nothing
+// else runs, an Hourglass's hold goes too.
+func (s *Store) Deactivate(user string, effect game.Effect, now time.Time) (string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	var name string
+	if effect == game.EffectDamage {
+		p, err := loadPlayer(tx, user)
+		if err != nil {
+			return "", err
+		}
+		if p.boostAt(now) <= 1 {
+			return "", refuse("You have no damage artefact running.")
+		}
+		if _, err := tx.Exec(`UPDATE users SET boost = 1, boost_until = 0 WHERE id = ?`, user); err != nil {
+			return "", err
+		}
+		name = fmt.Sprintf("%d× damage", p.boost)
+	} else {
+		res, err := tx.Exec(`DELETE FROM effects WHERE user = ? AND kind = ? AND until > ?`, user, effect, now.Unix())
+		if err != nil {
+			return "", err
+		}
+		if n, _ := res.RowsAffected(); n == 0 || effect == game.EffectHourglass {
+			return "", refuse("That artefact isn't running.")
+		}
+		name = effectNames[effect]
+	}
+	if _, err := tx.Exec(`DELETE FROM reserves WHERE user = ? AND kind = ?`, user, effect); err != nil {
+		return "", err
+	}
+	var others int
+	if err := tx.QueryRow(`SELECT (SELECT COUNT(*) FROM effects WHERE user = ? AND until > ?) +
+		(SELECT COUNT(*) FROM users WHERE id = ? AND boost > 1 AND boost_until > ?)`, user, now.Unix(), user, now.Unix()).Scan(&others); err != nil {
+		return "", err
+	}
+	if others == 0 {
+		if _, err := tx.Exec(`DELETE FROM reserves WHERE user = ?`, user); err != nil {
+			return "", err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Stopped %s. Its adrenaline is free again.", name), nil
 }

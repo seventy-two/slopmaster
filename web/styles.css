@@ -1628,3 +1628,10 @@ body.has-hud { padding-bottom: 64px; }
 .changes .change + .change { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--bevel-lo); }
 .change-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 15px; }
 .changes .help-list { line-height: 1.5; }
+
+/* A running artefact's × (stop it early). */
+.fx-stop {
+    margin-left: 6px; padding: 0 5px; min-width: 0; min-height: 0; line-height: 1.2; font-size: 12px;
+    background: transparent; border: 1px solid currentColor; color: inherit; opacity: 0.7; clip-path: none; box-shadow: none;
+}
+.fx-stop:hover, .fx-stop:focus-visible { opacity: 1; }
