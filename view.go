@@ -336,7 +336,12 @@ type KillView struct {
 	Finisher string `json:"finisher,omitempty"`
 	// Awards are a raid kill's named awards (M2), an extra drop each.
 	Awards []Award `json:"awards,omitempty"`
-	At     int64   `json:"at"`
+	// Outcome is how a raid boss ended (R2): "killed", "wounded" (it got
+	// away with 30-60% done) or "escaped" (under 30%); "" for ladder kills
+	// and raid kills from before Season 3. Done is the share players did.
+	Outcome game.RaidOutcome `json:"outcome,omitempty"`
+	Done    float64          `json:"done,omitempty"`
+	At      int64            `json:"at"`
 }
 
 // ChannelName is the game's Discord channel as the page shows it (main sets it).
@@ -721,7 +726,7 @@ func (s *Store) Announcements(after int64) ([]KillView, error) {
 
 func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 	rows, err := s.db.Query(`SELECT k.id, k.kind, k.boss_idx, k.boss, COALESCE(u.name, ''), k.top, k.drops,
-		k.next_idx, k.next_variant, COALESCE(r.power, 1), COALESCE(r.mutator, ''), k.finisher, k.awards, k.at
+		k.next_idx, k.next_variant, COALESCE(r.power, 1), COALESCE(r.mutator, ''), k.finisher, k.awards, k.outcome, k.done, k.at
 		FROM kills k LEFT JOIN users u ON u.id = k.user LEFT JOIN raids r ON r.idx = k.next_idx `+tail, args...)
 	if err != nil {
 		return nil, err
@@ -735,7 +740,7 @@ func (s *Store) kills(tail string, args ...any) ([]KillView, error) {
 		var nextVariant game.Variant
 		var nextPower float64
 		var nextMut game.Mutator
-		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &nextMut, &k.Finisher, &awards, &k.At); err != nil {
+		if err := rows.Scan(&k.ID, &k.Kind, &k.BossIdx, &k.Boss, &k.User, &top, &drops, &nextIdx, &nextVariant, &nextPower, &nextMut, &k.Finisher, &awards, &k.Outcome, &k.Done, &k.At); err != nil {
 			return nil, err
 		}
 		if nextIdx >= 0 {

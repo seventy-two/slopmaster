@@ -275,3 +275,47 @@ func TestChatClockNextBoss(t *testing.T) {
 	require.NoError(t, s.db.QueryRow(`SELECT clock_start FROM raids WHERE idx = 1`).Scan(&clockStart))
 	assert.Equal(t, t0.Unix()+game.ChatGapSecs+game.RaidArrivalSecs, clockStart)
 }
+
+// TestRaidOutcomePays (R2): a raid boss that tires out pays by the share of
+// it players took off.
+func TestRaidOutcomePays(t *testing.T) {
+	for _, c := range []struct {
+		chars   int
+		outcome game.RaidOutcome
+		wall    int
+	}{
+		{400, game.Escaped, game.WallStart},
+		{2000, game.Wounded, game.WallStart + 1},
+		{3200, game.Killed, game.WallStart + game.WallPerRaid},
+	} {
+		t.Run(string(c.outcome), func(t *testing.T) {
+			s := openTestStore(t)
+			require.NoError(t, s.Apply([]Hit{hit(1, "a", c.chars)}, Cursor{}))
+			var dealt int64
+			require.NoError(t, s.db.QueryRow(`SELECT dmg FROM raid_dmg WHERE user = 'a'`).Scan(&dealt))
+			// Worn out: the next hit (1 damage) kills it.
+			require.NoError(t, s.Apply([]Hit{chatAt(2, "a", 1, t0.Add(4*time.Hour+time.Minute))}, Cursor{}))
+			done := float64(dealt+1) / game.RaidBaseHP
+			require.Equal(t, c.outcome, game.OutcomeOf(done), "the test's own numbers")
+			var xp int64
+			require.NoError(t, s.db.QueryRow(`SELECT xp FROM users WHERE id = 'a'`).Scan(&xp))
+			assert.Equal(t, c.outcome.XP(game.RaidKillXP+game.TopBonusXP, done), xp)
+			wall, err := wallOf(s.db)
+			require.NoError(t, err)
+			assert.Equal(t, c.wall, wall)
+			ks, err := s.kills(`WHERE k.kind = 'raid'`)
+			require.NoError(t, err)
+			require.Len(t, ks, 1)
+			assert.Equal(t, c.outcome, ks[0].Outcome)
+			assert.InDelta(t, done, ks[0].Done, 1e-9)
+			var weapons, total int
+			require.NoError(t, s.db.QueryRow(`SELECT COUNT(*), COALESCE(SUM(kind = 'weapon'), 0) FROM items WHERE user = 'a' AND source = ?`, ks[0].Boss).Scan(&total, &weapons))
+			if c.outcome == game.Escaped {
+				assert.Zero(t, weapons, "no weapon from a boss that got away")
+				assert.Equal(t, 1, total, "one extra, nothing for the killing blow or awards")
+			} else {
+				assert.Equal(t, 1, weapons)
+			}
+		})
+	}
+}

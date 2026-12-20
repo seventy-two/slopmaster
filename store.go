@@ -408,6 +408,10 @@ var migrations = []string{
 	`ALTER TABLE raids ADD COLUMN clock_start INTEGER;
 	 UPDATE raids SET clock_start = started;
 	 INSERT OR IGNORE INTO meta (key, value) VALUES ('chat_clock', strftime('%s', 'now') || ',' || strftime('%s', 'now'));`,
+	// 32: Season 3, R2: how a raid boss ended (killed, wounded or escaped;
+	// '' before this and for ladder kills) and the share of it players did.
+	`ALTER TABLE kills ADD COLUMN outcome TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE kills ADD COLUMN done REAL NOT NULL DEFAULT 1;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

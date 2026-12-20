@@ -1050,6 +1050,22 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 		return game.Boss{}, err
 	}
 	fast := age < game.FastKillSecs
+	// How it ended (R2): killed, wounded or got away, by the share of it as
+	// it spawned that players took off.
+	var size float64
+	var was game.Variant
+	if err := tx.QueryRow(`SELECT power, variant FROM raids WHERE idx = ?`, idx).Scan(&size, &was); err != nil {
+		return game.Boss{}, err
+	}
+	spawned := game.Raid(idx).With(was).Scaled(size).Mutated(wasMut)
+	done := 1.0
+	if spawned.HP > 0 {
+		done = math.Min(1, float64(total)/float64(spawned.HP))
+	}
+	outcome := game.OutcomeOf(done)
+	if outcome == game.Escaped {
+		awards = nil // nothing is paid for a boss that got away
+	}
 	// The highest level among the hitters, for the catch-up XP.
 	levels := map[string]int{}
 	topLevel := 1
@@ -1081,9 +1097,20 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 			place = rank
 			rank++
 		}
-		xp := game.KillXP(place, levels[h.id], topLevel, fast)
+		xp := outcome.XP(game.KillXP(place, levels[h.id], topLevel, fast), done)
 		if _, err := tx.Exec(`UPDATE users SET xp = xp + ? WHERE id = ?`, xp, h.id); err != nil {
 			return game.Boss{}, err
+		}
+		// A boss that got away gives one extra each and nothing more: no
+		// weapon, and no Finisher or award extras (R2).
+		if outcome == game.Escaped {
+			for _, it := range game.EscapedLoot(rng, cursed) {
+				if _, err := addItem(tx, h.id, it, boss.Name, at); err != nil {
+					return game.Boss{}, err
+				}
+				drops = append(drops, dropOf(h.name, it))
+			}
+			continue
 		}
 		loot := game.RaidLoot(rng, float64(h.dmg)/float64(total), lo.Trophy, boss, cursed, tier)
 		if h.id == finisher {
@@ -1110,12 +1137,6 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	} else if !q {
 		finishedBy, _ = playerName(tx, finisher)
 	}
-	var size float64
-	var was game.Variant
-	if err := tx.QueryRow(`SELECT power, variant FROM raids WHERE idx = ?`, idx).Scan(&size, &was); err != nil {
-		return game.Boss{}, err
-	}
-	spawned := game.Raid(idx).With(was).Scaled(size).Mutated(wasMut)
 	// A dead boss's dmg is its hit points as it spawned, not what was left
 	// of it after tiring (B5), so the season's biggest boss reads true.
 	if _, err := tx.Exec(`UPDATE raids SET dmg = ?, ended = ? WHERE idx = ?`, spawned.HP, at.Unix(), idx); err != nil {
@@ -1124,13 +1145,18 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	if err := reviveAll(tx, at); err != nil {
 		return game.Boss{}, err
 	}
+	// The wall moves by how it ended (R2): from here on it carries on from
+	// where it stands, a kill at a time.
+	wall, err := wallAt(tx, idx)
+	if err != nil {
+		return game.Boss{}, err
+	}
+	if err := setMeta(tx, "wall_base", fmt.Sprintf("%d,%d", wall+outcome.WallMove(), idx+1)); err != nil {
+		return game.Boss{}, err
+	}
 	// The next raid boss is sized by how this fight went (Season 2, S5):
 	// how long it took, and how much of it the players took off before it
 	// tired.
-	done := 1.0
-	if spawned.HP > 0 {
-		done = float64(total) / float64(spawned.HP)
-	}
 	power := max(1, size*game.NextRaidSize(age, done))
 	power = min(power, game.HPCap/(game.RaidBaseHP*4)) // never near the int64 limit, even as a Void
 	v := game.RollVariant(rng)
@@ -1154,7 +1180,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	// Discord hears about every RaidPostEvery-th raid boss only (18 Dec
 	// 2026, the user).
 	loud := (idx+1)%game.RaidPostEvery == 0
-	if err := addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, loud, idx + 1, v, finishedBy, awards}, at); err != nil {
+	if err := addKill(tx, kill{"raid", idx, boss.Name, "", top, drops, loud, idx + 1, v, finishedBy, awards, outcome, done}, at); err != nil {
 		return game.Boss{}, err
 	}
 	// The wall has moved on: bosses it made cheaper than the damage already
@@ -1197,7 +1223,7 @@ func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Ti
 		}
 		drops = append(drops, dropOf(p.name, it))
 	}
-	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, false, -1, "", "", nil}, at)
+	return addKill(tx, kill{"ladder", p.ladder, boss.Name, p.id, []TopHit{{p.name, boss.HP}}, drops, false, -1, "", "", nil, "", 1}, at)
 }
 
 // kill is a boss kill to record. Next is the raid boss that came after a
@@ -1213,6 +1239,8 @@ type kill struct {
 	nextVariant game.Variant
 	finisher    string // raid kills: who landed the killing blow ("" to leave unnamed)
 	awards      []Award
+	outcome     game.RaidOutcome // raid kills: killed, wounded or got away (R2)
+	done        float64          // raid kills: the share of it players took off
 }
 
 func addKill(tx *sql.Tx, k kill, at time.Time) error {
@@ -1232,9 +1260,9 @@ func addKill(tx *sql.Tx, k kill, at time.Time) error {
 	if k.user != "" {
 		u = k.user
 	}
-	_, err := tx.Exec(`INSERT INTO kills (kind, boss_idx, boss, user, top, drops, announce, next_idx, next_variant, finisher, awards, at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		k.kind, k.idx, k.boss, u, string(t), string(d), boolInt(k.announce), k.nextIdx, k.nextVariant, k.finisher, string(aw), at.Unix())
+	_, err := tx.Exec(`INSERT INTO kills (kind, boss_idx, boss, user, top, drops, announce, next_idx, next_variant, finisher, awards, outcome, done, at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		k.kind, k.idx, k.boss, u, string(t), string(d), boolInt(k.announce), k.nextIdx, k.nextVariant, k.finisher, string(aw), k.outcome, k.done, at.Unix())
 	return err
 }
 

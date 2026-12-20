@@ -1548,8 +1548,11 @@ function drawCutin(st) {
         const sub = el('div', 'ko-sub');
         const left = el('span', 'num');
         sub.append(ko.finisher ? `Finished by ${ko.finisher} · ` : '', 'next boss in ', left);
-        text.append(nums(el('div', 'ko-what'), `Raid ${fmt(ko.boss.idx + 1)} defeated`), el('div', 'ko-name', ko.boss.name), sub);
-        panel.append(pic, el('div', 'stamp', 'K.O.'), text);
+        // One that got away (R2) says so, without the K.O. stamp.
+        const fled = ko.outcome === 'escaped' || ko.outcome === 'wounded';
+        const what = ko.outcome === 'escaped' ? 'got away' : ko.outcome === 'wounded' ? 'got away wounded' : 'defeated';
+        text.append(nums(el('div', 'ko-what'), `Raid ${fmt(ko.boss.idx + 1)} ${what}`), el('div', 'ko-name', ko.boss.name), sub);
+        panel.append(pic, el('div', 'stamp', fled ? 'FLED' : 'K.O.'), text);
         box.replaceChildren(panel);
         arrivalClock(t.arrives, (n) => { left.textContent = clock(n); });
         koTimer = setTimeout(() => drawCutin(state), ko.until - Date.now());
@@ -2047,7 +2050,11 @@ function drawFeed(st) {
     for (const k of runs.slice(0, 5)) {
         const li = el('li');
         const what = el('span', '');
-        if (k.kind === 'raid') what.append(bossName(k.boss), ' defeated');
+        // How it ended (R2): killed, or it got away (wounded) with the share
+        // players did.
+        if (k.kind === 'raid' && k.outcome === 'escaped') what.append(bossName(k.boss), nums(el('span', 'got-away'), ` got away (${Math.floor(k.done * 100)}% done)`));
+        else if (k.kind === 'raid' && k.outcome === 'wounded') what.append(bossName(k.boss), nums(el('span', 'got-away'), ` got away wounded (${Math.floor(k.done * 100)}% done)`));
+        else if (k.kind === 'raid') what.append(bossName(k.boss), ' defeated');
         else if (k.n > 1) what.append(`${k.user} beat `, bossName(k.first), ' → ', bossName(k.last), ` (${k.n})`);
         else what.append(`${k.user} beat `, bossName(k.boss));
         if (k.finisher) what.append(el('div', 'sub', `Finished by ${k.finisher}`));
@@ -2310,7 +2317,7 @@ function draw(st) {
     // A raid kill seen live: her K.O. card shows for a few seconds (U5).
     if (prev && st.raid.idx > prev.raid.idx && st.threat.arrives) {
         const k = st.kills.find((x) => x.kind === 'raid');
-        ko = { boss: prev.raid, finisher: k?.finisher || '', until: Date.now() + KO_MS };
+        ko = { boss: prev.raid, finisher: k?.finisher || '', outcome: k?.outcome || '', until: Date.now() + KO_MS };
     }
     drawThreat(st);
     drawFeed(st);

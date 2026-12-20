@@ -839,3 +839,18 @@ func TestStrongRaids(t *testing.T) {
 		assert.Contains(t, []Variant{Mecha, Nuclear, Void}, v)
 	}
 }
+
+func TestRaidOutcomes(t *testing.T) {
+	assert.Equal(t, Killed, OutcomeOf(1))
+	assert.Equal(t, Killed, OutcomeOf(0.6))
+	assert.Equal(t, Wounded, OutcomeOf(0.59))
+	assert.Equal(t, Wounded, OutcomeOf(0.3))
+	assert.Equal(t, Escaped, OutcomeOf(0.29))
+	assert.Equal(t, int64(1250), Killed.XP(1250, 0.7))
+	assert.Equal(t, int64(625), Wounded.XP(1250, 0.4))
+	assert.Equal(t, int64(125), Escaped.XP(1250, 0.1))
+	assert.Equal(t, int64(0), Escaped.XP(1250, 0))
+	assert.Equal(t, 2, Killed.WallMove())
+	assert.Equal(t, 1, Wounded.WallMove())
+	assert.Equal(t, 0, Escaped.WallMove())
+}
