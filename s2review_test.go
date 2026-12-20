@@ -551,8 +551,8 @@ func TestDailyJobs(t *testing.T) {
 	assert.True(t, jobs[2].Group)
 	require.Equal(t, game.JobRaidMsgs, jobs[0].Kind)
 	assert.Equal(t, "Hit the raid boss with 15 messages", jobs[0].Text)
-	assert.Equal(t, int64(1500), jobs[0].Reward.Coins)
-	assert.Equal(t, "an Artefact Chest and a Red Key", jobs[2].Reward.Text)
+	assert.Equal(t, []string{"crate7"}, jobs[0].Reward.Things)
+	assert.Equal(t, "a Legendary Crate, an Artefact Chest and a Red Key", jobs[2].Reward.Text)
 
 	s := openTestStore(t)
 	dailyJobs = game.DailyJobs
@@ -561,7 +561,8 @@ func TestDailyJobs(t *testing.T) {
 		hs = append(hs, hit(uint64(10+i), "a", 20))
 	}
 	require.NoError(t, s.Apply(hs, Cursor{}))
-	assert.Equal(t, int64(1500), coins(t, s, "a"), "paid once, at 15")
+	assert.True(t, bagHas(t, s, "a", "Ancient Crate"), "paid at 15")
+	assert.Zero(t, coins(t, s, "a"))
 	me := mine(t, s, "a")
 	require.Len(t, me.Jobs, 3)
 	assert.Equal(t, 16, me.Jobs[0].Have)
@@ -585,7 +586,7 @@ func TestDailyJobs(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, jobDone(tx, "b", game.JobRaidCrits, 1, t0))
 	require.NoError(t, tx.Commit())
-	assert.True(t, bagHas(t, s, "a", "Artefact Chest") && bagHas(t, s, "a", "Red Key"))
+	assert.True(t, bagHas(t, s, "a", "Artefact Chest") && bagHas(t, s, "a", "Red Key") && bagHas(t, s, "a", "Legendary Crate"))
 	assert.True(t, bagHas(t, s, "b", "Artefact Chest"), "everyone who helped")
 	assert.False(t, bagHas(t, s, "bot", "Artefact Chest"), "bots don't take jobs")
 	st, err := s.State("b", t0)

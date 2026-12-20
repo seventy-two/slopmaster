@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"math/rand/v2"
+	"slices"
 	"strings"
 )
 
@@ -57,13 +58,14 @@ var groupJobs = []Job{
 }
 
 // personalRewards are what a personal job may pay (one picked a job).
+// (20 Dec 2026, the user: coins and keys were poor next to kill loot) the
+// shop's tiered weapon crates: Ancient two times in three, Legendary one.
 var personalRewards = []Reward{
-	{Coins: 500}, {Coins: 1000}, {Coins: 1500},
-	{Things: []string{"redkey"}}, {Things: []string{"orangekey"}}, {Things: []string{"crowbar"}},
+	{Things: []string{"crate7"}}, {Things: []string{"crate7"}}, {Things: []string{"crate8"}},
 }
 
 // GroupReward is what the group job pays everyone who helped.
-var GroupReward = Reward{Things: []string{"artchest", "redkey"}}
+var GroupReward = Reward{Things: []string{"crate8", "artchest", "redkey"}}
 
 // DailyJobs are a day's ("2026-12-19") three jobs: two personal, then the
 // group one.
@@ -97,8 +99,10 @@ func (rw Reward) Describe() string {
 	}
 	out := ""
 	for i, t := range rw.Things {
-		if i > 0 {
+		if i > 0 && i == len(rw.Things)-1 {
 			out += " and "
+		} else if i > 0 {
+			out += ", "
 		}
 		name := Things[t].Name
 		if strings.ContainsRune("AEIOU", rune(name[0])) {
@@ -121,18 +125,15 @@ func commaInt(n int64) string {
 
 // PersonalRewardsText says what a personal job may pay, for Help.
 func PersonalRewardsText() string {
-	var lo, hi int64
 	var things []string
 	for _, rw := range personalRewards {
-		if rw.Coins > 0 {
-			if lo == 0 || rw.Coins < lo {
-				lo = rw.Coins
-			}
-			hi = max(hi, rw.Coins)
-		} else {
-			things = append(things, rw.Describe())
+		if d := rw.Describe(); !slices.Contains(things, d) {
+			things = append(things, d)
 		}
 	}
+	if len(things) == 1 {
+		return things[0]
+	}
 	last := len(things) - 1
-	return fmt.Sprintf("%s to %s slopcoin, %s or %s", commaInt(lo), commaInt(hi), strings.Join(things[:last], ", "), things[last])
+	return fmt.Sprintf("%s or %s", strings.Join(things[:last], ", "), things[last])
 }
