@@ -235,6 +235,34 @@ type MeView struct {
 	Jobs []JobView `json:"jobs"`
 }
 
+// ForgeView is a Forge recipe for its chooser (U13): what goes in, the chest
+// whose odds it rolls on, and the chance of a rare power-up (one of the
+// weight-4-or-less ones, game.RarePowerUp) next to a normal drop's.
+type ForgeView struct {
+	game.ForgeRecipe
+	Rare     float64 `json:"rare"`
+	RareBase float64 `json:"rare_base"`
+}
+
+// rareShare is the chance of a rare power-up on a power-up table flattened by exp.
+func rareShare(exp float64) float64 {
+	p := 0.0
+	for _, o := range game.FlatOdds(true, exp) {
+		if game.RarePowerUp(o.ID) {
+			p += o.P
+		}
+	}
+	return p
+}
+
+func forgeViews() []ForgeView {
+	var out []ForgeView
+	for _, f := range game.ForgeRecipes {
+		out = append(out, ForgeView{ForgeRecipe: f, Rare: rareShare(f.Exp), RareBase: rareShare(1)})
+	}
+	return out
+}
+
 // ShopView is something the shop sells.
 type ShopView struct {
 	Thing string    `json:"thing"`
@@ -319,7 +347,7 @@ type State struct {
 	Events  []EventView  `json:"events"`
 	Shop    []ShopView   `json:"shop"`
 	// Forge is what the Forge takes (M5), cheapest first.
-	Forge []game.ForgeRecipe `json:"forge"`
+	Forge []ForgeView `json:"forge"`
 	// Exchange is the Slop Exchange's running auctions.
 	Exchange []ListingView `json:"exchange"`
 	// ExchangeNews is the newest sales and unsold auctions, for the Exchange
@@ -371,7 +399,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if st.ExchangeNews, err = s.events(`WHERE kind = 'exchange' AND post = 0 ORDER BY id DESC LIMIT 4`); err != nil {
 		return nil, err
 	}
-	st.Forge = game.ForgeRecipes
+	st.Forge = forgeViews()
 	for _, sh := range game.Shop {
 		t := game.Things[sh.Thing]
 		st.Shop = append(st.Shop, ShopView{Thing: sh.Thing, Name: t.Name, Desc: t.Desc, Price: sh.Price, Kind: t.Kind})

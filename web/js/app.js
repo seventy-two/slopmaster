@@ -897,10 +897,6 @@ function sellButton(it) {
     return b;
 }
 
-/** Bag groups the player has folded away, kept between visits. */
-const CLOSED_KEY = 'slop:bag-closed';
-const closedGroups = new Set((localStorage.getItem(CLOSED_KEY) ?? (innerWidth < 700 ? KIND_ORDER.map(([k]) => k).join(',') : '')).split(',').filter(Boolean));
-
 /** Rarities the bulk sell can go up to, and the last choice. */
 const SELL_UPTO = ['Junk', 'Common', 'Superior', 'Heroic', 'Fabled', 'Eternal', 'Mythic', 'Ancient', 'Legendary', 'Ultimate'];
 const UPTO_KEY = 'slop:sell-upto';
@@ -948,20 +944,52 @@ function forgeable(it, count) {
 }
 
 /**
- * forgeButtons adds the Forge's buttons to a stack of one power-up: melt
- * five (or ten) and some slopcoin into one rolled on a rich chest's odds.
+ * forgeButtons adds the Forge's one button to a stack of one power-up big
+ * enough for it (U13): it opens a chooser with each recipe.
  */
 function forgeButtons(row, it, count) {
     if (!forgeable(it, count)) return;
+    const b = el('button', 'forge', 'Forge');
+    tip(b, `Melt spare ${it.name} and slopcoin into one new power-up, likelier to be a rare one.`).tabIndex = 0;
+    b.addEventListener('click', () => forgeDialog(it, count));
+    row.append(b);
+}
+
+/** pctText is a chance as a short percentage: 12%, 3.4%, 0.6%. */
+const pctText = (p) => `${p >= 0.1 ? Math.round(p * 100) : (p * 100).toFixed(1)}%`;
+
+/**
+ * forgeDialog lists the Forge's recipes for a stack (U13): what goes in,
+ * what comes out and the odds of a rare one, greyed when you're short of
+ * copies or slopcoin.
+ */
+function forgeDialog(it, count) {
+    const d = $('#sell-dialog');
+    d.replaceChildren(el('h2', '', `Forge ${it.name} ×${count}`));
+    const coins = state?.me?.slopcoin || 0;
+    const list = el('div', 'forge-list');
     state.forge.forEach((f, i) => {
-        if (count < f.melt) return;
-        const b = nums(el('button', 'forge'), `Forge ${f.melt} · ${fmt(f.price)}`);
-        tip(b, `Melt ${f.melt} ${it.name} and ${fmt(f.price)} slopcoin into one power-up rolled on the ${f.name}'s odds (rare ones much likelier).`);
-        // Not greyed out when short of slopcoin: the bag doesn't redraw on
-        // coins alone, and the Forge says what it costs.
-        b.addEventListener('click', () => act('/api/forge', { thing: it.thing, recipe: i }, b));
-        row.append(b);
+        const short = count < f.melt ? `need ${f.melt}` : coins < f.price ? `need ${fmt(f.price)} slopcoin` : '';
+        const b = el('button', `forge-opt${short ? ' no' : ''}`);
+        b.type = 'button';
+        b.disabled = !!short;
+        const what = el('span', 'fo-what');
+        what.append(nums(el('span', 'fo-in'), `${f.melt} →`));
+        const text = el('span', 'fo-text');
+        text.append(nums(el('b', ''), `1 power-up on the ${f.name}'s odds`),
+            nums(el('small', ''), `Rare power-ups ${pctText(f.rare)} (a normal drop: ${pctText(f.rare_base)})`));
+        what.append(text);
+        b.append(what, nums(el('span', 'fo-price'), short || fmt(f.price)));
+        b.addEventListener('click', () => {
+            d.close();
+            act('/api/forge', { thing: it.thing, recipe: i });
+        });
+        list.append(b);
     });
+    const cancel = el('button', 'quiet', 'Cancel');
+    cancel.addEventListener('click', () => d.close());
+    d.append(el('p', 'muted', `Melt copies of ${it.name} and slopcoin into one new power-up. Slotted ones don't count.`), list, cancel);
+    d.showModal();
 }
 
 /** miniItem is a folded bag group's line for an item: sprite, name, count. */
@@ -1056,54 +1084,106 @@ function drawGear(me) {
     }
     drawPet(me);
 
+    drawBag(me);
+}
+
+/** The bag tab showing (U12), kept between visits. */
+const TAB_KEY = 'slop:bag-tab';
+let bagTab = localStorage.getItem(TAB_KEY) || 'weapon';
+/** New loot not yet looked at, by item id: a dot on its tab (and a count on the phone's Bag tab). */
+const unseen = new Set();
+
+/**
+ * drawBag fills the bag as tabs (U12): Weapons, Power-ups, Kits, Chests,
+ * Keys, Artefacts (and Pets), each with its count and a dot for new loot.
+ * One shows at a time. Weapons are cards along the top row and short lines
+ * under them; every other tab is short lines, the card on hover or pinned
+ * open on a click.
+ */
+function drawBag(me) {
     const bag = $('#bag');
     bag.replaceChildren();
     // Only kinds the bag draws: anything else would be counted but invisible.
     const loose = me.items.filter((i) => !i.equipped && KIND_ORDER.some(([k]) => k === i.kind));
     nums($('#bag-count'), loose.length ? `${fmt(loose.length)} item${loose.length === 1 ? '' : 's'}` : '');
+    if (knownItems) for (const i of loose) if (!knownItems.has(i.id)) unseen.add(i.id);
+    for (const id of unseen) if (!loose.some((i) => i.id === id)) unseen.delete(id);
     if (!loose.length) {
         bag.append(el('p', 'empty', 'Kill bosses for loot.'));
+        markTabs();
         return;
     }
-    for (const [kind, label] of KIND_ORDER) {
-        const these = loose.filter((i) => i.kind === kind).sort(bagOrder);
-        if (!these.length) continue;
-        const group = el('div', `bag-group${closedGroups.has(kind) ? ' closed' : ''}`);
-        const toggle = el('button', 'bag-toggle');
-        toggle.type = 'button';
-        toggle.setAttribute('aria-expanded', String(!closedGroups.has(kind)));
-        toggle.append(el('h3', '', label), nums(el('span', 'tag'), `${these.length}`));
-        toggle.addEventListener('click', () => {
-            const closed = group.classList.toggle('closed');
-            toggle.setAttribute('aria-expanded', String(!closed));
-            closedGroups[closed ? 'add' : 'delete'](kind);
-            localStorage.setItem(CLOSED_KEY, [...closedGroups].join(','));
+    const kinds = KIND_ORDER.filter(([k]) => loose.some((i) => i.kind === k));
+    if (!kinds.some(([k]) => k === bagTab)) bagTab = kinds[0][0];
+    // What's in the tab you're looking at counts as seen.
+    for (const i of loose) if (i.kind === bagTab) unseen.delete(i.id);
+    const tabs = el('div', 'bagtabs');
+    tabs.setAttribute('role', 'tablist');
+    for (const [kind, label] of kinds) {
+        const n = loose.filter((i) => i.kind === kind).length;
+        const t = el('button', kind === bagTab ? 'on' : '');
+        t.type = 'button';
+        t.setAttribute('role', 'tab');
+        t.setAttribute('aria-selected', String(kind === bagTab));
+        t.append(label, ' ', el('span', 'num', fmt(n)));
+        if (loose.some((i) => i.kind === kind && unseen.has(i.id))) {
+            t.append(el('i', 'dot'));
+            t.setAttribute('aria-label', `${label}, ${n}, new loot`);
+        }
+        t.addEventListener('click', () => {
+            bagTab = kind;
+            localStorage.setItem(TAB_KEY, kind);
+            closePin();
+            drawBag(state.me);
         });
-        group.append(toggle);
-        if (kind === 'weapon') group.append(weaponTools(these));
+        tabs.append(t);
+    }
+    bag.append(tabs);
+    const these = loose.filter((i) => i.kind === bagTab).sort(bagOrder);
+    const group = el('div', 'bag-group');
+    group.setAttribute('role', 'tabpanel');
+    if (bagTab === 'weapon') group.append(weaponTools(these));
+    // Weapons and pets are each their own; the rest stack by what they are.
+    const groups = new Map();
+    for (const it of these) {
+        const key = bagTab === 'weapon' || bagTab === 'pet' ? `#${it.id}` : it.thing;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(it);
+    }
+    const fresh = (same) => knownItems && same.some((i) => !knownItems.has(i.id));
+    if (bagTab === 'weapon') {
         const ul = el('ul', 'bag');
-        const mini = el('ul', 'bag-mini');
-        // Weapons and pets are each their own; the rest stack by what they are.
-        const groups = new Map();
-        for (const it of these) {
-            const key = kind === 'weapon' || kind === 'pet' ? `#${it.id}` : it.thing;
-            if (!groups.has(key)) groups.set(key, []);
-            groups.get(key).push(it);
-        }
         for (const same of groups.values()) {
-            const fresh = knownItems && same.some((i) => !knownItems.has(i.id));
             const li = el('li');
-            li.append(itemCard(same[0], { count: same.length, fresh }));
+            li.append(itemCard(same[0], { count: same.length, fresh: fresh(same) }));
             ul.append(li);
-            mini.append(miniItem(same[0], same.length));
         }
-        group.append(ul, mini);
-        const fit = kind === 'weapon' ? topRowOnly(group, ul, groups) : null;
+        group.append(ul);
+        const fit = topRowOnly(group, ul, groups);
         bag.append(group);
         // Fold the weapons at once, not when the resize observer gets round to
         // it a frame later: until then every weapon was a full card, the bag
         // was a screen taller, and the page jumped and played effects off target.
-        if (fit) fit();
+        fit();
+    } else {
+        const mini = el('ul', 'bag-mini');
+        for (const same of groups.values()) {
+            const li = miniItem(same[0], same.length);
+            if (fresh(same)) li.classList.add('new');
+            mini.append(li);
+        }
+        group.append(mini);
+        bag.append(group);
+    }
+    markTabs();
+}
+
+/** markTabs puts the count of unseen loot on the phone's Bag tab (U17). */
+function markTabs() {
+    const b = $('.jump [data-tab="bag"] .badge');
+    if (b) {
+        b.textContent = unseen.size ? fmt(unseen.size) : '';
+        b.hidden = !unseen.size;
     }
 }
 
@@ -1406,7 +1486,12 @@ function drawThreat(st) {
     }
 }
 
-/** drawShop lists what slopcoin buys: a short row each, its full card on
+/** The shop's crates and chests start folded (U18); opening them is remembered. */
+const SHOP_KEY = 'slop:shop-chests';
+
+/** drawShop lists what slopcoin buys in two groups (U18): the everyday
+ * things (kits, keys, today's deal) open, the crates and chests folded to a
+ * line with their count and prices. Each is a short row, its full card on
  * hover and pinned open (blurb whole, with Buy) on a click or tap. */
 function drawShop(st, me) {
     nums($('#shop-coins'), `${fmt(me.slopcoin)} slopcoin`);
@@ -1415,25 +1500,49 @@ function drawShop(st, me) {
     const open = pinned && ul.contains(pinned.li) ? pinned.li.dataset.thing : '';
     if (open) closePin();
     ul.replaceChildren();
-    for (const s of st.shop) {
-        const row = shopCard(s, me);
-        row.classList.add('row');
-        tipCard(row, () => shopCard(s, me));
-        row.dataset.thing = s.thing;
-        row.setAttribute('role', 'button');
-        row.setAttribute('aria-expanded', 'false');
-        row.addEventListener('click', (ev) => {
+    const chests = st.shop.filter((x) => x.kind === 'chest' && !x.deal);
+    const everyday = [...st.shop.filter((x) => x.deal), ...st.shop.filter((x) => x.kind !== 'chest' && !x.deal)];
+    const shut = localStorage.getItem(SHOP_KEY) !== 'open';
+    const row = (s) => {
+        const r = shopCard(s, me);
+        r.classList.add('row');
+        tipCard(r, () => shopCard(s, me));
+        r.dataset.thing = s.thing;
+        r.setAttribute('role', 'button');
+        r.setAttribute('aria-expanded', 'false');
+        r.addEventListener('click', (ev) => {
             if (ev.target.closest('button')) return; // Buy buys; the rest of the row opens the card
-            if (pinned?.li === row) closePin();
-            else pinCard(row, () => shopCard(s, me));
+            if (pinned?.li === r) closePin();
+            else pinCard(r, () => shopCard(s, me));
         });
-        row.addEventListener('keydown', (ev) => {
-            if (ev.target === row && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); row.click(); }
+        r.addEventListener('keydown', (ev) => {
+            if (ev.target === r && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); r.click(); }
         });
         const li = el('li');
-        li.append(row);
-        ul.append(li);
-        if (s.thing === open) pinCard(row, () => shopCard(s, me));
+        li.append(r);
+        return li;
+    };
+    for (const s of everyday) ul.append(row(s));
+    if (chests.length) {
+        const prices = chests.map((x) => x.price);
+        const head = el('li', 'shop-fold');
+        const t = el('button', 'shop-toggle');
+        t.type = 'button';
+        t.setAttribute('aria-expanded', String(!shut));
+        t.append(el('span', 'st-name', 'Crates and chests'), nums(el('span', 'tag'), `${chests.length} · ${short(Math.min(...prices))}–${short(Math.max(...prices))}`));
+        t.addEventListener('click', () => {
+            localStorage.setItem(SHOP_KEY, shut ? 'open' : 'shut');
+            closePin();
+            drawShop(st, me);
+            markMore();
+        });
+        head.append(t);
+        ul.append(head);
+        if (!shut) for (const s of chests) ul.append(row(s));
+    }
+    if (open) {
+        const r = ul.querySelector(`[data-thing="${open}"]`);
+        if (r) pinCard(r, () => shopCard(st.shop.find((x) => x.thing === open), me));
     }
 }
 

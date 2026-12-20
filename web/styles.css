@@ -192,7 +192,7 @@ button:hover:not(:disabled) { color: var(--accent); box-shadow: inset 0 0 0 1px 
 button:active:not(:disabled) { border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo); }
 /* Keyboard focus: an inset ring, since the notched corners clip any outline. */
 button:focus-visible { outline: none; color: var(--accent-2); box-shadow: inset 0 0 0 2px var(--accent-2); }
-a:focus-visible, [data-tip]:focus-visible, .bag-toggle:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+a:focus-visible, [data-tip]:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 
 .notice {
     width: min(calc(var(--page) - 32px), calc(100% - 32px)); margin: 8px auto 0; padding: 10px 14px;
@@ -669,9 +669,9 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     button { min-height: 34px; padding: 6px 14px; }
     .item-actions { gap: 10px; }
     .item-actions button { padding: 6px 14px; }
-    /* A bag group's heading (it folds the group) and the sell-up-to picker, as tall as the buttons. */
-    .bag-toggle { min-height: 0; margin-top: 6px; padding: 10px 0; }
+    /* The sell-up-to picker, as tall as the buttons. */
     .bag-tools select { min-height: 34px; }
+    .bag-mini li.fold-item { min-height: 36px; }
 }
 .item.cursed {
     border-color: var(--hp); box-shadow: 0 0 10px color-mix(in srgb, var(--hp) 40%, transparent);
@@ -906,8 +906,21 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .threat .tired { color: var(--rage); font-weight: 600; }
 .threat .rally { color: var(--coin); white-space: nowrap; }
 .threat .sep { color: var(--muted); }
-/* The Forge's buttons on a power-up stack (M5). */
+/* The Forge's button on a power-up stack (M5), and its chooser (U13). */
 .item-actions button.forge { color: var(--coin); }
+.forge-list { display: grid; gap: 6px; margin: 4px 0 6px; }
+.forge-opt {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left;
+    text-transform: none; letter-spacing: 0; font: 13px/1.35 "Petrov Sans", system-ui, sans-serif; padding: 8px 10px; clip-path: none;
+}
+.forge-opt .fo-what { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.forge-opt .fo-in { font: 600 20px/1 var(--num-font); color: var(--accent); flex: none; }
+.forge-opt .fo-text { display: grid; }
+.forge-opt .fo-text b { font-weight: 600; }
+.forge-opt .fo-text small { color: var(--muted); font-size: 12px; }
+.forge-opt .fo-price { font: 600 16px/1 var(--num-font); color: var(--coin); white-space: nowrap; }
+.forge-opt.no { opacity: 0.45; }
+.forge-opt.no .fo-price { color: var(--muted); font-size: 13px; }
 /* Raid awards on a kill in Recent (M2). */
 .feed .awards { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 12px; color: var(--muted); margin-top: 1px; }
 .feed .awards .aw { min-width: 0; overflow-wrap: anywhere; }
@@ -1227,24 +1240,20 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .guest #raid-top { max-height: calc(5 * var(--top-row)); }
 }
 
-/* Bag groups fold away. Folded, a group is a short list of what's in it:
-   sprite, name and count, no descriptions or buttons. */
-.bag-toggle {
-    all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
-    display: flex; align-items: baseline; gap: 8px;
-    margin: 12px 0 6px; padding: 4px 0; border-bottom: 1px solid var(--line);
+/* The bag as tabs (U12): one kind at a time, each with its count and a dot
+   for loot you haven't looked at. Weapons are cards along the top row and
+   short lines under them; the other tabs are short lines: sprite, name and
+   count, the card on hover or pinned open on a click. */
+.bagtabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.bagtabs button {
+    position: relative; font-size: 11px; padding: 6px 10px; color: var(--muted); background: var(--inset); clip-path: none;
+    border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
 }
-.bag-toggle h3 { margin: 0; }
-.bag-toggle::before {
-    content: "–"; font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); width: 1em;
-}
-.bag-group.closed .bag-toggle::before { content: "+"; }
-.bag-toggle .tag { margin-left: auto; }
-.bag-toggle:hover h3 { color: var(--accent); }
-.bag-group.closed > .bag { display: none; }
-.bag-group:not(.closed) > .bag-mini:not(.bag-rest) { display: none; }
-.bag-group.closed > .bag-rest { display: none; }
+.bagtabs button .num { color: var(--accent); }
+.bagtabs button.on { color: var(--ink); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 25%, transparent), transparent), var(--inset); box-shadow: inset 0 -2px 0 var(--accent); }
+.bagtabs .dot { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; background: #ff4d6d; box-shadow: 0 0 6px #ff4d6d; }
 .bag-rest { margin-top: 4px; }
+.bag-mini li.new .fold-name { text-decoration: underline 2px color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
 .bag-mini {
     list-style: none; margin: 0 0 6px; padding: 0;
     display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px;
@@ -1370,7 +1379,6 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 /* Try on all / Sell unidentified, under the Weapons heading. */
 .bag-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0 0 8px; align-items: center; }
 .bag-tools:empty { display: none; }
-.bag-group.closed .bag-tools { display: none; }
 .bag-tools select { font: inherit; font-size: 13px; padding: 3px 4px; background: var(--inset); color: var(--ink); border: 1px solid var(--line); }
 /* The daily deal: a gold wash and a tag. */
 .shop-item.deal { background: linear-gradient(100deg, color-mix(in srgb, #e8b931 22%, transparent), transparent 70%), var(--panel-2, transparent); }
@@ -1428,3 +1436,16 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 @media (prefers-reduced-motion: reduce) { .bark { animation: none; } }
 @media (min-width: 1260px) and (max-width: 1499px) { .bark { left: 124px; max-width: calc(100% - 134px); } }
 @media (max-width: 520px) { .bark { left: 116px; top: 8px; max-width: calc(100% - 120px); font-size: 14px; } }
+/* The shop's two groups (U18): crates and chests fold to one line. */
+.shop .shop-fold { grid-column: 1 / -1; }
+.shop-toggle {
+    all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: baseline; gap: 8px;
+    margin: 6px 0 2px; padding: 6px 0 4px; border-bottom: 1px solid var(--line);
+}
+.shop-toggle::before { content: "+"; font: 11px "Silkscreen", monospace; color: var(--accent); width: 1em; }
+.shop-toggle[aria-expanded="true"]::before { content: "–"; }
+.shop-toggle .st-name { font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); }
+.shop-toggle .tag { margin-left: auto; }
+.shop-toggle:hover .st-name { color: var(--accent); }
+.shop-toggle:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+@media (pointer: coarse) { .shop-toggle { padding: 10px 0 8px; } }
