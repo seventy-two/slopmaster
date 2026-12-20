@@ -235,9 +235,10 @@ var Shop = []struct {
 	Price int64
 }{
 	{"medkit", 50}, {"repair", 60}, {"upgrade", 120}, {"gold", 300},
-	// The Extractor (the Season 2 review, T9): ten times its sell price, the
+	// The Extractor (the Season 2 review, T9; 45,000 from 20 Dec 2026, the user:
+	// dearer than an Epic Power-up Chest, being a chest you choose from), the
 	// paid way out of a stale gun's power-ups.
-	{"extractor", 5000},
+	{"extractor", 45000},
 	{"redkey", 50}, {"orangekey", 50}, {"crowbar", 50},
 	{"artchest", 5000}, {"pupchest", 5000}, {"crate", 5000},
 	{"crate7", 15000}, {"crate8", 40000}, {"crate9", 150000},
