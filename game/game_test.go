@@ -181,7 +181,9 @@ func TestLoadoutOf(t *testing.T) {
 
 	lo := LoadoutOf(&Weapon{Level: 6, Power: true, Slots: 11, PowerUps: []string{
 		"damage", "damage", "damage5", "poison", "poison5", "vorpal", "lucky", "superlucky", "energy", "trophy"}})
-	assert.Equal(t, 120+10+10+50, lo.DamagePct)
+	assert.Equal(t, 120, lo.DamagePct, "the level")
+	assert.Equal(t, 10+10+50, lo.PowerDamagePct, "Damage power-ups multiply on top (R11)")
+	assert.InDelta(t, 2.2*1.7, lo.GunMult(), 1e-9)
 	assert.Equal(t, 60, lo.PoisonPct)
 	assert.Equal(t, 1, lo.Vorpal)
 	assert.InDelta(t, 4.0, lo.FindPct, 1e-9)
@@ -588,7 +590,9 @@ func TestDPC(t *testing.T) {
 	assert.InDelta(t, 1.6, (&Weapon{Level: 3}).DPC(1), 1e-9)
 	assert.InDelta(t, 1.8, (&Weapon{Level: 4, Attr: AttrEnergy}).DPC(1), 1e-9, "an Energy weapon's level is damage too")
 	assert.InDelta(t, 0.8, (&Weapon{Level: -2}).DPC(1), 1e-9)
-	assert.InDelta(t, (1+0.2+0.5+0.1)*1.5, (&Weapon{Level: 1, Power: true, PowerUps: []string{"damage5", "damage"}}).DPC(6), 1e-9, "level 6: x1.5")
+	assert.InDelta(t, 1.2*(1+0.5+0.1)*1.5, (&Weapon{Level: 1, Power: true, PowerUps: []string{"damage5", "damage"}}).DPC(6), 1e-9, "level 6: x1.5; Damage power-ups multiply (R11)")
+	six := &Weapon{Level: 9, Power: true, PowerUps: []string{"damage", "damage", "damage", "damage", "damage", "damage"}}
+	assert.InDelta(t, 2.8*1.6, six.DPC(1), 1e-9, "six Damage on a +9 gun: x1.6, not +60 points")
 }
 
 func TestHelpOddsMatchRolls(t *testing.T) {
@@ -717,7 +721,7 @@ func TestCrits(t *testing.T) {
 		PowerUps: []string{"crit", "crit", "critdmg", "supercrit", "megacrit", "megacritdmg"},
 		Uniques:  []string{"overkill"}}
 	lo := LoadoutOf(w)
-	assert.Equal(t, 5+10+4+10+20, int(CritChance(lo)), "base + Keen +5 + 2 Crit + Super + Mega")
+	assert.Equal(t, 5+10+8+10+20, int(CritChance(lo)), "base + Keen +5 + 2 Crit (+4% each, R11) + Super + Mega")
 	assert.Equal(t, 50+100+200+OverkillPct, lo.CritDmgPct)
 	lo.CritChanceMult = FocusMult
 	assert.Equal(t, 100.0, CritChance(lo), "Focus caps at every message")

@@ -471,10 +471,10 @@ func TestPowerUpsAndKits(t *testing.T) {
 	w := find(mine(t, s, "a"), plain)
 	require.Len(t, w.PowerUps, 1)
 	assert.Equal(t, "Super Damage", w.PowerUps[0].Name)
-	// +20% from the level and +50% from Super Damage: message 3 does 170.
+	// +20% from the level, times +50% from Super Damage (R11): message 3 does 180.
 	require.NoError(t, s.Apply([]Hit{hit(3, "a", 100)}, Cursor{}))
 	st, _ := s.State("a", t0)
-	assert.Equal(t, int64(170), st.Hits[0].Raid)
+	assert.Equal(t, int64(180), st.Hits[0].Raid)
 }
 
 func TestSell(t *testing.T) {

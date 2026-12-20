@@ -8,7 +8,7 @@ import "math"
 // Thunderclap, Opener, artefacts and the boss's weaknesses, which depend on
 // the moment.
 func Expected(lo Loadout) float64 {
-	d := float64(max(10, 100+lo.DamagePct)) / 100
+	d := lo.GunMult()
 	if lo.LevelMult > 0 {
 		d *= lo.LevelMult
 	}

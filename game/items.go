@@ -150,7 +150,14 @@ func (w *Weapon) Cursed() bool { return w != nil && w.Level < 0 }
 // player's level multiplier.
 func (w *Weapon) DPC(level int) float64 {
 	lo := LoadoutOf(w)
-	return float64(max(10, 100+lo.DamagePct)) / 100 * lo.TierMult * LevelMult(level)
+	return lo.GunMult() * lo.TierMult * LevelMult(level)
+}
+
+// GunMult is a loadout's damage multiplier from the weapon itself: its level
+// and attribute (DamagePct, a cursed weapon never below 10%), times its
+// Damage power-ups (PowerDamagePct).
+func (lo Loadout) GunMult() float64 {
+	return float64(max(10, 100+lo.DamagePct)) / 100 * (1 + float64(lo.PowerDamagePct)/100)
 }
 
 // Count is how many of a power-up are slotted in.
@@ -305,8 +312,8 @@ type Thing struct {
 // Things are every power-up, kit, key, chest and artefact.
 var Things = map[string]Thing{
 	// Power-ups: slotted into a Weapon of Power, one slot each, for good.
-	"damage":  {Kind: KindPowerUp, Name: "Damage", Desc: "+10% damage. Up to 10 on a weapon.", Color: "#b03ad8", Cap: 10},
-	"damage5": {Kind: KindPowerUp, Name: "Super Damage", Desc: "+50% damage. One per weapon.", Color: "#d83a6a", Cap: 1},
+	"damage":  {Kind: KindPowerUp, Name: "Damage", Desc: "+10% of your gun's damage, on top of its level. Up to 10 on a weapon.", Color: "#b03ad8", Cap: 10},
+	"damage5": {Kind: KindPowerUp, Name: "Super Damage", Desc: "+50% of your gun's damage, on top of its level. One per weapon.", Color: "#d83a6a", Cap: 1},
 	"poison":  {Kind: KindPowerUp, Name: "Poison", Desc: "10% of each hit again as poison over 2 minutes. Up to 5.", Color: "#5fbf3a", Cap: 5},
 	"poison5": {Kind: KindPowerUp, Name: "Super Poison", Desc: "50% of each hit again as poison over 2 minutes. One per weapon.", Color: "#3a9f2a", Cap: 1},
 	// Added 11 Dec 2026 (the user's ask): rarer, stronger poison.
@@ -323,7 +330,7 @@ var Things = map[string]Thing{
 	"superecho": {Kind: KindPowerUp, Name: "Super Echo", Desc: "+30% chance a message echoes for 1-100% of its damage, and an echo can echo. One per weapon.", Color: "#7c5cff", Cap: 1},
 	"padding":   {Kind: KindPowerUp, Name: "Padding", Desc: "Every message counts as at least 20 characters. One per weapon.", Color: "#e88fc0", Cap: 1},
 	// Crits, added 15 Dec 2026 (the user's ask; the Megas are the user's).
-	"crit":      {Kind: KindPowerUp, Name: "Crit", Desc: "+2% crit chance. Up to 5.", Color: "#ff5a3c", Cap: 5},
+	"crit":      {Kind: KindPowerUp, Name: "Crit", Desc: "+4% crit chance. Up to 5.", Color: "#ff5a3c", Cap: 5},
 	"critdmg":   {Kind: KindPowerUp, Name: "Crit Damage", Desc: "+50% crit damage. Up to 4.", Color: "#ff8f3c", Cap: 4},
 	"supercrit": {Kind: KindPowerUp, Name: "Super Crit", Desc: "+10% crit chance and +100% crit damage. One per weapon.", Color: "#ff3c8f", Cap: 1},
 	"megacrit":  {Kind: KindPowerUp, Name: "Mega Crit", Desc: "+20% crit chance. One per weapon.", Color: "#ff2a2a", Cap: 1},
@@ -458,15 +465,19 @@ func AdrenalineCap(lo Loadout) float64 {
 
 // Loadout is what a player's weapon adds up to.
 type Loadout struct {
-	LevelMult  float64 // the player's level's damage multiplier (0 counts as 1)
-	TierMult   float64 // the weapon tier's damage multiplier (0 counts as 1)
-	DamagePct  int     // +% damage
-	PoisonPct  int     // % of each hit again as poison
-	Vorpal     int     // vorpal power-ups
-	MegaVorpal bool    // Mega Vorpal slotted
-	FindPct    float64 // % chance a message finds something
-	SuperLucky bool    // finds can be chests
-	EnergyPct  int     // +% adrenaline
+	LevelMult float64 // the player's level's damage multiplier (0 counts as 1)
+	TierMult  float64 // the weapon tier's damage multiplier (0 counts as 1)
+	DamagePct int     // +% damage: the weapon's level and attribute
+	// PowerDamagePct is the Damage power-ups' +%, which multiplies the gun's
+	// damage (Season 3, R11: it used to add to DamagePct, so six of them on
+	// a +9 gun were about +20%; now they're x1.6).
+	PowerDamagePct int
+	PoisonPct      int     // % of each hit again as poison
+	Vorpal         int     // vorpal power-ups
+	MegaVorpal     bool    // Mega Vorpal slotted
+	FindPct        float64 // % chance a message finds something
+	SuperLucky     bool    // finds can be chests
+	EnergyPct      int     // +% adrenaline
 	// ArtefactPct is the % chance a message finds an artefact: Energy is
 	// Lucky for artefacts (15 Dec 2026, the user).
 	ArtefactPct float64
@@ -544,9 +555,9 @@ func LoadoutOf(w *Weapon) Loadout {
 	for _, p := range w.PowerUps {
 		switch p {
 		case "damage":
-			lo.DamagePct += 10
+			lo.PowerDamagePct += DamagePowerUp
 		case "damage5":
-			lo.DamagePct += 50
+			lo.PowerDamagePct += SuperDamagePowerUp
 		case "poison":
 			lo.PoisonPct += 10
 		case "poison5":
@@ -578,7 +589,7 @@ func LoadoutOf(w *Weapon) Loadout {
 		case "padding":
 			lo.MinChars = PaddingChars
 		case "crit":
-			lo.CritPct += 2
+			lo.CritPct += CritPowerUp
 		case "critdmg":
 			lo.CritDmgPct += 50
 		case "supercrit":
@@ -602,6 +613,14 @@ func LoadoutOf(w *Weapon) Loadout {
 	}
 	return lo
 }
+
+// Damage and Crit power-ups (Season 3, R11: they were the two most
+// left-over power-ups; Crit was +2%).
+const (
+	DamagePowerUp      = 10 // Damage: +% of the gun's damage
+	SuperDamagePowerUp = 50 // Super Damage: likewise
+	CritPowerUp        = 4  // Crit: +% crit chance
+)
 
 // Crit sizes. A crit does BaseCritDamage% (×2) plus CritDmgPct.
 const (

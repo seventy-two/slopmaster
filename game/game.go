@@ -62,9 +62,8 @@ func Damage(m Msg, lo Loadout, critMult float64, critRoll float64, boost int) (d
 	if m.Chars <= 0 {
 		return 0, false
 	}
-	pct := max(10, 100+lo.DamagePct) // a cursed weapon never takes it below 10%
 	// Padding counts a short message as longer.
-	d := float64(max(m.Chars, lo.MinChars)) * float64(pct) / 100
+	d := float64(max(m.Chars, lo.MinChars)) * lo.GunMult()
 	if lo.LevelMult > 0 {
 		d *= lo.LevelMult
 	}

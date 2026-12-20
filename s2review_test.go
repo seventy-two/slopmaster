@@ -398,7 +398,7 @@ func TestMutators(t *testing.T) {
 		rd, ld, crit := lastHit(t, s, "a")
 		require.False(t, crit)
 		assert.Equal(t, int64(120), rd, "the level's +20% only")
-		assert.Equal(t, int64(180), ld, "power-ups still count on your own boss")
+		assert.Equal(t, int64(192), ld, "power-ups still count on your own boss (x1.2 x1.6)")
 	})
 	t.Run("berserk", func(t *testing.T) {
 		s := openTestStore(t)
