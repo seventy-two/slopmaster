@@ -1178,6 +1178,51 @@ function drawBag(me) {
     markTabs();
 }
 
+/* ---- A "next step" line for new players (U20) ---- */
+
+const TIPS_KEY = 'slop:tips-off';
+
+/**
+ * nextStep picks one thing for a new player to do from their state, first
+ * match wins, as [lead, name in bold, rest] (or null): open the Welcome
+ * Pack, wear a better weapon, wear an unknown gun to identify it, slot a
+ * power-up, a Medkit when knocked out, keys for their chests.
+ */
+function nextStep(me) {
+    const bag = me.items.filter((i) => !i.equipped);
+    const worn = me.items.find((i) => i.equipped && i.kind === 'weapon');
+    const pack = bag.find((i) => i.thing === 'welcome');
+    if (pack) return ['You have a ', pack.name, '. Press Open on it in your bag: it holds kits, Medkits and three chests with their keys.'];
+    const better = bag.filter((i) => i.kind === 'weapon' && i.dpc && !i.why && (!worn || (i.all_in || i.dpc) > (worn.all_in || worn.dpc || 0)))
+        .sort((a, b) => (b.all_in || b.dpc) - (a.all_in || a.dpc))[0];
+    if (better) return ['Your ', better.name, ` does more damage than ${worn ? 'the gun you\'re wearing' : 'your bare hands'}. Press Wear on it in your bag.`];
+    const unknown = bag.find((i) => i.kind === 'weapon' && !i.dpc && !i.why);
+    if (unknown) return ['Your ', unknown.name, " is unidentified. Wear it to find out what it does; if it's cursed, a Repair Kit takes it off."];
+    const pu = bag.find((i) => i.kind === 'powerup' && i.action && !i.why);
+    if (pu && worn) return ['Slot your ', pu.name, ' into your weapon: press Slot in on it in your bag (Power-ups tab).'];
+    if (me.out && me.medkits) return ["You're knocked out. A ", 'Medkit', ' revives you now: press Use on it in your bag (Kits tab).'];
+    const locked = bag.find((i) => i.kind === 'chest' && /key|crowbar/i.test(i.why || ''));
+    if (locked) return ['Your ', locked.name, ` needs a key: ${locked.why.replace(/\.$/, '')}. Keys are 50 slopcoin in the shop.`];
+    return null;
+}
+
+function drawNextStep(me) {
+    const p = $('#next-step');
+    const step = me.raid_kills < 10 && !localStorage.getItem(TIPS_KEY) ? nextStep(me) : null;
+    p.hidden = !step;
+    if (!step) return;
+    const key = step.join('');
+    if (p.dataset.key === key) return;
+    p.dataset.key = key;
+    const hide = el('button', 'quiet', 'Hide tips ✕');
+    hide.addEventListener('click', () => {
+        localStorage.setItem(TIPS_KEY, '1');
+        p.hidden = true;
+    });
+    p.replaceChildren(el('span', 'ns-label', 'Next step'), el('span', 'ns-text'), hide);
+    $('.ns-text', p).append(step[0], el('b', '', step[1]), step[2]);
+}
+
 /* ---- Phones: the bottom tab bar (U17) ---- */
 
 /** Phones (under 700 px) show one part of the game at a time. */
@@ -2190,6 +2235,7 @@ function draw(st) {
         tip($('#mine-num'), past
             ? `You're past the wall (boss ${fmt(st.threat.wall)}): each boss is 20% tougher than the last, and Vorpal kills just the one you're on. Every raid kill moves the wall ${st.threat.wall_per_raid} bosses on.`
             : `Up to the wall (boss ${fmt(st.threat.wall)}) bosses are quick. Every raid kill moves it ${st.threat.wall_per_raid} bosses on.`).tabIndex = -1;
+        drawNextStep(me);
         drawLife(me, prev?.me);
         lifeTip(st);
         drawAdrenaline(me);

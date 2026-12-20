@@ -233,6 +233,9 @@ type MeView struct {
 	SecondWind string `json:"second_wind,omitempty"`
 	// Jobs are today's daily jobs with your progress (M6).
 	Jobs []JobView `json:"jobs"`
+	// RaidKills is how many raid bosses this player hit that died this
+	// season: the page's "next step" tips (U20) stop after ten.
+	RaidKills int `json:"raid_kills"`
 }
 
 // ForgeView is a Forge recipe for its chooser (U13): what goes in, the chest
@@ -542,6 +545,9 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	lb := game.Ladder(ladder, wall).With(v)
 	lb.Traits = game.ParseTraits(traits)
 	m.Boss = bossView(ladder, lb, ladderDmg)
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM raid_dmg r JOIN raids ON raids.idx = r.raid WHERE r.user = ? AND r.dmg > 0 AND raids.ended IS NOT NULL`, user).Scan(&m.RaidKills); err != nil {
+		return nil, err
+	}
 	m.LadderHP, m.Ladder10HP = game.Ladder(ladder, wall).HP, game.Ladder(ladder+10, wall).HP
 	vit, err := loadVitals(s.db, user, now)
 	if err != nil {

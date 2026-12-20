@@ -1574,3 +1574,14 @@ body.has-hud { padding-bottom: 64px; }
     body.has-hud .side, body.has-hud .players { max-height: calc(100vh - 24px - 60px); }
 }
 @media (min-width: 1260px) and (max-width: 1499px) { .how .card-head .tag { display: none; } }
+/* The next step for a new player (U20): one line at the top of the You card. */
+.next-step {
+    display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; padding: 8px 10px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--accent-2) 20%, var(--inset)), var(--inset) 70%);
+    border: 1px solid var(--line); font-size: 14px; line-height: 1.4;
+}
+.next-step[hidden] { display: none; }
+.next-step .ns-label { flex: none; font: 11px "Silkscreen", monospace; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-2); }
+.next-step .ns-text { flex: 1; min-width: 0; }
+.next-step button { flex: none; padding: 3px 8px; font-size: 10px; }
+@media (max-width: 520px) { .next-step { flex-wrap: wrap; } .next-step .ns-text { flex-basis: 100%; order: 1; } .next-step button { margin-left: auto; } }

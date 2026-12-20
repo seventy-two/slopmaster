@@ -134,3 +134,15 @@ func TestForgeViewOdds(t *testing.T) {
 	}
 	assert.Greater(t, fv[1].Rare, fv[0].Rare)
 }
+
+func TestMeRaidKills(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 5)}, Cursor{}))
+	st, err := s.State("a", t0)
+	require.NoError(t, err)
+	assert.Zero(t, st.Me.RaidKills)
+	killRaidNow(t, s, "a")
+	st, err = s.State("a", t0)
+	require.NoError(t, err)
+	assert.Equal(t, 1, st.Me.RaidKills, "a raid boss they hit that died")
+}
