@@ -1684,18 +1684,82 @@ function timeLeft(secs) {
     return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 }
 
+/** A boss's line at the end of an event's text, in quotes (U6). */
+const TAUNT = / "([^"]+)"$/;
+
+/**
+ * eventLine reads a boss event for Recent (U15): which boss (from the cast,
+ * so her name can be in her colour), the rest of the line with the viewer's
+ * own name as "you", her line if she said one, and whether it's about them.
+ */
+function eventLine(e, me) {
+    let text = e.text.replace(/\uFE0F/g, '');
+    const said = text.match(TAUNT)?.[1] || '';
+    text = text.replace(TAUNT, '');
+    const icon = text.match(/^(\p{Extended_Pictographic}\s*)/u)?.[1] || '';
+    text = text.slice(icon.length);
+    // The longest cast name the line starts with (variants carry a prefix: "Mega-Yuki").
+    const c = cast.filter((x) => new RegExp(`^(\\w+-)?${x.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text))
+        .sort((a, b) => b.name.length - a.name.length)[0];
+    let boss = '';
+    if (c) {
+        boss = text.slice(0, text.indexOf(c.name) + c.name.length);
+        text = text.slice(boss.length);
+    } else if (e.short) {
+        text = e.short.replace(/\uFE0F/g, '').slice(icon.length); // an older line: its short form
+    }
+    const mine = !!me && new RegExp(`(^|[\\s,(])${me.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([\\s,.:)]|$)`).test(text);
+    if (mine && e.kind === 'knockout') text = text.replace(me.name, 'you');
+    return { icon, boss, colour: c?.colour, rest: text, said, mine };
+}
+
+/** eventRow draws one boss event (or a run of her attacks) for Recent. */
+function eventRow(e, me, run = []) {
+    const l = eventLine(e, me);
+    const li = el('li', `ev-${e.kind}${l.mine || run.some((x) => eventLine(x, me).mine) ? ' ev-me' : ''}`);
+    const what = el('span', 'ev');
+    if (l.icon) what.append(el('span', 'ev-icon', l.icon.trim()), ' ');
+    if (l.boss) {
+        const b = el('span', 'bname', l.boss);
+        if (l.colour) b.style.setProperty('--sig', l.colour);
+        what.append(b);
+    }
+    if (run.length > 1) {
+        // A run of attacks from one boss: one line, opened for each one.
+        const pcts = run.map((x) => x.text.match(/at (\d+)%/)?.[1]).filter(Boolean).reverse();
+        const d = el('details', 'ev-run');
+        const sum = el('summary');
+        sum.append(nums(el('span', ''), ` hit back ${run.length} times${pcts.length ? `: ${pcts.map((p) => `${p}%`).join(', ')}` : ''}`));
+        d.append(sum);
+        for (const x of run) {
+            const one = el('div', 'ev-one');
+            nums(one, (x.short || eventLine(x, me).rest).replace(/\uFE0F/g, ''));
+            d.append(one);
+        }
+        what.append(d);
+    } else {
+        what.append(l.rest);
+    }
+    if (l.said && e.kind !== 'attack') what.append(el('div', 'said', `“${l.said}”`));
+    li.append(what, el('span', 'n', ago(e.at)));
+    return li;
+}
+
 function drawFeed(st) {
     const events = $('#events');
     events.replaceChildren();
-    // Every rage and knockout, but only the two newest routine sweeps.
-    let sweeps = 0;
-    const shown = st.events.filter((e) => e.kind !== 'attack' || sweeps++ < 2).slice(0, 6);
-    $('#events-h').hidden = !shown.length;
-    for (const e of shown) {
-        const li = el('li', `ev-${e.kind}`);
-        li.append(el('span', '', (e.short || e.text).replace(/\uFE0F/g, '')), el('span', 'n', ago(e.at)));
-        events.append(li);
+    // Boss attacks: red only for the lines about you (U15); a boss's attacks
+    // in a row fold into one line.
+    const rows = [];
+    for (const e of st.events) {
+        const last = rows[rows.length - 1];
+        if (last && e.kind === 'attack' && last.kind === 'attack' && eventLine(e, st.me).boss === eventLine(last.run[0], st.me).boss) {
+            last.run.push(e);
+        } else rows.push({ kind: e.kind, run: [e] });
     }
+    const shown = rows.slice(0, 6);
+    $('#events-h').hidden = !shown.length;
+    for (const r of shown) events.append(eventRow(r.run[0], st.me, r.run));
     const kills = $('#kills');
     kills.replaceChildren();
     $('#kills-h').hidden = !st.kills.length;
@@ -1711,8 +1775,10 @@ function drawFeed(st) {
     }
     for (const k of runs.slice(0, 5)) {
         const li = el('li');
-        const what = el('span', '', k.kind === 'raid' ? `${k.boss} defeated`
-            : k.n > 1 ? `${k.user} beat ${k.first} → ${k.last} (${k.n})` : `${k.user} beat ${k.boss}`);
+        const what = el('span', '');
+        if (k.kind === 'raid') what.append(bossName(k.boss), ' defeated');
+        else if (k.n > 1) what.append(`${k.user} beat `, bossName(k.first), ' → ', bossName(k.last), ` (${k.n})`);
+        else what.append(`${k.user} beat `, bossName(k.boss));
         if (k.finisher) what.append(el('div', 'sub', `Finished by ${k.finisher}`));
         if (k.awards?.length) {
             // Raid awards (an extra drop each), announcer style.
@@ -1779,6 +1845,16 @@ function drawFeed(st) {
 
 /** SPECIAL names the unique effects in the feed. */
 const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo', chain: 'chain crit', megavorpal: 'MEGA VORPAL', opener: 'opener', aftershock: 'aftershock' };
+
+/** bark shows a boss's line in a speech bubble beside her portrait for 4 seconds (U6). */
+function bark(card, line) {
+    const boss = $('.boss', card);
+    $('.bark', boss)?.remove();
+    const b = el('div', 'bark', line);
+    b.setAttribute('role', 'status');
+    boss.append(b);
+    setTimeout(() => b.remove(), 4000);
+}
 
 /** floatDamage puts a damage number over a sprite. */
 function floatDamage(sprite, n, kind) {
@@ -1859,6 +1935,9 @@ function effects(prev, st) {
     }
     if (prev?.threat.arrives && !st.threat.arrives) arrival(raidSprite, st.raid);
     if (mineDied) arrival(mineSprite, st.me.boss);
+    // She says something when she hits back (U6): the newest line, for 4 seconds.
+    const said = st.events.find((e) => e.id > lastEvent && now - e.at < FRESH_S && TAUNT.test(e.text));
+    if (said && !st.threat.arrives) bark($('#raid'), said.text.match(TAUNT)[1]);
     // A raid boss flying into a rage seethes for a few seconds.
     for (const e of st.events.filter((e) => e.id > lastEvent && e.kind === 'rage').slice(0, 1)) {
         const fit = play('status/rage', raidSprite, { anchor: [0.5, 0.95], hold: true, actor: standIn(48, 56) });

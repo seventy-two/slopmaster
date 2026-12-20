@@ -977,12 +977,25 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .guest .cutin .nm { font-size: 48px; }
 }
 #mine-num.past-wall { color: var(--rage); }
-.rage-tag, .feed .ev-rage span:first-child { color: var(--rage); font-weight: 700; }
+.rage-tag { color: var(--rage); font-weight: 700; }
 .rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
-.feed .ev-attack span:first-child { color: var(--muted); }
-.feed .ev-knockout span:first-child { color: var(--hp); font-weight: 700; }
+/* Recent's boss attacks (U15): plain, the boss's name in her colour; red
+   and bold only when the line is about you. */
+.feed .ev { min-width: 0; }
+.feed .ev-attack .ev { color: var(--muted); }
+.feed .ev-me .ev { color: var(--hp); font-weight: 700; }
+.feed .ev-me .bname { color: inherit; }
+.feed .ev-icon { font-variant-emoji: text; }
+.feed .ev-run summary { display: inline; cursor: pointer; list-style: none; }
+.feed .ev-run summary::-webkit-details-marker { display: none; }
+.feed .ev-run summary::after { content: " +"; font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); }
+.feed .ev-run[open] summary::after { content: " –"; }
+.feed .ev-run { display: inline; }
+.feed .ev-run .ev-one { font-size: 13px; padding-left: 12px; }
+/* Her line, under a knockout or rage. */
+.feed .said { font: 14px "DotGothic16", "Petrov Sans", sans-serif; font-weight: 400; color: var(--muted); margin-top: 1px; }
 /* On light steel the bright red is too pale to read: the weakness's dark red. */
-@media (prefers-color-scheme: light) { .feed .ev-knockout span:first-child { color: var(--weak); } }
+@media (prefers-color-scheme: light) { .feed .ev-me .ev { color: var(--weak); } }
 
 .player-list .plife { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: 2px 0; }
 .player-list .plevel { font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); flex: none; }
@@ -1395,10 +1408,23 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
         position: sticky; top: 12px; height: calc(100vh - 24px);
     }
 }
-.feed .events span:first-child { font-variant-emoji: text; }
 .item-actions .too-high { font-size: 12px; align-self: center; }
 .boss-name.has-history { cursor: help; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 4px; }
 .weak .blurb { font-style: italic; margin-bottom: 2px; }
 /* A boss's name in her own colour (Recent, the Season tab). */
 .bname { color: var(--sig, var(--ink)); font-weight: 600; }
 @media (prefers-color-scheme: light) { .bname { color: color-mix(in srgb, var(--sig, var(--ink)) 60%, #000); } }
+/* A boss's speech bubble when she hits back (U6): white, DotGothic16, a hard
+   shadow in her colour, beside her portrait for 4 seconds. */
+.boss { position: relative; }
+.bark {
+    position: absolute; left: 150px; top: 56px; z-index: 3; max-width: min(250px, calc(100% - 160px)); pointer-events: none;
+    background: #fff; color: #1b0f17; padding: 6px 10px; font: 15px/1.3 "DotGothic16", "Petrov Sans", sans-serif;
+    border: 2px solid #000; box-shadow: 3px 3px 0 var(--sig);
+    animation: bark-in 0.18s steps(3) both;
+}
+.bark::after { content: ""; position: absolute; left: -14px; top: 12px; border: 6px solid transparent; border-right: 8px solid #000; }
+@keyframes bark-in { from { transform: scale(0.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bark { animation: none; } }
+@media (min-width: 1260px) and (max-width: 1499px) { .bark { left: 124px; max-width: calc(100% - 134px); } }
+@media (max-width: 520px) { .bark { left: 116px; top: 8px; max-width: calc(100% - 120px); font-size: 14px; } }
