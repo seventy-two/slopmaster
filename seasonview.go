@@ -232,13 +232,13 @@ type SeasonView struct {
 // SeasonData reads the Season tab for user ("" logged out).
 func (s *Store) SeasonData(user string, now time.Time) (*SeasonView, error) {
 	sv := &SeasonView{Season: game.Season, Board: []BoardRow{}, Past: []PastSeason{}}
-	if err := s.db.QueryRow(`SELECT COUNT(*), COALESCE(MAX(dmg), 0) FROM raids WHERE ended IS NOT NULL`).Scan(&sv.RaidKills, &sv.Biggest); err != nil {
+	var err error
+	if sv.RaidKills, sv.Biggest, err = biggestRaid(s.db); err != nil {
 		return nil, err
 	}
 	if err := s.db.QueryRow(`SELECT COALESCE(MIN(started), 0) FROM raids`).Scan(&sv.Started); err != nil {
 		return nil, err
 	}
-	var err error
 	if sv.Wall, err = wallOf(s.db); err != nil {
 		return nil, err
 	}

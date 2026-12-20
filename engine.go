@@ -1040,7 +1040,15 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	} else if !q {
 		finishedBy, _ = playerName(tx, finisher)
 	}
-	if _, err := tx.Exec(`UPDATE raids SET dmg = ?, ended = ? WHERE idx = ?`, boss.HP, at.Unix(), idx); err != nil {
+	var size float64
+	var was game.Variant
+	if err := tx.QueryRow(`SELECT power, variant FROM raids WHERE idx = ?`, idx).Scan(&size, &was); err != nil {
+		return game.Boss{}, err
+	}
+	spawned := game.Raid(idx).With(was).Scaled(size).Mutated(wasMut)
+	// A dead boss's dmg is its hit points as it spawned, not what was left
+	// of it after tiring (B5), so the season's biggest boss reads true.
+	if _, err := tx.Exec(`UPDATE raids SET dmg = ?, ended = ? WHERE idx = ?`, spawned.HP, at.Unix(), idx); err != nil {
 		return game.Boss{}, err
 	}
 	if err := reviveAll(tx, at); err != nil {
@@ -1049,12 +1057,6 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	// The next raid boss is sized by how this fight went (Season 2, S5):
 	// how long it took, and how much of it the players took off before it
 	// tired.
-	var size float64
-	var was game.Variant
-	if err := tx.QueryRow(`SELECT power, variant FROM raids WHERE idx = ?`, idx).Scan(&size, &was); err != nil {
-		return game.Boss{}, err
-	}
-	spawned := game.Raid(idx).With(was).Scaled(size).Mutated(wasMut)
 	done := 1.0
 	if spawned.HP > 0 {
 		done = float64(total) / float64(spawned.HP)

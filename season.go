@@ -114,11 +114,26 @@ func NewSeason(from, to string, now time.Time) (int, error) {
 		return 0, err
 	}
 
-	// The old season's final table. Damage on a raid boss counts once it died.
+	// The seasons before the last one, from the old database's own hall
+	// (Season 3, B1: until then each reset kept only the season just ended,
+	// and Season 1's table vanished from Help with Season 2's reset).
 	season := game.Season - 1
-	var raids int
-	var biggest int64
-	if err := old.QueryRow(`SELECT COUNT(*), COALESCE(MAX(dmg), 0) FROM raids WHERE ended IS NOT NULL`).Scan(&raids, &biggest); err != nil {
+	if ok, err := hasTable(old, "hall_meta"); err != nil {
+		return 0, err
+	} else if ok {
+		if _, err := copyRows(old, tx, `SELECT season, raids, biggest, ended FROM hall_meta WHERE season < ?`,
+			`INSERT INTO hall_meta (season, raids, biggest, ended) VALUES (?, ?, ?, ?)`, season); err != nil {
+			return 0, err
+		}
+		if _, err := copyRows(old, tx, `SELECT season, rank, name, boss, level, raid_dealt, raid_kills, weapon FROM hall WHERE season < ?`,
+			`INSERT INTO hall (season, rank, name, boss, level, raid_dealt, raid_kills, weapon) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, season); err != nil {
+			return 0, err
+		}
+	}
+
+	// The old season's final table. Damage on a raid boss counts once it died.
+	raids, biggest, err := biggestRaid(old)
+	if err != nil {
 		return 0, err
 	}
 	if _, err := tx.Exec(`INSERT INTO hall_meta (season, raids, biggest, ended) VALUES (?, ?, ?, ?)`, season, raids, biggest, now.Unix()); err != nil {
@@ -163,6 +178,52 @@ func NewSeason(from, to string, now time.Time) (int, error) {
 	return len(users), tx.Commit()
 }
 
+// hasTable says whether a database has a table.
+func hasTable(q querier, name string) (bool, error) {
+	var n int
+	err := q.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name).Scan(&n)
+	return n > 0, err
+}
+
+// biggestRaid is how many raid bosses have died and the most hit points one
+// of them had as it spawned (B5: raids.dmg held what was left of a boss that
+// tired out, so Season 2's biggest read 26 million when an 86 million one had
+// died of old age). It works from each boss's size, variant and mutator, so
+// it reads databases from before the fix right too.
+func biggestRaid(q querier) (int, int64, error) {
+	cols := `idx, variant, power, mutator`
+	if ok, err := hasColumn(q, "raids", "mutator"); err != nil {
+		return 0, 0, err
+	} else if !ok { // before migration 27
+		cols = `idx, variant, power, ''`
+	}
+	rows, err := q.Query(`SELECT ` + cols + ` FROM raids WHERE ended IS NOT NULL`)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer rows.Close()
+	n, biggest := 0, int64(0)
+	for rows.Next() {
+		var idx int
+		var v game.Variant
+		var power float64
+		var mut game.Mutator
+		if err := rows.Scan(&idx, &v, &power, &mut); err != nil {
+			return 0, 0, err
+		}
+		n++
+		biggest = max(biggest, game.Raid(idx).With(v).Scaled(power).Mutated(mut).HP)
+	}
+	return n, biggest, rows.Err()
+}
+
+// hasColumn says whether a table has a column.
+func hasColumn(q querier, table, col string) (bool, error) {
+	var n int
+	err := q.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, col).Scan(&n)
+	return n > 0, err
+}
+
 // copyRows copies the rows a query on src gives into dst with insert.
 func copyRows(src *sql.DB, dst *sql.Tx, query, insert string, args ...any) (int, error) {
 	rows, err := src.Query(query, args...)
@@ -196,9 +257,8 @@ func copyRows(src *sql.DB, dst *sql.Tx, query, insert string, args ...any) (int,
 // scoreboard, then each past season's final table.
 func (s *Store) SeasonHelp() (HelpSection, error) {
 	sec := HelpSection{ID: "seasons", Title: "Seasons"}
-	var raids int
-	var biggest int64
-	if err := s.db.QueryRow(`SELECT COUNT(*), COALESCE(MAX(dmg), 0) FROM raids WHERE ended IS NOT NULL`).Scan(&raids, &biggest); err != nil {
+	raids, biggest, err := biggestRaid(s.db)
+	if err != nil {
 		return sec, err
 	}
 	wall, err := wallOf(s.db)

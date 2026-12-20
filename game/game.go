@@ -185,8 +185,9 @@ func poolPick(pool []BossDef, salt uint64, n int) BossDef {
 }
 
 // Season is the season being played. It's mixed into the boss order, so
-// each season deals the pool afresh (Season 2, S12).
-const Season = 2
+// each season deals the pool afresh (Season 2, S12), and it labels the
+// Season tab.
+const Season = 3
 
 const (
 	ladderSalt = 0x51a0d1ad + Season
