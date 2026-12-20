@@ -52,6 +52,9 @@ func (s *Store) Forge(user, thing string, recipe int, now time.Time) (string, er
 	if _, err := tx.Exec(`UPDATE users SET slopcoin = slopcoin - ? WHERE id = ?`, f.Price, user); err != nil {
 		return "", err
 	}
+	if err := ledger(tx, user, now, "coins:spent", f.Price, "forge", 1); err != nil {
+		return "", err
+	}
 	got := game.Forge(rand.New(rand.NewPCG(uint64(seed), rngSalt^0xf0e9e)), f)
 	if _, err := addItem(tx, user, got, "the Forge", now); err != nil {
 		return "", err

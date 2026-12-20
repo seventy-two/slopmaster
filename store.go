@@ -388,6 +388,14 @@ var migrations = []string{
 		paid INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (day, job, user)
 	);`,
+	// 29: the season ledger (M7): running totals a player and day (UTC).
+	`CREATE TABLE ledger (
+		day TEXT NOT NULL,
+		user TEXT NOT NULL,
+		key TEXT NOT NULL,
+		n INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (day, user, key)
+	);`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

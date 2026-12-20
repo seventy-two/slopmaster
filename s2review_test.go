@@ -555,6 +555,7 @@ func TestDailyJobs(t *testing.T) {
 	assert.Equal(t, "an Artefact Chest and a Red Key", jobs[2].Reward.Text)
 
 	s := openTestStore(t)
+	dailyJobs = game.DailyJobs
 	var hs []Hit
 	for i := range 16 {
 		hs = append(hs, hit(uint64(10+i), "a", 20))
@@ -592,4 +593,52 @@ func TestDailyJobs(t *testing.T) {
 	assert.Equal(t, 30, st.Me.Jobs[2].Total)
 	assert.Equal(t, 2, st.Me.Jobs[2].Have)
 	assert.True(t, st.Me.Jobs[2].Paid)
+}
+
+// ledgerOf is a player's ledger totals.
+func ledgerOf(t *testing.T, s *Store, user string) map[string]int64 {
+	t.Helper()
+	rows, err := s.db.Query(`SELECT key, SUM(n) FROM ledger WHERE user = ? GROUP BY key`, user)
+	require.NoError(t, err)
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var k string
+		var n int64
+		require.NoError(t, rows.Scan(&k, &n))
+		out[k] = n
+	}
+	return out
+}
+
+// TestLedger (M7): damage by source, messages, artefacts, slopcoin and
+// buys add up for each player and day, and Help shows the server's.
+func TestLedger(t *testing.T) {
+	s := openTestStore(t)
+	wearNew(t, s, "a", weapon(0, true, "poison5"))
+	require.NoError(t, s.Apply([]Hit{hit(1, "b", 50), hit(2, "a", 100)}, Cursor{}))
+	_, err := s.ApplyPoison(t0.Add(time.Hour))
+	require.NoError(t, err)
+	l := ledgerOf(t, s, "a")
+	rd, ld, _ := lastHit(t, s, "a")
+	assert.Equal(t, int64(1), l["msgs"])
+	assert.Equal(t, int64(10), l["raid:rally"], "b's rally")
+	assert.Equal(t, rd-10, l["raid:direct"]+l["raid:crit"])
+	assert.Equal(t, ld, l["ladder:direct"]+l["ladder:crit"])
+	assert.Positive(t, l["raid:poison"])
+	assert.Positive(t, l["ladder:poison"])
+
+	setCoins(t, s, "a", 100)
+	_, err = s.Buy("a", "medkit", t0)
+	require.NoError(t, err)
+	l = ledgerOf(t, s, "a")
+	assert.Equal(t, game.Price("medkit"), l["coins:spent"])
+	assert.Equal(t, int64(1), l["buy:medkit"])
+
+	sec, err := s.SeasonHelp()
+	require.NoError(t, err)
+	b, _ := json.Marshal(sec)
+	assert.Contains(t, string(b), "The ledger")
+	assert.Contains(t, string(b), "Medkit ×1")
+	assert.Contains(t, string(b), "Poison")
 }

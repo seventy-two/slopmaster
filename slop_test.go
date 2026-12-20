@@ -185,6 +185,8 @@ func openTestStore(t *testing.T) *Store {
 	rollTraits = func(game.RNG) game.Traits { return game.Traits{} }
 	// No mutators either; TestMutators turns them on.
 	rollMutator = func(game.RNG) game.Mutator { return game.NoMutator }
+	// No daily jobs either; TestDailyJobs turns them on.
+	dailyJobs = func(string) []game.Job { return nil }
 	// Full-size sweeps: most fight tests predate the early ramp, which
 	// TestEarlyRaidsHitSofter covers.
 	sweepKills = func(int) int { return 10 }

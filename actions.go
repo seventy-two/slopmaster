@@ -405,6 +405,9 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	if err := jobDone(tx, user, game.JobArtefacts, 1, now); err != nil { // a daily job (M6)
 		return "", err
 	}
+	if err := ledger(tx, user, now, "artefacts", 1); err != nil {
+		return "", err
+	}
 	return fmt.Sprintf("%s! %s", art.Name, msg), nil
 }
 
@@ -616,6 +619,10 @@ func (s *Store) sellBare(user string, upTo game.Rarity) (string, error) {
 	if err := tx.QueryRow(`UPDATE users SET slopcoin = slopcoin + ? WHERE id = ? RETURNING slopcoin`, coins, user).Scan(&total); err != nil {
 		return "", err
 	}
+	// Selling takes no time from the caller; the ledger's day is today's.
+	if err := ledger(tx, user, time.Now(), "coins:earned", coins); err != nil {
+		return "", err
+	}
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
@@ -645,6 +652,10 @@ func (s *Store) Sell(user string, itemID int64) (string, error) {
 	}
 	var total int64
 	if err := tx.QueryRow(`UPDATE users SET slopcoin = slopcoin + ? WHERE id = ? RETURNING slopcoin`, coins, user).Scan(&total); err != nil {
+		return "", err
+	}
+	// Selling takes no time from the caller; the ledger's day is today's.
+	if err := ledger(tx, user, time.Now(), "coins:earned", coins); err != nil {
 		return "", err
 	}
 	if err := tx.Commit(); err != nil {

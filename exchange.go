@@ -171,6 +171,12 @@ func (s *Store) BuyListing(user string, id int64, now time.Time) (string, error)
 	if err := addCoins(tx, l.Seller, l.MinPrice); err != nil {
 		return "", err
 	}
+	if err := ledger(tx, l.Seller, now, "coins:earned", l.MinPrice); err != nil {
+		return "", err
+	}
+	if err := ledger(tx, user, now, "coins:spent", l.MinPrice); err != nil {
+		return "", err
+	}
 	if _, err := tx.Exec(`UPDATE listings SET status = 'sold', bid = ?, bidder = ?, closed = ? WHERE id = ?`, l.MinPrice, user, now.Unix(), l.ID); err != nil {
 		return "", err
 	}

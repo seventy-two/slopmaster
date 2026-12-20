@@ -7,6 +7,10 @@ import (
 	"github.com/seventy-two/slopmaster/game"
 )
 
+// dailyJobs are a day's jobs (a seam: tests have none unless they're
+// testing jobs, so job rewards don't land in their coin counts).
+var dailyJobs = game.DailyJobs
+
 // jobDone counts n more of kind towards today's daily jobs (M6) for a
 // player, and pays out a job when it's finished: a personal one to the
 // player, the group one to everyone who helped (and anyone who helps after
@@ -16,7 +20,7 @@ func jobDone(tx querier, user string, kind game.JobKind, n int, at time.Time) er
 		return nil
 	}
 	day := dealDay(at)
-	jobs := game.DailyJobs(day)
+	jobs := dailyJobs(day)
 	var bot bool
 	checked := false
 	for i, j := range jobs {
@@ -85,6 +89,9 @@ func payJob(tx querier, day string, job int, user string, rw game.Reward, at tim
 		if _, err := tx.Exec(`UPDATE users SET slopcoin = slopcoin + ? WHERE id = ?`, rw.Coins, user); err != nil {
 			return err
 		}
+		if err := ledger(tx, user, at, "coins:earned", rw.Coins); err != nil {
+			return err
+		}
 	}
 	for _, t := range rw.Things {
 		if _, err := addItem(tx, user, game.Item{Kind: game.Things[t].Kind, Thing: t}, "a daily job", at); err != nil {
@@ -106,7 +113,7 @@ type JobView struct {
 func jobViews(q querier, user string, now time.Time) ([]JobView, error) {
 	day := dealDay(now)
 	var out []JobView
-	for i, j := range game.DailyJobs(day) {
+	for i, j := range dailyJobs(day) {
 		v := JobView{Job: j}
 		err := q.QueryRow(`SELECT n, paid FROM jobs WHERE day = ? AND job = ? AND user = ?`, day, i, user).Scan(&v.Have, &v.Paid)
 		if err != nil && err != sql.ErrNoRows {

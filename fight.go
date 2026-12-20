@@ -479,6 +479,9 @@ func (s *Store) Buy(user, thing string, now time.Time) (string, error) {
 	if _, err := tx.Exec(`UPDATE users SET slopcoin = slopcoin - ? WHERE id = ?`, price, user); err != nil {
 		return "", err
 	}
+	if err := ledger(tx, user, now, "coins:spent", price, "buy:"+thing, 1); err != nil {
+		return "", err
+	}
 	if _, err := addItem(tx, user, game.Item{Kind: game.Things[thing].Kind, Thing: thing}, "the shop", now); err != nil {
 		return "", err
 	}

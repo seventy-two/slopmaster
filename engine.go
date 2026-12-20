@@ -324,6 +324,7 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		return math.Min(game.EchoChanceMax, c)
 	}
 	echoL, echoR := echoOf(lo), echoOf(lr)
+	var echoedR, echoedL int64 // what echoes added, for the ledger (M7)
 	if instagib {
 		echoR = 0
 	}
@@ -339,14 +340,18 @@ func applyHit(tx *sql.Tx, h Hit) error {
 			if lr.MegaEcho {
 				sr = 1
 			}
-			rd += int64(float64(lineRd) * sr * rm(game.TraitEcho))
+			e := int64(float64(lineRd) * sr * rm(game.TraitEcho))
+			rd += e
+			echoedR += e
 		}
 		if onL {
 			sl := share
 			if lo.MegaEcho {
 				sl = 1
 			}
-			ld += int64(float64(lineLd) * sl * lm(game.TraitEcho))
+			e := int64(float64(lineLd) * sl * lm(game.TraitEcho))
+			ld += e
+			echoedL += e
 		}
 		special = append(special, "echo")
 	}
@@ -354,10 +359,14 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	// Critical Echo: a crit echoes in full.
 	if lo.CritEcho && ((crit && !instagib) || lcrit) {
 		if crit && !instagib {
-			rd += int64(float64(lineRd) * rm(game.TraitEcho))
+			e := int64(float64(lineRd) * rm(game.TraitEcho))
+			rd += e
+			echoedR += e
 		}
 		if lcrit {
-			ld += int64(float64(lineLd) * lm(game.TraitEcho))
+			e := int64(float64(lineLd) * lm(game.TraitEcho))
+			ld += e
+			echoedL += e
 		}
 		special = append(special, "echo")
 	}
@@ -450,6 +459,11 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		special = append(special, "aftershock")
 	}
 
+	// The season ledger (M7): this message's damage by where it came from.
+	if err := ledgerHit(tx, h.UserID, h.At, rd, ld, bites, rallyExtra, echoedR, echoedL, ldVorpal, crit, lcrit); err != nil {
+		return err
+	}
+
 	// Poison ticks later for a share of the message's own damage, crits and
 	// echoes in. Since the Season 2 review (T1) it isn't worked out on the
 	// slices of the raid boss Vorpal and Thunderclap take, nor on the bosses
@@ -520,6 +534,9 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		boolInt(crit), coins, h.At.Unix(), h.UserID); err != nil {
 		return err
 	}
+	if err := ledger(tx, h.UserID, h.At, "msgs", 1, "coins:earned", int64(coins)); err != nil {
+		return err
+	}
 	// The Vorpal dry streak: messages that rolled for it since the last one.
 	if vorpalChance > 0 {
 		q := `UPDATE users SET vorpal_dry = vorpal_dry + 1 WHERE id = ?`
@@ -563,6 +580,9 @@ func applyVoice(tx *sql.Tx, h Hit, lo, lr game.Loadout, raidBoss game.Boss, vit 
 		return err
 	}
 	if _, err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
+		return err
+	}
+	if err := ledger(tx, h.UserID, h.At, "raid:voice", rd, "ladder:voice", ld); err != nil {
 		return err
 	}
 	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, 'voice', ?)`,
@@ -627,6 +647,9 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 			return 0, err
 		}
 		if _, err := dealLadder(tx, t.user, t.ladder, rng, now); err != nil {
+			return 0, err
+		}
+		if err := ledger(tx, t.user, now, "raid:"+t.kind, t.raid, "ladder:"+t.kind, t.ladder); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, ?, ?)`,

@@ -233,6 +233,11 @@ func (s *Store) SeasonHelp() (HelpSection, error) {
 	if len(now) > 0 {
 		sec.Blocks = append(sec.Blocks, table([]string{"Player", "Ladder boss", "Raid kills", "Level"}, now))
 	}
+	led, err := s.LedgerHelp()
+	if err != nil {
+		return sec, err
+	}
+	sec.Blocks = append(sec.Blocks, led...)
 
 	type past struct {
 		season, raids  int
