@@ -1,25 +1,72 @@
 /* Slopmaster: a 2004 game HUD. Gunmetal panels with bevelled, notched
-   corners, orange and cyan highlights, faint scanlines, segmented bars, and
-   a pixel font (Silkscreen) for headings, labels and numbers; body text stays
-   in Petrov Sans. Dark by default; a brushed-steel light version for light
-   mode. */
+   corners, a pink-to-violet strip and cyan highlights, faint scanlines,
+   segmented bars, and a pixel font (Silkscreen) for headings and labels;
+   numbers in Rajdhani, body text in Petrov Sans. Dark by default; a pale
+   lilac steel ("sakura paper") for light mode. */
+
+/* The season's colours, all in one place: a new season swaps this block
+   (Season 3: sakura pink and ice cyan on indigo gunmetal, U1). Bars, rarity
+   colours and slopcoin gold stay the same from season to season. */
+:root {
+    --season-bg: #e9e1ea;
+    --season-bg-grid: rgb(60 0 60 / 0.05);
+    --season-panel: linear-gradient(180deg, #f8f3f8, #e8dfe9);
+    --season-panel-solid: #efe8f0;
+    --season-inset: #ddd3df;
+    --season-ink: #1b1420;
+    --season-muted: #5b4f62;
+    --season-line: #b5a6b9;
+    --season-bevel-hi: #ffffff;
+    --season-bevel-lo: #8b7b90;
+    --season-accent: #b3246a;    /* sakura pink, dark enough for text on lilac (4.5:1) */
+    --season-accent-2: #3b4fc2;  /* the sub-heading colour */
+    --season-strip-2: #6d3fd0;   /* where each card's top strip fades to */
+    --season-glow: rgb(179 36 106 / 0);
+    --season-logo-glow: rgb(179 36 106 / 0.25);
+    --season-bar-bg: #2a2433;
+    --season-well: #1b1726;      /* the dark well boss pictures sit in */
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --season-bg: #0d0b16;
+        --season-bg-grid: rgb(255 180 230 / 0.025);
+        --season-panel: linear-gradient(180deg, #2a2639, #1b1927);
+        --season-panel-solid: #221f30;
+        --season-inset: #120f1c;
+        --season-ink: #ece6f2;
+        --season-muted: #9a90ab;
+        --season-line: #3b3550;
+        --season-bevel-hi: #544c6b;
+        --season-bevel-lo: #07060c;
+        --season-accent: #ff7eb6;
+        --season-accent-2: #6fe3ff;
+        --season-strip-2: #a77bff;
+        --season-glow: rgb(255 126 182 / 0.4);
+        --season-logo-glow: rgb(255 126 182 / 0.45);
+        --season-bar-bg: #0a0812;
+        --season-well: #120f1c;
+    }
+}
+
 :root {
     --num-font: "Rajdhani", "Petrov Sans", system-ui, sans-serif;
-    --bg: #c9ced6;
-    --bg-grid: rgb(0 0 0 / 0.05);
-    --panel: linear-gradient(180deg, #e9ecf0, #d5dae1);
-    --panel-solid: #dfe3e8;
-    --inset: #d0d5db;
-    --ink: #14181d;
-    --muted: #4c5562;
-    --line: #9aa3ae;
-    --bevel-hi: #ffffff;
-    --bevel-lo: #7d8692;
-    --accent: #a34d00;      /* orange, dark enough for text on steel (4.5:1) */
-    --accent-2: #006a92;    /* cyan */
-    --glow: rgb(194 94 0 / 0);
-    --logo-glow: rgb(0 0 0 / 0.15);
-    --bar-bg: #2a3038;
+    --bg: var(--season-bg);
+    --bg-grid: var(--season-bg-grid);
+    --panel: var(--season-panel);
+    --panel-solid: var(--season-panel-solid);
+    --inset: var(--season-inset);
+    --ink: var(--season-ink);
+    --muted: var(--season-muted);
+    --line: var(--season-line);
+    --bevel-hi: var(--season-bevel-hi);
+    --bevel-lo: var(--season-bevel-lo);
+    --accent: var(--season-accent);
+    --accent-2: var(--season-accent-2);
+    --strip-2: var(--season-strip-2);
+    --glow: var(--season-glow);
+    --logo-glow: var(--season-logo-glow);
+    --bar-bg: var(--season-bar-bg);
+    --well: var(--season-well);
     --hp: #d6453d;
     --hp-hi: #ff8a4c;
     --hp-low: #a32a24;
@@ -52,21 +99,6 @@
 }
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #0b0d10;
-        --bg-grid: rgb(255 255 255 / 0.025);
-        --panel: linear-gradient(180deg, #262b33, #1a1e24);
-        --panel-solid: #1f242b;
-        --inset: #12151a;
-        --ink: #e4e8ee;
-        --muted: #8d97a5;
-        --line: #353c47;
-        --bevel-hi: #4a525e;
-        --bevel-lo: #07090b;
-        --accent: #ff9a1f;
-        --accent-2: #3fd0ff;
-        --glow: rgb(255 154 31 / 0.35);
-        --logo-glow: rgb(63 208 255 / 0.35);
-        --bar-bg: #090b0e;
         --hp: #e5432f;
         --hp-hi: #ff9a3c;
         --hp-low: #ff5a4a;
@@ -110,7 +142,8 @@ body {
     background:
         linear-gradient(var(--bg-grid) 1px, transparent 1px) 0 0 / 24px 24px,
         linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px) 0 0 / 24px 24px,
-        radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 15% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 85% 5%, color-mix(in srgb, var(--strip-2) 12%, transparent), transparent 70%),
         var(--bg);
     background-attachment: fixed;
 }
@@ -131,10 +164,11 @@ h2, h3, .tag, .help-table th, .slot-name, button, .boost, .chip {
     max-width: var(--page); margin: 0 auto; padding: 16px 16px 6px;
 }
 h1 { margin: 0; min-width: 0; max-width: 100%; }
-/* The logo: the title art as pixels (262 px wide, shown at 2x), shrinking
-   to fit a phone. */
+/* The logo: the title art as pixels at 2x (its width and height attributes;
+   fitLogo in app.js resets them from the picture itself, so new art of any
+   shape drops in), shrinking to fit a phone. */
 .logo {
-    display: block; width: min(524px, calc(100vw - 32px)); height: auto;
+    display: block; max-width: min(100%, calc(100vw - 32px)); height: auto;
     image-rendering: pixelated;
     filter: drop-shadow(0 0 8px var(--logo-glow));
 }
@@ -297,7 +331,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
     .card, .bag-head { scroll-margin-top: 52px; }
 }
 
-/* HUD panels: bevelled gunmetal with notched corners and an orange strip
+/* HUD panels: bevelled gunmetal with notched corners and a coloured strip
    along the top. */
 .card {
     position: relative; min-width: 0; padding: 14px;
@@ -306,11 +340,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
     clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
     box-shadow: inset 0 0 0 1px var(--line);
 }
-/* The orange strip follows the notched corner: 3px thick along the top and
+/* The strip (pink into violet) follows the notched corner: 3px thick along the top and
    down the 45-degree cut (3 x root 2 = 4.24px across, measured flat). */
 .card::before {
     content: ""; position: absolute; left: 0; right: 0; top: 0; height: 19px; pointer-events: none;
-    background: linear-gradient(90deg, var(--accent), transparent 70%);
+    background: linear-gradient(90deg, var(--accent), var(--strip-2) 35%, transparent 75%);
     clip-path: polygon(0 14px, 14px 0, 100% 0, 100% 3px, 15.24px 3px, 0 18.24px);
 }
 #you, #gear { grid-column: 1 / -1; }
@@ -320,22 +354,21 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 }
 h2 { margin: 0; font-size: 15px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); text-shadow: 0 0 8px var(--glow); }
 h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-2); text-transform: uppercase; letter-spacing: 0.08em; }
-.tag { color: var(--muted); font-size: 10px; text-align: right; text-transform: uppercase; letter-spacing: 0.04em; }
+/* Card-head tags (U22): a size up from 10 px and halfway from muted to ink, so the numbers in them read. */
+.tag { color: color-mix(in srgb, var(--muted), var(--ink)); font-size: 11px; text-align: right; text-transform: uppercase; letter-spacing: 0.06em; }
 
 /* A boss: its sprite on a dark inset, then its name, weakness and hit points. */
 .boss { display: flex; gap: 14px; align-items: center; }
 .sprite {
     width: 128px; height: 128px; flex: none; position: relative;
-    background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 65%), var(--inset);
+    background: radial-gradient(circle at 50% 75%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 65%), var(--well);
     border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
 }
 .sprite .boss-art { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .sprite svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
 @media (max-width: 520px) { .sprite { width: 96px; height: 96px; } }
 /* Light theme: the sprite sits in a dark well, so effects' glow (made for dark) still shows. */
-@media (prefers-color-scheme: light) {
-    .sprite { background: radial-gradient(circle at 50% 70%, rgb(0 119 163 / 0.18), transparent 65%), #1d2229; }
-}
+
 
 /* Variants: Mega is bigger with a crown, Mecha has its own picture (or the
    normal one in metal), Nuclear glows green, Void is black and purple. The
@@ -634,10 +667,10 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .toast {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 40;
     max-width: min(520px, calc(100vw - 32px)); padding: 10px 16px;
-    background: linear-gradient(100deg, #2a1d0c, #10141a 50%); color: #e4e8ee; border: 1px solid var(--accent);
+    background: linear-gradient(100deg, #2e0f22, #120f1c 50%); color: #ece6f2; border: 1px solid var(--accent);
     box-shadow: 0 0 20px rgb(0 0 0 / 0.5), 0 0 12px var(--glow);
 }
-.toast.bad { border-color: var(--hp); background: linear-gradient(100deg, #3a1210, #10141a 50%); }
+.toast.bad { border-color: var(--hp); background: linear-gradient(100deg, #3a1210, #120f1c 50%); }
 /* "You got ...": a HUD pickup line, each thing with its sprite and in its own colour. */
 /* New loot: a line in the You panel's heading, where the level line was. */
 .you-loot {
@@ -655,7 +688,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .loot-dim.off { opacity: 0; }
 @keyframes lootdim { from { opacity: 0; } }
 .loot-banner { position: fixed; left: 50%; transform: translateX(-50%); z-index: 11; pointer-events: none; text-align: center; width: max-content; max-width: calc(100vw - 24px); }
-.loot-banner .lb-title { font-family: Silkscreen, monospace; font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: #ff9a1f; text-shadow: 0 0 10px rgb(255 154 31 / 0.5), 2px 2px 0 #000; }
+.loot-banner .lb-title { font-family: Silkscreen, monospace; font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: #ff7eb6; text-shadow: 0 0 10px rgb(255 126 182 / 0.5), 2px 2px 0 #000; }
 .loot-banner .lb-names { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; margin-top: 6px; font-weight: 700; font-size: 17px; text-shadow: 2px 2px 0 #000, 0 0 12px currentColor; opacity: 0; transform: translateY(6px); transition: opacity 0.15s, transform 0.15s; }
 .loot-banner.on .lb-names { opacity: 1; transform: none; }
 @media (prefers-color-scheme: light) { .loot-banner .lb-names span { filter: brightness(1.6) saturate(1.2); } }
