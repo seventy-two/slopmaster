@@ -319,6 +319,17 @@ const (
 	TireTo   = 4 * 60 * 60
 )
 
+// Chat time (Season 3, R1, the user's yes): a raid boss ages only while
+// people are chatting. Each gap between messages from people (not bots,
+// not voice) counts ChatGapSecs at most, so a quiet night or weekend no
+// longer runs a boss down. Tiring (TireFrom, TireTo) and sizing
+// (NextRaidSize) both use this clock.
+const ChatGapSecs = 10 * 60
+
+// ChatClock is the chat clock at now, when it read clock at the last
+// message from a person, at last.
+func ChatClock(clock, last, now int64) int64 { return clock + min(max(0, now-last), ChatGapSecs) }
+
 // RaidArrivalSecs: a new raid boss arrives this long after the last one died
 // (the Season 2 review, T6), so a kill has its moment on the page and one
 // message is one raid kill at most. Raid damage in that minute is lost.

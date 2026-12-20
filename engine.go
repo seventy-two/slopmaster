@@ -145,6 +145,12 @@ func applyHit(tx *sql.Tx, h Hit) error {
 	if err := touchUser(tx, h.UserID, h.Name); err != nil {
 		return err
 	}
+	// A person's message moves the raid boss's chat clock on (R1).
+	if !h.Bot && !h.Voice {
+		if err := tickChatClock(tx, h.At); err != nil {
+			return err
+		}
+	}
 	if h.Bot {
 		if _, err := tx.Exec(`UPDATE users SET bot = 1 WHERE id = ? AND bot = 0`, h.UserID); err != nil {
 			return err
@@ -787,6 +793,55 @@ func raidArrived(q querier, idx int, at time.Time) (bool, error) {
 	return at.Unix() >= started, err
 }
 
+// chatTime says whether raid bosses age on chat time (R1). A seam: most
+// tests predate it and use the wall clock; TestChatClock turns it on.
+var chatTime = true
+
+// chatClock is the chat clock (seconds) at a moment, and when the last
+// message from a person was.
+func chatClock(q querier, at time.Time) (now, last int64, err error) {
+	v, ok, err := getMeta(q, "chat_clock")
+	if err != nil {
+		return 0, 0, err
+	}
+	if !ok { // never set: the wall clock
+		return at.Unix(), at.Unix(), nil
+	}
+	var clock int64
+	if _, err := fmt.Sscanf(v, "%d,%d", &clock, &last); err != nil {
+		return 0, 0, fmt.Errorf("meta chat_clock %q: %w", v, err)
+	}
+	return game.ChatClock(clock, last, at.Unix()), last, nil
+}
+
+func setChatClock(q querier, clock, last int64) error {
+	return setMeta(q, "chat_clock", fmt.Sprintf("%d,%d", clock, last))
+}
+
+// tickChatClock moves the chat clock on for a message from a person at a
+// moment: by the gap since the last one, ChatGapSecs at most.
+func tickChatClock(q querier, at time.Time) error {
+	clock, last, err := chatClock(q, at)
+	if err != nil || at.Unix() <= last {
+		return err
+	}
+	return setChatClock(q, clock, at.Unix())
+}
+
+// raidAge is how old raid boss idx is at a moment, in seconds of chat time
+// (R1; the wall clock with chatTime off). It's what tiring and sizing go by.
+func raidAge(q querier, idx int, at time.Time) (int64, error) {
+	var started, clockStart int64
+	if err := q.QueryRow(`SELECT started, COALESCE(clock_start, started) FROM raids WHERE idx = ?`, idx).Scan(&started, &clockStart); err != nil {
+		return 0, err
+	}
+	if !chatTime {
+		return at.Unix() - started, nil
+	}
+	clock, _, err := chatClock(q, at)
+	return clock - clockStart, err
+}
+
 // raidArrival is how long after a raid kill the next boss arrives (a seam:
 // most tests have it arrive at once).
 var raidArrival = func() int64 { return game.RaidArrivalSecs }
@@ -851,11 +906,11 @@ func raidAt(q querier, at time.Time) (int, int64, game.Boss, error) {
 	if err != nil {
 		return idx, dmg, b, err
 	}
-	var started int64
-	if err := q.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started); err != nil {
+	age, err := raidAge(q, idx, at)
+	if err != nil {
 		return idx, dmg, b, err
 	}
-	return idx, dmg, b.Tired(at.Unix() - started), nil
+	return idx, dmg, b.Tired(age), nil
 }
 
 // rallier is someone raising a player's Rally.
@@ -988,12 +1043,13 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 
 	var top []TopHit
 	var drops []Drop
-	// A boss dead inside ten minutes of arriving pays a quarter of the XP (T8).
-	var started int64
-	if err := tx.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started); err != nil {
+	// A boss dead inside ten minutes of arriving pays a quarter of the XP
+	// (T8). Ten minutes of chat time (R1), like its age.
+	age, err := raidAge(tx, idx, at)
+	if err != nil {
 		return game.Boss{}, err
 	}
-	fast := at.Unix()-started < game.FastKillSecs
+	fast := age < game.FastKillSecs
 	// The highest level among the hitters, for the catch-up XP.
 	levels := map[string]int{}
 	topLevel := 1
@@ -1075,7 +1131,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	if spawned.HP > 0 {
 		done = float64(total) / float64(spawned.HP)
 	}
-	power := max(1, size*game.NextRaidSize(at.Unix()-started, done))
+	power := max(1, size*game.NextRaidSize(age, done))
 	power = min(power, game.HPCap/(game.RaidBaseHP*4)) // never near the int64 limit, even as a Void
 	v := game.RollVariant(rng)
 	if game.StrongRaid(idx + 1) {
@@ -1083,9 +1139,14 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	}
 	traits := rollTraits(rng)
 	mut := rollMutator(rng) // one in three bends the rules (M3)
-	// It arrives a minute later (T6), and is counted from then.
-	if _, err := tx.Exec(`INSERT INTO raids (idx, started, variant, power, traits, mutator) VALUES (?, ?, ?, ?, ?, ?)`,
-		idx+1, at.Unix()+raidArrival(), v, power, traits.Encode(), mut); err != nil {
+	// It arrives a minute later (T6), and is counted from then, on the wall
+	// clock and the chat clock.
+	clock, _, err := chatClock(tx, at)
+	if err != nil {
+		return game.Boss{}, err
+	}
+	if _, err := tx.Exec(`INSERT INTO raids (idx, started, clock_start, variant, power, traits, mutator) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		idx+1, at.Unix()+raidArrival(), clock+raidArrival(), v, power, traits.Encode(), mut); err != nil {
 		return game.Boss{}, err
 	}
 	next := game.Raid(idx + 1).With(v).Scaled(power).Mutated(mut)

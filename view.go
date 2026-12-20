@@ -283,9 +283,14 @@ type RaidThreat struct {
 	Share   int  `json:"share"`    // percent of each player's max HP it takes
 	Rage    bool `json:"rage"`     // a variant: it can fly into a rage
 	// TireFrom and TireTo are when the boss starts tiring and when it has
-	// no HP left (unix seconds; Season 2, S4).
-	TireFrom int64 `json:"tire_from"`
-	TireTo   int64 `json:"tire_to"`
+	// no HP left (unix seconds; Season 2, S4), if chat carries on. Its clock
+	// runs on chat time (R1): ClockStops is when it stops if nobody else
+	// chats (0: it runs on the wall clock), and At is the server's time
+	// they were worked out at.
+	TireFrom   int64 `json:"tire_from"`
+	TireTo     int64 `json:"tire_to"`
+	ClockStops int64 `json:"clock_stops,omitempty"`
+	At         int64 `json:"at"`
 	// Rally is who raises the viewer's raid damage (everyone rallying, logged
 	// out) and the bonus (0.3 = +30%).
 	Rally      []string `json:"rally"`
@@ -378,7 +383,19 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if err := s.db.QueryRow(`SELECT started FROM raids WHERE idx = ?`, idx).Scan(&started); err != nil {
 		return nil, err
 	}
-	st.Threat.TireFrom, st.Threat.TireTo = started+raid.TireFromSecs(), started+game.TireTo
+	age, err := raidAge(s.db, idx, now)
+	if err != nil {
+		return nil, err
+	}
+	st.Threat.At = now.Unix()
+	st.Threat.TireFrom, st.Threat.TireTo = now.Unix()+raid.TireFromSecs()-age, now.Unix()+game.TireTo-age
+	if chatTime {
+		_, last, err := chatClock(s.db, now)
+		if err != nil {
+			return nil, err
+		}
+		st.Threat.ClockStops = last + game.ChatGapSecs
+	}
 	if started > now.Unix() {
 		st.Threat.Arrives = started
 	}

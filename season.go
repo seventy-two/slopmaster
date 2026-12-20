@@ -64,8 +64,12 @@ func NewSeason(from, to string, now time.Time) (int, error) {
 	}
 	defer tx.Rollback()
 
-	// The new season's first raid boss starts now.
-	if _, err := tx.Exec(`UPDATE raids SET started = ? WHERE idx = 0`, now.Unix()); err != nil {
+	// The new season's first raid boss starts now, and so does the chat
+	// clock (R1).
+	if _, err := tx.Exec(`UPDATE raids SET started = ?, clock_start = ? WHERE idx = 0`, now.Unix(), now.Unix()); err != nil {
+		return 0, err
+	}
+	if err := setChatClock(tx, now.Unix(), now.Unix()); err != nil {
 		return 0, err
 	}
 	// The log position.

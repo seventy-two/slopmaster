@@ -1600,10 +1600,14 @@ function drawThreat(st) {
     // One status line (U11): tiring first when it matters, then its next
     // attack, then Rally.
     const parts = [];
-    const now = Date.now() / 1000;
+    // Its clock runs on chat time (R1): it carries on for up to ten minutes
+    // after the last message from a person, then waits for the next one.
+    const real = Date.now() / 1000;
+    const paused = !!t.clock_stops && real >= t.clock_stops;
+    const now = t.clock_stops ? Math.min(real, Math.max(t.clock_stops, t.at)) : real;
     let life;
     if (now < t.tire_from) {
-        life = el('span', 'tiring', `Tires in ${timeLeft(Math.ceil(t.tire_from - now))}`);
+        life = el('span', 'tiring', `Tires in ${timeLeft(Math.ceil(t.tire_from - now))} of chat${paused ? ' (paused)' : ''}`);
     } else if (now < t.tire_to) {
         const gone = Math.round((100 * (now - t.tire_from)) / (t.tire_to - t.tire_from));
         life = el('span', 'tired', `Tiring: ${gone}% of its HP gone`);
@@ -1612,7 +1616,7 @@ function drawThreat(st) {
         life.append(el('span', 'tiring', ': the next hit kills it'));
     }
     const from = Math.round(4 - (t.tire_to - t.tire_from) / 3600);
-    tip(life, `This raid boss starts tiring ${from} hours after it arrives, losing HP evenly until it has none at 4 hours. The damage already on it counts.`).tabIndex = -1;
+    tip(life, `This raid boss starts tiring after ${from} hours of chat, losing HP evenly until it has none at 4 hours. Its clock runs only while people chat: a quiet spell counts ten minutes at most${paused ? ', and it has stopped until the next message' : ''}. The damage already on it counts.`).tabIndex = -1;
     const attack = el('span', 'attack', t.next_pct
         ? `Hits back ${t.share}% of your HP at ${t.next_pct}%`
         : 'No more attacks');

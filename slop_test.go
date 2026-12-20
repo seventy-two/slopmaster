@@ -192,6 +192,8 @@ func openTestStore(t *testing.T) *Store {
 	sweepKills = func(int) int { return 10 }
 	// The next raid boss arrives at once; TestNoRaidOverflow covers the minute.
 	raidArrival = func() int64 { return 0 }
+	// The wall clock for raid bosses' age; TestChatClock covers chat time.
+	chatTime = false
 	// Every raid kill posts; TestRaidPostsEveryFifth covers the real rule.
 	game.RaidPostEvery = 1
 	s, err := OpenStore(filepath.Join(t.TempDir(), "test.db"))
@@ -203,8 +205,9 @@ func openTestStore(t *testing.T) *Store {
 		UPDATE users SET joined = 1, welcomed = 1 WHERE id = NEW.id; END`)
 	require.NoError(t, err)
 	// The first raid boss spawned at t0, when test hits land.
-	_, err = s.db.Exec(`UPDATE raids SET started = ? WHERE idx = 0`, t0.Unix())
+	_, err = s.db.Exec(`UPDATE raids SET started = ?, clock_start = ? WHERE idx = 0`, t0.Unix(), t0.Unix())
 	require.NoError(t, err)
+	require.NoError(t, setChatClock(s.db, t0.Unix(), t0.Unix()))
 	return s
 }
 
