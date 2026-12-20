@@ -1449,3 +1449,108 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 .shop-toggle:hover .st-name { color: var(--accent); }
 .shop-toggle:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 @media (pointer: coarse) { .shop-toggle { padding: 10px 0 8px; } }
+
+/* ---- The HUD strip along the bottom (U9): your numbers while the raid card
+   is out of view. Health and adrenaline left, the raid boss's bar (with her
+   next attack's tick) in the middle, your boss's bar, your gun and DPC. ---- */
+.hud {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-template-columns: 1fr 1fr 1.6fr 1fr auto; gap: 18px; align-items: end;
+    padding: 8px max(16px, calc((100vw - var(--page)) / 2 + 16px)) 10px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--panel-solid) 88%, transparent), var(--panel-solid));
+    border-top: 1px solid var(--bevel-hi); box-shadow: 0 -1px 0 var(--accent), 0 -8px 24px rgb(0 0 0 / 0.25);
+    backdrop-filter: blur(4px);
+}
+.hud[hidden] { display: none; }
+.hud .hc { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: end; min-width: 0; }
+.hud .hl {
+    grid-column: 1 / -1; font: 9px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hud .hv { font: 600 22px/1 var(--num-font); }
+.hud .hb { position: relative; height: 8px; align-self: center; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
+.hud .hb i { position: absolute; inset: 0 auto 0 0; transition: width 0.3s; }
+.hud .hp .hv { color: var(--hp); }
+.hud .hp .hb i { background: linear-gradient(90deg, color-mix(in srgb, var(--hp) 70%, #000), var(--hp)); }
+.hud .hp.low .hv { color: var(--weak); }
+.hud .ad .hv { color: var(--coin); }
+.hud .ad .hb i { background: linear-gradient(90deg, color-mix(in srgb, var(--coin) 70%, #000), var(--coin)); }
+.hud .raid .hv { color: var(--sig); }
+.hud .raid .hb i { background: linear-gradient(90deg, color-mix(in srgb, var(--sig) 60%, #000), var(--sig)); }
+.hud .raid .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2); }
+.hud .mine .hv { color: var(--accent-2); }
+.hud .mine .hb i { background: linear-gradient(90deg, color-mix(in srgb, var(--accent-2) 60%, #000), var(--accent-2)); }
+.hud .gun { display: flex; align-items: center; gap: 6px; }
+.hud .gun img { width: 64px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+.hud .gun .hl { font-size: 10px; }
+.hud .gun .hv { color: var(--ink); }
+.hud.hurt { animation: hud-hurt 0.6s steps(4); }
+@keyframes hud-hurt { 0%, 50% { box-shadow: 0 -1px 0 var(--weak), inset 0 0 0 2px var(--weak), 0 -12px 30px color-mix(in srgb, var(--weak) 40%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .hud .hb i { transition: none; } }
+body.has-hud { padding-bottom: 64px; }
+@media (max-width: 960px) { .hud { grid-template-columns: 1fr 1fr 1.4fr 1fr; } .hud .gun { display: none; } }
+
+/* ---- Phones (under 700 px): one part of the game at a time, chosen from a
+   tab bar along the bottom (U17): Fight (the raid, your boss, you and your
+   worn gun), Bag, Shop (and the Exchange), Feed (Recent) and Players. The
+   jump strip goes; above 700 px nothing changes. ---- */
+.tabbar { display: none; }
+@media (max-width: 699px) {
+    .jump { display: none; }
+    body[data-view="game"] .tabbar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+        padding: 0 0 env(safe-area-inset-bottom); background: var(--panel-solid);
+        border-top: 1px solid var(--bevel-hi); box-shadow: 0 -1px 0 var(--accent);
+    }
+    .tabbar button {
+        position: relative; clip-path: none; border: 0; background: none; min-height: 52px; padding: 0 2px;
+        font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+    }
+    .tabbar button[hidden] { display: none; }
+    .tabbar button[aria-current="page"] { color: var(--accent); background: linear-gradient(0deg, transparent, color-mix(in srgb, var(--accent) 16%, transparent)); box-shadow: inset 0 2px 0 var(--accent); }
+    .tabbar .badge {
+        position: absolute; top: 5px; left: calc(50% + 14px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+        font: 600 12px/16px var(--num-font); color: #fff; background: #e0243f; text-align: center;
+    }
+    .tabbar .badge[hidden] { display: none; }
+    body[data-view="game"] { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+    body[data-view="game"].has-hud { padding-bottom: calc(56px + 86px + env(safe-area-inset-bottom)); }
+    /* The strip sits on the tab bar: two rows, the raid and your boss first. */
+    .hud {
+        bottom: calc(53px + env(safe-area-inset-bottom)); grid-template-columns: 1fr 1fr; gap: 4px 14px; padding: 6px 12px 8px;
+        box-shadow: 0 -1px 0 var(--line), 0 -8px 24px rgb(0 0 0 / 0.2);
+    }
+    .hud .raid { order: -2; } .hud .mine { order: -1; }
+    .hud .hv { font-size: 18px; }
+
+    /* Each tab shows only its own part. */
+    body[data-tab] .layout > .players, body[data-tab] main > section, body[data-tab] .side > section { display: none; }
+    body[data-tab="fight"] #raid, body[data-tab="fight"] #mine:not([hidden]), body[data-tab="fight"] #you:not([hidden]), body[data-tab="fight"] #gear:not([hidden]) { display: block; }
+    body[data-tab="fight"] #gear > .bag-head, body[data-tab="fight"] #bag { display: none; }
+    body[data-tab="bag"] #gear:not([hidden]) { display: block; }
+    body[data-tab="bag"] #gear > .card-head:first-child, body[data-tab="bag"] #slots { display: none; }
+    body[data-tab="bag"] #gear > .bag-head { margin-top: 0; }
+    body[data-tab="shop"] #shop:not([hidden]), body[data-tab="shop"] #exchange { display: block; }
+    body[data-tab="feed"] #feed { display: block; }
+    body[data-tab="players"] .layout > .players { display: flex; }
+    body[data-tab]:not([data-tab="fight"]) #notice { display: none; }
+}
+
+/* ---- Phone header (U16): the title small, Season/Help and Log out beside
+   it, coins under them, so the raid card starts near the top. ---- */
+@media (max-width: 699px) {
+    .top { flex-wrap: nowrap; align-items: center; gap: 10px; padding: 10px 12px 4px; }
+    h1 { flex: 0 1 170px; }
+    .top .logo { width: 170px !important; max-width: 100%; height: auto !important; }
+    .who-row { flex: 1 1 0; gap: 4px; }
+    .views { gap: 3px; }
+    .views .help-link { padding: 7px 8px; font-size: 10px; }
+    .who { flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; row-gap: 4px; }
+    .who strong { flex: 1 1 100%; text-align: right; font-size: 13px; }
+    .who .coins { font-size: 13px; }
+    .who button { padding: 6px 8px; font-size: 10px; }
+}
+/* The pinned columns stop above the strip while it shows. */
+@media (min-width: 1260px) {
+    body.has-hud .side, body.has-hud .players { max-height: calc(100vh - 24px - 60px); }
+}

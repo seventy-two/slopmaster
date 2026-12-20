@@ -1178,13 +1178,72 @@ function drawBag(me) {
     markTabs();
 }
 
-/** markTabs puts the count of unseen loot on the phone's Bag tab (U17). */
-function markTabs() {
-    const b = $('.jump [data-tab="bag"] .badge');
-    if (b) {
-        b.textContent = unseen.size ? fmt(unseen.size) : '';
-        b.hidden = !unseen.size;
+/* ---- Phones: the bottom tab bar (U17) ---- */
+
+/** Phones (under 700 px) show one part of the game at a time. */
+const phoneMQ = matchMedia('(max-width: 699px)');
+const phone = () => phoneMQ.matches;
+const PHONE_TAB_KEY = 'slop:phone-tab';
+/** The newest boss event you've seen on the Feed tab. */
+const FEED_KEY = 'slop:feed-seen';
+
+/** Which tab each part of the game is on (Gear's worn weapon is on Fight, its bag on Bag). */
+const TAB_OF = {
+    raid: 'fight', mine: 'fight', you: 'fight', gear: 'fight', slots: 'fight',
+    'bag-title': 'bag', bag: 'bag',
+    shop: 'shop', exchange: 'shop',
+    feed: 'feed', events: 'feed', kills: 'feed', hits: 'feed',
+    'players-title': 'players', players: 'players',
+};
+
+/** setPhoneTab shows one tab on a phone; it's remembered, and the page goes back to its top. */
+function setPhoneTab(tab, scroll = true) {
+    if (state && !state.me && tab === 'bag') tab = 'fight';
+    const was = document.body.dataset.tab;
+    document.body.dataset.tab = tab;
+    localStorage.setItem(PHONE_TAB_KEY, tab);
+    document.querySelectorAll('#tabbar [data-tab]').forEach((b) => {
+        if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+    });
+    if (was !== tab) {
+        closePin();
+        if (scroll && phone()) scrollTo(0, 0);
     }
+    if (tab === 'feed' && state?.events.length) localStorage.setItem(FEED_KEY, String(state.events[0].id));
+    if (tab === 'bag' && state?.me) drawBag(state.me); // looking at it clears the dots
+    if (state) {
+        drawHud(state, null);
+        markTabs();
+        markMore();
+    }
+}
+document.querySelectorAll('#tabbar [data-tab]').forEach((b) => {
+    b.addEventListener('click', () => setPhoneTab(b.dataset.tab));
+});
+setPhoneTab(localStorage.getItem(PHONE_TAB_KEY) || 'fight', false);
+phoneMQ.addEventListener('change', () => {
+    closePin();
+    if (state) drawHud(state, null);
+});
+
+/**
+ * markTabs puts a red count on the phone's tabs: Bag for loot you haven't
+ * looked at, Feed for boss attacks on you since you last looked.
+ */
+function markTabs() {
+    const set = (tab, n) => {
+        const b = $(`#tabbar [data-tab="${tab}"] .badge`);
+        if (!b) return;
+        b.textContent = n ? fmt(n) : '';
+        b.hidden = !n;
+    };
+    set('bag', document.body.dataset.tab === 'bag' ? 0 : unseen.size);
+    const me = state?.me;
+    if (document.body.dataset.tab === 'feed' && state?.events.length) localStorage.setItem(FEED_KEY, String(state.events[0].id));
+    const seen = Number(localStorage.getItem(FEED_KEY) || 0);
+    set('feed', me ? state.events.filter((e) => e.id > seen && eventLine(e, me).mine).length : 0);
+    document.querySelectorAll('#tabbar [data-me]').forEach((b) => { b.hidden = !me; });
 }
 
 /**
@@ -2154,11 +2213,76 @@ function draw(st) {
         effects(prev, st);
         youEffects(prev, me, st);
     }
+    drawHud(st, prev);
     drawTitle(st, prev);
+    markTabs();
     markMore();
     lastHit = st.hits.length ? st.hits[0].id : 0;
     lastEvent = st.events.length ? st.events[0].id : 0;
     if (me) knownItems = new Set(me.items.map((i) => i.id));
+}
+
+/* ---- The HUD strip along the bottom (U9) ---- */
+
+/** Whether the raid card is on screen: the strip shows only once it isn't. */
+let raidInView = true;
+new IntersectionObserver(([e]) => {
+    raidInView = e.isIntersecting;
+    if (state) drawHud(state, null);
+}).observe($('#raid'));
+
+/** hudBar fills one of the strip's gauges. */
+function hudBar(cell, value, frac, label) {
+    $('[data-v]', cell).textContent = value;
+    $('[data-b]', cell).style.width = `${Math.max(0, Math.min(1, frac)) * 100}%`;
+    if (label !== undefined) $('[data-l]', cell).textContent = label;
+}
+
+/**
+ * drawHud fills the fixed strip along the bottom: your HP and adrenaline,
+ * the raid boss's bar with her next attack's tick, your boss's bar and your
+ * gun with its DPC. Logged in only, and only while the raid card is out of
+ * view (in the Game view; on a phone, any tab but Fight). A hit flashes it.
+ */
+function drawHud(st, prev) {
+    const hud = $('#hud');
+    const me = st.me;
+    const phoneTab = document.body.dataset.tab;
+    const show = !!me && view() === 'game' && (phone() ? phoneTab && phoneTab !== 'fight' : !raidInView);
+    hud.hidden = !show;
+    document.body.classList.toggle('has-hud', show);
+    if (!show) return;
+    const hp = $('.hp', hud);
+    hudBar(hp, me.out ? 'Out' : fmt(me.hp), me.out ? 0 : me.hp / me.max_hp);
+    hp.classList.toggle('low', me.hp / me.max_hp < 0.25);
+    const cap = me.max_adrenaline || 100;
+    hudBar($('.ad', hud), fmt(Math.floor(Math.min(cap, me.adrenaline))), me.adrenaline / cap);
+    const r = st.raid, left = Math.max(0, r.hp - r.dmg);
+    const raid = $('.raid', hud);
+    hudBar(raid, short(left), left / r.hp, `Raid · ${r.name}`);
+    const c = castOf(r.name);
+    raid.style.setProperty('--sig', c?.colour || 'var(--hp)');
+    const tick = $('[data-t]', raid);
+    const next = st.threat?.next_pct;
+    tick.hidden = !next || st.threat.arrives;
+    if (next) tick.style.left = `${next}%`;
+    const b = me.boss, bl = Math.max(0, b.hp - b.dmg);
+    hudBar($('.mine', hud), short(bl), bl / b.hp, `Boss ${fmt(b.idx + 1)} · ${b.name}`);
+    const gun = me.items.find((i) => i.equipped && i.kind === 'weapon');
+    const g = $('.gun', hud);
+    g.hidden = !gun;
+    if (gun) {
+        const art = icon(gun, 1, true);
+        const img = $('[data-g]', g);
+        if (art && img.getAttribute('src') !== art.getAttribute('src')) img.src = art.getAttribute('src');
+        $('[data-v]', g).textContent = gun.dpc ? dpcText(gun.dpc) : '?';
+    }
+    // A hit on you flashes the strip, so an attack can't go unnoticed in the bag.
+    if (prev?.me && me.hp < prev.me.hp && !prev.me.out && !reduced()) {
+        hud.classList.remove('hurt');
+        void hud.offsetWidth;
+        hud.classList.add('hurt');
+    }
 }
 
 /** The side column's lists that scroll inside their card (wide screens). */
@@ -2416,6 +2540,12 @@ function view() {
 
 function showTab() {
     const v = view();
+    // A link to part of the game (#shop, #bag-title...) opens its tab on a phone.
+    const part = v === 'game' && TAB_OF[location.hash.slice(1)];
+    if (part) {
+        setPhoneTab(part, false);
+        document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }
     $('.layout').hidden = v !== 'game';
     $('#help').hidden = v !== 'help';
     $('#season').hidden = v !== 'season';
@@ -2424,6 +2554,7 @@ function showTab() {
         else a.removeAttribute('aria-current');
     });
     document.body.dataset.view = v;
+    if (state) drawHud(state, null);
     if (v === 'season') loadSeason();
     if (v !== 'help') return;
     if (!helpLoaded) {
