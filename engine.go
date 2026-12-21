@@ -520,8 +520,10 @@ func applyHit(tx *sql.Tx, h Hit) error {
 		rd = max(0, rd-res.overheat)
 		special = append(special, "overheat")
 	}
-	// Lifesteal heals on what landed, not on damage lost past a kill (B7).
-	if err := heal(tx, h.UserID, game.Heal(res.landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
+	// Lifesteal heals on what landed, not on damage lost past a kill (B7),
+	// but what Overheat held back still heals (21 Dec 2026, the user: an
+	// overheated gun shouldn't stop Vampire).
+	if err := heal(tx, h.UserID, game.Heal(res.landed+res.overheat, raidBoss.HP, vit.max, lr), h.At); err != nil {
 		return err
 	}
 	kills, err := dealLadder(tx, h.UserID, ld, rng, h.At)

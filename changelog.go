@@ -18,6 +18,7 @@ var Changelog = []ChangeEntry{
 		"Fixed: the countdown before a new raid boss could freeze until you reloaded the page.",
 		"Running artefacts have a × on their chip under your adrenaline: it stops one early and frees what it held, so you can switch to a gun with a smaller bar. The artefact is used up.",
 		"Evelyn's posts never ping @everyone or @here, even when a boss says it.",
+		"Vampire heals again while your gun is overheated on the raid boss: it counts what the hit would have done.",
 		"Every bag section has Expand/Collapse, in tabs and in Show all: full cards with their buttons, or short lines.",
 	}},
 	{"2026-12-20", "Season 3", []string{

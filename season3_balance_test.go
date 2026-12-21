@@ -482,3 +482,21 @@ func TestTauntHalvesAttacks(t *testing.T) {
 	assert.InDelta(t, float64(a.max)*(1-full*game.TauntShare), a.hp, 1e-9, "half the attack")
 	assert.InDelta(t, 100, vitalsAt(t, s, "b", t0).hp, 1e-9, "b is spared")
 }
+
+// TestVampireThroughOverheat (21 Dec 2026, the user): a hit Overheat holds
+// back from the raid boss still heals.
+func TestVampireThroughOverheat(t *testing.T) {
+	s := openTestStore(t)
+	overheatOn = true
+	t.Cleanup(func() { overheatOn = false })
+	wearNew(t, s, "a", weapon(0, true, "vampire", "vampire", "vampire", "vampire"))
+	require.NoError(t, s.Apply([]Hit{hit(1, "a", 600)}, Cursor{})) // overheated
+	require.NoError(t, setHP(s.db, "a", 1, t0))
+	require.NoError(t, s.Apply([]Hit{chatAt(2, "a", 250, t0.Add(time.Minute))}, Cursor{}))
+	var raid int64
+	require.NoError(t, s.db.QueryRow(`SELECT raid FROM hits WHERE user = 'a' ORDER BY id DESC LIMIT 1`).Scan(&raid))
+	require.Zero(t, raid, "nothing got through")
+	v, err := loadVitals(s.db, "a", t0.Add(time.Minute))
+	require.NoError(t, err)
+	assert.Greater(t, float64(v.hp), 20.0, "but it healed (regen alone is under 1)")
+}
