@@ -165,7 +165,7 @@ h2, h3, .tag, .help-table th, .slot-name, button, .boost, .chip {
 }
 h1 { margin: 0; min-width: 0; max-width: 100%; }
 /* The logo: the title art as pixels at 2x (its width and height attributes;
-   fitLogo in app.js resets them from the picture itself, so new art of any
+   fitLogo in js/page.js resets them from the picture itself, so new art of any
    shape drops in), shrinking to fit a phone. */
 .logo {
     display: block; max-width: min(100%, calc(100vw - 32px)); height: auto;
@@ -1323,7 +1323,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .top-list li::before { font-size: 14px; line-height: 1.3; }
 .feed .n, .finds .n { font-size: 13px; }
 .item .count, .bag-mini .count { font-size: 13px; }
-/* Numbers inside labels and buttons (nums() in app.js), sized to Silkscreen's caps. */
+/* Numbers inside labels and buttons (nums() in js/util.js), sized to Silkscreen's caps. */
 .num { font: 600 1.2em/1 var(--num-font); font-variant-numeric: tabular-nums; }
 .dpc { font-size: 15px; }
 .player-list .php { font-size: 13px; }
