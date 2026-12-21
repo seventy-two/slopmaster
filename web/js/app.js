@@ -743,7 +743,7 @@ function term(e, key, text) {
     const [what, help] = TERMS[key];
     e.classList.add('term');
     e.dataset.help = help;
-    tip(e, `${text || what}\n\nMore in Help: click${matchMedia('(pointer: coarse)').matches ? ' again' : ''}.`);
+    tip(e, text || what);
     e.tabIndex = -1;
     return e;
 }
