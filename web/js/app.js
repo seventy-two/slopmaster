@@ -1198,6 +1198,40 @@ let bagTab = localStorage.getItem(TAB_KEY) || 'weapon';
 /** Whether the bag shows every kind at once instead of tabs (the toggle), kept between visits. */
 const ALL_KEY = 'slop:bag-all';
 let bagAll = localStorage.getItem(ALL_KEY) === '1';
+/**
+ * Which kinds show as full cards (expanded) rather than short lines, per
+ * mode, kept between visits (21 Dec 2026, the user: every section can be
+ * opened or folded in both modes). Show all starts every kind expanded;
+ * tabs start every kind folded.
+ */
+const FOLD_KEY = { all: 'slop:bag-folded-all', tab: 'slop:bag-open-tab' };
+function foldSet(mode) {
+    try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY[mode]) || '[]')); } catch { return new Set(); }
+}
+function isOpen(mode, kind) {
+    const has = foldSet(mode).has(kind);
+    return mode === 'all' ? !has : has;
+}
+function flipOpen(mode, kind) {
+    const set = foldSet(mode);
+    if (set.has(kind)) set.delete(kind); else set.add(kind);
+    localStorage.setItem(FOLD_KEY[mode], JSON.stringify([...set]));
+}
+/** foldButton is a section's Expand/Collapse toggle. */
+function foldButton(mode, kind, label) {
+    const open = isOpen(mode, kind);
+    const b = el('button', 'bag-fold', open ? 'Collapse' : 'Expand');
+    b.type = 'button';
+    b.setAttribute('aria-expanded', String(open));
+    tip(b, open ? `Fold ${label} into short lines.` : `Show ${label} as full cards with their buttons.`);
+    b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        flipOpen(mode, kind);
+        closePin();
+        drawBag(state.me);
+    });
+    return b;
+}
 /** New loot not yet looked at, by item id: a dot on its tab (and a count on the phone's Bag tab). */
 const unseen = new Set();
 
@@ -1245,9 +1279,11 @@ function drawBag(me) {
         for (const [kind, label] of kinds) {
             const these = loose.filter((i) => i.kind === kind).sort(bagOrder);
             const head = el('h3', 'bag-kind');
-            head.append(label, ' ', nums(el('span', 'num'), fmt(these.length)));
+            const name = el('span');
+            name.append(label, ' ', nums(el('span', 'num'), fmt(these.length)));
+            head.append(name, foldButton('all', kind, label));
             bag.append(head);
-            bagGroup(bag, kind, these, true);
+            bagGroup(bag, kind, these, isOpen('all', kind));
         }
         markTabs();
         return;
@@ -1274,9 +1310,11 @@ function drawBag(me) {
         });
         tabs.append(t);
     }
-    tabs.append(toggle);
+    const fold = foldButton('tab', bagTab, kinds.find(([k]) => k === bagTab)[1]);
+    fold.classList.add('push');
+    tabs.append(fold, toggle);
     bag.append(tabs);
-    const group = bagGroup(bag, bagTab, loose.filter((i) => i.kind === bagTab).sort(bagOrder));
+    const group = bagGroup(bag, bagTab, loose.filter((i) => i.kind === bagTab).sort(bagOrder), isOpen('tab', bagTab));
     group.setAttribute('role', 'tabpanel');
     markTabs();
 }
