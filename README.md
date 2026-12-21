@@ -78,14 +78,26 @@ Discord ──▶ evelyn (bot) ──▶ evelyn.messages.jsonl ──▶ slopmas
 ```
 
 - slopmaster follows the bot's JSON message log (one message per line, see
-  `ingest.go`), remembering its place in the file and the newest message ID.
+  `internal/ingest`), remembering its place in the file and the newest message ID.
   It checks the file's size four times a second, and open pages hear about
   new hits at once over server-sent events (`GET /api/events`), so a message
   shows on the page well under a second after it's sent.
 - `/slop` in Discord answers privately with a login link: an HMAC-signed
-  token (`auth.go`) that the page swaps for a session cookie.
+  token (`internal/web/auth.go`) that the page swaps for a session cookie.
 - A localhost-only API lists the kills worth announcing (`GET /kills?after=N`,
   with the database's ID in `X-Slop-DB`), and the bot posts them.
+
+## Layout
+
+| | |
+|---|---|
+| `main.go`, `cli.go`, `assets.go` | The command: wiring, timers, `seed` and `newseason`, the embedded page |
+| `game/` | The rules: damage, bosses, loot. Pure: no I/O, every roll from the caller's RNG |
+| `internal/ingest/` | Reading the bot's message log; what a message is worth in characters |
+| `internal/store/` | The game's state in SQLite and everything that changes it, file by subject |
+| `internal/help/` | The Help and Changes pages' text, built from the game's numbers |
+| `internal/web/` | The page's API, login links, live updates and the internal API |
+| `web/` | The page: `index.html`, `styles.css`, ES modules in `js/`, sprites, pixelfx |
 
 ## Running it
 

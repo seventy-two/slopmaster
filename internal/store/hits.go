@@ -1,0 +1,594 @@
+package store
+
+import (
+	"database/sql"
+	"math"
+	"math/rand/v2"
+	"strings"
+	"time"
+
+	"github.com/seventy-two/slopmaster/game"
+	"github.com/seventy-two/slopmaster/internal/ingest"
+)
+
+// rngSalt is mixed into each message's seed: a message always rolls the same.
+const rngSalt = 0x5105_3a57e2
+
+// Drop is one item a kill gave someone, for the kill feed and Evelyn's post.
+// The rarity's name and colour, and whether it's rare enough to announce,
+// are filled in when kills are read.
+type Drop struct {
+	Name       string      `json:"name"`
+	Item       string      `json:"item"`
+	Kind       game.Kind   `json:"kind"`
+	Rarity     game.Rarity `json:"rarity"`
+	RarityName string      `json:"rarity_name,omitempty"`
+	Color      string      `json:"color,omitempty"`
+	Notable    bool        `json:"notable,omitempty"`
+}
+
+func dropOf(name string, it game.Item) Drop {
+	return Drop{Name: name, Item: it.Name(), Kind: it.Kind, Rarity: it.Rarity}
+}
+
+// TopHit is one player's damage on a boss.
+type TopHit struct {
+	Name string `json:"name"`
+	Dmg  int64  `json:"dmg"`
+}
+
+// Apply deals the hits and saves the cursor with them, all in one
+// transaction, so a crash never loses or repeats damage.
+func (s *Store) Apply(hits []ingest.Hit, cur ingest.Cursor) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, h := range hits {
+		if err := applyHit(tx, h); err != nil {
+			return err
+		}
+		if BotShadow {
+			if err := shadowHit(tx, h); err != nil {
+				return err
+			}
+		}
+	}
+	if err := setCursor(tx, cur); err != nil {
+		return err
+	}
+	if err := pruneHits(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func pruneHits(tx *sql.Tx) error {
+	_, err := tx.Exec(`DELETE FROM hits WHERE id <= (SELECT MAX(id) FROM hits) - ?`, keepHits)
+	return err
+}
+
+// player is what a hit needs to know about its player.
+type player struct {
+	id, name   string
+	ladder     int
+	variant    game.Variant // of the current ladder boss
+	traits     game.Traits  // of the current ladder boss
+	ladderDmg  int64
+	adrenaline float64
+	boost      int
+	boostUntil int64
+	lastMsgAt  int64 // their last message (Opener)
+	wall       int   // the ladder's wall now (game.Wall)
+}
+
+func loadPlayer(q querier, id string) (player, error) {
+	p := player{id: id}
+	var traits string
+	err := q.QueryRow(`SELECT name, ladder, ladder_variant, ladder_traits, ladder_dmg, adrenaline, boost, boost_until, last_msg_at FROM users WHERE id = ?`, id).
+		Scan(&p.name, &p.ladder, &p.variant, &traits, &p.ladderDmg, &p.adrenaline, &p.boost, &p.boostUntil, &p.lastMsgAt)
+	p.traits = game.ParseTraits(traits)
+	if err != nil {
+		return p, err
+	}
+	p.wall, err = wallOf(q)
+	return p, err
+}
+
+// boss is the player's current ladder boss, as it spawned.
+func (p player) boss() game.Boss {
+	b := game.Ladder(p.ladder, p.wall).With(p.variant)
+	b.Traits = p.traits
+	return b
+}
+
+// pastWall says whether the player's current boss is beyond the wall.
+func (p player) pastWall() bool { return p.ladder+1 > p.wall }
+
+// boostAt is the player's artefact multiplier at a time.
+func (p player) boostAt(at time.Time) int {
+	if at.Unix() < p.boostUntil {
+		return max(1, p.boost)
+	}
+	return 1
+}
+
+func applyHit(tx *sql.Tx, h ingest.Hit) error {
+	if err := touchUser(tx, h.UserID, h.Name); err != nil {
+		return err
+	}
+	// A person's message moves the raid boss's chat clock on (R1).
+	if !h.Bot && !h.Voice {
+		if err := tickChatClock(tx, h.At); err != nil {
+			return err
+		}
+	}
+	if h.Bot {
+		if _, err := tx.Exec(`UPDATE users SET bot = 1 WHERE id = ? AND bot = 0`, h.UserID); err != nil {
+			return err
+		}
+	}
+	// Anyone's first counted message: a Welcome Pack, as every player of 15
+	// Dec 2026 got (bots that day; everyone new from 16 Dec, review 3).
+	if res, err := tx.Exec(`UPDATE users SET welcomed = 1 WHERE id = ? AND welcomed = 0`, h.UserID); err != nil {
+		return err
+	} else if n, _ := res.RowsAffected(); n > 0 {
+		if _, err := addItem(tx, h.UserID, game.Item{Kind: game.KindChest, Thing: "welcome"}, "a gift", h.At); err != nil {
+			return err
+		}
+	}
+	p, err := loadPlayer(tx, h.UserID)
+	if err != nil {
+		return err
+	}
+	weapon, err := wornWeapon(tx, h.UserID)
+	if err != nil {
+		return err
+	}
+	lo := game.LoadoutOf(weapon)
+	raidIdx, raidDmg, raidBoss, err := raidAt(tx, h.At)
+	if err != nil {
+		return err
+	}
+
+	rng := rand.New(rand.NewPCG(h.MsgID, rngSalt))
+	critRoll := rng.Float64()
+	m := game.Msg{Chars: h.Chars, Reply: h.Reply}
+	boost := p.boostAt(h.At)
+	vit, err := loadVitals(tx, h.UserID, h.At)
+	if err != nil {
+		return err
+	}
+	lo.LevelMult = game.LevelMult(vit.level)
+	// A raid boss's mutator (M3) bends the rules for the raid hit only: lr is
+	// the loadout it uses (Arena: the gun without its power-ups).
+	mut := raidBoss.Mutator
+	lr := lo
+	if mut == game.Arena {
+		lr = game.LoadoutOf(game.ArenaWeapon(weapon))
+		lr.LevelMult = lo.LevelMult
+	}
+	if h.Voice {
+		return applyVoice(tx, h, lo, lr, raidBoss, vit, boost)
+	}
+	fx, err := effects(tx, h.UserID, h.At)
+	if err != nil {
+		return err
+	}
+	for _, l := range []*game.Loadout{&lo, &lr} {
+		if fx[game.EffectLuck] > 0 {
+			l.FindPct *= game.CharmMult
+		}
+		if fx[game.EffectVenom] > 0 {
+			l.PoisonPct *= game.VenomMult
+		}
+		if fx[game.EffectFocus] > 0 {
+			l.CritChanceMult = game.FocusMult
+		}
+		l.AlwaysCrit = fx[game.EffectDeadeye] > 0
+		l.Analyser = fx[game.EffectAnalyse] > 0
+	}
+	// Instagib: every message crits, and poison and echoes do nothing.
+	instagib := mut == game.Instagib
+	if instagib {
+		lr.AlwaysCrit, lr.PoisonPct = true, 0
+	}
+	// Weaknesses and resistances (rolled per boss): x2 (x3 with Weakspot)
+	// or x0.5 on crits, echoes, poison and the Vorpal chance.
+	rt, lt := raidBoss.Traits, p.traits
+	rm := func(x game.Trait) float64 { return rt.MultFor(x, lr) }
+	lm := func(x game.Trait) float64 { return lt.MultFor(x, lo) }
+	// One crit roll for both hits; they differ only when a mutator changes
+	// the raid hit's chance.
+	rd, crit := game.Damage(m, lr, rm(game.TraitCrit), critRoll, boost)
+	ld, lcrit := game.Damage(m, lo, lm(game.TraitCrit), critRoll, boost)
+	var special []string
+	// Opener: the first message after a quiet spell hits triple.
+	if quiet := h.At.Unix()-p.lastMsgAt >= game.OpenerGapSecs; quiet && (lr.Opener || lo.Opener) {
+		if lr.Opener {
+			rd *= game.OpenerMult
+		}
+		if lo.Opener {
+			ld *= game.OpenerMult
+		}
+		special = append(special, "opener")
+	}
+
+	// Unique effects (Mythic and better weapons). Their rolls only happen
+	// for weapons that have them, so other players' hits roll as before.
+	if lo.Executioner {
+		executed := false
+		if float64(raidBoss.HP-raidDmg) < game.ExecuteBelow*float64(raidBoss.HP) {
+			rd += rd * game.ExecutePct / 100
+			executed = true
+		}
+		if float64(p.boss().HP-p.ladderDmg) < game.ExecuteBelow*float64(p.boss().HP) {
+			ld += ld * game.ExecutePct / 100
+			executed = true
+		}
+		if executed {
+			special = append(special, "execute")
+		}
+	}
+	// Chain Crit: a crit may crit again, and again.
+	if (crit || lcrit) && lo.ChainCrit {
+		for i := 0; i < game.ChainCritMax && rng.Float64() < game.ChainCritOdds; i++ {
+			if crit {
+				rd *= 2
+			}
+			if lcrit {
+				ld *= 2
+			}
+			special = append(special, "chain")
+		}
+	}
+	if lo.DoubleTap && rng.Float64() < game.DoubleTapChance {
+		rd, ld = rd*2, ld*2
+		special = append(special, "double")
+	}
+	lineRd, lineLd := rd, ld // what an echo repeats a share of
+	var bites int64          // Thunderclap and Vorpal's slices of the raid boss
+	if lo.Thunder && rng.Float64() < game.ThunderChance {
+		bites += raidBoss.HP * game.ThunderPct / 100
+		special = append(special, "thunder")
+	}
+
+	// Vorpal: the player's own boss and the next die outright (past the
+	// wall: just the one), and the raid boss loses a quarter.
+	vorpalOf := func(l game.Loadout) float64 {
+		c := game.VorpalChance * float64(l.Vorpal)
+		if fx[game.EffectVorpal] > 0 {
+			c += game.VorpalEdgeChance
+		}
+		return c
+	}
+	vorpalChance, raidChance := vorpalOf(lo), vorpalOf(lr)
+	// One roll each, checked against each boss's own chance.
+	vr := rng.Float64()
+	raidVorpal := raidChance > 0 && vr < raidChance*rm(game.TraitVorpal)
+	ladderVorpal := vorpalChance > 0 && vr < vorpalChance*lm(game.TraitVorpal)
+	vorpal := raidVorpal || ladderVorpal
+	// Mega Vorpal: six of your bosses (two past the wall) and half the raid
+	// boss.
+	mr := 2.0
+	if lo.MegaVorpal {
+		mr = rng.Float64()
+	}
+	raidMega := lr.MegaVorpal && mr < game.MegaVorpalChance*rm(game.TraitVorpal)
+	megaVorpal := mr < game.MegaVorpalChance*lm(game.TraitVorpal)
+	if raidMega || raidVorpal {
+		bites += int64(float64(raidBoss.HP) * game.VorpalRaidShare(raidMega))
+	}
+	// Your own boss dies outright, before or past the wall; the extra kills
+	// come after the hit lands. What Vorpal adds carries no poison (T1).
+	var ldVorpal int64
+	if megaVorpal || ladderVorpal {
+		before := ld
+		ld = max(ld, p.boss().HP-p.ladderDmg)
+		ldVorpal = ld - before
+	}
+	if megaVorpal || raidMega {
+		special = append(special, "megavorpal")
+	}
+
+	// Echo (the artefact and the power-ups): the message may echo for
+	// 1-100% of its damage, and each echo may echo again. One chain of
+	// rolls for both hits, each going on while its own chance holds.
+	echoOf := func(l game.Loadout) float64 {
+		c := l.EchoPct / 100
+		if fx[game.EffectEcho] > 0 {
+			c += game.EchoChance
+		}
+		return math.Min(game.EchoChanceMax, c)
+	}
+	echoL, echoR := echoOf(lo), echoOf(lr)
+	var echoedR, echoedL int64 // what echoes added, for the ledger (M7)
+	if instagib {
+		echoR = 0
+	}
+	for i, onR, onL := 0, echoR > 0, echoL > 0; i < game.EchoMax && (onR || onL); i++ {
+		u := rng.Float64()
+		onR, onL = onR && u < echoR, onL && u < echoL
+		if !onR && !onL {
+			break
+		}
+		share := 0.01 + 0.99*rng.Float64()
+		if onR {
+			sr := share
+			if lr.MegaEcho {
+				sr = 1
+			}
+			e := int64(float64(lineRd) * sr * rm(game.TraitEcho))
+			rd += e
+			echoedR += e
+		}
+		if onL {
+			sl := share
+			if lo.MegaEcho {
+				sl = 1
+			}
+			e := int64(float64(lineLd) * sl * lm(game.TraitEcho))
+			ld += e
+			echoedL += e
+		}
+		special = append(special, "echo")
+	}
+
+	// Critical Echo: a crit echoes in full.
+	if lo.CritEcho && ((crit && !instagib) || lcrit) {
+		if crit && !instagib {
+			e := int64(float64(lineRd) * rm(game.TraitEcho))
+			rd += e
+			echoedR += e
+		}
+		if lcrit {
+			e := int64(float64(lineLd) * lm(game.TraitEcho))
+			ld += e
+			echoedL += e
+		}
+		special = append(special, "echo")
+	}
+	// Berserk: everyone does half as much again to the raid boss.
+	if mut == game.Berserk {
+		rd = int64(float64(rd) * game.BerserkMult)
+	}
+	// Every message counts (R5): a person's message does at least a share
+	// of the raid boss's full hit points for each character it counted.
+	if !h.Bot || h.Shadow {
+		_, _, full, err := currentRaid(tx)
+		if err != nil {
+			return err
+		}
+		rd = max(rd, game.MinRaidHit(full.HP, h.Chars))
+	}
+
+	// Rally (Season 2, S6): others in the fight raise your raid damage, and
+	// the extra is booked to them (M1).
+	ralliers, err := rallying(tx, raidIdx, h.UserID, h.At)
+	if err != nil {
+		return err
+	}
+	var rallyExtra int64
+	if rally := game.Rally(len(ralliers)); rally > 0 {
+		rallyExtra = int64(float64(rd) * rally)
+		rd += rallyExtra
+	}
+
+	// Knocked out: the raid boss is out of reach until it dies (or a
+	// Medkit); the player's own boss isn't.
+	plain := rd // the message's own damage (echoes in, bites out), for Aftershock
+	rd += bites
+	arrived, err := raidArrived(tx, raidIdx, h.At)
+	if err != nil {
+		return err
+	}
+	if vit.out || !arrived { // or the next raid boss isn't here yet (T6)
+		rd, plain, rallyExtra = 0, 0, 0
+	}
+	own := plain // what poison works on (T1): the message's own damage
+	// Rally's extra goes under the names of those rallying, in equal parts
+	// (the Season 2 review, M1): on the boss card, in the top three and in
+	// their loot luck. The hitter keeps the rest, and the killing blow.
+	// Vorpal and Thunderclap's slices are marked: they don't count towards
+	// the next boss's size (R3).
+	parts := []credit{{id: h.UserID, dmg: rd, slice: min(bites, rd)}}
+	if rallyExtra > 0 {
+		each := rallyExtra / int64(len(ralliers))
+		for _, r := range ralliers {
+			parts = append(parts, credit{id: r.id, dmg: each})
+			parts[0].dmg -= each
+		}
+	}
+	if rd > 0 { // a message that hit the raid boss, for the awards (M2)
+		if err := raidStat(tx, raidIdx, h.UserID, `msgs = msgs + 1, best = MAX(best, ?)`, rd); err != nil {
+			return err
+		}
+		// and the daily jobs (M6)
+		if err := jobDone(tx, h.UserID, game.JobRaidMsgs, 1, h.At); err != nil {
+			return err
+		}
+		if crit {
+			if err := jobDone(tx, h.UserID, game.JobRaidCrits, 1, h.At); err != nil {
+				return err
+			}
+		}
+	}
+	res, err := dealRaidHit(tx, parts, true, rng, h.At)
+	if err != nil {
+		return err
+	}
+	// What Overheat held back never hit the raid boss (R4): the feed and
+	// the ledger count what got through, and the feed says it overheated.
+	if res.overheat > 0 {
+		rd = max(0, rd-res.overheat)
+		special = append(special, "overheat")
+	}
+	// Lifesteal heals on what landed, not on damage lost past a kill (B7),
+	// but what Overheat held back still heals (21 Dec 2026, the user: an
+	// overheated gun shouldn't stop Vampire).
+	if err := heal(tx, h.UserID, game.Heal(res.landed+res.overheat, raidBoss.HP, vit.max, lr), h.At); err != nil {
+		return err
+	}
+	kills, err := dealLadder(tx, h.UserID, ld, rng, h.At)
+	if err != nil {
+		return err
+	}
+	if megaVorpal || ladderVorpal {
+		// The first kill was the hit above; the rest go down outright. Once
+		// past the wall, it stops at the past-the-wall count.
+		extra, err := forceLadderKills(tx, h.UserID,
+			game.VorpalKillCount(megaVorpal, p.pastWall())-1,
+			game.VorpalKillCount(megaVorpal, true)-1, rng, h.At)
+		if err != nil {
+			return err
+		}
+		ld += extra
+		ldVorpal += extra
+	}
+	// Aftershock: killing your own boss hits the raid boss again.
+	if lo.Aftershock && kills > 0 && plain > 0 {
+		landed, err := dealRaidAs(tx, h.UserID, plain, true, rng, h.At)
+		if err != nil {
+			return err
+		}
+		if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
+			return err
+		}
+		rd += plain
+		own += plain
+		special = append(special, "aftershock")
+	}
+
+	// The season ledger (M7): this message's damage by where it came from.
+	if err := ledgerHit(tx, h.UserID, h.At, rd, ld, bites, rallyExtra, echoedR, echoedL, ldVorpal, crit, lcrit); err != nil {
+		return err
+	}
+
+	// Poison ticks later for a share of the message's own damage, crits and
+	// echoes in. Since the Season 2 review (T1) it isn't worked out on the
+	// slices of the raid boss Vorpal and Thunderclap take, nor on the bosses
+	// Vorpal kills outright: with a big poison build one Mega Vorpal was
+	// taking 225% of a raid boss, and a Vorpal past the wall killing three.
+	if lo.PoisonPct > 0 || lr.PoisonPct > 0 {
+		// In floats: rd x PoisonPct overflowed int64 for hits past ~7e15 (B3).
+		pr := int64(float64(own) * float64(lr.PoisonPct) / 100 * rm(game.TraitPoison))
+		pl := int64(float64(ld-ldVorpal) * float64(lo.PoisonPct) / 100 * lm(game.TraitPoison))
+		for i := int64(1); i <= PoisonTicks; i++ {
+			tr, tl := pr/PoisonTicks, pl/PoisonTicks
+			if i == PoisonTicks { // the remainder on the last tick
+				tr, tl = pr-tr*(PoisonTicks-1), pl-tl*(PoisonTicks-1)
+			}
+			if tr+tl == 0 {
+				continue
+			}
+			// Each tick knows which raid boss it's for (B3).
+			if _, err := tx.Exec(`INSERT INTO poison (user, raid, ladder, due, seed, raid_idx) VALUES (?, ?, ?, ?, ?, ?)`,
+				h.UserID, tr, tl, h.At.Add(time.Duration(i)*PoisonEvery).Unix(), tickSeed(h.MsgID, uint64(i)), raidIdx); err != nil {
+				return err
+			}
+		}
+	}
+
+	// A lucky find.
+	found := ""
+	addFind := func(it game.Item, source string) error {
+		if _, err := addItem(tx, h.UserID, it, source, h.At); err != nil {
+			return err
+		}
+		if found != "" {
+			found += ", "
+		}
+		found += it.Name()
+		if _, err := tx.Exec(`INSERT INTO finds (user, kind, thing, name, at) VALUES (?, ?, ?, ?, ?)`,
+			h.UserID, it.Kind, it.Thing, it.Name(), h.At.Unix()); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`DELETE FROM finds WHERE at < ?`, h.At.Add(-keepFinds).Unix())
+		return err
+	}
+	if lo.FindPct > 0 && rng.Float64()*100 < lo.FindPct {
+		n := 1
+		if lo.MegaLucky {
+			n = 2
+		}
+		for range n {
+			if err := addFind(game.RollExtra(rng, lo.SuperLucky, weapon.Cursed()), "a lucky find"); err != nil {
+				return err
+			}
+		}
+	}
+	// Energy: the same kind of chance, for an artefact.
+	if lo.ArtefactPct > 0 && rng.Float64()*100 < lo.ArtefactPct {
+		if err := addFind(game.RollArtefact(rng), "a surge of energy"); err != nil {
+			return err
+		}
+	}
+
+	// Adrenaline no longer fills from chat (18 Dec 2026): artefacts hold
+	// their cost of the bar while they run (reserves).
+	chars := max(h.Chars, lo.MinChars) // Padding counts here too
+	coins := 0
+	if fx[game.EffectMidas] > 0 {
+		coins = chars / game.MidasCharsPerCoin
+	}
+	if _, err := tx.Exec(`UPDATE users SET messages = messages + 1, crits = crits + ?, slopcoin = slopcoin + ?, last_msg_at = ? WHERE id = ?`,
+		boolInt(crit), coins, h.At.Unix(), h.UserID); err != nil {
+		return err
+	}
+	if err := ledger(tx, h.UserID, h.At, "msgs", 1, "coins:earned", int64(coins)); err != nil {
+		return err
+	}
+	// The Vorpal dry streak: messages that rolled for it since the last one.
+	if vorpalChance > 0 {
+		q := `UPDATE users SET vorpal_dry = vorpal_dry + 1 WHERE id = ?`
+		if vorpal {
+			q = `UPDATE users SET vorpal_dry = 0 WHERE id = ?`
+		}
+		if _, err := tx.Exec(q, h.UserID); err != nil {
+			return err
+		}
+	}
+	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, vorpal, found, special, kind, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'hit', ?)`,
+		h.UserID, h.Name, rd, ld, boolInt(crit), boolInt(vorpal || megaVorpal), found, strings.Join(special, ","), h.At.Unix())
+	return err
+}
+
+// applyVoice deals a voice tick: the weapon and any artefact count, but no
+// crits, weaknesses, unique effects, poison, finds or adrenaline, and it
+// isn't a message. The tick's own ID seeds the ladder's variant and loot
+// rolls, as a message's does.
+func applyVoice(tx *sql.Tx, h ingest.Hit, lo, lr game.Loadout, raidBoss game.Boss, vit vitals, boost int) error {
+	rng := rand.New(rand.NewPCG(h.MsgID, rngSalt))
+	m := game.Msg{Chars: h.Chars}
+	rd, _ := game.Damage(m, lr, 1, 1, boost) // lr: the raid boss's mutator's loadout
+	ld, _ := game.Damage(m, lo, 1, 1, boost)
+	if raidBoss.Mutator == game.Berserk {
+		rd = int64(float64(rd) * game.BerserkMult)
+	}
+	idx, _, _, err := currentRaid(tx)
+	if err != nil {
+		return err
+	}
+	if ok, err := raidArrived(tx, idx, h.At); err != nil {
+		return err
+	} else if vit.out || !ok {
+		rd = 0
+	}
+	landed, err := dealRaidAs(tx, h.UserID, rd, true, rng, h.At)
+	if err != nil {
+		return err
+	}
+	if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
+		return err
+	}
+	if _, err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {
+		return err
+	}
+	if err := ledger(tx, h.UserID, h.At, "raid:voice", rd, "ladder:voice", ld); err != nil {
+		return err
+	}
+	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, 'voice', ?)`,
+		h.UserID, h.Name, rd, ld, h.At.Unix())
+	return err
+}

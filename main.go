@@ -2,6 +2,17 @@
 // message in the game's channel hits the server's shared raid boss and the
 // sender's own boss ladder for its length in characters. It follows
 // evelyn's JSON message log; players open their page through Evelyn's /slop.
+//
+// The code is laid out as:
+//
+//   - game: the pure rules (damage, bosses, loot), no I/O
+//   - internal/ingest: reading evelyn's message log and counting characters
+//   - internal/store: the game's state in SQLite and every change to it
+//   - internal/help: the Help and Changes pages' text
+//   - internal/web: the public site, its API and the internal API for Evelyn
+//   - web: the page itself (HTML, CSS, ES modules, sprites), embedded here
+//
+// This package wires them together and runs the timers.
 package main
 
 import (
@@ -15,6 +26,9 @@ import (
 	"time"
 
 	"github.com/seventy-two/slopmaster/game"
+	"github.com/seventy-two/slopmaster/internal/ingest"
+	"github.com/seventy-two/slopmaster/internal/store"
+	"github.com/seventy-two/slopmaster/internal/web"
 )
 
 func env(key, fallback string) string {
@@ -40,7 +54,7 @@ func main() {
 		// Bots that play, by Discord user ID, comma-separated (Evelyn and Rosamund).
 		bots = botSet(os.Getenv("SLOPMASTER_BOTS"))
 	)
-	ChannelName = channelName
+	store.ChannelName = channelName
 	if channelID == "all" { // the whole server (9 Dec 2026, the user's ask)
 		channelID = ""
 	}
@@ -49,7 +63,7 @@ func main() {
 		return
 	}
 	if len(os.Args) > 1 && os.Args[1] == "seed" {
-		seedMain(dbPath, &Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID, Bots: bots}, os.Args[2:])
+		seedMain(dbPath, &ingest.Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID, Bots: bots}, os.Args[2:])
 		return
 	}
 	if linkKey == "" {
@@ -62,27 +76,27 @@ func main() {
 		log.Printf("roster from %s", rosterPath)
 	}
 	if bossDir != "" {
-		BossSprite = bossSprites(bossDir)
-		PetSprite = func(id string) string { return BossSprite(id, game.Normal) }
+		store.BossSprite = bossSprites(bossDir)
+		store.PetSprite = func(id string) string { return store.BossSprite(id, game.Normal) }
 	}
-	store, err := OpenStore(dbPath)
+	st, err := store.OpenStore(dbPath)
 	if err != nil {
 		log.Fatalf("opening %s: %v", dbPath, err)
 	}
-	defer store.Close()
+	defer st.Close()
 
 	mu := &sync.Mutex{}
-	hub := NewHub()
-	in := &Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID, Bots: bots}
-	if _, err := ingest(store, in, mu); err != nil {
+	hub := web.NewHub()
+	in := &ingest.Ingester{Path: logPath, GuildID: guildID, ChannelID: channelID, Bots: bots}
+	if _, err := ingestLog(st, in, mu); err != nil {
 		log.Fatalf("ingesting %s: %v", logPath, err)
 	}
-	if n, err := store.EndWeaponListings(time.Now()); err != nil {
+	if n, err := st.EndWeaponListings(time.Now()); err != nil {
 		log.Fatalf("ending weapon listings: %v", err)
 	} else if n > 0 {
 		log.Printf("took %d weapons off the Exchange", n)
 	}
-	if n, err := store.CatchUpLadders(time.Now()); err != nil {
+	if n, err := st.CatchUpLadders(time.Now()); err != nil {
 		log.Fatalf("catching up ladders: %v", err)
 	} else if n > 0 {
 		log.Printf("caught up %d ladders", n)
@@ -93,13 +107,13 @@ func main() {
 		var lastSize int64 = -1
 		for range time.Tick(250 * time.Millisecond) {
 			info, err := os.Stat(logPath)
-			if n, err := applyPoison(store, mu); err != nil {
+			if n, err := applyPoison(st, mu); err != nil {
 				log.Printf("poison: %v", err)
 			} else if n > 0 {
 				hub.Notify()
 			}
 			mu.Lock()
-			settled, serr := store.SettleExchange(time.Now())
+			settled, serr := st.SettleExchange(time.Now())
 			mu.Unlock()
 			if serr != nil {
 				log.Printf("exchange: %v", serr)
@@ -110,7 +124,7 @@ func main() {
 				continue
 			}
 			lastSize = info.Size()
-			n, err := ingest(store, in, mu)
+			n, err := ingestLog(st, in, mu)
 			if err != nil {
 				log.Printf("ingesting %s: %v", logPath, err)
 				lastSize = -1 // try again
@@ -124,9 +138,9 @@ func main() {
 
 	// The bots' gear, on autopilot.
 	go func() {
-		for range time.Tick(BotAutopilotEvery) {
+		for range time.Tick(store.BotAutopilotEvery) {
 			mu.Lock()
-			n, err := store.RunBots(time.Now())
+			n, err := st.RunBots(time.Now())
 			mu.Unlock()
 			if err != nil {
 				log.Printf("bots: %v", err)
@@ -138,12 +152,12 @@ func main() {
 	}()
 
 	go func() {
-		internal := &Internal{Store: store, Mu: mu, Hub: hub, Now: time.Now, AllowDebug: debug}
+		internal := &web.Internal{Store: st, Mu: mu, Hub: hub, Now: time.Now, AllowDebug: debug}
 		log.Printf("internal API on %s (debug %v)", internalAddr, debug)
 		log.Fatal(http.ListenAndServe(internalAddr, internal))
 	}()
 
-	srv := NewServer(&Server{Store: store, LinkKey: []byte(linkKey), Mu: mu, Hub: hub, BossDir: bossDir})
+	srv := web.NewServer(&web.Server{Store: st, LinkKey: []byte(linkKey), Mu: mu, Hub: hub, BossDir: bossDir, Files: pageFiles()})
 	log.Printf("serving on %s, channel %s", addr, channelID)
 	log.Fatal(http.ListenAndServe(addr, srv))
 }
@@ -194,17 +208,17 @@ func bossSprites(dir string) func(string, game.Variant) string {
 }
 
 // applyPoison deals the poison ticks that are due.
-func applyPoison(store *Store, mu *sync.Mutex) (int, error) {
+func applyPoison(st *store.Store, mu *sync.Mutex) (int, error) {
 	mu.Lock()
 	defer mu.Unlock()
-	return store.ApplyPoison(time.Now())
+	return st.ApplyPoison(time.Now())
 }
 
-// ingest deals the hits written to the log since last time and says how many.
-func ingest(store *Store, in *Ingester, mu *sync.Mutex) (int, error) {
+// ingestLog deals the hits written to the log since last time and says how many.
+func ingestLog(st *store.Store, in *ingest.Ingester, mu *sync.Mutex) (int, error) {
 	mu.Lock()
 	defer mu.Unlock()
-	cur, ok, err := store.Cursor()
+	cur, ok, err := st.Cursor()
 	if err != nil {
 		return 0, err
 	}
@@ -214,10 +228,10 @@ func ingest(store *Store, in *Ingester, mu *sync.Mutex) (int, error) {
 	}
 	if !ok {
 		log.Printf("first run: starting at byte %d of the log", next.Offset)
-		return 0, store.SetCursor(next)
+		return 0, st.SetCursor(next)
 	}
 	if len(hits) == 0 && next == cur {
 		return 0, nil
 	}
-	return len(hits), store.Apply(hits, next)
+	return len(hits), st.Apply(hits, next)
 }

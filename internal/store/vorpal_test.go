@@ -1,0 +1,203 @@
+package store
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/seventy-two/slopmaster/game"
+	"github.com/seventy-two/slopmaster/internal/ingest"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestNoPoisonOnVorpal (T1, T2, B5): a Vorpal past the wall takes a quarter
+// of the raid boss and kills one boss, and the poison it queues is only
+// the message's own damage's.
+func TestNoPoisonOnVorpal(t *testing.T) {
+	s := openTestStore(t)
+	wearNew(t, s, "a", weapon(0, true, "vorpal", "poisonpp"))
+	require.NoError(t, startEffect(s.db, "a", game.EffectShield, t0))
+	require.NoError(t, startEffect(s.db, "a", game.EffectVorpal, t0))
+	_, err := s.db.Exec(`UPDATE users SET ladder = 30 WHERE id = 'a'`)
+	require.NoError(t, err)
+	for i := 1; i <= 1000; i++ {
+		before := ladderOf(t, s, "a")
+		_, _, raid, err := currentRaid(s.db)
+		require.NoError(t, err)
+		_, err = s.db.Exec(`DELETE FROM poison`)
+		require.NoError(t, err)
+		require.NoError(t, s.Apply([]ingest.Hit{hit(uint64(i), "a", 1)}, ingest.Cursor{}))
+		var v bool
+		var rd int64
+		var sp string
+		require.NoError(t, s.db.QueryRow(`SELECT vorpal, raid, special FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&v, &rd, &sp))
+		if !v || strings.Contains(sp, "megavorpal") {
+			continue
+		}
+		assert.InDelta(t, raid.HP/4, rd, 20, "a quarter of the raid boss, past the wall too")
+		assert.Equal(t, before+1, ladderOf(t, s, "a"), "one boss past the wall")
+		var pr, pl int64
+		require.NoError(t, s.db.QueryRow(`SELECT COALESCE(SUM(raid), 0), COALESCE(SUM(ladder), 0) FROM poison`).Scan(&pr, &pl))
+		assert.Less(t, pr, int64(10), "no poison on the raid slice")
+		assert.Less(t, pl, int64(10), "no poison on the boss Vorpal killed")
+		return
+	}
+	t.Fatal("no Vorpal in 1,000 messages")
+}
+
+// TestVorpalPastTheWall: past the wall Vorpal kills one boss, not two, and
+// takes a quarter of the raid boss (18 Dec 2026, the user; a quarter
+// wherever you are since the Season 2 review, T2).
+func TestVorpalPastTheWall(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "vorpal"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	require.NoError(t, startEffect(s.db, "a", game.EffectShield, t0))
+	require.NoError(t, startEffect(s.db, "a", game.EffectVorpal, t0))
+	_, err = s.db.Exec(`UPDATE users SET ladder = 30 WHERE id = 'a'`)
+	require.NoError(t, err)
+	procs := 0
+	for i := 1; i <= 600 && procs < 2; i++ {
+		before := ladderOf(t, s, "a")
+		var dmgBefore int64
+		require.NoError(t, s.db.QueryRow(`SELECT ladder_dmg FROM users WHERE id = 'a'`).Scan(&dmgBefore))
+		require.NoError(t, s.Apply([]ingest.Hit{hit(uint64(i), "a", 1)}, ingest.Cursor{}))
+		var v bool
+		var sp string
+		require.NoError(t, s.db.QueryRow(`SELECT vorpal, special FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&v, &sp))
+		if !v || strings.Contains(sp, "megavorpal") {
+			continue
+		}
+		procs++
+		assert.Equal(t, before+1, ladderOf(t, s, "a"), "one boss past the wall")
+		_ = dmgBefore
+	}
+	assert.Positive(t, procs)
+}
+
+// TestVorpalBeforeTheWall: before the wall a Vorpal kills two of your bosses
+// and takes a quarter of the raid boss.
+func TestVorpalBeforeTheWall(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "vorpal"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	require.NoError(t, startEffect(s.db, "a", game.EffectShield, t0))
+	require.NoError(t, startEffect(s.db, "a", game.EffectVorpal, t0))
+	procs := 0
+	for i := 1; i <= 600 && procs < 2; i++ {
+		_, _, raid, err := currentRaid(s.db)
+		require.NoError(t, err)
+		before := ladderOf(t, s, "a")
+		require.NoError(t, s.Apply([]ingest.Hit{hit(uint64(i), "a", 1)}, ingest.Cursor{}))
+		var v bool
+		var rd int64
+		require.NoError(t, s.db.QueryRow(`SELECT vorpal, raid FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&v, &rd))
+		if !v || before+2 > game.Wall(0) {
+			continue
+		}
+		procs++
+		assert.Equal(t, before+2, ladderOf(t, s, "a"), "two bosses down")
+		assert.GreaterOrEqual(t, rd, raid.HP/4, "a quarter of the raid boss")
+		assert.Less(t, rd, raid.HP/3)
+	}
+	assert.Positive(t, procs)
+}
+
+func TestVorpal(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "vorpal"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	var hits []ingest.Hit
+	for i := 1; i <= 2000; i++ {
+		hits = append(hits, hit(uint64(i), "a", 1))
+	}
+	require.NoError(t, s.Apply(hits, ingest.Cursor{}))
+	st, _ := s.State("a", t0)
+	// 2,000 one-character messages could never kill Boss 1 (300 HP) without
+	// Vorpal; at 1 in 200 it kills about 10 bosses.
+	assert.Greater(t, st.Me.Boss.Idx, 2)
+}
+
+// TestVorpalDry checks the dry streak: up one a message, back to 0 on a
+// Vorpal, and shown on the worn weapon (and only a weapon with Vorpal).
+func TestVorpalDry(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "vorpal"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	var want int64
+	procs := 0
+	for i := 1; i <= 600; i++ {
+		require.NoError(t, s.Apply([]ingest.Hit{hit(uint64(i), "a", 1)}, ingest.Cursor{}))
+		var vorpal bool
+		require.NoError(t, s.db.QueryRow(`SELECT vorpal FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&vorpal))
+		if vorpal {
+			want, procs = 0, procs+1
+		} else {
+			want++
+		}
+	}
+	require.Positive(t, procs)
+	st, err := s.State("a", t0)
+	require.NoError(t, err)
+	var worn *ItemView
+	for i, it := range st.Me.Items {
+		if it.Equipped && it.Kind == game.KindWeapon {
+			worn = &st.Me.Items[i]
+		}
+	}
+	require.NotNil(t, worn)
+	require.NotNil(t, worn.VorpalDry)
+	assert.Equal(t, want, *worn.VorpalDry)
+	assert.InDelta(t, 0.005, worn.VorpalChance, 1e-9)
+	require.NotNil(t, st.Players[0].Weapon.VorpalDry)
+	assert.Equal(t, want, *st.Players[0].Weapon.VorpalDry)
+
+	// A weapon without Vorpal shows no streak.
+	plain := give(t, s, "b", weapon(0, true, "damage"))
+	_, err = s.Use("b", plain, t0)
+	require.NoError(t, err)
+	require.NoError(t, s.Apply([]ingest.Hit{hit(9999, "b", 5)}, ingest.Cursor{}))
+	st, err = s.State("b", t0)
+	require.NoError(t, err)
+	for _, it := range st.Me.Items {
+		assert.Nil(t, it.VorpalDry)
+	}
+}
+
+// TestMegaVorpal: each proc kills six ladder bosses (two past the wall) and
+// takes half the raid boss (18 Dec 2026, the user).
+func TestMegaVorpal(t *testing.T) {
+	s := openTestStore(t)
+	id := give(t, s, "a", weapon(0, true, "megavorpal"))
+	_, err := s.Use("a", id, t0)
+	require.NoError(t, err)
+	// The Shield keeps the raid boss's attacks off.
+	require.NoError(t, startEffect(s.db, "a", game.EffectShield, t0))
+	procs, raidHP := 0, int64(0)
+	for i := 1; i <= 1500 && procs < 3; i++ {
+		raidIdx, _, before, err := currentRaid(s.db)
+		require.NoError(t, err)
+		var ladderBefore int
+		require.NoError(t, s.db.QueryRow(`SELECT ladder FROM users WHERE id = 'a'`).Scan(&ladderBefore))
+		require.NoError(t, s.Apply([]ingest.Hit{hit(uint64(i), "a", 1)}, ingest.Cursor{}))
+		var sp string
+		var rd int64
+		require.NoError(t, s.db.QueryRow(`SELECT special, raid FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&sp, &rd))
+		if !strings.Contains(sp, "megavorpal") {
+			continue
+		}
+		procs++
+		raidHP = before.HP
+		var ladder int
+		require.NoError(t, s.db.QueryRow(`SELECT ladder FROM users WHERE id = 'a'`).Scan(&ladder))
+		_ = raidIdx
+		assert.GreaterOrEqual(t, ladder, ladderBefore+2, "at least two bosses down")
+		assert.LessOrEqual(t, ladder, ladderBefore+6, "at most six")
+		assert.GreaterOrEqual(t, rd, raidHP/2, "half the raid boss")
+	}
+	assert.Positive(t, procs, "1 in 300 over 1,500 messages")
+}

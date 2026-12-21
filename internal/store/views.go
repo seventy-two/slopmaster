@@ -1,0 +1,351 @@
+package store
+
+import (
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/seventy-two/slopmaster/game"
+)
+
+// BossView is a boss and how hurt it is.
+type BossView struct {
+	Idx        int          `json:"idx"`
+	ID         string       `json:"id"`
+	Name       string       `json:"name"`
+	HP         int64        `json:"hp"`
+	Dmg        int64        `json:"dmg"`
+	WeakText   string       `json:"weak_text"`
+	ResistText string       `json:"resist_text"`
+	Blurb      string       `json:"blurb,omitempty"`   // flavour, on the card
+	History    string       `json:"history,omitempty"` // on hover
+	Variant    game.Variant `json:"variant,omitempty"`
+	Sprite     string       `json:"sprite,omitempty"` // "" for the placeholder
+	// Mutator is a raid boss's mutator (M3): its name and what it does.
+	Mutator     game.Mutator `json:"mutator,omitempty"`
+	MutatorName string       `json:"mutator_name,omitempty"`
+	MutatorDesc string       `json:"mutator_desc,omitempty"`
+	// Weak and Resist are the traits behind WeakText and ResistText, one
+	// chip each on the card (U11).
+	Weak   []game.Trait `json:"weak,omitempty"`
+	Resist []game.Trait `json:"resist,omitempty"`
+	// Title, Colour and Lines are from the roster (Season 3): her title over
+	// the name, her portrait's colour, and what she says when she hits back.
+	Title  string   `json:"title,omitempty"`
+	Colour string   `json:"colour,omitempty"`
+	Lines  []string `json:"lines,omitempty"`
+}
+
+// BossSprite says where a boss's picture is ("" for none); main sets it
+// from the roster's sprite folder.
+var BossSprite = func(id string, v game.Variant) string { return "" }
+
+// PetSprite says where a pet's picture is ("" for none); pets' pictures sit
+// with the bosses' (<pet id>.png).
+var PetSprite = func(id string) string { return "" }
+
+func bossView(idx int, b game.Boss, dmg int64) BossView {
+	v := BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, WeakText: b.Traits.WeakText(), ResistText: b.Traits.ResistText(),
+		Blurb: b.Blurb, History: b.History, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant),
+		Weak: b.Traits.Weak, Resist: b.Traits.Resist, Title: b.Look.Title, Colour: b.Look.Colour, Lines: b.Look.Lines}
+	if mi, ok := game.MutatorOf(b.Mutator); ok {
+		v.Mutator, v.MutatorName, v.MutatorDesc = mi.ID, mi.Name, mi.Desc
+	}
+	return v
+}
+
+// PowerUpView is a power-up slotted into a weapon.
+type PowerUpView struct {
+	Name  string `json:"name"`
+	Color string `json:"color"`
+	Desc  string `json:"desc"` // what it does, shown on hover
+}
+
+// ItemView is an item as the page shows it, with what tapping it does.
+type ItemView struct {
+	ID         int64         `json:"id"`
+	Kind       game.Kind     `json:"kind"`
+	Thing      string        `json:"thing,omitempty"`
+	Rarity     game.Rarity   `json:"rarity"`
+	RarityName string        `json:"rarity_name,omitempty"`
+	Name       string        `json:"name"`
+	Gun        string        `json:"gun,omitempty"`    // weapons: the gun type, for its sprite
+	Sprite     string        `json:"sprite,omitempty"` // pets: their picture, if there is one
+	Color      string        `json:"color,omitempty"`  // power-ups: their own colour
+	Lines      []string      `json:"lines"`
+	Equipped   bool          `json:"equipped"`
+	Source     string        `json:"source,omitempty"`
+	Cursed     bool          `json:"cursed,omitempty"`
+	PowerUps   []PowerUpView `json:"powerups,omitempty"`
+	// Action is the button: Wear, Unequip, Slot in, Use, Open, Activate.
+	Action string `json:"action,omitempty"`
+	// Why says why the action can't be done now ("" if it can).
+	Why string `json:"why,omitempty"`
+	// Sell is what it sells for in slopcoin (0: it can't be sold now).
+	Sell int64 `json:"sell,omitempty"`
+	// Listable: Sell offers the Slop Exchange as well (a power-up).
+	Listable bool `json:"listable,omitempty"`
+	// Pot is what one goes into the Melting Pot for (0: it doesn't).
+	Pot int `json:"pot,omitempty"`
+	// DPC is an identified weapon's damage per character (game.Weapon.DPC).
+	DPC float64 `json:"dpc,omitempty"`
+	// AllIn is its average per character with its own crits, echoes and
+	// poison counted (game.Weapon.AllIn), for comparing weapons.
+	AllIn float64 `json:"all_in,omitempty"`
+	// Relists is how often it came back from the Exchange unsold.
+	Relists int `json:"relists,omitempty"`
+	// VorpalDry is, on a worn weapon with Vorpal, the wearer's messages
+	// since their last Vorpal; VorpalChance its odds a message.
+	VorpalDry    *int64  `json:"vorpal_dry,omitempty"`
+	VorpalChance float64 `json:"vorpal_chance,omitempty"`
+	// Tier is a weapon's tier: the ladder boss it dropped from (shown again
+	// from 16 Dec 2026, the user; 0 counts as 1).
+	Tier int `json:"tier,omitempty"`
+}
+
+// withVorpalDry adds the wearer's Vorpal dry streak to a worn weapon that has Vorpal.
+func (v *ItemView) withVorpalDry(w *game.Weapon, dry int64) {
+	if w == nil || !w.Identified {
+		return
+	}
+	if n := game.LoadoutOf(w).Vorpal; n > 0 {
+		v.VorpalDry, v.VorpalChance = &dry, game.VorpalChance*float64(n)
+	}
+}
+
+// itemView is an item for the page; a weapon's DPC is for a player of the
+// given level (its wearer, or whoever is looking).
+func itemView(it StoredItem, level int) ItemView {
+	v := ItemView{ID: it.ID, Kind: it.Kind, Thing: it.Thing, Rarity: it.Rarity, Name: it.Name(),
+		Lines: it.Lines(), Equipped: it.Equipped, Source: it.Source}
+	if v.Lines == nil {
+		v.Lines = []string{}
+	}
+	if w := it.Weapon; it.Kind == game.KindWeapon && w != nil && w.Identified {
+		v.DPC = w.DPC(level)
+		v.AllIn = w.AllIn(level)
+	}
+	if w := it.Weapon; it.Kind == game.KindWeapon && w != nil {
+		v.Tier = max(1, w.Tier)
+	}
+	v.Relists = it.Relists
+	if it.Kind == game.KindWeapon || it.Kind == game.KindPet {
+		v.RarityName = it.Rarity.String()
+	}
+	if t, ok := game.Things[it.Thing]; ok {
+		v.Color = t.Color
+	}
+	if it.Kind == game.KindPet {
+		v.Sprite = PetSprite(it.Thing)
+	}
+	if it.Weapon != nil {
+		v.Gun = it.Weapon.Gun
+	}
+	if w := it.Weapon; w != nil && w.Identified {
+		v.Cursed = w.Cursed()
+		for _, p := range w.PowerUps {
+			t := game.Things[p]
+			v.PowerUps = append(v.PowerUps, PowerUpView{t.Name, t.Color, t.Desc})
+		}
+	}
+	return v
+}
+
+// EffectView is an artefact effect running: its artefact's name and the
+// seconds left.
+type EffectView struct {
+	Effect game.Effect `json:"effect"`
+	Name   string      `json:"name"`
+	Left   int64       `json:"left"`
+}
+
+// effectNames names each effect by its artefact.
+var effectNames = func() map[game.Effect]string {
+	m := map[game.Effect]string{}
+	for _, t := range game.Things {
+		if t.Kind == game.KindArtefact && t.Effect != game.EffectDamage {
+			m[t.Effect] = t.Name
+		}
+	}
+	return m
+}()
+
+// PlayerView is one player in the side bar: what they wield and their damage.
+type PlayerView struct {
+	ID      string    `json:"id"`
+	Name    string    `json:"name"`
+	Dealt   int64     `json:"dealt"`    // all their damage to raid bosses
+	Boss    string    `json:"boss"`     // their ladder boss now
+	BossNum int       `json:"boss_num"` // its number on the ladder (1 = the first)
+	Joined  bool      `json:"joined"`   // has opened their page (the side bar shows their boss only then); bots count as joined
+	Weapon  *ItemView `json:"weapon"`
+	Pet     *ItemView `json:"pet"`
+	Boosted int       `json:"boosted,omitempty"` // an artefact's multiplier, while it runs
+	Level   int       `json:"level"`
+	HP      int       `json:"hp"`
+	MaxHP   int       `json:"max_hp"`
+	Out     bool      `json:"out,omitempty"` // knocked out of the raid
+	Bot     bool      `json:"bot,omitempty"` // a bot playing on autopilot
+}
+
+// MeView is the logged-in player.
+type MeView struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Boss       BossView `json:"boss"`
+	Dealt      int64    `json:"dealt"`
+	Messages   int64    `json:"messages"`
+	Crits      int64    `json:"crits"`
+	Adrenaline float64  `json:"adrenaline"`
+	// Adrenaline is how much of the bar is free; MaxAdrenaline is the bar
+	// (more with Energy).
+	MaxAdrenaline float64 `json:"max_adrenaline"`
+	// Effects are their artefacts running other than a damage boost.
+	Effects   []EffectView `json:"effects"`
+	Slopcoin  int64        `json:"slopcoin"`
+	Boost     int          `json:"boost"`      // 1 when no artefact is running
+	BoostLeft int64        `json:"boost_left"` // seconds
+	Items     []ItemView   `json:"items"`
+	Level     int          `json:"level"`
+	XP        int64        `json:"xp"`       // all damage to raid bosses
+	LevelXP   int64        `json:"level_xp"` // XP this level started at
+	NextXP    int64        `json:"next_xp"`  // XP the next level starts at
+	HP        int          `json:"hp"`
+	MaxHP     int          `json:"max_hp"`
+	Out       bool         `json:"out,omitempty"` // knocked out of the raid
+	FullIn    int64        `json:"full_in"`       // seconds until full HP (0: full, or out)
+	BackIn    int64        `json:"back_in"`       // knocked out: seconds until it wears off
+	// Finds are the player's lucky finds in the last findsShown, newest first.
+	Finds []FindView `json:"finds"`
+	// DealBought: they've had today's daily deal.
+	DealBought bool `json:"deal_bought,omitempty"`
+	// Medkits is how many they hold (a knocked-out friend can have one).
+	Medkits int `json:"medkits"`
+	// LadderHP and Ladder10HP are their ladder boss's HP (before any
+	// variant) and that of the boss ten further on, for the Help page.
+	LadderHP   int64 `json:"ladder_hp"`
+	Ladder10HP int64 `json:"ladder10_hp"`
+	// SecondWind: "ready" or "spent" when their weapon has one.
+	SecondWind string `json:"second_wind,omitempty"`
+	// Jobs are today's daily jobs with your progress (M6).
+	Jobs []JobView `json:"jobs"`
+	// RaidKills is how many raid bosses this player hit that died this
+	// season: the page's "next step" tips (U20) stop after ten.
+	RaidKills int `json:"raid_kills"`
+	// Heat is their Overheat on the raid boss up now (R4).
+	Heat HeatView `json:"heat"`
+}
+
+// HeatView is a player's Overheat on the raid boss (R4): the raid damage
+// they've done in the window open now, the most it lets through, and when
+// the window closes (unix seconds; 0 with no window open).
+type HeatView struct {
+	Dealt int64 `json:"dealt"`
+	Cap   int64 `json:"cap"`
+	Cools int64 `json:"cools,omitempty"`
+}
+
+// heatOf is a player's Overheat on the raid boss up now.
+func heatOf(q querier, user string, now time.Time) (HeatView, error) {
+	idx, _, full, err := currentRaid(q)
+	if err != nil {
+		return HeatView{}, err
+	}
+	hv := HeatView{Cap: game.OverheatCap(full.HP)}
+	if !overheatOn {
+		return hv, nil
+	}
+	var heat, heatAt int64
+	err = q.QueryRow(`SELECT heat, heat_at FROM raid_dmg WHERE raid = ? AND user = ?`, idx, user).Scan(&heat, &heatAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return hv, nil
+	} else if err != nil {
+		return hv, err
+	}
+	if now.Unix()-heatAt < game.OverheatSecs {
+		hv.Dealt, hv.Cools = heat, heatAt+game.OverheatSecs
+	}
+	return hv, nil
+}
+
+// ShopView is something the shop sells.
+type ShopView struct {
+	Thing string    `json:"thing"`
+	Name  string    `json:"name"`
+	Desc  string    `json:"desc"`
+	Price int64     `json:"price"`
+	Kind  game.Kind `json:"kind,omitempty"`
+	// Deal: today's daily deal, one each a day (16 Dec 2026, review 3).
+	Deal bool `json:"deal,omitempty"`
+}
+
+// RaidThreat is how the raid boss hits back: its next attack and how hard.
+type RaidThreat struct {
+	NextPct int  `json:"next_pct"` // attacks when its HP drops to this % (0: no more)
+	Share   int  `json:"share"`    // percent of each player's max HP it takes
+	Rage    bool `json:"rage"`     // a variant: it can fly into a rage
+	// TireFrom and TireTo are when the boss starts tiring and when it has
+	// no HP left (unix seconds; Season 2, S4), if chat carries on. Its clock
+	// runs on chat time (R1): ClockStops is when it stops if nobody else
+	// chats (0: it runs on the wall clock), and At is the server's time
+	// they were worked out at.
+	TireFrom   int64 `json:"tire_from"`
+	TireTo     int64 `json:"tire_to"`
+	ClockStops int64 `json:"clock_stops,omitempty"`
+	At         int64 `json:"at"`
+	// Rally is who raises the viewer's raid damage (everyone rallying, logged
+	// out) and the bonus (0.3 = +30%).
+	Rally      []string `json:"rally"`
+	RallyBonus float64  `json:"rally_bonus"`
+	// Arrives is when a new raid boss arrives (unix seconds; 0 when it's
+	// here): a minute after the last died, the Season 2 review (T6).
+	Arrives int64 `json:"arrives,omitempty"`
+	// Wall is the last easy ladder boss (from 1; Season 2, S10), and
+	// WallPerRaid how far each raid kill moves it.
+	Wall        int `json:"wall"`
+	WallPerRaid int `json:"wall_per_raid"`
+}
+
+// HitView is one message's damage (or a poison tick), for the feed and
+// the hit effects.
+type HitView struct {
+	ID     int64  `json:"id"`
+	User   string `json:"user"`
+	Name   string `json:"name"`
+	Kind   string `json:"kind"` // hit, poison or voice
+	Raid   int64  `json:"raid"`
+	Ladder int64  `json:"ladder"`
+	Crit   bool   `json:"crit"`
+	Vorpal bool   `json:"vorpal"`
+	Found  string `json:"found,omitempty"`
+	// Special is the unique effects that fired: double, thunder, execute.
+	Special []string `json:"special,omitempty"`
+	At      int64    `json:"at"`
+}
+
+// FindView is a lucky find: what it was (kind and thing name its sprite) and when.
+type FindView struct {
+	Kind  game.Kind `json:"kind"`
+	Thing string    `json:"thing"`
+	Name  string    `json:"name"`
+	At    int64     `json:"at"`
+}
+
+// finds is a player's lucky finds in the last findsShown, newest first.
+func (s *Store) finds(user string, now time.Time) ([]FindView, error) {
+	rows, err := s.db.Query(`SELECT kind, thing, name, at FROM finds WHERE user = ? AND at >= ? ORDER BY at DESC, id DESC LIMIT 20`,
+		user, now.Add(-findsShown).Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []FindView{}
+	for rows.Next() {
+		var f FindView
+		if err := rows.Scan(&f.Kind, &f.Thing, &f.Name, &f.At); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
