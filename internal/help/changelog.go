@@ -13,6 +13,9 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Layout", []string{
+		"On wide screens, Top damage beside the raid boss now fills the card's height, so more players show before it scrolls.",
+	}},
 	{"2026-12-20", "Show all, stopping artefacts, fixes", []string{
 		"The bag has a Show all button next to its tabs: every kind of loot at once, one under another, each item as a full card with its Wear, Use and Sell buttons, as last season. Tabs switches back. Your choice is remembered.",
 		"Fixed: the countdown before a new raid boss could freeze until you reloaded the page.",

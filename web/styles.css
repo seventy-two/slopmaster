@@ -305,10 +305,15 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 /* Very wide and logged in: top damage beside the raid boss, so the raid
    card is as short as Your boss beside it. */
 @media (min-width: 1900px) {
-    main:not(.guest) #raid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 20px; align-items: start; }
-    main:not(.guest) #raid .card-head { grid-column: 1 / -1; }
-    main:not(.guest) #raid .raid-top { grid-column: 2; grid-row: 2; }
+    main:not(.guest) #raid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 20px; align-items: start; }
+    main:not(.guest) #raid .card-head,
+    main:not(.guest) #raid .cutin { grid-column: 1 / -1; }
+    main:not(.guest) #raid .boss { grid-column: 1; grid-row: 3; }
+    /* The list fills the height the boss (or a taller card beside it) gives
+       it and scrolls the rest; contain keeps a long list from growing the card. */
+    main:not(.guest) #raid .raid-top { grid-column: 2; grid-row: 3; align-self: stretch; contain: size; display: flex; flex-direction: column; min-height: calc(3 * var(--top-row, 2.4em) + 2em); }
     main:not(.guest) #raid .raid-top h3 { margin-top: 0; }
+    main:not(.guest) #raid-top { flex: 1 1 0; min-height: 0; max-height: none; }
 }
 /* Logged out on a very wide screen: the raid boss at 2x, with a bigger name and bar. */
 @media (min-width: 1900px) {
