@@ -453,14 +453,27 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
    bottom, the middle 80 columns made to be seen), a gold hall for a
    Mega, a robot hangar for a Mecha.
    Whole-number sizes keep the pixels square. */
-.sprite.scene::before, .v-mega::before, .v-mecha::before {
+.sprite.scene::before, .v-mega::before, .v-mecha::before, .sprite:is(.bg-2, .bg-3, .bg-4)::before {
     image-rendering: pixelated;
     background: #0d0b14 var(--scene) 50% 100% / 240px 176px no-repeat;
 }
 .v-mega::before { --scene: url("sprites/bg-mega.png"); background-color: #3a1a08; }
 .v-mecha::before { --scene: url("sprites/bg-mecha.png"); }
-@container (min-width: 460px) { .boss-card > .boss > .sprite:is(.scene, .v-mega, .v-mecha)::before { background-size: 480px 352px; } }
-@media (min-width: 1260px) { .guest .boss-card > .boss > .sprite:is(.scene, .v-mega, .v-mecha)::before { background-size: 720px 528px; } }
+/* Each variant has three more: backdrop() in bosses.js picks by the boss's number. */
+.v-mega.bg-2::before { --scene: url("sprites/bg-mega-2.png"); }
+.v-mega.bg-3::before { --scene: url("sprites/bg-mega-3.png"); }
+.v-mega.bg-4::before { --scene: url("sprites/bg-mega-4.png"); }
+.v-mecha.bg-2::before { --scene: url("sprites/bg-mecha-2.png"); }
+.v-mecha.bg-3::before { --scene: url("sprites/bg-mecha-3.png"); }
+.v-mecha.bg-4::before { --scene: url("sprites/bg-mecha-4.png"); }
+.v-nuclear.bg-2::before { --scene: url("sprites/bg-nuclear-2.png"); }
+.v-nuclear.bg-3::before { --scene: url("sprites/bg-nuclear-3.png"); }
+.v-nuclear.bg-4::before { --scene: url("sprites/bg-nuclear-4.png"); }
+.v-void.bg-2::before { --scene: url("sprites/bg-void-2.png"); }
+.v-void.bg-3::before { --scene: url("sprites/bg-void-3.png"); }
+.v-void.bg-4::before { --scene: url("sprites/bg-void-4.png"); }
+@container (min-width: 460px) { .boss-card > .boss > .sprite:is(.scene, .v-mega, .v-mecha, .bg-2, .bg-3, .bg-4)::before { background-size: 480px 352px; } }
+@media (min-width: 1260px) { .guest .boss-card > .boss > .sprite:is(.scene, .v-mega, .v-mecha, .bg-2, .bg-3, .bg-4)::before { background-size: 720px 528px; } }
 .v-mega::before { box-shadow: inset 0 0 0 2px #7a5a00, inset 0 0 22px #f5c542; }
 .v-mega .boss-art { width: 146px; height: 146px; bottom: 4px; }
 .sprite .crown { position: absolute; left: 50%; top: -12px; width: 36px; height: 18px; transform: translateX(-50%); shape-rendering: crispEdges; z-index: 1; }

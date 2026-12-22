@@ -29,6 +29,13 @@ const TRAIT = {
     vorpal: ['Vorpal', 'The Vorpal chance'],
 };
 
+/**
+ * backdrop is the class for which of a variant's four backdrops (bg-1 to
+ * bg-4) a boss stands in: her number says, so everyone sees the same one and
+ * it stays put for the whole fight. A normal boss has her own scene instead.
+ */
+export const backdrop = (variant, n) => (variant ? ` bg-${(n % 4) + 1}` : '');
+
 /** setScene puts a boss's own backdrop behind her; without one (and for variants, which have theirs) it's plain. */
 export function setScene(sprite, scene) {
     sprite.classList.toggle('scene', !!scene);
@@ -39,7 +46,7 @@ export function setScene(sprite, scene) {
 /** drawBoss fills a boss card: her portrait, name and bar. */
 export function drawBoss(card, b) {
     const sprite = $('[data-sprite]', card);
-    const key = `${b.name}|${b.sprite || ''}|${b.variant || ''}`;
+    const key = `${b.name}|${b.sprite || ''}|${b.variant || ''}|${b.variant ? b.idx % 4 : ''}`;
     card.style.setProperty('--sig', b.colour || 'var(--accent)');
     if (sprite.dataset.boss !== key) {
         const art = b.sprite
@@ -50,7 +57,7 @@ export function drawBoss(card, b) {
         const ownArt = !!b.variant && (b.sprite || '').includes(`-${b.variant}.png`);
         sprite.innerHTML = art + (b.variant === 'mega' ? CROWN : '');
         sprite.dataset.boss = key;
-        sprite.className = `sprite${b.variant ? ` v-${b.variant}` : ''}${ownArt ? ' own-art' : ''}`;
+        sprite.className = `sprite${b.variant ? ` v-${b.variant}` : ''}${backdrop(b.variant, b.idx || 0)}${ownArt ? ' own-art' : ''}`;
         setScene(sprite, b.scene);
         if (prevBoss.get(card) && prevBoss.get(card) !== b.name && !b.anim) sprite.classList.add('arrive');
         prevBoss.set(card, b.name);

@@ -3,7 +3,7 @@ import { animate } from './bossanim.js';
 import { $, ago, el, fmt, nums, short } from './util.js';
 import { state } from './state.js';
 import { award, tip } from './tips.js';
-import { CROWN, setScene } from './bosses.js';
+import { CROWN, backdrop, setScene } from './bosses.js';
 import { markScrolling } from './help.js';
 import { render } from './app.js';
 
@@ -277,6 +277,8 @@ function bossDialog(c) {
                 const art = c.art?.[v];
                 const f = frame(art || c.sprite, v, v, c.colour);
                 if (art) f.classList.add('own-art');
+                const bg = backdrop(v, [...c.name].reduce((n, l) => n + l.charCodeAt(0), 0) + row.children.length); // a mix of them across the cast
+                if (bg) f.classList.add(bg.trim());
                 row.append(f);
             }
             d.append(row);
