@@ -75,8 +75,23 @@ export function drawPlayers(players, meId, medkits = 0) {
             line.append(pet);
             li.append(line);
         }
+        // The artefacts they have running, a small picture each.
+        if (p.artefacts?.length) {
+            const row = el('div', 'parts');
+            for (const a of p.artefacts) {
+                const ends = new Date(a.until * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const pic = el('span', 'part');
+                const img = el('img');
+                img.src = `/sprites/items/${a.thing}.png`;
+                img.alt = a.name;
+                pic.append(img);
+                tip(pic, `${a.name} running, until ${ends}`).tabIndex = -1;
+                row.append(pic);
+            }
+            li.append(row);
+        }
         // Which boss they're on only once they've opened their page.
-        const status = [p.joined ? `On ${p.boss} (${fmt(p.boss_num)})` : '', p.boosted ? `${p.boosted}×\u00a0damage` : ''].filter(Boolean).join(' · ');
+        const status = p.joined ? `On ${p.boss} (${fmt(p.boss_num)})` : '';
         if (status) li.append(el('div', 'pgear', status));
         // The gun at its own size (64 x 24, cropped), with the slot bar beside it.
         if (p.weapon) {

@@ -190,6 +190,9 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		p.BossNum = ladder + 1
 		if now.Unix() < until && boost > 1 {
 			p.Boosted = boost
+			if id := boostThings[boost]; id != "" {
+				p.Artefacts = append(p.Artefacts, ArtefactView{id, game.Things[id].Name, until})
+			}
 		}
 		out = append(out, p)
 	}
@@ -197,7 +200,12 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	arts, err := s.runningArtefacts(now)
+	if err != nil {
+		return nil, err
+	}
 	for i := range out {
+		out[i].Artefacts = append(out[i].Artefacts, arts[out[i].ID]...)
 		for _, slot := range []string{"weapon", "pet"} {
 			it, err := worn(s.db, out[i].ID, slot)
 			if err != nil {
@@ -217,6 +225,32 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		}
 	}
 	return out, nil
+}
+
+// runningArtefacts is every player's running artefacts by player ID, by
+// name, other than damage ones (those are users.boost).
+func (s *Store) runningArtefacts(now time.Time) (map[string][]ArtefactView, error) {
+	rows, err := s.db.Query(`SELECT user, kind, until FROM effects WHERE until > ?`, now.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]ArtefactView{}
+	for rows.Next() {
+		var user string
+		var e game.Effect
+		var until int64
+		if err := rows.Scan(&user, &e, &until); err != nil {
+			return nil, err
+		}
+		if id := effectThings[e]; id != "" {
+			out[user] = append(out[user], ArtefactView{id, game.Things[id].Name, until})
+		}
+	}
+	for _, a := range out {
+		slices.SortFunc(a, func(x, y ArtefactView) int { return cmp.Compare(x.Name, y.Name) })
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) me(user string, now time.Time) (*MeView, error) {

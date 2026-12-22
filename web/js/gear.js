@@ -4,6 +4,7 @@ import { knownItems, state } from './state.js';
 import { act } from './api.js';
 import { toast } from './fx.js';
 import { closePin, pinCard, pinned, tip, tipCard } from './tips.js';
+import { wearGun } from './gunart.js';
 import { KIND_ORDER, icon, itemCard, named } from './items.js';
 import { drawPet } from './you.js';
 import { markTabs } from './page.js';
@@ -97,6 +98,7 @@ export function drawGear(me) {
         card.classList.add('worn', 'wide');
         slots.append(card);
     }
+    wearGun($('.icon.gun', slots));
     drawPet(me);
 
     drawBag(me);

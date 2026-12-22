@@ -6,6 +6,7 @@ import { pin, play, preload, reduced, sprite } from './pfx.js';
 import { $, el, fmt, inView, short } from './util.js';
 import { knownItems, lastEvent, lastHit, quietLoot } from './state.js';
 import { icon, named, spriteOf } from './items.js';
+import { fireGun } from './gunart.js';
 import { TAUNT } from './feed.js';
 
 /**
@@ -315,6 +316,8 @@ export function effects(prev, st) {
         // A knocked-out player's message misses the raid boss: no hit on it.
         if (h.raid > 0 && !raidDied) hitEffect(raidSprite, h, h.raid, delay);
         if (st.me && h.user === st.me.id && !mineDied) hitEffect(mineSprite, h, h.ladder, delay);
+        // Your gun fires with your message (a voice or poison tick isn't one).
+        if (st.me && h.user === st.me.id && h.kind === 'hit') fireGun(h.crit || h.vorpal, delay);
         // Your own Vorpal: a glint on your gun, if it's in view.
         const gun = $('#slots .icon.gun');
         if (st.me && h.user === st.me.id && h.vorpal && inView(gun)) {

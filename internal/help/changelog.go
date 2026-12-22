@@ -13,6 +13,11 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "3D guns, artefacts on show, a quick Medkit", []string{
+		"All 16 guns are redrawn from new 3D models. The one you wear moves, and fires every time you send a message: a bigger shot for a crit or a Vorpal. The others turn round when you point at them.",
+		"The Players list shows which artefacts everyone has running. Point at one for its name and when it ends.",
+		"Knocked out with a Medkit in your bag? There's a button for it next to your hit points.",
+	}},
 	{"2026-12-22", "Your damage, Recent tidied up", []string{
 		"Your boss shows where your damage on it came from (plain hits, crits, poison, Thorns and so on), with today's totals beside it. It needs a bit of room, so not on phones.",
 		"Recent has three tabs: News (boss attacks and kills in one list, newest first), Chat (who's been hitting, and how hard) and You. The panel is taller too.",

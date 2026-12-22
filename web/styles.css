@@ -881,6 +881,13 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .icon { image-rendering: pixelated; image-rendering: crisp-edges; flex: none; }
 .item-head { display: flex; align-items: center; gap: 10px; }
 .item-head .item-name { min-width: 0; }
+.icon.gun.playing { opacity: 0; } /* a canvas plays over it (gunart.js) */
+/* The left end fades, so a shot leaves the picture rather than being cut off. */
+.gun-anim { position: absolute; pointer-events: none; z-index: 2; max-width: none; image-rendering: pixelated; image-rendering: crisp-edges;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 14%); mask-image: linear-gradient(to right, transparent, #000 14%); }
+/* Room in front of the worn gun for its shots (the card clips at its edge). */
+.item.worn .vart:has(.icon.gun) { position: relative; margin-left: 46px; }
+@media (min-width: 1500px) { .item.worn .vart:has(.icon.gun) { margin-left: 70px; } }
 .item.worn .icon { width: 96px; height: 96px; } /* the worn pet at 3x */
 /* The worn gun at 3x. The three-quarter guns fill rows 7-57 of their 64 px
    square, so the box is 64:50 at a whole-number scale: only the empty rows
@@ -1087,6 +1094,11 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .player-list .plevel { font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); flex: none; }
 .player-list .php { flex: none; min-width: 2.5em; }
 .player-list .pko { color: var(--hp); font-weight: 700; }
+.parts { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0; }
+.part { display: inline-flex; padding: 1px; background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid var(--bevel-lo); }
+.part img { width: 24px; height: 24px; display: block; }
+.life-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
+.ko-medkit { padding: 4px 10px; }
 .mini { flex: 1; max-width: 120px; height: 6px; background: var(--bar-bg); border: 1px solid var(--bevel-lo); }
 .mini span { display: block; height: 100%; background: #3fbf4a; }
 .mini.low span { background: var(--hp-low); }

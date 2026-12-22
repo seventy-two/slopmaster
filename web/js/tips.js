@@ -1,4 +1,5 @@
 /** Hover tips, jargon terms (with a way into Help) and pinned item cards. */
+import { turnGun } from './gunart.js';
 import { $, el } from './util.js';
 import { draw } from './app.js';
 
@@ -35,7 +36,10 @@ function showTip(e) {
     tipFor = e;
     const draw = tipCards.get(e);
     tipBox.classList.toggle('card-tip', !!draw);
-    if (draw) tipBox.replaceChildren(draw());
+    if (draw) {
+        tipBox.replaceChildren(draw());
+        queueMicrotask(() => turnGun(tipBox)); // once it's placed
+    }
     else tipBox.textContent = e.dataset.tip;
     tipBox.hidden = false;
     tipBox.style.bottom = '';
@@ -167,6 +171,7 @@ export function pinCard(li, draw) {
     box.style.left = `${x + scrollX}px`;
     box.style.top = `${top + scrollY}px`;
     pinned = { box, li };
+    turnGun(box);
     li.setAttribute('aria-expanded', 'true');
 }
 

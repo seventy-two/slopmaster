@@ -27,7 +27,7 @@ function nextStep(me) {
     if (unknown) return ['Your ', unknown.name, " is unidentified. Wear it to find out what it does; if it's cursed, a Repair Kit takes it off."];
     const pu = bag.find((i) => i.kind === 'powerup' && i.action && !i.why);
     if (pu && worn) return ['Slot your ', pu.name, ' into your weapon: press Slot in on it in your bag (Power-ups tab).'];
-    if (me.out && me.medkits) return ["You're knocked out. A ", 'Medkit', ' revives you now: press Use on it in your bag (Kits tab).'];
+    if (me.out && me.medkits) return ["You're knocked out. A ", 'Medkit', ' revives you now: press it next to your hit points.'];
     const locked = bag.find((i) => i.kind === 'chest' && /key|crowbar/i.test(i.why || ''));
     if (locked) return ['Your ', locked.name, ` needs a key: ${locked.why.replace(/\.$/, '')}. Keys are 50 slopcoin in the shop.`];
     return null;
@@ -120,6 +120,22 @@ export function drawJobs(me) {
     }
 }
 
+/**
+ * drawKoMedkit is the Medkit button beside your hit points while you're
+ * knocked out and have one (22 Dec 2026, the user): one press and you're up.
+ */
+let koKit = null;
+function drawKoMedkit(me) {
+    const b = $('#ko-medkit');
+    koKit = me.out ? me.items.find((i) => i.thing === 'medkit') : null;
+    b.hidden = !koKit;
+    if (!koKit) return;
+    nums(b, `Use Medkit · ${fmt(me.medkits)}`);
+    b.disabled = !!koKit.why;
+    tip(b, koKit.why || 'Back up now, at full HP.');
+}
+$('#ko-medkit').addEventListener('click', (ev) => { if (koKit) act('/api/use', { id: koKit.id }, ev.currentTarget); });
+
 /** drawLife shows the player's level, hit points and experience. */
 export function drawLife(me, prev) {
     // Each part on one line: the tag wraps only between parts on phones.
@@ -142,6 +158,7 @@ export function drawLife(me, prev) {
     if (me.out) {
         ko.textContent = `Knocked out: your messages don't hit the raid boss until it dies, a Medkit, or ${timeLeft(me.back_in)} from now. Your own boss still takes them.`;
     }
+    drawKoMedkit(me);
     const xp = $('#xp');
     const span = me.next_xp - me.level_xp;
     const into = me.xp - me.level_xp;

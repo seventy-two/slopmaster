@@ -159,6 +159,31 @@ type EffectView struct {
 	Left   int64       `json:"left"`
 }
 
+// ArtefactView is an artefact another player has running, for the Players
+// list. It carries when it ends rather than the time left, so the list only
+// changes (and redraws) when an artefact starts or stops.
+type ArtefactView struct {
+	Thing string `json:"thing"` // for its sprite
+	Name  string `json:"name"`
+	Until int64  `json:"until"`
+}
+
+// effectThings is each effect's artefact, and boostThings each damage
+// multiplier's.
+var effectThings, boostThings = func() (map[game.Effect]string, map[int]string) {
+	fx, boosts := map[game.Effect]string{}, map[int]string{}
+	for id, t := range game.Things {
+		switch {
+		case t.Kind != game.KindArtefact:
+		case t.Effect == game.EffectDamage:
+			boosts[t.Boost] = id
+		default:
+			fx[t.Effect] = id
+		}
+	}
+	return fx, boosts
+}()
+
 // effectNames names each effect by its artefact.
 var effectNames = func() map[game.Effect]string {
 	m := map[game.Effect]string{}
@@ -181,11 +206,13 @@ type PlayerView struct {
 	Weapon  *ItemView `json:"weapon"`
 	Pet     *ItemView `json:"pet"`
 	Boosted int       `json:"boosted,omitempty"` // an artefact's multiplier, while it runs
-	Level   int       `json:"level"`
-	HP      int       `json:"hp"`
-	MaxHP   int       `json:"max_hp"`
-	Out     bool      `json:"out,omitempty"` // knocked out of the raid
-	Bot     bool      `json:"bot,omitempty"` // a bot playing on autopilot
+	// Artefacts are the ones they have running, damage first.
+	Artefacts []ArtefactView `json:"artefacts,omitempty"`
+	Level     int            `json:"level"`
+	HP        int            `json:"hp"`
+	MaxHP     int            `json:"max_hp"`
+	Out       bool           `json:"out,omitempty"` // knocked out of the raid
+	Bot       bool           `json:"bot,omitempty"` // a bot playing on autopilot
 }
 
 // MeView is the logged-in player.
