@@ -19,6 +19,7 @@ var Changelog = []ChangeEntry{
 		"Only real gun damage makes the next raid boss bigger. Vorpals take the same share of it as before.",
 		"The weapon you have equipped now comes first in your bag, marked Equipped.",
 		"Nuclear bosses have a new background.",
+		"Boss animations no longer start with a flick of the hair.",
 	}},
 	{"2026-12-22", "Moving Mega, Mecha, Nuclear and Void bosses", []string{
 		"All 60 variants are animated now too, each with her own look: halos and golden wings, robot suits, toxic green, and horns, hoods and shadows.",
