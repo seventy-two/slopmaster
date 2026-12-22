@@ -181,6 +181,8 @@ func TestMegaVorpal(t *testing.T) {
 	for i := 1; i <= 1500 && procs < 3; i++ {
 		raidIdx, _, before, err := currentRaid(s.db)
 		require.NoError(t, err)
+		_, err = s.db.Exec(`UPDATE users SET mega_dry = 0 WHERE id = 'a'`) // plain ones: a long wait is TestDryMegaVorpal
+		require.NoError(t, err)
 		var ladderBefore int
 		require.NoError(t, s.db.QueryRow(`SELECT ladder FROM users WHERE id = 'a'`).Scan(&ladderBefore))
 		require.NoError(t, s.Apply([]ingest.Hit{hit(uint64(i), "a", 1)}, ingest.Cursor{}))
@@ -200,4 +202,104 @@ func TestMegaVorpal(t *testing.T) {
 		assert.GreaterOrEqual(t, rd, raidHP/2, "half the raid boss")
 	}
 	assert.Positive(t, procs, "1 in 300 over 1,500 messages")
+}
+
+// TestDryVorpal: up to 200 messages dry a Vorpal is as it always was; past
+// that it grows with the wait, carrying what's left over to the next bosses,
+// with no cap (22 Dec 2026, the user).
+func TestDryVorpal(t *testing.T) {
+	for _, c := range []struct {
+		dry   int64
+		kills int     // ladder bosses killed, starting on one at half health
+		next  float64 // share taken off the boss after those
+		raid  float64
+	}{
+		{0, 1, 0, 0.25}, {200, 1, 0, 0.25}, {300, 2, 0, 0.375}, {400, 2, 0.5, 0.5}, {640, 3, 0.7, 0.8}, {1000, 5, -1, 1}, // the raid boss dies too, which moves the wall
+	} {
+		s := openTestStore(t)
+		id := give(t, s, "a", weapon(0, true, "vorpal"))
+		_, err := s.Use("a", id, t0)
+		require.NoError(t, err)
+		require.NoError(t, startEffect(s.db, "a", game.EffectShield, t0))
+		require.NoError(t, startEffect(s.db, "a", game.EffectVorpal, t0)) // more often
+		_, err = s.db.Exec(`UPDATE users SET ladder = 30 WHERE id = 'a'`)
+		require.NoError(t, err)
+		found := false
+		for i := 1; i <= 3000 && !found; i++ {
+			before, err := loadPlayer(s.db, "a")
+			require.NoError(t, err)
+			_, err = s.db.Exec(`UPDATE users SET vorpal_dry = ?, ladder_dmg = ? WHERE id = 'a'`, c.dry, before.boss().HP/2)
+			require.NoError(t, err)
+			_, _, raid, err := currentRaid(s.db)
+			require.NoError(t, err)
+			require.NoError(t, s.Apply([]ingest.Hit{hit(uint64(i), "a", 1)}, ingest.Cursor{}))
+			var rd int64
+			require.NoError(t, s.db.QueryRow(`SELECT vorpal, raid FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&found, &rd))
+			if !found {
+				continue
+			}
+			after, err := loadPlayer(s.db, "a")
+			require.NoError(t, err)
+			assert.Equal(t, before.ladder+c.kills, after.ladder, "dry %d", c.dry)
+			if c.next >= 0 {
+				assert.InDelta(t, c.next, float64(after.ladderDmg)/float64(after.boss().HP), 0.03, "dry %d", c.dry)
+			}
+			assert.InDelta(t, c.raid, float64(rd)/float64(raid.HP), 0.03, "dry %d", c.dry)
+		}
+		require.True(t, found, "dry %d", c.dry)
+	}
+}
+
+// TestDryMegaVorpal: Mega Vorpal has its own streak, full strength up to 300
+// and growing past it, with its damage booked under its own name.
+func TestDryMegaVorpal(t *testing.T) {
+	for _, c := range []struct {
+		dry   int64
+		kills int
+		next  float64
+		raid  float64
+	}{{0, 2, 0, 0.5}, {300, 2, 0, 0.5}, {450, 3, 0.5, 0.75}} {
+		s := openTestStore(t)
+		id := give(t, s, "a", weapon(0, true, "megavorpal"))
+		_, err := s.Use("a", id, t0)
+		require.NoError(t, err)
+		require.NoError(t, startEffect(s.db, "a", game.EffectShield, t0))
+		_, err = s.db.Exec(`UPDATE users SET ladder = 30 WHERE id = 'a'`)
+		require.NoError(t, err)
+		found := false
+		for i := 1; i <= 4000 && !found; i++ {
+			// 1.5x is three bosses: half of one, two whole and half the next.
+			_, err = s.db.Exec(`UPDATE users SET mega_dry = ?, ladder_dmg = CASE WHEN ? = 450 THEN ladder_dmg ELSE 0 END WHERE id = 'a'`, c.dry, c.dry)
+			require.NoError(t, err)
+			before, err := loadPlayer(s.db, "a")
+			require.NoError(t, err)
+			if c.dry == 450 { // half dead
+				before.ladderDmg = before.boss().HP / 2
+				_, err = s.db.Exec(`UPDATE users SET ladder_dmg = ? WHERE id = 'a'`, before.ladderDmg)
+				require.NoError(t, err)
+			}
+			_, _, raid, err := currentRaid(s.db)
+			require.NoError(t, err)
+			require.NoError(t, s.Apply([]ingest.Hit{hit(uint64(i), "a", 1)}, ingest.Cursor{}))
+			var rd, dry int64
+			var sp string
+			require.NoError(t, s.db.QueryRow(`SELECT special, raid FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&sp, &rd))
+			require.NoError(t, s.db.QueryRow(`SELECT mega_dry FROM users WHERE id = 'a'`).Scan(&dry))
+			if found = strings.Contains(sp, "megavorpal"); !found {
+				require.Equal(t, c.dry+1, dry)
+				continue
+			}
+			assert.Zero(t, dry)
+			after, err := loadPlayer(s.db, "a")
+			require.NoError(t, err)
+			assert.Equal(t, before.ladder+c.kills, after.ladder, "dry %d", c.dry)
+			assert.InDelta(t, c.next, float64(after.ladderDmg)/float64(after.boss().HP), 0.03, "dry %d", c.dry)
+			assert.InDelta(t, c.raid, float64(rd)/float64(raid.HP), 0.03, "dry %d", c.dry)
+			var mega, plain int64
+			require.NoError(t, s.db.QueryRow(`SELECT COALESCE(SUM(CASE WHEN key LIKE '%:megavorpal' THEN n END), 0), COALESCE(SUM(CASE WHEN key LIKE '%:vorpal' THEN n END), 0) FROM ledger`).Scan(&mega, &plain))
+			assert.Positive(t, mega)
+			assert.Zero(t, plain)
+		}
+		require.True(t, found, "dry %d", c.dry)
+	}
 }

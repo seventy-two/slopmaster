@@ -12,7 +12,8 @@ import (
 //
 //	msgs                      counted messages
 //	raid:<source>, ladder:<source>  damage: direct, crit, echo, vorpal
-//	                          (Vorpal and Thunderclap's slices), rally (raid),
+//	                          (Vorpal and Thunderclap's slices), megavorpal
+//	                          (in vorpal until 22 Dec 2026), rally (raid),
 //	                          poison, thorns (raid), voice
 //	artefacts                 artefacts used
 //	coins:earned, coins:spent slopcoin
@@ -137,8 +138,9 @@ func (s *Store) bossSources(user string, now time.Time) ([]SourceView, error) {
 }
 
 // ledgerHit splits a message's damage by source: Vorpal/Thunderclap slices
+// (megaBites of them Mega Vorpal's; ladderMega says whose ldVorpal is)
 // and Rally's extra (raid), echoes, and the rest as a crit or direct hit.
-func ledgerHit(q querier, user string, at time.Time, rd, ld, bites, rally, echoR, echoL, ldVorpal int64, crit, lcrit bool) error {
+func ledgerHit(q querier, user string, at time.Time, rd, ld, bites, megaBites, rally, echoR, echoL, ldVorpal int64, ladderMega, crit, lcrit bool) error {
 	kind := func(c bool) string {
 		if c {
 			return "crit"
@@ -148,17 +150,21 @@ func ledgerHit(q querier, user string, at time.Time, rd, ld, bites, rally, echoR
 	var kv []any
 	if rd > 0 {
 		echoR = min(echoR, max(0, rd-bites-rally))
-		kv = append(kv, "raid:vorpal", bites, "raid:rally", rally, "raid:echo", echoR, "raid:"+kind(crit), max(0, rd-bites-rally-echoR))
+		kv = append(kv, "raid:vorpal", bites-megaBites, "raid:megavorpal", megaBites, "raid:rally", rally, "raid:echo", echoR, "raid:"+kind(crit), max(0, rd-bites-rally-echoR))
 	}
 	if ld > 0 {
 		echoL = min(echoL, max(0, ld-ldVorpal))
-		kv = append(kv, "ladder:vorpal", ldVorpal, "ladder:echo", echoL, "ladder:"+kind(lcrit), max(0, ld-ldVorpal-echoL))
+		src := "ladder:vorpal"
+		if ladderMega {
+			src = "ladder:megavorpal"
+		}
+		kv = append(kv, src, ldVorpal, "ladder:echo", echoL, "ladder:"+kind(lcrit), max(0, ld-ldVorpal-echoL))
 	}
 	return ledger(q, user, at, kv...)
 }
 
 // ledgerSources is the order damage sources are shown in.
 var ledgerSources = []struct{ key, name string }{
-	{"direct", "Plain hits"}, {"crit", "Crits"}, {"echo", "Echoes"}, {"vorpal", "Vorpal and Thunderclap"},
+	{"direct", "Plain hits"}, {"crit", "Crits"}, {"echo", "Echoes"}, {"vorpal", "Vorpal and Thunderclap"}, {"megavorpal", "Mega Vorpal"},
 	{"poison", "Poison"}, {"rally", "Rally"}, {"thorns", "Thorns"}, {"voice", "Voice"},
 }

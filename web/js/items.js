@@ -129,26 +129,44 @@ export function slotBar(w) {
     });
 }
 
+/** How long a wait is average: a Vorpal or Mega Vorpal gets stronger past it. */
+const DRY_FULL = { vorpal: 200, mega: 300 };
+
 /**
- * vorpalDry is a worn Vorpal weapon's dry streak: messages since the
- * wearer's last Vorpal, and how often a streak gets that long.
+ * rageOf is how far past the average wait a dry streak is: 0 there, 1 at two
+ * and a half times it (500 for Vorpal). The count's rage and the gun's heat.
  */
-export function vorpalDry(n, chance) {
+const rageOf = (n, full) => Math.min(1, Math.max(0, ((n || 0) / full - 1) / 1.5));
+
+/** heatOf is how hot a worn weapon runs, 0 to 1: the angrier of its two streaks. */
+export const heatOf = (it) => Math.max(rageOf(it?.vorpal_dry, DRY_FULL.vorpal), rageOf(it?.mega_dry, DRY_FULL.mega));
+
+/** dryStreaks is a worn weapon's Vorpal and Mega Vorpal counts, whichever it has. */
+export function dryStreaks(it) {
+    return [
+        it.vorpal_dry != null && dryStreak(it.vorpal_dry, it.vorpal_chance, 'Vorpal', DRY_FULL.vorpal),
+        it.mega_dry != null && dryStreak(it.mega_dry, it.mega_chance, 'Mega Vorpal', DRY_FULL.mega),
+    ].filter(Boolean);
+}
+
+/** dryStreak is one count: messages since the last one, and how often a streak gets that long. */
+function dryStreak(n, chance, name, full) {
     const odds = Math.pow(1 - chance, n);
     const pct = odds >= 0.1 ? Math.round(odds * 100) : odds >= 0.01 ? (odds * 100).toFixed(1) : '<1';
     const d = el('div', 'vorpal-dry');
-    // It grows from the first message, and past 200 it reddens and shakes,
-    // harder all the way to 500 (22 Dec 2026, the user).
-    const rage = Math.min(1, Math.max(0, (n - 200) / 300));
-    d.style.setProperty('--dry', Math.min(1, n / 500).toFixed(3));
+    // It grows from the first message, and past the average wait it reddens
+    // and shakes, harder and harder (22 Dec 2026, the user).
+    const rage = rageOf(n, full);
+    d.style.setProperty('--dry', Math.min(1, n / (full * 2.5)).toFixed(3));
     d.style.setProperty('--rage', rage.toFixed(3));
     if (rage > 0) d.classList.add('raging');
     const inner = el('span', 'dry-in');
-    inner.append(el('b', '', fmt(n)), ' since last Vorpal');
+    inner.append(el('b', '', fmt(n)), ` since last ${name}`);
     d.append(inner);
-    return tip(d, n === 0
-        ? 'Vorpal hit on the last message.'
-        : `Messages since the last Vorpal. It hits 1 message in ${Math.round(1 / chance)}, so ${pct}% of players go this long without one.`);
+    return tip(d, (n === 0
+        ? `${name} hit on the last message.`
+        : `Messages since the last ${name}. It hits 1 message in ${Math.round(1 / chance)}, so ${pct}% of players go this long without one.`)
+        + (n > full ? ` The next one is ${(n / full).toFixed(1)}× as strong.` : ` Past ${full}, the next one gets stronger the longer you wait.`));
 }
 
 /** dpc shows a weapon's damage per character, explained on hover. */
@@ -268,7 +286,7 @@ export function itemCard(it, { count = 1, fresh = false, column = false, fold = 
         }
         lines.append(l.startsWith('★') ? uniqueLine(l) : el('div', '', l));
     }
-    if (it.vorpal_dry != null) lines.append(vorpalDry(it.vorpal_dry, it.vorpal_chance));
+    lines.append(...dryStreaks(it));
     box.append(lines);
     const slotted = slots ? slotList(it.powerups, slots, fold ? it.id : 0) : null;
     if (slotted) box.append(slotted);

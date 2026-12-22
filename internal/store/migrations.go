@@ -366,6 +366,9 @@ var migrations = []string{
 		PRIMARY KEY (user, ladder, source)
 	 );
 	 INSERT INTO boss_dmg (user, ladder, source, n) SELECT id, ladder, 'earlier', ladder_dmg FROM users WHERE ladder_dmg > 0;`,
+	// 38: Mega Vorpal's own dry streak (22 Dec 2026, the user): messages that
+	// rolled for it since the last one.
+	`ALTER TABLE users ADD COLUMN mega_dry INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

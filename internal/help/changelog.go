@@ -13,6 +13,14 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Dry spells pay off", []string{
+		"Go more than 200 messages without a Vorpal and the next one hits harder: twice as hard at 400, three times at 600, with no upper limit. Up to 200 it's the same as before.",
+		"What's left over after killing your boss carries on to the next ones. A 2x Vorpal on a half-dead boss (past the wall) kills it, kills the next and takes half off the third.",
+		"The raid boss loses 25% for every 200 messages you waited, so 400 takes half of it and 800 takes the lot. Point at the count on your weapon to see how strong yours is.",
+		"Mega Vorpal does the same past 300 messages: double at 600, and so on. It has its own count on your weapon, starting from today, and its own line in the damage breakdowns.",
+		"Your gun heats up as you wait: past 200 it glows red from the muzzle back, and by 500 it's white-hot and throwing sparks. The Vorpal cools it down.",
+		"Every gun has its own Vorpal shot, and your own Vorpals now take over the whole window for a couple of seconds.",
+	}},
 	{"2026-12-22", "Spam doesn't count", []string{
 		"Messages that are only a number do nothing: no damage, no loot, no Vorpal chance. Counting to 300 was paying better than talking.",
 		"The same message again within 2 minutes does nothing either.",

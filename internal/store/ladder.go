@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"math/rand/v2"
 	"time"
 
@@ -83,6 +84,35 @@ func forceLadderKills(tx *sql.Tx, user string, n, pastN int, rng *rand.Rand, at 
 			return 0, err
 		}
 		total += left
+	}
+	return total, nil
+}
+
+// vorpalCarry spends what a dry Vorpal has left over after the boss it killed
+// on the player's next ones: bars is in whole bosses' hit points, so 1.5
+// kills the next boss and takes half off the one after. Past the wall there
+// are never more than pastMax left. It returns the damage done.
+func vorpalCarry(tx *sql.Tx, user string, bars, pastMax float64, rng *rand.Rand, at time.Time) (int64, error) {
+	var total int64
+	for bars > 1e-9 {
+		p, err := loadPlayer(tx, user)
+		if err != nil {
+			return 0, err
+		}
+		if p.pastWall() {
+			bars = min(bars, pastMax)
+		}
+		hp := p.boss().HP
+		left := max(0, hp-p.ladderDmg)
+		dmg := min(left, int64(math.Round(bars*float64(hp))))
+		if _, err := dealLadder(tx, user, dmg, rng, at); err != nil {
+			return 0, err
+		}
+		total += dmg
+		if dmg < left {
+			break
+		}
+		bars -= float64(left) / float64(hp)
 	}
 	return total, nil
 }

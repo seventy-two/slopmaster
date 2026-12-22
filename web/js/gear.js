@@ -4,8 +4,8 @@ import { knownItems, state } from './state.js';
 import { act } from './api.js';
 import { toast } from './fx.js';
 import { closePin, pinCard, pinned, tip, tipCard } from './tips.js';
-import { wearGun } from './gunart.js';
-import { KIND_ORDER, bigStats, icon, itemCard, named, vorpalDry } from './items.js';
+import { heatGun, wearGun } from './gunart.js';
+import { KIND_ORDER, bigStats, icon, dryStreaks, heatOf, itemCard, named } from './items.js';
 import { drawPet } from './you.js';
 import { markTabs } from './page.js';
 
@@ -89,19 +89,21 @@ let wornShown = '', bagShown = '';
 
 /**
  * drawGear draws the worn weapon and the bag, each only when its own items
- * changed. Your messages move only the Vorpal count, which is written in
+ * changed. Your messages move only the Vorpal counts, which are written in
  * place, so a message never redraws the cards (and restarts what's moving on
  * them, or closes one you have open).
  */
 export function drawGear(me) {
     const weapon = me.items.find((i) => i.equipped && i.kind === 'weapon');
     wornAllIn = weapon?.all_in || 0;
-    const worn = JSON.stringify({ ...weapon, vorpal_dry: null, had: !!weapon, compact });
+    const worn = JSON.stringify({ ...weapon, vorpal_dry: null, mega_dry: null, had: !!weapon, compact });
+    heatGun(weapon?.id, heatOf(weapon));
     if (worn !== wornShown) {
         wornShown = worn;
         drawWorn(weapon);
-    } else if (weapon?.vorpal_dry != null) {
-        $('#slots .vorpal-dry')?.replaceWith(vorpalDry(weapon.vorpal_dry, weapon.vorpal_chance));
+    } else if (weapon) {
+        const fresh = dryStreaks(weapon);
+        $('#slots').querySelectorAll('.vorpal-dry').forEach((d, i) => fresh[i] && d.replaceWith(fresh[i]));
     }
     drawPet(me);
     const bag = JSON.stringify([wornAllIn, me.items.filter((i) => i !== weapon)]);
@@ -162,7 +164,7 @@ function drawWorn(weapon) {
         }
         // The button and the Vorpal count go under the slots, where there's room.
         const foot = el('div', 'vfoot');
-        foot.append(...[$('.item-actions', main), $('.vorpal-dry', main)].filter(Boolean));
+        foot.append(...[$('.item-actions', main), ...main.querySelectorAll('.vorpal-dry')].filter(Boolean));
         ($('.slot-list', card) || main).append(foot);
         card.classList.add('worn', 'wide');
         slots.append(card);

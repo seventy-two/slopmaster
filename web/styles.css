@@ -1427,7 +1427,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .item.wide.vs { grid-template-columns: 320px minmax(0, 1fr) minmax(0, 1.15fr); }
 .item.wide .vart { align-self: center; position: relative; display: grid; place-items: center; }
 /* A pool of the rarity's light behind the gun. */
-.item.wide .vart::before { content: ""; position: absolute; inset: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--rc) 34%, transparent), transparent); }
+.item.wide .vart::before { content: ""; position: absolute; inset: 0; background: radial-gradient(closest-side, color-mix(in srgb, color-mix(in srgb, #ff4a1e calc(var(--heat, 0) * 100%), var(--rc)) calc(34% + var(--heat, 0) * 26%), transparent), transparent); }
 /* Whole-number zoom, 5x here. The guns fill about 50 of their 64 rows, so
    only empty rows are cropped. */
 .item.wide .icon.gun { position: relative; width: 320px; height: 250px; object-fit: cover; }
@@ -1754,3 +1754,15 @@ body.has-hud { padding-bottom: 64px; }
     background: transparent; border: 1px solid currentColor; color: inherit; opacity: 0.7; clip-path: none; box-shadow: none;
 }
 .fx-stop:hover, .fx-stop:focus-visible { opacity: 1; }
+
+/* The Vorpal cut-in (vorpalcut.js): in front of everything, never in the way of a click. */
+.vorpal-cut { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; background: rgb(8 2 6 / 0.62); opacity: 0; }
+.vorpal-cut canvas { position: absolute; left: 0; top: 0; max-width: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+.vc-say { position: absolute; left: 0; right: 0; padding: 0 12px; text-align: center; color: #fff; visibility: hidden; }
+.vc-say.on { visibility: visible; animation: vc-slam 0.24s cubic-bezier(.2,.9,.3,1.2) both; }
+.vc-title { font: clamp(44px, 11vw, 150px)/0.95 "DotGothic16", "Petrov Sans", sans-serif; text-transform: uppercase; color: #fff;
+    text-shadow: 0.04em 0.04em 0 #a80d1c, 0.08em 0.08em 0 #2a030b, 0 0 0.5em #e0202a; transform: rotate(-4deg); }
+.mega .vc-title { color: #ffd0b0; }
+.vc-line { font: 600 clamp(17px, 2.3vw, 30px)/1.3 var(--num-font), "Petrov Sans", sans-serif; text-shadow: 2px 2px 0 #000, 0 0 10px #000; margin-top: 0.35em; }
+.vc-title + .vc-line { margin-top: 0.8em; }
+@keyframes vc-slam { from { transform: scale(2.4); opacity: 0; } }

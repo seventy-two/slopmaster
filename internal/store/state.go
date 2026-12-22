@@ -164,26 +164,26 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(`SELECT id, name, raid_dealt, xp, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out, vorpal_dry, bot,
+	rows, err := s.db.Query(`SELECT id, name, raid_dealt, xp, ladder, ladder_variant, boost, boost_until, joined, hp, hp_at, out, vorpal_dry, mega_dry, bot,
 		COALESCE((SELECT until FROM effects WHERE user = users.id AND kind = ?), 0) FROM users
 		WHERE messages > 0 ORDER BY raid_dealt DESC, name`, game.EffectRegen)
 	if err != nil {
 		return nil, err
 	}
 	out := []PlayerView{}
-	dry := map[string]int64{}
+	dry := map[string][2]int64{}
 	for rows.Next() {
 		var p PlayerView
 		var ladder, boost int
 		var until int64
 		var v game.Variant
 		var hp float64
-		var hpAt, vd, boostTo, xp int64
-		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &xp, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out, &vd, &p.Bot, &boostTo); err != nil {
+		var hpAt, vd, md, boostTo, xp int64
+		if err := rows.Scan(&p.ID, &p.Name, &p.Dealt, &xp, &ladder, &v, &boost, &until, &p.Joined, &hp, &hpAt, &p.Out, &vd, &md, &p.Bot, &boostTo); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		dry[p.ID] = vd
+		dry[p.ID] = [2]int64{vd, md}
 		vit := vitalsOf(xp, hp, hpAt, p.Out, boostTo, now)
 		p.Level, p.HP, p.MaxHP, p.Out = vit.level, int(vit.hp), vit.max, vit.out
 		p.Boss = game.Ladder(ladder, wall).With(v).Name
@@ -217,7 +217,8 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 			v := itemView(*it, out[i].Level)
 			v.Source = ""
 			if slot == "weapon" {
-				v.withVorpalDry(it.Weapon, dry[out[i].ID])
+				d := dry[out[i].ID]
+				v.withVorpalDry(it.Weapon, d[0], d[1])
 				out[i].Weapon = &v
 			} else {
 				out[i].Pet = &v
@@ -256,13 +257,13 @@ func (s *Store) runningArtefacts(now time.Time) (map[string][]ArtefactView, erro
 func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	m := &MeView{ID: user, Items: []ItemView{}, Effects: []EffectView{}}
 	var ladder int
-	var ladderDmg, until, vorpalDry int64
+	var ladderDmg, until, vorpalDry, megaDry int64
 	var v game.Variant
 	var traits string
 	var dealDayBought string
 	var swUsed bool
-	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_traits, ladder_dmg, raid_dealt, xp, messages, crits, adrenaline, slopcoin, boost, boost_until, vorpal_dry, deal_day, second_wind FROM users WHERE id = ?`, user).
-		Scan(&m.Name, &ladder, &v, &traits, &ladderDmg, &m.Dealt, &m.XP, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until, &vorpalDry, &dealDayBought, &swUsed)
+	err := s.db.QueryRow(`SELECT name, ladder, ladder_variant, ladder_traits, ladder_dmg, raid_dealt, xp, messages, crits, adrenaline, slopcoin, boost, boost_until, vorpal_dry, mega_dry, deal_day, second_wind FROM users WHERE id = ?`, user).
+		Scan(&m.Name, &ladder, &v, &traits, &ladderDmg, &m.Dealt, &m.XP, &m.Messages, &m.Crits, &m.Adrenaline, &m.Slopcoin, &m.Boost, &until, &vorpalDry, &megaDry, &dealDayBought, &swUsed)
 	m.DealBought = dealDayBought == dealDay(now)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -345,7 +346,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	for _, it := range its {
 		v := itemView(it, vit.level)
 		if it.Equipped && it.Kind == game.KindWeapon {
-			v.withVorpalDry(it.Weapon, vorpalDry)
+			v.withVorpalDry(it.Weapon, vorpalDry, megaDry)
 		}
 		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit, noMedkits, ladder+1)
 		if !it.Equipped {

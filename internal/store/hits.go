@@ -277,14 +277,51 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	}
 	raidMega := lr.MegaVorpal && mr < game.MegaVorpalChance*rm(game.TraitVorpal)
 	megaVorpal := mr < game.MegaVorpalChance*lm(game.TraitVorpal)
+	// A long dry streak makes them stronger (22 Dec 2026, the user).
+	power, megaPower := 1.0, 1.0
+	if vorpal || megaVorpal || raidMega {
+		var dry, megaDry int64
+		if err := tx.QueryRow(`SELECT vorpal_dry, mega_dry FROM users WHERE id = ?`, h.UserID).Scan(&dry, &megaDry); err != nil {
+			return err
+		}
+		power, megaPower = game.VorpalPower(false, dry), game.VorpalPower(true, megaDry)
+	}
+	// Both at once: the bigger of the two counts.
+	var megaBites int64 // Mega Vorpal's part of bites
 	if raidMega || raidVorpal {
-		bites += int64(float64(raidBoss.HP) * game.VorpalRaidShare(raidMega))
+		var share, megaShare float64
+		if raidVorpal {
+			share = min(1, game.VorpalRaidShare(false)*power)
+		}
+		if raidMega {
+			megaShare = min(1, game.VorpalRaidShare(true)*megaPower)
+		}
+		if megaShare >= share {
+			megaBites = int64(float64(raidBoss.HP) * megaShare)
+			bites += megaBites
+		} else {
+			bites += int64(float64(raidBoss.HP) * share)
+		}
 	}
 	// Your own boss dies outright, before or past the wall; the extra kills
 	// come after the hit lands. What Vorpal adds carries no poison (T1).
 	var ldVorpal int64
+	// How many bosses' worth it is, here and past the wall, and whose.
+	var bars, pastBars float64
+	var ladderMega bool
 	if megaVorpal || ladderVorpal {
 		before := ld
+		if ladderVorpal {
+			bars = float64(game.VorpalKillCount(false, p.pastWall())) * power
+			pastBars = float64(game.VorpalKillCount(false, true)) * power
+		}
+		if m := float64(game.VorpalKillCount(true, p.pastWall())) * megaPower; megaVorpal && m >= bars {
+			ladderMega, power = true, megaPower
+			bars, pastBars = m, float64(game.VorpalKillCount(true, true))*megaPower
+		}
+		if hp := p.boss().HP; hp > 0 {
+			bars -= float64(max(0, hp-p.ladderDmg)) / float64(hp) // spent on this one
+		}
 		ld = max(ld, p.boss().HP-p.ladderDmg)
 		ldVorpal = ld - before
 	}
@@ -437,9 +474,15 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	if megaVorpal || ladderVorpal {
 		// The first kill was the hit above; the rest go down outright. Once
 		// past the wall, it stops at the past-the-wall count.
-		extra, err := forceLadderKills(tx, h.UserID,
-			game.VorpalKillCount(megaVorpal, p.pastWall())-1,
-			game.VorpalKillCount(megaVorpal, true)-1, rng, h.At)
+		// A dry one carries on until its power is spent.
+		var extra int64
+		if power > 1 {
+			extra, err = vorpalCarry(tx, h.UserID, bars, pastBars, rng, h.At)
+		} else {
+			extra, err = forceLadderKills(tx, h.UserID,
+				game.VorpalKillCount(ladderMega, p.pastWall())-1,
+				game.VorpalKillCount(ladderMega, true)-1, rng, h.At)
+		}
 		if err != nil {
 			return err
 		}
@@ -461,7 +504,7 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	}
 
 	// The season ledger (M7): this message's damage by where it came from.
-	if err := ledgerHit(tx, h.UserID, h.At, rd, ld, bites, rallyExtra, echoedR, echoedL, ldVorpal, crit, lcrit); err != nil {
+	if err := ledgerHit(tx, h.UserID, h.At, rd, ld, bites, megaBites, rallyExtra, echoedR, echoedL, ldVorpal, ladderMega, crit, lcrit); err != nil {
 		return err
 	}
 
@@ -538,6 +581,15 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	}
 	if err := ledger(tx, h.UserID, h.At, "msgs", 1, "coins:earned", int64(coins)); err != nil {
 		return err
+	}
+	if lo.MegaVorpal { // Mega Vorpal's dry streak
+		q := `UPDATE users SET mega_dry = mega_dry + 1 WHERE id = ?`
+		if megaVorpal || raidMega {
+			q = `UPDATE users SET mega_dry = 0 WHERE id = ?`
+		}
+		if _, err := tx.Exec(q, h.UserID); err != nil {
+			return err
+		}
 	}
 	// The Vorpal dry streak: messages that rolled for it since the last one.
 	if vorpalChance > 0 {

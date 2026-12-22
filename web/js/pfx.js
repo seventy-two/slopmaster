@@ -180,4 +180,4 @@ export function play(id, at, { anchor, dx = 0, dy = 0, px = 2, delay = 0, speed 
 }
 
 const test = new URLSearchParams(location.search).get('pfx');
-if (test) addEventListener('load', () => play(test, { x: innerWidth / 2, y: innerHeight / 2 }));
+if (test && !/^(mega)?vorpal$/.test(test)) addEventListener('load', () => play(test, { x: innerWidth / 2, y: innerHeight / 2 }));

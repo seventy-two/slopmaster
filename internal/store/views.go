@@ -99,17 +99,25 @@ type ItemView struct {
 	// since their last Vorpal; VorpalChance its odds a message.
 	VorpalDry    *int64  `json:"vorpal_dry,omitempty"`
 	VorpalChance float64 `json:"vorpal_chance,omitempty"`
+	// MegaDry and MegaChance are the same for Mega Vorpal.
+	MegaDry    *int64  `json:"mega_dry,omitempty"`
+	MegaChance float64 `json:"mega_chance,omitempty"`
 	// Tier is a weapon's tier: the ladder boss it dropped from (shown again
 	// from 16 Dec 2026, the user; 0 counts as 1).
 	Tier int `json:"tier,omitempty"`
 }
 
-// withVorpalDry adds the wearer's Vorpal dry streak to a worn weapon that has Vorpal.
-func (v *ItemView) withVorpalDry(w *game.Weapon, dry int64) {
+// withVorpalDry adds the wearer's Vorpal and Mega Vorpal dry streaks to a
+// worn weapon that has them.
+func (v *ItemView) withVorpalDry(w *game.Weapon, dry, megaDry int64) {
 	if w == nil || !w.Identified {
 		return
 	}
-	if n := game.LoadoutOf(w).Vorpal; n > 0 {
+	lo := game.LoadoutOf(w)
+	if lo.MegaVorpal {
+		v.MegaDry, v.MegaChance = &megaDry, game.MegaVorpalChance
+	}
+	if n := lo.Vorpal; n > 0 {
 		v.VorpalDry, v.VorpalChance = &dry, game.VorpalChance*float64(n)
 	}
 }

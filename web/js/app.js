@@ -24,6 +24,7 @@
  *   help.js     the Help and Changes views, and switching views
  *   season.js   the Season tab and the bestiary
  */
+import { previewVorpal } from './vorpalcut.js';
 import { $, el, fmt, live, nums, syncLoops } from './util.js';
 import { knownItems, ko, lastEvent, lastHit, setKnownItems, setKo, setLastEvent, setLastHit, setState, state } from './state.js';
 import { POLL_MS, logout, poll, refresh } from './api.js';
@@ -101,7 +102,7 @@ export function draw(st) {
         nums($('#mine-num'), `Boss ${fmt(me.boss.idx + 1)} · Wall ${fmt(st.threat.wall)}`);
         $('#mine-num').classList.toggle('past-wall', past);
         term($('#mine-num'), 'wall', past
-            ? `You're past the wall (boss ${fmt(st.threat.wall)}): each boss is 20% tougher than the last, and Vorpal kills just the one you're on. Every raid kill moves the wall ${st.threat.wall_per_raid} bosses on.`
+            ? `You're past the wall (boss ${fmt(st.threat.wall)}): each boss is 20% tougher than the last, and Vorpal kills just the one you're on (more after a long wait). Every raid kill moves the wall ${st.threat.wall_per_raid} bosses on.`
             : `Up to the wall (boss ${fmt(st.threat.wall)}) bosses are quick. Every raid kill moves it ${st.threat.wall_per_raid} bosses on.`);
         drawSources(me.boss_sources || []);
         drawNextStep(me);
@@ -137,6 +138,7 @@ export function draw(st) {
     markMore();
     setLastHit(st.hits.length ? st.hits[0].id : 0);
     setLastEvent(st.events.length ? st.events[0].id : 0);
+    previewVorpal(st);
     if (me) setKnownItems(new Set(me.items.map((i) => i.id)));
 }
 fitLogo();

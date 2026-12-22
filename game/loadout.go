@@ -273,6 +273,23 @@ const (
 	VorpalRaidPct       = 25
 )
 
+// The dry streaks (messages since the last one) at which a Vorpal and a Mega
+// Vorpal are their plain selves: the average wait. Past it, they grow.
+const (
+	VorpalDryFull     = 200
+	MegaVorpalDryFull = 300
+)
+
+// VorpalPower is how strong a Vorpal (or Mega Vorpal) is after dry messages
+// without one: 1 up to the average wait, then in step with it and no upper
+// limit (a Vorpal at 400 is 2, a Mega at 600; 22 Dec 2026, the user).
+func VorpalPower(mega bool, dry int64) float64 {
+	if mega {
+		return max(1, float64(dry)/MegaVorpalDryFull)
+	}
+	return max(1, float64(dry)/VorpalDryFull)
+}
+
 // Mega Vorpal: 1 message in 300 kills MegaVorpalKills ladder bosses
 // (MegaVorpalKillsPastWall past the wall) and takes MegaVorpalRaidPct of
 // the raid boss every time (18 Dec 2026, the user).

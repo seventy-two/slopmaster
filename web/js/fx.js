@@ -6,7 +6,8 @@ import { pin, play, preload, reduced, sprite } from './pfx.js';
 import { $, el, fmt, inView, short } from './util.js';
 import { knownItems, lastEvent, lastHit, quietLoot } from './state.js';
 import { icon, named, spriteOf } from './items.js';
-import { fireGun } from './gunart.js';
+import { fireGun, VORPAL_BLAST } from './gunart.js';
+import { vorpalMoment } from './vorpalcut.js';
 import { TAUNT } from './feed.js';
 
 /**
@@ -317,13 +318,16 @@ export function effects(prev, st) {
         if (h.raid > 0 && !raidDied) hitEffect(raidSprite, h, h.raid, delay);
         if (st.me && h.user === st.me.id && !mineDied) hitEffect(mineSprite, h, h.ladder, delay);
         // Your gun fires with your message (a voice or poison tick isn't one).
-        if (st.me && h.user === st.me.id && h.kind === 'hit') fireGun(h.crit || h.vorpal, delay);
+        if (st.me && h.user === st.me.id && h.kind === 'hit') fireGun(h.vorpal ? 'vorpal' : h.crit ? 'crit' : 'fire', delay);
         // Your own Vorpal: a glint on your gun, if it's in view.
         const gun = $('#slots .icon.gun');
         if (st.me && h.user === st.me.id && h.vorpal && inView(gun)) {
-            play('pickups/collect-burst', gun, { delay, px: 1, palette: ramp('#ff9a3c'), must: true });
+            play('pickups/collect-burst', gun, { delay: delay + VORPAL_BLAST, px: 1, palette: ramp('#ff9a3c'), must: true });
         }
     });
+    // Your own Vorpal takes over the whole window for a moment.
+    const mine = st.me && shown.find((h) => h.user === st.me.id && h.kind === 'hit' && h.vorpal);
+    if (mine) vorpalMoment(prev, st, mine);
     // The raid boss dies: fireworks over her K.O. card; the next one turns
     // up with a puff when her minute is over.
     const koPic = $('#cutin [data-ko]');
