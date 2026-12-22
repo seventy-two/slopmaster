@@ -55,6 +55,7 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("GET /login", s.login)
 	s.mux.HandleFunc("POST /api/logout", s.logout)
 	s.mux.HandleFunc("GET /api/state", s.state)
+	s.mux.HandleFunc("GET /api/timeline", s.timeline)
 	s.mux.HandleFunc("GET /api/help", s.help)
 	s.mux.HandleFunc("GET /api/changes", s.changes)
 	s.mux.HandleFunc("GET /api/season", s.season)

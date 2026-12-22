@@ -134,7 +134,7 @@ func (s *Store) BuyListing(user string, id int64, now time.Time) (string, error)
 	if err := s.pay(tx, user, l.MinPrice); err != nil {
 		return "", err
 	}
-	if _, err := addItem(tx, user, l.Item, ExchangeSource, now); err != nil {
+	if _, err := putItem(tx, user, l.Item, ExchangeSource, now); err != nil {
 		return "", err
 	}
 	if err := addCoins(tx, l.Seller, l.MinPrice); err != nil {
@@ -157,7 +157,7 @@ func (s *Store) BuyListing(user string, id int64, now time.Time) (string, error)
 	if err != nil {
 		return "", err
 	}
-	if err := addEvent(tx, "exchange", fmt.Sprintf("🏷️ %s bought %s's %s for %s slopcoin.", buyer, seller, l.Item.Name(), help.Commas(l.MinPrice)), false, now); err != nil {
+	if err := addEvent(tx, "exchange", fmt.Sprintf("🏷️ %s bought %s's %s for %s slopcoin.", buyer, seller, l.Item.Name(), help.Commas(l.MinPrice)), false, now, user, l.Seller); err != nil {
 		return "", err
 	}
 	if err := tx.Commit(); err != nil {
@@ -196,7 +196,7 @@ func unlist(q querier, l listing, status string, now time.Time) error {
 	if status == "unsold" {
 		l.Item.Relists++ // a bot halves its price next time
 	}
-	if _, err := addItem(q, l.Seller, l.Item, l.Source, now); err != nil {
+	if _, err := putItem(q, l.Seller, l.Item, l.Source, now); err != nil {
 		return err
 	}
 	if l.Bidder != "" && l.Bid > 0 {
@@ -248,7 +248,7 @@ func (s *Store) endListings(where string, arg any, status string, now time.Time)
 			if err != nil {
 				return 0, err
 			}
-			if err := addEvent(tx, "exchange", fmt.Sprintf("🏷️ Nobody bought %s's %s; it's back in their bag.", seller, l.Item.Name()), false, now); err != nil {
+			if err := addEvent(tx, "exchange", fmt.Sprintf("🏷️ Nobody bought %s's %s; it's back in their bag.", seller, l.Item.Name()), false, now, l.Seller); err != nil {
 				return 0, err
 			}
 		}

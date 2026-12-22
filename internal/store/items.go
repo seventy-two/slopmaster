@@ -70,7 +70,19 @@ func wornWeapon(q querier, user string) (*game.Weapon, error) {
 	return it.Weapon, nil
 }
 
+// addItem puts a new item in a player's bag and notes the drop for their
+// timeline (which keeps it after it's used or sold).
 func addItem(q querier, user string, it game.Item, source string, at time.Time) (int64, error) {
+	if _, err := q.Exec(`INSERT INTO drops (user, kind, rarity, name, source, at) VALUES (?, ?, ?, ?, ?, ?)`,
+		user, it.Kind, it.Rarity, it.Name(), source, at.Unix()); err != nil {
+		return 0, err
+	}
+	return putItem(q, user, it, source, at)
+}
+
+// putItem puts an item in a player's bag without counting it as a drop:
+// Exchange sales and things handed back (events say those).
+func putItem(q querier, user string, it game.Item, source string, at time.Time) (int64, error) {
 	it.ID = 0
 	b, _ := json.Marshal(it)
 	res, err := q.Exec(`INSERT INTO items (user, slot, rarity, name, affixes, kind, data, source, at) VALUES (?, ?, ?, ?, '[]', ?, ?, ?, ?)`,

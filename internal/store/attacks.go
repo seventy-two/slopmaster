@@ -75,7 +75,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 				return err
 			}
 			return addEventShort(tx, "rage", fmt.Sprintf("💢 %s flies into a rage and goes for %s, but their Shield takes it.", boss.Name, t.name),
-				fmt.Sprintf("💢 Rage at %s, blocked by a Shield", t.name), !t.quiet, at)
+				fmt.Sprintf("💢 Rage at %s, blocked by a Shield", t.name), !t.quiet, at, t.id)
 		}
 		v, err := loadVitals(tx, t.id, at)
 		if err != nil {
@@ -91,17 +91,19 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 				return err
 			}
 			return addEventShort(tx, "rage", fmt.Sprintf("💢 %s flies into a rage and goes for %s, who holds on with a Second Wind.", boss.Name, t.name),
-				fmt.Sprintf("💢 Rage at %s, held on (Second Wind)", t.name), !t.quiet, at)
+				fmt.Sprintf("💢 Rage at %s, held on (Second Wind)", t.name), !t.quiet, at, t.id)
 		}
 		if err := setHP(tx, t.id, 0, at); err != nil {
 			return err
 		}
 		text := fmt.Sprintf("💢 %s flies into a rage and goes for %s: %d damage. %s is out of the raid.%s", boss.Name, t.name, int(math.Ceil(v.hp)), t.name, taunt(boss, idx, step))
-		return addEventShort(tx, "rage", text, fmt.Sprintf("💢 Rage: %s knocked out", t.name), !t.quiet, at)
+		return addEventShort(tx, "rage", text, fmt.Sprintf("💢 Rage: %s knocked out", t.name), !t.quiet, at, t.id)
 	}
 
 	var downed, loudDowned, shielded, hit, held []string
+	var attacked, downedIDs []string // for their timelines
 	for _, t := range ts {
+		attacked = append(attacked, t.id)
 		if blocked, err := useShield(tx, t.id, at); err != nil {
 			return err
 		} else if blocked {
@@ -137,6 +139,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		}
 		if v.hp-dmg <= 0 {
 			downed = append(downed, t.name)
+			downedIDs = append(downedIDs, t.id)
 			if !t.quiet {
 				loudDowned = append(loudDowned, t.name)
 			}
@@ -161,7 +164,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		short += fmt.Sprintf(" (%s held on)", andList(held))
 		text += fmt.Sprintf(" %s held on with a Second Wind.", andList(held))
 	}
-	if err := addEventShort(tx, "attack", text, short, false, at); err != nil {
+	if err := addEventShort(tx, "attack", text, short, false, at, attacked...); err != nil {
 		return err
 	}
 	if len(downed) == 0 {
@@ -177,7 +180,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		named = downed
 	}
 	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s.%s", boss.Name, boss.Look.KnockLine(verb, knockVerbs, andList(named)), taunt(boss, idx, step)),
-		fmt.Sprintf("☠️ %s knocked out", andList(downed)), false && len(loudDowned) > 0, at) // not posted for now (18 Dec 2026, the user)
+		fmt.Sprintf("☠️ %s knocked out", andList(downed)), false && len(loudDowned) > 0, at, downedIDs...) // not posted for now (18 Dec 2026, the user)
 }
 
 // secondWind spends a player's Second Wind, if they have one ready, leaving

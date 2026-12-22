@@ -1,9 +1,11 @@
-/** Recent: boss events, kills and hits. */
-import { $, ago, el, nums, short } from './util.js';
+/** Recent: boss events, kills and hits, and the You tab: your own timeline. */
+import { $, ago, el, fmt, nums, short } from './util.js';
+import { state } from './state.js';
 import { SPECIAL } from './fx.js';
 import { award, tip } from './tips.js';
 import { icon } from './items.js';
 import { bossName, cast } from './season.js';
+import { markMore } from './page.js';
 
 /** A boss's line at the end of an event's text, in quotes (U6). */
 export const TAUNT = / "([^"]+)"$/;
@@ -66,7 +68,119 @@ function eventRow(e, me, run = []) {
     return li;
 }
 
+const FEED_TAB_KEY = 'slop:feed-tab';
+const STEP = 100; // entries a page
+let line = null;  // the player's timeline, as last fetched
+let want = STEP;  // how many entries to ask for
+let asked = '';   // what it was last fetched for (see drawYou)
+
+/** drawTabs shows Everyone or You (logged in only) as last picked. */
+function drawTabs(st) {
+    const tabs = $('#feed-tabs');
+    if (!tabs.dataset.ready) {
+        tabs.dataset.ready = '1';
+        for (const b of tabs.children) {
+            b.addEventListener('click', () => {
+                localStorage.setItem(FEED_TAB_KEY, b.dataset.feed);
+                $('.feed-body').scrollTop = 0;
+                drawFeed(state);
+                markMore();
+            });
+        }
+        $('#timeline-more').addEventListener('click', () => {
+            want += STEP;
+            drawYou(state);
+        });
+    }
+    tabs.hidden = !st.me;
+    const you = !!st.me && localStorage.getItem(FEED_TAB_KEY) === 'you';
+    for (const b of tabs.children) {
+        const on = (b.dataset.feed === 'you') === you;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', String(on));
+    }
+    $('#feed-you').hidden = !you;
+    $('#feed-all').hidden = you;
+    return you;
+}
+
+/** drawYou draws the timeline, and fetches it again if something of yours may have changed. */
+async function drawYou(st) {
+    const me = st.me;
+    if (line?.id !== me.id) line = null;
+    drawTimeline(me);
+    const key = JSON.stringify([me.id, want, st.hits.find((h) => h.user === me.id)?.id, st.events[0]?.id,
+        st.kills[0]?.id, st.exchange_news?.[0]?.id, me.items.map((i) => i.id)]);
+    if (key === asked) return;
+    asked = key;
+    try {
+        const r = await fetch(`/api/timeline?n=${want}`, { cache: 'no-store' });
+        if (!r.ok) throw new Error(r.status);
+        const got = await r.json();
+        if (asked !== key) return; // a newer fetch is on its way
+        line = { id: me.id, ...got };
+        drawTimeline(me);
+        markMore();
+    } catch {
+        if (asked === key) asked = ''; // try again at the next redraw
+    }
+}
+
+function drawTimeline(me) {
+    const ul = $('#timeline');
+    const rows = (line?.entries || []).map((e) => timelineRow(e, me));
+    ul.replaceChildren(...(rows.length ? rows : [el('li', 'empty', line ? 'Nothing yet. Say something in the channel.' : 'Loading…')]));
+    $('#timeline-more').hidden = !line?.more;
+}
+
+/** SOURCES are how a drop that isn't from a boss is headed; anything else is "From <source>". */
+const SOURCES = { 'a lucky find': 'Lucky find', 'a surge of energy': 'Energy find', 'the shop': 'Bought from the shop' };
+
+/** timelineRow draws one entry of the You tab. */
+function timelineRow(e, me) {
+    if (e.event) return eventRow({ ...e.event }, me);
+    const li = el('li');
+    const what = el('span', 'tl');
+    const k = e.kill, c = e.chat;
+    if (c) {
+        li.className = 'tl-chat';
+        const bits = [];
+        if (c.msgs) bits.push(`${fmt(c.msgs)} message${c.msgs === 1 ? '' : 's'}`);
+        if (c.voice) bits.push(`${fmt(c.voice)} min in voice`);
+        if (c.ticks) bits.push(`${fmt(c.ticks)} poison or thorns hit${c.ticks === 1 ? '' : 's'}`);
+        what.append(nums(el('span'), `${bits.join(' · ')}: ${short(c.raid)} raid, ${short(c.ladder)} own boss`));
+        if (c.crits) what.append(' ', el('span', 'crit-tag', `${c.crits} crit${c.crits === 1 ? '' : 's'}`));
+        if (c.vorpal) what.append(' ', el('span', 'vorpal-tag', 'vorpal'));
+    } else if (k?.kind === 'raid') {
+        const how = k.outcome === 'escaped' ? ' got away' : k.outcome === 'wounded' ? ' got away wounded' : ' defeated';
+        what.append('Raid boss ', bossName(k.boss), how);
+        what.append(nums(el('div', 'sub'), [`${short(k.dmg || 0)} damage from you`, k.finisher && 'you finished it'].filter(Boolean).join(' · ')));
+        if (k.awards?.length) {
+            const aw = el('div', 'awards');
+            for (const a of k.awards) aw.append(award(a));
+            what.append(aw);
+        }
+    } else if (k) {
+        what.append('You beat ', bossName(k.boss), nums(el('span', 'sub'), ` (${fmt(k.num)})`));
+    } else {
+        what.append(SOURCES[e.source] || `From ${e.source.replace(/^a (?=[AEIOU])/, 'an ')}`);
+    }
+    if (e.drops?.length) {
+        const drops = el('div', 'drops');
+        e.drops.forEach((d, i) => {
+            if (i) drops.append(' · ');
+            if (d.n > 1) drops.append(nums(el('span'), `${d.n} × `));
+            const gear = d.kind === 'weapon' || d.kind === 'pet';
+            drops.append(el('span', gear ? `drop-name r${d.rarity}` : 'drop-thing', d.item));
+        });
+        what.append(drops);
+    }
+    li.append(what, el('span', 'n', ago(e.at)));
+    return li;
+}
+
 export function drawFeed(st) {
+    if (drawTabs(st)) drawYou(st);
     const events = $('#events');
     events.replaceChildren();
     // Boss attacks: red only for the lines about you (U15); a boss's attacks

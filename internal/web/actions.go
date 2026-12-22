@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/seventy-two/slopmaster/game"
@@ -91,6 +92,30 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeState(w, user, "")
+}
+
+// timeline sends the logged-in player's own timeline: ?n= is how many
+// entries (100 unless asked for more).
+func (s *Server) timeline(w http.ResponseWriter, r *http.Request) {
+	user, err := s.user(r)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if user == "" {
+		http.Error(w, "log in first", http.StatusUnauthorized)
+		return
+	}
+	n, err := strconv.Atoi(r.URL.Query().Get("n"))
+	if err != nil {
+		n = 100
+	}
+	t, err := s.Store.Timeline(user, min(max(n, 1), 2000))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, t)
 }
 
 // writeState sends the game, with a message about the action just taken.

@@ -167,14 +167,24 @@
     <section class="card" id="feed" aria-labelledby="feed-title">
       <div class="card-head">
         <h2 id="feed-title">Recent</h2>
+        <div class="bagtabs feed-tabs" id="feed-tabs" role="tablist" aria-label="Recent" hidden>
+          <button type="button" role="tab" data-feed="all" aria-controls="feed-all">Everyone</button>
+          <button type="button" role="tab" data-feed="you" aria-controls="feed-you">You</button>
+        </div>
       </div>
       <div class="feed-body">
+        <div id="feed-you" role="tabpanel" aria-label="You" hidden>
+          <ul id="timeline" class="feed timeline"></ul>
+          <button type="button" id="timeline-more" hidden>Show older</button>
+        </div>
+        <div id="feed-all">
         <h3 class="feed-h" id="events-h">Boss attacks</h3>
         <ul id="events" class="feed events"></ul>
         <h3 class="feed-h" id="kills-h">Kills</h3>
         <ul id="kills" class="feed kills"></ul>
         <h3 class="feed-h">Chat</h3>
         <ul id="hits" class="feed"></ul>
+        </div>
       </div>
     </section>
   </div>

@@ -311,6 +311,32 @@ var migrations = []string{
 	// window (heat) and when the window opened (heat_at, unix seconds).
 	`ALTER TABLE raid_dmg ADD COLUMN heat INTEGER NOT NULL DEFAULT 0;
 	 ALTER TABLE raid_dmg ADD COLUMN heat_at INTEGER NOT NULL DEFAULT 0;`,
+	// 35: the You tab in Recent (22 Dec 2026, the user): every drop a player
+	// gets, kept after it's used or sold, and who each event happened to
+	// (",id,id,"; '' before this). Filled in from the season so far: boss
+	// drops from the kills, the rest from what's still in the bags.
+	`CREATE TABLE drops (
+		id INTEGER PRIMARY KEY,
+		user TEXT NOT NULL,
+		kind TEXT NOT NULL,
+		rarity INTEGER NOT NULL,
+		name TEXT NOT NULL,
+		source TEXT NOT NULL, -- a boss's name, "a lucky find", "a Power-up Chest"...
+		at INTEGER NOT NULL
+	 );
+	 CREATE INDEX drops_user ON drops(user, at);
+	 ALTER TABLE events ADD COLUMN who TEXT NOT NULL DEFAULT '';
+	 INSERT INTO drops (user, kind, rarity, name, source, at)
+		SELECT user, kind, rarity, name, source, at FROM (
+			SELECT COALESCE(k.user, (SELECT id FROM users WHERE name = json_extract(d.value, '$.name'))) AS user,
+				COALESCE(json_extract(d.value, '$.kind'), '') AS kind, COALESCE(json_extract(d.value, '$.rarity'), 0) AS rarity,
+				COALESCE(json_extract(d.value, '$.item'), '') AS name, k.boss AS source, k.at AS at
+			FROM kills k, json_each(k.drops) d
+			UNION ALL
+			SELECT user, kind, rarity, name, source, at FROM items
+			WHERE source != 'the Slop Exchange' AND source NOT IN (SELECT boss FROM kills)
+				AND at >= (SELECT MIN(started) FROM raids)
+		) WHERE user IS NOT NULL ORDER BY at;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

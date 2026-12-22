@@ -89,7 +89,7 @@ func (s *Store) Revive(user, friend string, now time.Time) (string, error) {
 		return "", err
 	}
 	text := fmt.Sprintf("🩹 %s gets %s back on their feet.", me, name)
-	if err := addEventShort(tx, "revive", text, fmt.Sprintf("🩹 %s revived %s", me, name), !quiet, now); err != nil {
+	if err := addEventShort(tx, "revive", text, fmt.Sprintf("🩹 %s revived %s", me, name), !quiet, now, user, friend); err != nil {
 		return "", err
 	}
 	if err := tx.Commit(); err != nil {

@@ -1,17 +1,25 @@
 package store
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // addEvent records a boss attack, rage or knockout. post: Evelyn says it in
 // the channel.
-func addEvent(q querier, kind, text string, post bool, at time.Time) error {
-	return addEventShort(q, kind, text, "", post, at)
+func addEvent(q querier, kind, text string, post bool, at time.Time, who ...string) error {
+	return addEventShort(q, kind, text, "", post, at, who...)
 }
 
 // addEventShort records an event with a short form for the page's feed
-// (the full text is what Evelyn posts).
-func addEventShort(q querier, kind, text, short string, post bool, at time.Time) error {
-	_, err := q.Exec(`INSERT INTO events (kind, text, short, post, at) VALUES (?, ?, ?, ?, ?)`, kind, text, short, boolInt(post), at.Unix())
+// (the full text is what Evelyn posts). who is the IDs of the players it
+// happened to, for their own timeline (Store.Timeline).
+func addEventShort(q querier, kind, text, short string, post bool, at time.Time, who ...string) error {
+	ids := ""
+	if len(who) > 0 {
+		ids = "," + strings.Join(who, ",") + ","
+	}
+	_, err := q.Exec(`INSERT INTO events (kind, text, short, post, at, who) VALUES (?, ?, ?, ?, ?, ?)`, kind, text, short, boolInt(post), at.Unix(), ids)
 	return err
 }
 
@@ -27,10 +35,11 @@ type EventView struct {
 	Text  string `json:"text"`
 	Short string `json:"short,omitempty"` // the page's feed line, if it has one
 	At    int64  `json:"at"`
+	who   string // ",id,id,": who it happened to
 }
 
 func (s *Store) events(tail string, args ...any) ([]EventView, error) {
-	rows, err := s.db.Query(`SELECT id, kind, text, short, at FROM events `+tail, args...)
+	rows, err := s.db.Query(`SELECT id, kind, text, short, at, who FROM events `+tail, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +47,7 @@ func (s *Store) events(tail string, args ...any) ([]EventView, error) {
 	out := []EventView{}
 	for rows.Next() {
 		var e EventView
-		if err := rows.Scan(&e.ID, &e.Kind, &e.Text, &e.Short, &e.At); err != nil {
+		if err := rows.Scan(&e.ID, &e.Kind, &e.Text, &e.Short, &e.At, &e.who); err != nil {
 			return nil, err
 		}
 		out = append(out, e)

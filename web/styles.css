@@ -817,6 +817,16 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .feed li.chat .what > span { white-space: nowrap; }
 .feed li.chat .what .found { white-space: normal; }
 /* Recent: boss attacks, kills and chat, each under its own heading. */
+/* In the header, as the side column is short. */
+.bagtabs.feed-tabs { margin: -4px 0; padding: 0; border: 0; flex-wrap: nowrap; }
+.bagtabs.feed-tabs button { padding: 4px 8px; }
+.bagtabs.feed-tabs[hidden] { display: none; }
+/* The You tab: everything that happened to you, newest first. */
+.timeline .tl { min-width: 0; overflow-wrap: anywhere; }
+.timeline .tl-chat .tl { color: var(--muted); font-size: 13px; }
+.timeline .drop-thing { color: var(--ink); }
+.timeline .drops { font-size: 13px; color: var(--muted); margin-top: 1px; }
+#timeline-more { width: 100%; margin: 8px 0 2px; }
 .feed-h { margin: 14px 0 2px; }
 .feed-h:first-of-type { margin-top: 0; }
 .kills .drops { display: block; color: var(--muted); font-size: 13px; }
