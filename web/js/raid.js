@@ -4,6 +4,7 @@ import { $, clock, el, fmt, nums, timeLeft } from './util.js';
 import { ko, state } from './state.js';
 import { refresh } from './api.js';
 import { term, tip } from './tips.js';
+import { raidRule, setFacts, setNodes } from './bosses.js';
 
 /** The new raid boss's arrival countdown (T6), ticking each second as
  * `show(seconds left)`; the state is fetched again when she's here. */
@@ -119,72 +120,64 @@ function drawCutin(st) {
     arrivalClock(t.arrives, (n) => nums(when, `Incoming · Raid ${fmt(b.idx + 1)} · ${clock(n)}`));
 }
 
-export function drawThreat(st) {
+/** drawThreat fills the raid card's boxes (its next attack, its clock, its rule) and the chips under them. */
+export function drawThreat(st, mult) {
     const t = st.threat;
-    const p = $('#threat');
-    p.replaceChildren();
     $('#raid').classList.toggle('arriving', !!t.arrives);
     drawCutin(st);
     // A minute between raid bosses: the kill has its moment, and damage in
     // that minute doesn't count. The cut-in covers the card meanwhile.
     if (t.arrives) return;
     clearInterval(arrivalTimer);
-    // One status line (U11): tiring first when it matters, then its next
-    // attack, then Rally.
-    const parts = [];
     // Its clock runs on chat time (R1): it carries on for up to ten minutes
     // after the last message from a person, then waits for the next one.
     const real = Date.now() / 1000;
     const paused = !!t.clock_stops && real >= t.clock_stops;
     const now = t.clock_stops ? Math.min(real, Math.max(t.clock_stops, t.at)) : real;
-    let life;
-    if (now < t.tire_from) {
-        life = el('span', 'tiring', `Tires in ${timeLeft(Math.ceil(t.tire_from - now))} of chat${paused ? ' (paused)' : ''}`);
-    } else if (now < t.tire_to) {
-        const gone = Math.round((100 * (now - t.tire_from)) / (t.tire_to - t.tire_from));
-        life = el('span', 'tired', `Tiring: ${gone}% of its HP gone`);
-    } else {
-        life = el('span', 'tired', 'Worn out');
-        life.append(el('span', 'tiring', ': the next hit kills it'));
-    }
     const from = Math.round(4 - (t.tire_to - t.tire_from) / 3600);
-    tip(life, `This raid boss starts tiring after ${from} hours of chat, losing HP evenly until it has none at 4 hours. Its clock runs only while people chat: a quiet spell counts ten minutes at most${paused ? ', and it has stopped until the next message' : ''}. The damage already on it counts.`).tabIndex = -1;
-    const attack = el('span', 'attack', t.next_pct
-        ? `Hits back ${t.share}% of your HP at ${t.next_pct}%`
-        : 'No more attacks');
-    // Worn out or tiring reads first; otherwise the attack does.
-    if (now >= t.tire_from) parts.push(life, attack);
-    else parts.push(attack, life);
-    if (t.rage) parts.push(el('span', 'rage-tag', 'Can fly into a rage'));
+    const life = {
+        about: `This raid boss starts tiring after ${from} hours of chat, losing HP evenly until it has none at 4 hours. Its clock runs only while people chat: a quiet spell counts ten minutes at most${paused ? ', and it has stopped until the next message' : ''}. The damage already on it counts.`,
+    };
+    if (now < t.tire_from) {
+        life.big = timeLeft(Math.ceil(t.tire_from - now));
+        life.small = paused ? 'until it tires (paused)' : 'of chat until it tires';
+    } else if (now < t.tire_to) {
+        life.big = `${Math.round((100 * (now - t.tire_from)) / (t.tire_to - t.tire_from))}% gone`;
+        life.small = 'tiring';
+        life.cls = 'bad';
+    } else {
+        life.big = 'Worn out';
+        life.small = 'the next hit kills it';
+        life.cls = 'bad';
+    }
+    const attack = t.next_pct
+        ? { big: `${t.share}% HP`, small: `hits back at ${t.next_pct}%`, cls: 'bad', about: `When it's down to ${t.next_pct}% (the lit mark on its bar) it hits everyone who has hurt it for ${t.share}% of their HP.` }
+        : { big: 'None', small: 'no more attacks', about: 'It has no attacks left.' };
+    setFacts($('#raid'), [attack, life, raidRule(st.raid, mult)]);
+    const parts = [];
+    if (t.rage) parts.push(tip(el('span', 'm rage', 'Can rage'), 'It can fly into a rage at one player, which knocks them out.'));
     // Overheat (R4): your share of the cap this window, and when it cools
     // once you've hit it.
     const heat = st.me?.heat;
     if (heat && heat.dealt > 0 && heat.cools > real) {
         const full = heat.dealt >= heat.cap;
-        const h = el('span', full ? 'heat hot' : 'heat',
+        const h = nums(el('span', full ? 'm heat hot' : 'm heat'),
             full ? `Overheated: cools in ${timeLeft(Math.ceil(heat.cools - real))}` : `Heat ${Math.min(99, Math.floor(100 * heat.dealt / heat.cap))}%`);
-        tip(h, `Overheat: you can take at most a tenth of a raid boss's hit points (${fmt(heat.cap)} on this one) in any ten minutes. Past that your messages still hit your own boss but not the raid boss until your gun cools. Vorpal, Mega Vorpal and Thunderclap cut through.`).tabIndex = -1;
+        tip(h, `Overheat: you can take at most a tenth of a raid boss's hit points (${fmt(heat.cap)} on this one) in any ten minutes. Past that your messages still hit your own boss but not the raid boss until your gun cools. Vorpal, Mega Vorpal and Thunderclap cut through.`);
         parts.push(h);
     }
     if (t.rally.length) {
-        const r = el('span', 'rally', st.me
+        const r = nums(el('span', 'm rally'), st.me
             ? `Rally +${Math.round(t.rally_bonus * 100)}%`
             : `${t.rally.length} rallying`);
-        tip(r, `Rally: each other player who has hit this boss, isn't knocked out and has chatted in the last hour adds 10% to your raid damage, up to 50%, and the extra counts as their damage. Now: ${t.rally.join(', ')}.`).tabIndex = -1;
+        tip(r, `Rally: each other player who has hit this boss, isn't knocked out and has chatted in the last hour adds 10% to your raid damage, up to 50%, and the extra counts as their damage. Now: ${t.rally.join(', ')}.`);
         parts.push(r);
     }
-    parts.forEach((x, i) => {
-        if (i) p.append(el('span', 'sep', ' · '));
-        p.append(x);
-    });
-    // A mark at every tenth where it hits back (U7): passed ones dim, the
-    // next one lit.
+    setNodes($('#threat'), parts);
+    // One mark on its bar: where it next hits back.
     const bar = $('#raid [data-bar]');
-    bar.querySelectorAll('.mark').forEach((m) => m.remove());
-    const left = 100 * Math.max(0, st.raid.hp - st.raid.dmg) / st.raid.hp;
-    for (let pct = 90; pct >= 10; pct -= 10) {
-        const m = el('i', `mark${pct === t.next_pct ? ' next' : pct > left ? ' past' : ''}`);
-        m.style.left = `${pct}%`;
-        bar.append(m);
-    }
+    const mark = $('.mark', bar) || bar.appendChild(el('i', 'mark'));
+    mark.hidden = !t.next_pct;
+    bar.classList.toggle('flip', t.next_pct >= 70); // what's left moves out of the mark's way
+    mark.style.left = `${t.next_pct}%`;
 }

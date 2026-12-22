@@ -28,8 +28,8 @@ const TRAIT = {
     vorpal: ['Vorpal', 'The Vorpal chance'],
 };
 
-/** drawBoss fills a boss card: her portrait, title, name, rules and bar. */
-export function drawBoss(card, b, mult, rank) {
+/** drawBoss fills a boss card: her portrait, name and bar. */
+export function drawBoss(card, b) {
     const sprite = $('[data-sprite]', card);
     const key = `${b.name}|${b.sprite || ''}|${b.variant || ''}`;
     card.style.setProperty('--sig', b.colour || 'var(--accent)');
@@ -46,23 +46,15 @@ export function drawBoss(card, b, mult, rank) {
         if (prevBoss.get(card) && prevBoss.get(card) !== b.name) sprite.classList.add('arrive');
         prevBoss.set(card, b.name);
     }
-    if (rank) sprite.dataset.rank = rank;
-    else delete sprite.dataset.rank;
-    $('[data-title]', card).textContent = b.title || '';
     const name = $('[data-name]', card);
     name.textContent = b.name;
-    // Flavour and lore on hover over the name or picture (the flavour line
-    // itself hides on phones).
-    const about = [b.blurb, b.history].filter(Boolean).join('\n\n');
+    // Her title, the joke and the lore are on hover over the name or picture.
+    const about = [b.title, b.blurb, b.history].filter(Boolean).join('\n\n');
     name.className = `boss-name${b.variant ? ` vn-${b.variant}` : ''}${about ? ' has-history' : ''}`;
     for (const e of [name, sprite]) {
         if (about) tip(e, about);
         else { delete e.dataset.tip; e.removeAttribute('tabindex'); }
     }
-    const weak = $('[data-weak]', card);
-    weak.replaceChildren();
-    if (b.blurb) weak.append(el('div', 'blurb', b.blurb));
-    weak.append(ruleChips(b, mult));
     const left = Math.max(0, b.hp - b.dmg);
     const bar = $('[data-bar]', card);
     bar.setAttribute('aria-valuemax', b.hp);
@@ -78,90 +70,162 @@ export function drawBoss(card, b, mult, rank) {
     }
     ghost.style.width = `calc((100% - 4px) * ${left / b.hp})`;
     const hp = $('[data-hp]', card);
-    hp.textContent = `${short(left)} / ${short(b.hp)} HP`;
+    hp.textContent = `${short(left)} left`;
     hp.title = `${fmt(left)} / ${fmt(b.hp)} HP`;
 }
 
+/** setNodes swaps e's children for `nodes`, unless they'd read the same: a hover isn't lost to a message. */
+export function setNodes(e, nodes) {
+    const now = nodes.map((n) => n.outerHTML).join('');
+    if (e.dataset.was === now) return;
+    e.dataset.was = now;
+    e.replaceChildren(...nodes);
+}
+
 /**
- * ruleChips is a boss's rules as one row of chips (U11): the mutator in its
- * colour, each weakness red, each resistance grey, the full sentence of
- * each on hover or tap.
+ * setFacts fills a card's three boxes, each { big, small, about, cls, term }.
+ * A box keeps its element, so a message doesn't shut its hover.
  */
-function ruleChips(b, mult) {
-    const row = el('div', 'mods');
-    const chip = (cls, text, about) => {
-        const c = nums(el('span', `m ${cls}`), text);
-        tip(c, about).tabIndex = 0;
-        row.append(c);
-        return c;
+export function setFacts(card, facts) {
+    const row = $('[data-facts]', card);
+    facts.forEach((f, i) => {
+        const box = row.children[i] || row.appendChild(el('div'));
+        const key = JSON.stringify(f);
+        if (box.dataset.was === key) return;
+        box.dataset.was = key;
+        box.className = f.cls || '';
+        box.replaceChildren(el('b', '', f.big), f.small);
+        delete box.dataset.help;
+        if (f.term) term(box, f.term, f.about);
+        else tip(box, f.about);
+        box.tabIndex = 0;
+    });
+}
+
+/** traitFact is a boss's weaknesses or resistances as a box; null without any. */
+function traitFact(b, mult, weak) {
+    const ts = (weak ? b.weak : b.resist) || [];
+    if (!ts.length) return null;
+    const names = ts.map((t) => (TRAIT[t] || [t])[0]).join(', ');
+    const what = ts.map((t) => (TRAIT[t] || [t, t])[1]).join('; ').toLowerCase();
+    return {
+        big: `${names[0].toUpperCase()}${names.slice(1)} ${weak ? `×${mult}` : '×½'}`,
+        small: weak ? 'weak to' : 'resists',
+        cls: weak ? 'bad' : '',
+        about: weak
+            ? `Weak to ${names}: ${what} ×${mult} against this boss${mult === 3 ? ' (×3 with your Weakspot)' : ' (×3 with the Weakspot unique)'}.`
+            : `Resists ${names}: ${what} count half against this boss (Opportunist ignores it).`,
     };
-    if (b.mutator_name) term(chip(`mut mut-${b.mutator}`, b.mutator_name), 'mutator', `${b.mutator_name}: ${b.mutator_desc}`).tabIndex = 0;
-    for (const t of b.weak || []) {
-        const [name, what] = TRAIT[t] || [t, t];
-        chip('wk', `Weak: ${name} ×${mult}`, `Weak to ${name}: ${what.toLowerCase()} ×${mult} against this boss${mult === 3 ? ' (×3 with your Weakspot)' : ' (×3 with the Weakspot unique)'}.`);
-    }
-    for (const t of b.resist || []) {
-        const [name, what] = TRAIT[t] || [t, t];
-        chip('rs', `Resists: ${name} ×½`, `Resists ${name}: ${what.toLowerCase()} count half against this boss (Opportunist ignores it).`);
-    }
-    if (!(b.weak || []).length && !(b.resist || []).length) {
-        chip('none', 'No weaknesses', 'Nothing is doubled or halved against this boss.');
-    }
-    return row;
+}
+
+const NO_WEAK = { big: 'None', small: 'no weaknesses', about: 'Nothing does extra damage to this boss.' };
+const NO_RESIST = { big: 'None', small: 'no resistances', about: 'Nothing is halved against this boss.' };
+
+/**
+ * raidRule is the raid card's third box: her special rule if she has one,
+ * otherwise what she's weak to, or resists. What didn't fit goes in chips.
+ */
+export function raidRule(b, mult) {
+    const all = [
+        b.mutator_name && { big: b.mutator_name, small: 'special rule', term: 'mutator', cls: `mut mut-${b.mutator}`, about: `${b.mutator_name}: ${b.mutator_desc}` },
+        traitFact(b, mult, true),
+        traitFact(b, mult, false),
+    ].filter(Boolean);
+    setNodes($('#raid [data-weak]'), all.slice(1).map((f) => {
+        const c = nums(el('span', `m ${f.cls ? 'wk' : 'rs'}`), `${f.cls ? 'Weak' : 'Resists'}: ${f.big}`);
+        tip(c, f.about).tabIndex = 0;
+        return c;
+    }));
+    return all[0] || NO_WEAK;
+}
+
+/** drawMineFacts fills your boss's boxes: weak to, resists, and where the wall is. */
+export function drawMineFacts(b, mult, threat) {
+    const n = b.idx + 1, past = n - threat.wall;
+    setFacts($('#mine'), [
+        traitFact(b, mult, true) || NO_WEAK,
+        traitFact(b, mult, false) || NO_RESIST,
+        past > 0
+            ? { big: `+${fmt(past)}`, small: `past the wall (${fmt(threat.wall)})`, term: 'wall', cls: 'past', about: `You're past the wall (boss ${fmt(threat.wall)}): each boss is 20% tougher than the last, and Vorpal kills just the one you're on (more after a long wait). Every raid kill moves the wall ${threat.wall_per_raid} bosses on.` }
+            : { big: fmt(threat.wall), small: 'the wall', term: 'wall', about: `Up to the wall (boss ${fmt(threat.wall)}) bosses are quick. Every raid kill moves it ${threat.wall_per_raid} bosses on.` },
+    ]);
 }
 
 /**
- * drawSources lists where the damage on your own boss came from (Your boss,
- * where the card has the room): this boss, with a bar for its share, and today.
+ * drawStack splits a bar between `parts` ({ key, name, n, cls }), biggest
+ * first: the name on a wide enough part, its number on a wider one. Each part
+ * keeps its element, so a message doesn't shut an open breakdown.
  */
-export function drawSources(sources) {
-    const all = sources.reduce((a, x) => a + x.boss, 0);
-    $('#mine-dmg').hidden = !sources.length;
-    $('#mine-dmg-list').replaceChildren(...sources.map((x) => {
-        const li = el('li', `src-${x.source}`);
-        const pct = all ? (100 * x.boss) / all : 0;
-        li.style.setProperty('--share', `${pct}%`);
-        const boss = el('span', x.boss ? 'n' : 'n none', x.boss ? short(x.boss) : '–');
-        if (x.boss) boss.title = `${fmt(x.boss)}, ${pct < 1 ? 'under 1' : Math.round(pct)}% of it`;
-        const today = el('span', 'n today', x.today ? short(x.today) : '–');
-        if (x.today) today.title = fmt(x.today);
-        li.append(el('span', 'name', x.name), boss, today);
-        return li;
-    }));
+function drawStack(box, parts, none, each) {
+    const all = parts.reduce((a, x) => a + x.n, 0);
+    if (!all) {
+        box.replaceChildren(el('span', 'none', none));
+        return;
+    }
+    const was = new Map([...box.children].map((e) => [e.dataset.key, e]));
+    const now = parts.map((x) => {
+        const e = was.get(x.key) || el('div');
+        e.dataset.key = x.key;
+        e.className = x.cls;
+        e.style.setProperty('--v', x.n / all);
+        const kids = [];
+        if (x.n / all > 0.1) kids.push(el('span', '', x.name));
+        if (x.n / all > 0.28) kids.push(el('span', 'n', short(x.n)));
+        e.replaceChildren(...kids);
+        each?.(e, x);
+        return e;
+    });
+    if (now.length !== box.children.length || now.some((e, i) => box.children[i] !== e)) box.replaceChildren(...now);
 }
 
-/** raidSources is a hitter's hover card: their damage on this raid boss by where it came from. */
-function raidSources(t) {
+/** srcTip is a breakdown's hover card: a line a source, with its share under it. */
+function srcTip(name, total, rows, heads) {
     const card = el('div', 'src-tip');
     const head = el('div', 'src-head');
-    head.append(el('b', '', t.name), el('span', 'n', short(t.dmg)));
+    head.append(el('b', '', name), el('span', 'n', total));
     const ul = el('ul');
-    for (const x of t.sources) {
-        const li = el('li', `src-${x.source}`), pct = (100 * x.n) / t.dmg;
-        li.style.setProperty('--share', `${pct}%`);
-        li.append(el('span', 'name', x.name), el('span', 'n', short(x.n)), el('span', 'n today', pct < 1 ? '<1%' : `${Math.round(pct)}%`));
+    if (heads) {
+        const li = el('li', 'heads');
+        li.append(el('span'), ...heads.map((h) => el('span', '', h)));
+        ul.append(li);
+    }
+    for (const r of rows) {
+        const li = el('li', `src-${r.source}`);
+        li.style.setProperty('--share', `${r.pct}%`);
+        li.append(el('span', 'name', r.name), el('span', 'n', r.n), el('span', 'n today', r.last));
         ul.append(li);
     }
     card.append(head, ul);
     return card;
 }
 
-/** drawTop lists who has done most to the raid boss; each has a breakdown on hover. */
-export function drawTop(top, meName) {
-    const ol = $('#raid-top');
-    if (!top.length) {
-        ol.replaceChildren(el('li', 'empty', 'Nobody has hit it yet.'));
+/** drawSources splits the damage on your own boss by where it came from; today's is on hover. */
+export function drawSources(sources) {
+    const bar = $('#mine-dmg');
+    const all = sources.reduce((a, x) => a + x.boss, 0);
+    const parts = sources.filter((x) => x.boss).sort((a, b) => b.boss - a.boss);
+    drawStack(bar, parts.map((x) => ({ key: x.source, name: x.name, n: x.boss, cls: `src-${x.source}` })), 'Nothing yet');
+    $('#mine [data-yours]').textContent = all ? short(all) : '';
+    if (!sources.length) {
+        delete bar.dataset.tip;
+        bar.removeAttribute('tabindex');
         return;
     }
-    // Each player keeps their row, so a new message doesn't shut an open breakdown.
-    const rows = new Map([...ol.children].map((li) => [li.dataset.name, li]));
-    const now = top.map((t) => {
-        const li = rows.get(t.name) || el('li');
-        li.dataset.name = t.name;
-        li.classList.toggle('me', t.name === meName);
-        li.replaceChildren(el('span', '', t.name), el('span', 'n', short(t.dmg)));
-        tipCard(li, () => raidSources(t));
-        return li;
+    tipCard(bar, () => srcTip('Your damage', short(all), sources.map((x) => ({
+        source: x.source, name: x.name, pct: all ? (100 * x.boss) / all : 0,
+        n: x.boss ? short(x.boss) : '–', last: x.today ? short(x.today) : '–',
+    })), ['This boss', 'Today']));
+}
+
+/** drawTop splits the raid boss's damage between who did it; each has a breakdown on hover. */
+export function drawTop(top, meName) {
+    const mine = top.find((t) => t.name === meName);
+    $('#raid [data-yours]').textContent = mine?.dmg ? `you ${short(mine.dmg)}` : '';
+    drawStack($('#raid-top'), top.map((t) => ({ key: t.name, name: t.name, n: t.dmg, cls: t.name === meName ? 'me' : '', t })), 'Nobody has hit it yet', (e, { t }) => {
+        e.setAttribute('aria-label', `${t.name}: ${short(t.dmg)}`);
+        tipCard(e, () => srcTip(t.name, short(t.dmg), t.sources.map((x) => {
+            const pct = (100 * x.n) / t.dmg;
+            return { source: x.source, name: x.name, pct, n: short(x.n), last: pct < 1 ? '<1%' : `${Math.round(pct)}%` };
+        })));
     });
-    if (now.length !== ol.children.length || now.some((li, i) => ol.children[i] !== li)) ol.replaceChildren(...now);
 }

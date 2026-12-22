@@ -4,7 +4,6 @@ import { state } from './state.js';
 import { act } from './api.js';
 import { closePin, pinCard, pinned, tip, tipCard } from './tips.js';
 import { icon, itemCard } from './items.js';
-import { markMore } from './page.js';
 
 /** potButton adds "Pot" to a bag stack that can go into the Melting Pot. */
 export function potButtons(row, it, count) {
@@ -80,30 +79,25 @@ export function drawPots(st) {
     for (const p of st.pots || []) {
         const { best, next } = potTier(p, p.points);
         const li = el('li', 'pot');
-        const shown = best || p.tiers[0];
-        const pic = el('img', `pot-chest${best ? '' : ' dim'}`);
-        pic.src = `/sprites/items/${shown.chest}.png`;
-        pic.alt = '';
-        const body = el('div', 'pot-body');
         const head = el('div', 'pot-head');
-        head.append(el('span', 'pot-name', POTS[p.kind][0]),
-            nums(el('span', 'pot-pts'), `${fmt(p.points)} pts`));
-        // One segment per chest; each fills as the pot climbs from the chest below.
-        const bar = el('div', 'pot-bar');
-        let lo = 0;
+        const pts = nums(el('span', 'pot-pts'), `${fmt(p.points)} points`);
+        // Its chests on a track that fills as the pot does: lit once you've
+        // reached them, gold for the one you'd get now.
+        const track = el('div', 'pot-track');
+        let lo = 0, fill = 0;
         for (const t of p.tiers) {
-            const seg = el('span', 'pot-seg');
-            const f = Math.max(0, Math.min(1, (p.points - lo) / (t.points - lo)));
-            seg.style.setProperty('--f', String(f));
-            if (f >= 1) seg.classList.add('full');
-            tip(seg, `${makes(p, t)}${t.key ? (p.makes > 1 ? ' and their keys' : ' and its key') : ''}: ${fmt(t.points)} points`);
-            bar.append(seg);
+            fill += Math.max(0, Math.min(1, (p.points - lo) / (t.points - lo))) / p.tiers.length;
             lo = t.points;
+            const c = el('div', `pot-chest${p.points >= t.points ? ' ok' : ''}${t === best ? ' now' : ''}`);
+            const pic = el('img');
+            pic.src = `/sprites/items/${t.chest}.png`;
+            pic.alt = '';
+            c.append(pic, el('span', 'n', fmt(t.points)));
+            const short = t.points - p.points;
+            tip(c, `${makes(p, t)}${t.key ? (p.makes > 1 ? ' and their keys' : ' and its key') : ''}: ${fmt(t.points)} points${t === best ? '. This is what you\'d get now.' : short > 0 ? `, ${fmt(short)} to go.` : '.'}`.replace(/^a/, 'A'));
+            track.append(c);
         }
-        const note = el('div', 'pot-note');
-        if (best) nums(note, `Makes ${makes(p, best)}${next ? ` · ${fmt(next.points - p.points)} more for ${next.name.replace(/ ((Power-up|Artefact) Chest|Crate)$/, '')}` : ''}`);
-        else nums(note, p.points ? `${fmt(shown.points - p.points)} more points for ${makes(p, shown)}` : `Put ${POTS[p.kind][1]} in from your bag (the Pot button)`);
-        body.append(head, bar, note);
+        track.style.setProperty('--f', String(fill));
         const melt = el('button', 'pot-melt', 'Melt');
         melt.type = 'button';
         melt.disabled = !best;
@@ -113,69 +107,94 @@ export function drawPots(st) {
                 ? confirmTwice(melt, 'Sure?', () => act('/api/pot/melt', { kind: p.kind }, melt))
                 : act('/api/pot/melt', { kind: p.kind }, melt)));
         }
-        li.append(pic, body, melt);
+        head.append(el('span', 'pot-name', POTS[p.kind][0]), pts, melt);
+        li.append(head, track);
         ul.append(li);
     }
 }
 
-/** The shop's crates and chests start folded (U18); opening them is remembered. */
-const SHOP_KEY = 'slop:shop-chests';
+/** COUNTER is the shop's grid of crates and chests: a kind a row, better ones to the right. */
+const COUNTER = [
+    ['Weapons', 'crate', 'crate7', 'crate8', 'crate9'],
+    ['Power-ups', 'pupchest', 'pupchest2', 'pupchest3'],
+    ['Artefacts', 'artchest', 'artchest2', 'artchest3'],
+];
 
-/** drawShop lists what slopcoin buys in two groups (U18): the everyday
- * things (kits, keys, today's deal) open, the crates and chests folded to a
- * line with their count and prices. Each is a short row, its full card on
- * hover and pinned open (blurb whole, with Buy) on a click or tap. */
+/** price is a price short enough for a small button: "300", "2,500", "15k". */
+const price = (n) => (n >= 10000 && n % 1000 === 0 ? `${n / 1000}k` : fmt(n));
+
+/**
+ * drawShop lays the shop out as a counter: today's deal, the crates and
+ * chests as a grid, then kits and keys. Each is its picture and price (faded
+ * when you can't afford it), its full card on hover, pinned open with Buy on
+ * a click or tap: one stray click can't spend 150,000.
+ */
 export function drawShop(st, me) {
     nums($('#shop-coins'), `${fmt(me.slopcoin)} slopcoin`);
-    const ul = $('#shop-list');
-    // A card pinned open stays open across a redraw (coins came in), on the new row.
-    const open = pinned && ul.contains(pinned.li) ? pinned.li.dataset.thing : '';
+    const box = $('#shop-list');
+    // A card pinned open stays open across a redraw (coins came in), on the new button.
+    const open = pinned && box.contains(pinned.li) ? pinned.li.dataset.thing : '';
     if (open) closePin();
-    ul.replaceChildren();
-    const chests = st.shop.filter((x) => x.kind === 'chest' && !x.deal);
-    const everyday = [...st.shop.filter((x) => x.deal), ...st.shop.filter((x) => x.kind !== 'chest' && !x.deal)];
-    const shut = localStorage.getItem(SHOP_KEY) !== 'open';
-    const row = (s) => {
-        const r = shopCard(s, me);
-        r.classList.add('row');
-        tipCard(r, () => shopCard(s, me));
-        r.dataset.thing = s.thing;
-        r.setAttribute('role', 'button');
-        r.setAttribute('aria-expanded', 'false');
-        r.addEventListener('click', (ev) => {
-            if (ev.target.closest('button')) return; // Buy buys; the rest of the row opens the card
-            if (pinned?.li === r) closePin();
-            else pinCard(r, () => shopCard(s, me));
+    box.replaceChildren();
+    const goods = st.shop.filter((x) => !x.deal);
+    const cell = (s) => {
+        const b = el('button', `sc-cell${me.slopcoin < s.price ? ' no' : ''}`);
+        b.type = 'button';
+        b.dataset.thing = s.thing;
+        b.setAttribute('aria-expanded', 'false');
+        b.setAttribute('aria-label', `${s.name}, ${fmt(s.price)} slopcoin`);
+        const i = icon({ kind: 'kit', thing: s.thing });
+        if (i) b.append(i);
+        b.append(el('span', 'n', price(s.price)));
+        tipCard(b, () => shopCard(s, me));
+        b.addEventListener('click', () => {
+            if (pinned?.li === b) closePin();
+            else pinCard(b, () => shopCard(s, me));
         });
-        r.addEventListener('keydown', (ev) => {
-            if (ev.target === r && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); r.click(); }
-        });
-        const li = el('li');
-        li.append(r);
-        return li;
+        return b;
     };
-    for (const s of everyday) ul.append(row(s));
-    if (chests.length) {
-        const prices = chests.map((x) => x.price);
-        const head = el('li', 'shop-fold');
-        const t = el('button', 'shop-toggle');
-        t.type = 'button';
-        t.setAttribute('aria-expanded', String(!shut));
-        t.append(el('span', 'st-name', 'Crates and chests'), nums(el('span', 'tag'), `${chests.length} · ${short(Math.min(...prices))}–${short(Math.max(...prices))}`));
-        t.addEventListener('click', () => {
-            localStorage.setItem(SHOP_KEY, shut ? 'open' : 'shut');
-            closePin();
-            drawShop(st, me);
-            markMore();
+    const deal = st.shop.find((x) => x.deal);
+    if (deal) box.append(dealBox(deal, me));
+    const grid = el('div', 'sc-grid');
+    const placed = new Set();
+    for (const [name, ...things] of COUNTER) {
+        grid.append(el('span', 'sc-kind', name));
+        things.forEach((thing) => {
+            const s = goods.find((x) => x.thing === thing);
+            if (!s) return;
+            placed.add(s);
+            grid.append(cell(s));
         });
-        head.append(t);
-        ul.append(head);
-        if (!shut) for (const s of chests) ul.append(row(s));
+        for (let n = things.length; n < 4; n++) grid.append(el('span', 'sc-gap'));
     }
+    const kits = el('div', 'sc-kits');
+    for (const s of goods) if (!placed.has(s)) kits.append(cell(s));
+    box.append(grid, kits);
     if (open) {
-        const r = ul.querySelector(`[data-thing="${open}"]`);
-        if (r) pinCard(r, () => shopCard(st.shop.find((x) => x.thing === open), me));
+        const b = box.querySelector(`[data-thing="${open}"]`);
+        if (b) pinCard(b, () => shopCard(goods.find((x) => x.thing === open), me));
     }
+}
+
+/** dealBox is today's deal, along the top of the shop. */
+function dealBox(s, me) {
+    const box = el('div', 'sc-deal');
+    const i = icon({ kind: 'kit', thing: s.thing });
+    if (i) box.append(i);
+    const text = el('div');
+    text.append(el('span', 'sc-lab', 'Today\'s deal'), el('b', '', s.name), el('span', 'sc-desc', s.desc));
+    box.append(text, buyButton(s, me, me.deal_bought ? 'Bought' : fmt(s.price)));
+    return box;
+}
+
+/** buyButton buys s; off when it's too dear, or today's deal is gone. */
+function buyButton(s, me, label) {
+    const b = nums(el('button'), label);
+    b.disabled = me.slopcoin < s.price || (s.deal && me.deal_bought);
+    if (s.deal && me.deal_bought) b.title = 'Bought today: a new deal at midnight (UTC)';
+    else if (b.disabled) b.title = `Costs ${fmt(s.price)} slopcoin`;
+    b.addEventListener('click', () => act('/api/buy', { thing: s.thing }, b));
+    return b;
 }
 
 /** shopCard is one thing in the shop: sprite, name, blurb and Buy. */
@@ -185,18 +204,9 @@ function shopCard(s, me) {
     const i = icon({ kind: 'kit', thing: s.thing });
     if (i) head.append(i);
     head.append(el('div', 'item-name', s.name));
-    if (s.deal) {
-        box.classList.add('deal');
-        head.append(el('span', 'deal-tag', 'Today'));
-    }
     box.append(head, el('div', 'lines', s.desc));
     const row = el('div', 'item-actions');
-    const b = nums(el('button'), `Buy · ${fmt(s.price)}`);
-    b.disabled = me.slopcoin < s.price || (s.deal && me.deal_bought);
-    if (s.deal && me.deal_bought) b.title = 'Bought today: a new deal at midnight (UTC)';
-    else if (b.disabled) b.title = `Costs ${fmt(s.price)} slopcoin`;
-    b.addEventListener('click', () => act('/api/buy', { thing: s.thing }, b));
-    row.append(b);
+    row.append(buyButton(s, me, `Buy · ${fmt(s.price)}`));
     box.append(row);
     return box;
 }

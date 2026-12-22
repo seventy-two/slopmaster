@@ -235,139 +235,58 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 }
 @media (max-width: 700px) { main { grid-template-columns: minmax(0, 1fr); } }
 
-/* Wide screens: a third column on the right, Recent on top and the shop
-   under it, pinned like the players bar and never taller than the window:
-   Recent scrolls inside its card and the shop is a short list of rows.
-   The page grows with the window (--page) so big monitors aren't half empty.
-   Shop and Exchange lists are capped at a share of the window's height (and
-   scroll inside past that); Recent takes the rest, and gives way first only
-   when the window is very short. At 1366 x 700 that's about 6 Recent
-   entries, 2-3 shop rows and an Exchange row or two. The caps go on the
-   lists, not the cards: a capped card still counts its whole content when
-   flexbox shares out the column, which squeezed the others to their minimums.
-   Recent's flex-shrink is 100 rather than Shop's and Exchange's below 1:
-   factors under 1 only hand out part of the overflow. */
+/* Wide screens: a third column on the right: Recent, the shop, the pots and
+   the Exchange. It's usually taller than the window, so it scrolls with the
+   page until its end is in view and stays there (--side-h is its height, set
+   in page.js). Recent and the Exchange scroll inside their cards.
+   The page grows with the window (--page) so big monitors aren't half empty. */
 @media (min-width: 1260px) {
     .layout { grid-template-columns: 250px minmax(0, 1fr) 290px; }
     .layout > .players { grid-row: 1; }
     .side {
         grid-column: 3; grid-row: 1; align-self: start;
         display: flex; flex-direction: column; gap: 12px;
-        position: sticky; top: 12px; max-height: calc(100vh - 24px);
+        position: sticky; top: min(12px, calc(100vh - var(--side-h, 0px) - 12px));
     }
-    .side > #feed { order: -1; flex: 0 100 auto; min-height: clamp(200px, 34vh, 520px); display: flex; flex-direction: column; }
+    .side > #feed { order: -1; }
     .side > #feed .feed-body {
-        flex: 0 1 auto; min-height: 0; overflow: auto;
+        max-height: clamp(200px, 40vh, 480px); overflow: auto;
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
-    }
-    /* The shop scrolls inside too once it has more rows than fit (18 since the crates). */
-    .side > #shop {
-        flex: 0 1 auto; min-height: 120px;
-        display: flex; flex-direction: column;
-    }
-    .side > #shop .shop {
-        flex: 0 1 auto; min-height: 0; overflow: auto; max-height: clamp(100px, 43vh - 200px, 350px);
-        margin-right: -10px; padding-right: 10px;
-        scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
-    }
-    .side > #pot { flex: none; }
-    /* The Exchange under the shop: its auctions scroll inside when the column runs out. */
-    .side > #exchange {
-        flex: 0 1 auto; min-height: 110px;
-        display: flex; flex-direction: column;
     }
     .side > #exchange .exchange-body {
-        flex: 0 1 auto; min-height: 0; overflow: auto; max-height: clamp(50px, 17vh - 65px, 170px);
+        overflow: auto; max-height: 170px;
         margin-right: -10px; padding-right: 10px;
         scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent;
     }
-    /* Empty (no hits, attacks or kills yet; nothing for sale), a card is only
-       as tall as its one line of text, not a hollow box at its minimum. */
-    .side > #feed:not(:has(.feed-body li:not(.empty))),
-    .side > #exchange:not(:has(#listings > li)) { min-height: 0; flex-shrink: 0; }
-    /* With Recent empty, the shop has its room. */
-    .side:has(#news > li.empty, #hits > li.empty) > #shop .shop { max-height: none; }
     /* A list with more below fades out at the bottom edge (markMore). */
     .side .more { mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
-    .side .shop { grid-template-columns: 1fr; }
-}
-/* 1260-1499: a narrower middle, so smaller boss sprites. */
-@media (min-width: 1260px) and (max-width: 1499px) {
-    .sprite { width: 120px; height: 140px; }
-    .sprite .boss-art { width: 108px; height: 108px; bottom: 6px; }
-    .v-mega .boss-art { width: 118px; height: 118px; }
-    .boss { gap: 10px; }
 }
 @media (min-width: 1500px) {
     .layout { grid-template-columns: 290px minmax(0, 1fr) 330px; }
 }
-/* Very wide and logged in: top damage beside the raid boss, so the raid
-   card is as short as Your boss beside it. */
-@media (min-width: 1900px) {
-    main:not(.guest) #raid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 20px; align-items: start; }
-    main:not(.guest) #raid .card-head,
-    main:not(.guest) #raid .cutin { grid-column: 1 / -1; }
-    main:not(.guest) #raid .boss { grid-column: 1; grid-row: 3; }
-    /* The list fills the height the boss (or a taller card beside it) gives
-       it and scrolls the rest; contain keeps a long list from growing the card. */
-    main:not(.guest) #raid .raid-top { grid-column: 2; grid-row: 3; align-self: stretch; contain: size; display: flex; flex-direction: column; min-height: calc(3 * var(--top-row, 2.4em) + 2em); }
-    main:not(.guest) #raid .raid-top h3 { margin-top: 0; }
-    main:not(.guest) #raid-top { flex: 1 1 0; min-height: 0; max-height: none; }
-}
-/* Your boss's damage breakdown, only where the card has room to spare: under
-   the boss when the raid card beside it is taller, or to its right on very
-   wide screens. It's a size container, so it never makes the card taller,
-   and its contents go when there's too little height for them. */
-.mine-dmg { display: none; }
-@media (min-width: 701px) {
-    #mine:not([hidden]) { display: flex; flex-direction: column; }
-    .mine-dmg:not([hidden]) { display: block; container-type: size; flex: 1 1 0; min-height: 0; }
-    /* The scrollbar has its own strip, in the card's padding, clear of the figures. */
-    .mine-dmg .in { display: none; height: 100%; margin-right: -12px; padding-right: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent; }
-    @container (min-height: 84px) { .mine-dmg .in { display: block; } }
-}
-@media (max-width: 1899px) { .mine-dmg .in { padding-top: 10px; box-sizing: border-box; } }
-@media (min-width: 1900px) {
-    #mine:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 20px; align-items: start; }
-    #mine .card-head { grid-column: 1 / -1; }
-    .mine-dmg:not([hidden]) { align-self: stretch; }
-}
-.dmg-head, .mine-dmg li, .src-tip li { display: grid; grid-template-columns: minmax(0, 1fr) 4.6em 4.6em; gap: 0 8px; align-items: baseline; }
-.dmg-head h3 { margin: 0; }
-.dmg-head span { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
-.mine-dmg ul, .src-tip ul { list-style: none; margin: 4px 0 0; padding: 0; }
-.mine-dmg li, .src-tip li {
+.src-tip li { display: grid; grid-template-columns: minmax(0, 1fr) 4.4em 4.4em; gap: 0 8px; align-items: baseline; }
+.src-tip ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.src-tip li {
     position: relative; padding: 4px 0 5px; border-bottom: 1px solid var(--line); font-size: 14px; --src: var(--accent-2);
     background: linear-gradient(var(--src), var(--src)) 0 100% / var(--share) 3px no-repeat;
 }
-.mine-dmg .name, .src-tip .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mine-dmg .n, .src-tip .n { font: 600 16px/1 var(--num-font); text-align: right; }
-.mine-dmg .n.today, .mine-dmg .n.none, .src-tip .n.today { color: var(--muted); }
-:is(.mine-dmg, .src-tip) .src-poison { --src: var(--poison); }
-:is(.mine-dmg, .src-tip) .src-crit { --src: var(--crit); }
-:is(.mine-dmg, .src-tip) .src-echo, :is(.mine-dmg, .src-tip) .src-thorns { --src: var(--special); }
-:is(.mine-dmg, .src-tip) .src-vorpal { --src: var(--hp); }
-:is(.mine-dmg, .src-tip) .src-megavorpal { --src: var(--hp-hi); }
-:is(.mine-dmg, .src-tip) .src-earlier { --src: var(--muted); }
-:is(.mine-dmg, .src-tip) .src-rally { --src: var(--coin); }
+.src-tip .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src-tip .n { font: 600 16px/1 var(--num-font); text-align: right; }
+.src-tip .n.today { color: var(--muted); }
+:is(.bb-stack, .src-tip) .src-poison { --src: var(--poison); }
+:is(.bb-stack, .src-tip) .src-crit { --src: var(--crit); }
+:is(.bb-stack, .src-tip) .src-echo, :is(.bb-stack, .src-tip) .src-thorns { --src: var(--special); }
+:is(.bb-stack, .src-tip) .src-vorpal { --src: var(--hp); }
+:is(.bb-stack, .src-tip) .src-megavorpal { --src: var(--hp-hi); }
+:is(.bb-stack, .src-tip) .src-earlier { --src: var(--muted); }
+:is(.bb-stack, .src-tip) .src-rally { --src: var(--coin); }
 /* The same breakdown on hover, for each player in the raid's Top damage. */
 .tip.card-tip:has(.src-tip) { width: min(300px, calc(100vw - 16px)); }
 .src-tip { padding: 9px 11px 10px; border: 1px solid var(--accent); }
 .src-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
-.src-tip li { grid-template-columns: minmax(0, 1fr) 4.4em 2.8em; }
+.src-tip li.heads { background: none; white-space: nowrap; font-size: 12px; color: var(--muted); text-align: right; padding: 0; }
 .src-tip li:last-child { border-bottom: 0; }
-/* Logged out on a very wide screen: the raid boss at 2x, with a bigger name and bar. */
-@media (min-width: 1900px) {
-    .guest #raid .sprite { width: 224px; height: 260px; }
-    .guest #raid .sprite .boss-art { width: 208px; height: 208px; bottom: 10px; }
-    .guest #raid .sprite.v-mega .boss-art { width: 224px; height: 224px; }
-    .guest #raid .sprite .crown { width: 72px; height: 36px; top: -24px; }
-    .guest #raid .boss-name { font-size: 32px; margin-bottom: 4px; }
-    .guest #raid .bar { height: 22px; }
-    .guest #raid-top { max-height: calc(5 * var(--top-row)); }
-}
-
 /* Phones and narrow windows: a strip of jump links that stays at the top. */
 .jump { display: none; }
 @media (max-width: 960px) {
@@ -446,9 +365,78 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 @media (max-width: 520px) {
     .sprite { width: 112px; height: 132px; }
     .sprite .boss-art { width: 104px; height: 104px; bottom: 6px; }
-    #mine .sprite { width: 84px; height: 100px; }
-    #mine .sprite .boss-art { width: 80px; height: 80px; bottom: 4px; }
-    #mine .sprite::after { font-size: 8px; letter-spacing: 0.06em; }
+}
+
+/* The Raid and Your boss cards (22 Dec 2026, the user's pick, "Billboard"):
+   her at full height down the left, one big health bar with what's left on
+   it, three facts in boxes, any other rules as chips, and the damage as one
+   split bar. Both cards share the layout, so they line up. In a narrow card
+   (a phone, or two side by side on a laptop) she sits beside her name and
+   the rest runs full width underneath. */
+.card.boss-card { padding: 0; container-type: inline-size; }
+.boss-card::before { z-index: 2; }
+.boss-card > .boss { display: grid; grid-template-columns: 158px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0; height: 100%; align-items: stretch; }
+.boss-card > .boss > .sprite { grid-row: 1 / 3; width: auto; height: auto; min-height: 172px; }
+.boss-card > .boss > .sprite::before { border-width: 0 2px 0 0; clip-path: none; }
+.boss-card > .boss > .sprite .boss-art { width: 150px; height: 150px; bottom: 0; }
+.boss-card > .boss > .sprite .crown { top: auto; bottom: 146px; }
+.bb-head { padding: 12px 14px 0; }
+.bb-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.bb-top h2 { font-size: 12px; white-space: nowrap; }
+.bb-top .tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boss-card .boss-name { font: 700 22px/1.15 "Petrov Sans", system-ui, sans-serif; letter-spacing: 0; text-shadow: none; }
+.bb-rest { padding: 9px 14px 13px; display: grid; gap: 9px; align-content: start; }
+.boss-card .bar { height: 30px; margin: 0; }
+.boss-card .bar .hp {
+    position: absolute; z-index: 2; inset: 0 9px 0 auto; display: flex; align-items: center;
+    font-size: 17px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 2px #000;
+}
+.boss-card .bar.flip .hp { inset: 0 auto 0 9px; }
+.bb-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.bb-facts > div { padding: 5px 8px; font-size: 12.5px; line-height: 1.25; color: var(--muted); background: var(--inset); border: 1px solid var(--line); text-decoration: none; }
+.bb-facts b { display: block; font: 600 18px/1.15 var(--num-font); color: var(--ink); overflow-wrap: anywhere; }
+.bb-facts .bad b, .bb-facts .past b { color: var(--rage); }
+.bb-facts .mut { background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 32%, var(--inset)), var(--inset)); }
+.bb-facts .mut b { font-size: 16px; }
+.bb-rest .mods { margin: 0; }
+.bb-rest .mods > span { display: contents; }
+.bb-rest .mods:not(:has(.m)) { display: none; }
+.bb-dmg h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 4px; font-size: 10px; }
+.bb-dmg h3 .n { font: 600 14px/1 var(--num-font); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.bb-stack { display: flex; gap: 2px; height: 22px; }
+.bb-stack > div {
+    flex: var(--v) 1 0; min-width: 5px; display: flex; align-items: center; gap: 6px; padding-left: min(6px, 100% * var(--v)); overflow: hidden;
+    font-size: 12.5px; color: #fff; white-space: nowrap; background: var(--seg, #4a5a9a);
+}
+.bb-stack > div:nth-child(even) { --seg: #3a477c; }
+.bb-stack > div[class^="src-"] { background: color-mix(in srgb, var(--src, #4a5a9a) 62%, #14101c); }
+.bb-stack > div.me { background: #a8286c; }
+.bb-stack span:first-child { overflow: hidden; text-overflow: ellipsis; padding-right: 3px; }
+.bb-stack > div:hover { filter: brightness(1.2); }
+.bb-stack .n { font: 600 14px/1 var(--num-font); }
+.bb-stack .none { font-size: 13px; color: var(--muted); }
+@container (max-width: 459px) {
+    .boss-card > .boss { grid-template-columns: 104px minmax(0, 1fr); }
+    .boss-card > .boss > .sprite { grid-row: 1; min-height: 108px; }
+    .boss-card > .boss > .sprite::before { border-width: 0 2px 2px 0; }
+    .boss-card > .boss > .sprite .boss-art { width: 100px; height: 100px; }
+    .boss-card > .boss > .sprite .crown { bottom: 86px; width: 24px; height: 12px; }
+    .bb-head { padding: 12px 12px 0 10px; }
+    .bb-rest { grid-column: 1 / -1; padding: 10px 12px 12px; }
+    .bb-facts > div { padding: 5px 6px; }
+    .boss-card .boss-name { font-size: 20px; }
+}
+
+/* Logged out on a wide screen the card is as tall as How to play beside it:
+   she stands over the rest, twice the size. */
+@media (min-width: 1260px) {
+    .guest .boss-card > .boss { grid-template: minmax(236px, 1fr) auto auto / minmax(0, 1fr); }
+    .guest .boss-card > .boss > .sprite { grid-row: 1; }
+    .guest .boss-card > .boss > .sprite::before { border-width: 0 0 2px; }
+    .guest .boss-card > .boss > .sprite .boss-art { width: 224px; height: 224px; }
+    .guest .boss-card > .boss > .sprite .crown { bottom: 204px; width: 48px; height: 24px; }
+    .guest .boss-card .boss-name { font-size: 28px; }
+    .guest .bark { left: calc(50% + 100px); max-width: calc(50% - 110px); }
 }
 
 /* Variants change the frame, not the girl (U4): Mega a gold frame with a
@@ -498,7 +486,6 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 @keyframes arrive { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sprite.hit, .sprite.arrive { animation: none; } }
 
-.boss-info { flex: 1; min-width: 0; }
 /* The nameplate (U3): her title in small capitals in her colour, then her
    name in DotGothic16 (a pixel font made for Japanese games), mixed case
    with a hard shadow. DotGothic16 is for boss names, speech and the cut-in only. */
@@ -506,7 +493,6 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     font: 10px "Silkscreen", "Petrov Sans", monospace; letter-spacing: 0.14em; text-transform: uppercase;
     color: var(--sig); margin-bottom: 1px; text-shadow: 0 0 8px color-mix(in srgb, var(--sig) 50%, transparent);
 }
-.np-title:empty { display: none; }
 .boss-name {
     font-family: "DotGothic16", "Petrov Sans", sans-serif; font-size: 24px; line-height: 1.1; letter-spacing: 0.02em;
     color: var(--ink);
@@ -518,7 +504,6 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     .np-title { color: color-mix(in srgb, var(--sig) 65%, #000); text-shadow: none; }
 }
 @media (max-width: 520px) { .boss-name { font-size: 20px; } }
-.weak { color: var(--muted); font-size: 13px; margin-top: 2px; }
 /* The fight's rules as one row of chips (U11): the mutator in its colour,
    each weakness red, each resistance grey; the full sentence on hover or tap. */
 .mods { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
@@ -534,8 +519,6 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .mods .m.mut-arena { background: linear-gradient(#7a7f89, #4b5059); border-color: #a9aeb8 #a9aeb8 #2b2f36; }
 .mods .m.mut-berserk { background: linear-gradient(#c8461c, #85260b); border-color: #ff8a5c #ff8a5c #4d1504; }
 .mods .m.mut-lastman { background: linear-gradient(#2f8a4a, #185a2c); border-color: #6fd08c #6fd08c #0b3318; }
-/* The flavour line hides on phones: it's in the hover and the bestiary. */
-@media (max-width: 520px) { .boss-card .weak .blurb { display: none; } }
 
 /* Segmented bars, like an old HUD's health readout. */
 .bar {
@@ -556,16 +539,8 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .bar.low span { background: linear-gradient(180deg, #ffb0a0, var(--hp-low)); animation: lowhp 0.8s steps(1) infinite; }
 @keyframes lowhp { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .bar.low span { animation: none; } }
-/* The raid boss's gauge (U7): taller, with a mark at every tenth where it
-   hits back. Marks it has passed are dim, the next one is lit cyan, the
-   rest grey. No percentage, as before. */
-#raid .bar { height: 22px; }
-.bar .mark {
-    position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; z-index: 1;
-    background: color-mix(in srgb, var(--muted) 70%, transparent);
-}
-.bar .mark.past { background: color-mix(in srgb, var(--line) 80%, transparent); }
-.bar .mark.next { width: 3px; background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2); }
+/* The mark on the raid boss's bar where it next hits back (U7). */
+.bar .mark { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; z-index: 1; background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2); }
 /* Recent damage: a pale ghost of what the fill just lost, draining a moment
    after the hit, as fighting games do, so a big hit reads. */
 .bar .ghost {
@@ -586,20 +561,6 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .dmg.crit { color: var(--crit); }
 @keyframes float { to { transform: translate(-50%, -48px); opacity: 0; } }
 
-.top-list { margin: 0; padding: 0; list-style: none; counter-reset: n; }
-.top-list li {
-    display: flex; justify-content: space-between; gap: 8px; padding: 4px 0;
-    border-bottom: 1px solid var(--line); counter-increment: n;
-}
-.top-list li::before {
-    content: counter(n); color: var(--accent); width: 1.8em; flex: none;
-}
-.top-list li span:first-of-type { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-list li span.n { color: var(--ink); }
-.top-list li.me span:first-of-type { color: var(--accent-2); font-weight: 700; }
-/* "Nobody has hit it yet" is a line of text, not first place. */
-.top-list li.empty { counter-increment: none; border-bottom: 0; }
-.top-list li.empty::before { content: none; }
 .empty { color: var(--muted); font-size: 14px; }
 
 /* Gear: the weapon and the pet, then the bag. Items are inset slots. */
@@ -758,33 +719,49 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 
 /* The players bar: a scoreboard. */
 .player-list { list-style: none; margin: 0; padding: 0; }
-.player-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+/* Two lines each (22 Dec 2026, the user's pick, "Scoreboard"): rank, gun,
+   name and damage, then level, hit points, artefacts and average. The rest is
+   on hover (playerCard). */
+.player-list li:not(.empty) {
+    display: grid; grid-template-columns: 1.1em 44px minmax(0, 1fr) auto; gap: 1px 8px; align-items: center;
+    padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); cursor: default;
+}
 .player-list li:last-child { border-bottom: 0; }
-.player-list .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.player-list li:not(.empty):hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.pr-rank { grid-row: 1 / 3; font: 600 16px/1 var(--num-font); color: var(--accent); text-align: center; }
+.pr-gun { grid-row: 1 / 3; width: 44px; height: 30px; }
+.player-list .pr-gun .icon.gun { width: 44px; height: 30px; object-fit: cover; display: block; }
 .player-list .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player-list li.me .pname { color: var(--accent-2); }
-.player-list li.me .pname::after { content: " (you)"; color: var(--muted); font-weight: 400; }
 .player-list .bot-tag {
     font-family: "Silkscreen", monospace; font-size: 8px; font-weight: 400; vertical-align: 2px;
-    margin-left: 6px; padding: 1px 4px; border: 1px solid var(--accent-2); color: var(--accent-2);
+    margin-left: 5px; padding: 0 3px; border: 1px solid; color: var(--accent-2);
 }
-.player-list .dealt { color: var(--accent); }
-.player-list .pgear { font-size: 13px; color: var(--muted); }
-.pline span[class^="r"] { color: var(--rc); font-weight: 600; }
-.player-list .cursed-tag { color: var(--hp); font-weight: 600; }
-/* Weapon (with its DPC on the right) and pet, a line each. */
-.pline { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); margin-top: 2px; }
-.pline .ppet { display: flex; align-items: center; gap: 4px; min-width: 0; }
-/* A long name wraps between words (the level stays with the last one,
-   keepLevel); a word too long for the line breaks rather than overflow. */
-.pline .pweapon { min-width: 0; overflow-wrap: break-word; }
-.pline .pdpc { display: flex; flex-direction: column; align-items: flex-end; flex: none; line-height: 1.15; }
-.pline .pdpc .allin { font-size: 12px; }
-.pline .icon { width: 32px; height: 32px; }
-/* The gun at its own size (64 px art, cropped to its flat middle), the slot bar beside it. */
-.pgun { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.pgun .icon.gun { width: 64px; height: 36px; object-fit: cover; }
-.pgun .slotbar { flex: 1; margin-top: 0; }
+.player-list .dealt { color: var(--accent); text-align: right; }
+.pr-line { grid-column: 3; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pr-avg { font: 600 13px/1.2 var(--num-font); color: var(--muted); text-align: right; white-space: nowrap; }
+.player-list li:has(.revive) .pr-avg { display: none; }
+.player-list li:has(.revive) .pr-line { grid-column: 3 / -1; }
+.pr-arts { display: flex; gap: 2px; }
+.pr-arts img, .pc-art img { width: 16px; height: 16px; }
+.player-list li.out .pr-gun { opacity: 0.4; filter: grayscale(1); }
+/* The narrow bar (250 px): smaller guns, artefacts overlapping. */
+@media (min-width: 961px) and (max-width: 1499px) {
+    .player-list li:not(.empty) { grid-template-columns: 1em 34px minmax(0, 1fr) auto; column-gap: 6px; }
+    .pr-gun, .player-list .pr-gun .icon.gun { width: 34px; height: 24px; }
+    .pr-line { gap: 5px; }
+    .pr-line .mini { min-width: 14px; }
+    .pr-arts { gap: 0; }
+    .player-list .bot-tag { margin-left: 3px; padding: 0 1px; font-size: 7px; letter-spacing: 0; }
+    .pr-arts img + img { margin-left: -5px; }
+}
+/* A player's hover card, over their gun's own card. */
+.pcard { padding: 9px 11px 10px; border: 1px solid var(--accent); }
+.pc-line { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; padding: 2px 0; }
+.pc-line > :first-child { color: var(--muted); flex: none; }
+.pc-line > :last-child { text-align: right; min-width: 0; }
+.pc-art { display: inline-flex; align-items: center; gap: 5px; }
+.pcard .item { margin-top: 7px; }
 
 /* Adrenaline and artefacts. */
 .bar.adrenaline span {
@@ -905,8 +882,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 /* Pets bob about: two whole-pixel steps, so they move like a sprite. */
 .icon.pet { animation: petbob 0.9s steps(1) infinite; }
 @keyframes petbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.pline .icon.pet { animation-name: petbob-small; }
-@keyframes petbob-small { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .icon.pet { animation: none; } }
 
 /* Higher rarities shine. Mythic and up: a light sweeps across the tile.
@@ -920,12 +895,11 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     background-size: 250% 100%; background-repeat: no-repeat; animation: shimmer 120s linear infinite;
 }
 .item.r7, .item.r8 { animation: breathe 2.8s ease-in-out infinite; }
-.item.r8 .item-name, .item.r9 .item-name, .pline .r8, .pline .r9 {
+.item.r8 .item-name, .item.r9 .item-name {
     background: linear-gradient(90deg, var(--rc), color-mix(in srgb, var(--rc) var(--shine-mix), var(--shine-base)), var(--rc));
     background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
     animation: flow 3s linear infinite;
 }
-.pline .r9 { background-image: linear-gradient(90deg, #ff6b6b, #ffd166, #7cff8a, #5fd3ff, #c792ff, #ff6b6b); }
 @property --spin { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
 .item.r9 {
     border: 2px solid transparent;
@@ -943,7 +917,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 @media (prefers-reduced-motion: reduce) {
     .item.r6::after, .item.r7::after, .item.r8::after, .item.r9::after,
     .item.r7, .item.r8, .item.r8::before, .item.r9::before, .item.r9,
-    .item.r8 .item-name, .item.r9 .item-name, .pline .r8, .pline .r9 { animation: none; }
+    .item.r8 .item-name, .item.r9 .item-name { animation: none; }
 }
 .item .lines .unique { color: var(--rc); font-weight: 600; }
 .item .lines .unique small { display: block; padding-left: 1.1em; font-size: 12px; font-weight: 400; color: var(--muted); }
@@ -970,16 +944,10 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     background: linear-gradient(100deg, color-mix(in srgb, var(--hp) 45%, var(--inset)), var(--inset) 70%);
     border: 1px solid var(--hp);
 }
-/* Under the chips, one status line (U11): tiring, when it next hits back (in
-   the cyan of the bar's lit mark) and Rally. */
-.threat { margin: 2px 0 0; font-size: 13px; color: var(--accent-2); }
-.threat .tiring { color: var(--muted); }
-.threat .tired { color: var(--rage); font-weight: 600; }
-.threat .rally { color: var(--coin); white-space: nowrap; }
-.threat .sep { color: var(--muted); }
-/* Overheat (R4): your heat on the raid boss, red once you've hit the cap. */
-.threat .heat { color: var(--accent-2); white-space: nowrap; }
-.threat .heat.hot { color: var(--rage); font-weight: 600; }
+/* Rage, Overheat (R4) and Rally, as chips. */
+.mods .m.rage, .mods .m.heat.hot { color: var(--rage); border-color: color-mix(in srgb, var(--rage) 60%, transparent); }
+.mods .m.heat { color: var(--accent-2); }
+.mods .m.rally { color: var(--coin); border-color: color-mix(in srgb, var(--coin) 50%, transparent); }
 /* A raid boss that got away (R2), in Recent. */
 .got-away { color: var(--muted); }
 /* The Forge's button on a power-up stack (M5), and its chooser (U13). */
@@ -1005,7 +973,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
    slides in once with her big, her name, title, flavour and mutator, and
    holds until she arrives. Reduced motion: the same layout, no slide. */
 #raid.arriving > .boss { display: none; }
-.cutin { position: relative; height: 214px; overflow: hidden; margin: -4px -14px 0; color: #fff; }
+.cutin { position: relative; min-height: 214px; height: 100%; overflow: hidden; color: #fff; }
 .cutin .band {
     position: absolute; left: -5%; right: -5%; top: 28px; height: 160px; transform: skewY(-4deg);
     background: linear-gradient(90deg, var(--sig) 0%, color-mix(in srgb, var(--sig) 45%, #120410) 45%, #12060f 100%);
@@ -1062,7 +1030,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .guest .cutin .big { width: 300px; height: 300px; }
     .guest .cutin .nm { font-size: 48px; }
 }
-#mine-num.past-wall { color: var(--rage); }
 .rage-tag { color: var(--rage); font-weight: 700; }
 .rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
 /* News: a mark for the kind, what happened, and when. Red only when it hurt
@@ -1095,40 +1062,41 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .news .hurt .mark, .news .hurt > .body > .sub, .news .hurt > .body > .fold > summary, .news .ev-one.hurt, .news .k-knockout.hurt .body { color: var(--weak); }
 }
 
-.player-list .plife { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: 2px 0; }
 .player-list .plevel { font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); flex: none; }
-.player-list .php { flex: none; min-width: 2.5em; }
 .player-list .pko { color: var(--hp); font-weight: 700; }
-.parts { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0; }
-.part { display: inline-flex; padding: 1px; background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid var(--bevel-lo); }
-.part img { width: 24px; height: 24px; display: block; }
 .life-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
 .ko-medkit { padding: 4px 10px; }
-.mini { flex: 1; max-width: 120px; height: 6px; background: var(--bar-bg); border: 1px solid var(--bevel-lo); }
+.mini { flex: 1; max-width: 80px; height: 6px; background: var(--bar-bg); border: 1px solid var(--bevel-lo); }
 .mini span { display: block; height: 100%; background: #3fbf4a; }
 .mini.low span { background: var(--hp-low); }
 
-/* Shop rows, at every width: sprite, name and a one-line blurb, Buy on the
-   right. The full card shows on hover and pins open on a click or tap
-   (pinCard), as a folded bag item's does. */
-.shop { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 8px; }
-.shop .item.row {
-    display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; align-items: center;
-    padding: 4px 8px; cursor: pointer;
+/* The shop as a counter (22 Dec 2026, the user's pick): today's deal, crates
+   and chests in a grid (a kind a row, better to the right), kits and keys.
+   Faded is too dear; the full card is on hover, pinned with Buy on a click. */
+.sc-deal {
+    display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px;
+    background: linear-gradient(120deg, color-mix(in srgb, var(--coin) 24%, var(--inset)), var(--inset) 70%);
+    border: 1px solid color-mix(in srgb, var(--coin) 50%, var(--line));
 }
-.shop .item.row:hover, .shop .item.row[aria-expanded="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
-.shop .row .item-head { display: contents; }
-.shop .row .item-head .icon { width: 32px; height: 32px; grid-row: 1 / 3; }
-.shop .row .item-name { grid-column: 2; font-size: 14px; line-height: 1.2; }
-.shop .row .lines {
-    grid-column: 2; grid-row: 2; font-size: 12px; line-height: 1.25;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.sc-deal .icon { width: 48px; height: 48px; }
+.sc-deal b { display: block; line-height: 1.25; }
+.sc-lab { font: 10px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.06em; color: var(--coin); }
+.sc-desc { display: block; font-size: 12.5px; line-height: 1.3; color: var(--muted); }
+.sc-grid { display: grid; grid-template-columns: 62px repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 9px; align-items: center; }
+.sc-kind { font-size: 12px; color: var(--muted); }
+.sc-gap { height: 100%; border: 1px dashed color-mix(in srgb, var(--line) 60%, transparent); }
+.sc-kits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 9px; }
+.sc-cell {
+    display: grid; justify-items: center; padding: 4px 0 3px; min-width: 0; clip-path: none;
+    background: var(--inset); border-color: var(--line); letter-spacing: 0; text-transform: none;
 }
-.shop .row .item-actions { grid-column: 3; grid-row: 1 / 3; margin: 0; padding: 0; }
-/* One width for every Buy, so they line up down the list ("Buy · 5,000" is the widest). */
-.shop .row .item-actions button { width: 92px; padding-left: 0; padding-right: 0; text-align: center; }
-/* The full card (hover or pinned): the sprite bigger, the whole blurb. */
-.shop-item:not(.row) .item-head .icon { width: 48px; height: 48px; }
+.sc-cell .icon { width: 32px; height: 32px; }
+.sc-cell .n { font: 600 14px/1.1 var(--num-font); color: var(--coin); }
+.sc-cell.no { opacity: 0.45; }
+.sc-cell:is(:hover, [aria-expanded="true"]) { opacity: 1; box-shadow: inset 0 0 0 1px var(--accent); }
+.sc-kits .sc-cell { display: flex; align-items: center; justify-content: center; gap: 3px; }
+.sc-kits .icon { width: 24px; height: 24px; }
+.shop-item .item-head .icon { width: 48px; height: 48px; }
 
 /* The You panel: hit points, level and adrenaline side by side. */
 .stats { display: grid; grid-template-columns: repeat(3, 1fr) minmax(150px, auto); gap: 16px; }
@@ -1148,10 +1116,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .you-pet .pet-text { align-items: flex-start; }
 }
 
-/* The raid's top damage shows three rows and scrolls for the rest, so the
-   raid card doesn't stretch the Your boss card beside it. */
-#raid-top { max-height: calc(3 * var(--top-row)); margin-right: -12px; padding-right: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent; }
-.top-list { --top-row: calc(1.45em + 9px); }
 
 /* Damage per character on weapons. */
 .dpc { color: var(--accent); white-space: nowrap; }
@@ -1289,7 +1253,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .tip.card-tip .item { margin: 0; }
 /* Low rarities have no glow, so give the floating card an edge. */
 .tip.card-tip > .item:not(.r6, .r7, .r8, .r9, .cursed) { border-color: var(--accent); }
-.pweapon[data-tip] { cursor: pointer; }
 /* Every weapon's hover card is one size, slots column or not, with the gun
    drawn as on the worn weapon tile. */
 .tip.card-tip:has(.icon.gun) { width: min(480px, calc(100vw - 16px)); }
@@ -1408,18 +1371,15 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 /* Numbers are in Rajdhani (--num-font; the user's pick on 15 Dec 2026, over
    VT323, which was hard to read): narrow, techy and clear at small sizes.
    Silkscreen's 6, 8 and 9 smear off its 8 px grid, so it's for labels only. */
-.hp, .dealt, .top-list .n, .feed .n, .dmg, .count, .dpc, .php, .who .coins, .finds .n, .top-list li::before {
+.hp, .dealt, .feed .n, .dmg, .count, .dpc, .who .coins, .finds .n {
     font-family: var(--num-font); font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .hp { font-size: 14px; line-height: 1.1; }
-.player-list .dealt, .top-list li span.n { font-size: 17px; line-height: 1; }
-.top-list li::before { font-size: 14px; line-height: 1.3; }
 .feed .n, .finds .n { font-size: 13px; }
 .item .count, .bag-mini .count { font-size: 13px; }
 /* Numbers inside labels and buttons (nums() in js/util.js), sized to Silkscreen's caps. */
 .num { font: 600 1.2em/1 var(--num-font); font-variant-numeric: tabular-nums; }
 .dpc { font-size: 15px; }
-.player-list .php { font-size: 13px; }
 .who .coins { font-size: 14px; }
 .dmg { font-size: 18px; }
 .dmg.crit, .dmg.double, .dmg.thunder { font-size: 23px; }
@@ -1429,7 +1389,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 /* The players bar stays in view: as tall as the window at most, following
    the page as it scrolls, so the scoreboard is there beside a long bag. */
 @media (min-width: 961px) {
-    .players { position: sticky; top: 12px; max-height: calc(100vh - 24px); }
+    .players { align-self: start; position: sticky; top: 12px; max-height: calc(100vh - 24px); }
 }
 
 .vhead {
@@ -1534,7 +1494,7 @@ html.still .raging .dry-in { animation-play-state: paused; }
    (html.still, set in app.js); one-off effects (hits, damage numbers, loot)
    still play. */
 html.still :is(.bar.low span, .icon.pet,
-    .item.r7, .item.r8, .item.r9, .item-name, .pline .r8, .pline .r9) { animation-play-state: paused; }
+    .item.r7, .item.r8, .item.r9, .item-name) { animation-play-state: paused; }
 /* The light sweep would freeze as a stripe across the tile, so it goes. */
 html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none; opacity: 0; }
 
@@ -1552,28 +1512,8 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 .bag-tools:empty { display: none; }
 .bag-tools select { font: inherit; font-size: 13px; padding: 3px 4px; background: var(--inset); color: var(--ink); border: 1px solid var(--line); }
 /* The daily deal: a gold wash and a tag. */
-.shop-item.deal { background: linear-gradient(100deg, color-mix(in srgb, #e8b931 22%, transparent), transparent 70%), var(--panel-2, transparent); }
-.deal-tag {
-    margin-left: auto; padding: 0 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em;
-    background: #e8b931; color: #1d1b22; white-space: nowrap;
-}
-.shop .row.deal .deal-tag { display: none; }
-.shop .row.deal .item-name::after { content: " · today"; color: #c99a1a; font-size: 11px; text-transform: uppercase; }
-/* Players with no weapon or on autopilot: one line each. */
-.player-list li.compact {
-    display: grid; grid-template-columns: minmax(0, 1fr) 20px 44px 56px; align-items: center; column-gap: 6px;
-    padding: 3px 0; font-size: 13px; color: var(--muted);
-}
-/* Fixed columns, so the levels and damage line up down the list. */
-.player-list li.compact .pname { grid-column: 1; grid-row: 1; }
-.player-list li.compact .pko { grid-column: 2; grid-row: 1; }
-.player-list li.compact .plevel { grid-column: 3; grid-row: 1; text-align: left; }
-.player-list li.compact .dealt { grid-column: 4; grid-row: 1; text-align: right; }
-.player-list li.compact .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
-.player-list li.compact .plevel { font-size: 12px; }
-.player-list li.compact .pko { font-size: 11px; }
-.player-list li.compact .revive { grid-column: 1 / -1; justify-self: start; }
-.player-list .revive { padding: 1px 8px; font-size: 11px; margin-left: auto; }
+.player-list .revive { padding: 1px 8px; font-size: 11px; min-height: 0; }
+.player-list .dealt { font-size: 17px; line-height: 1; }
 .extract-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
 .extract-list .chip { cursor: pointer; font: inherit; font-size: 13px; }
 .help-you { color: var(--accent-2); font-weight: 700; }
@@ -1596,7 +1536,7 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
    shadow in her colour, beside her portrait for 4 seconds. */
 .boss { position: relative; }
 .bark {
-    position: absolute; left: 150px; top: 56px; z-index: 3; max-width: min(250px, calc(100% - 160px)); pointer-events: none;
+    position: absolute; left: 166px; top: 44px; z-index: 3; max-width: min(250px, calc(100% - 176px)); pointer-events: none;
     background: #fff; color: #1b0f17; padding: 6px 10px; font: 15px/1.3 "DotGothic16", "Petrov Sans", sans-serif;
     border: 2px solid #000; box-shadow: 3px 3px 0 var(--sig);
     animation: bark-in 0.18s steps(3) both;
@@ -1604,22 +1544,7 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 .bark::after { content: ""; position: absolute; left: -14px; top: 12px; border: 6px solid transparent; border-right: 8px solid #000; }
 @keyframes bark-in { from { transform: scale(0.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .bark { animation: none; } }
-@media (min-width: 1260px) and (max-width: 1499px) { .bark { left: 124px; max-width: calc(100% - 134px); } }
-@media (max-width: 520px) { .bark { left: 116px; top: 8px; max-width: calc(100% - 120px); font-size: 14px; } }
-/* The shop's two groups (U18): crates and chests fold to one line. */
-.shop .shop-fold { grid-column: 1 / -1; }
-.shop-toggle {
-    all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: baseline; gap: 8px;
-    margin: 6px 0 2px; padding: 6px 0 4px; border-bottom: 1px solid var(--line);
-}
-.shop-toggle::before { content: "+"; font: 11px "Silkscreen", monospace; color: var(--accent); width: 1em; }
-.shop-toggle[aria-expanded="true"]::before { content: "–"; }
-.shop-toggle .st-name { font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); }
-.shop-toggle .tag { margin-left: auto; }
-.shop-toggle:hover .st-name { color: var(--accent); }
-.shop-toggle:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
-@media (pointer: coarse) { .shop-toggle { padding: 10px 0 8px; } }
-
+@container (max-width: 459px) { .bark { left: 112px; top: 8px; max-width: calc(100% - 120px); font-size: 14px; } }
 /* ---- The HUD strip along the bottom (U9): your numbers while the raid card
    is out of view. Health and adrenaline left, the raid boss's bar (with her
    next attack's tick) in the middle, your boss's bar, your gun and DPC. ---- */
@@ -1722,7 +1647,8 @@ body.has-hud { padding-bottom: 64px; }
 }
 /* The pinned columns stop above the strip while it shows. */
 @media (min-width: 1260px) {
-    body.has-hud .side, body.has-hud .players { max-height: calc(100vh - 24px - 60px); }
+    body.has-hud .players { max-height: calc(100vh - 24px - 60px); }
+    body.has-hud .side { top: min(12px, calc(100vh - var(--side-h, 0px) - 72px)); }
 }
 @media (min-width: 1260px) and (max-width: 1499px) { .how .card-head .tag { display: none; } }
 /* The next step for a new player (U20): one line at the top of the You card. */
@@ -1740,26 +1666,24 @@ body.has-hud { padding-bottom: 64px; }
 .term { text-decoration: underline dotted 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); cursor: help; }
 .m.term, .mods .term { text-decoration: none; }
 
-/* The Melting Pot: a row a pot, the chest it makes, a bar to the next one, Melt. */
-.pots { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.pot { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
-.pot-chest { width: 40px; height: 40px; image-rendering: pixelated; }
-.pot-chest.dim { opacity: 0.35; filter: grayscale(1); }
-.pot-head { display: flex; justify-content: space-between; gap: 8px; }
-.pot-name { font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); }
-.pot-pts { font: 600 15px/1 var(--num-font); color: var(--accent); }
-.pot-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 5px 0 4px; }
-.pot-seg {
-    height: 8px; background: var(--bar-bg); position: relative;
-    border: 1px solid; border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
-}
-.pot-seg::before {
-    content: ""; position: absolute; inset: 0; width: calc(var(--f, 0) * 100%);
-    background: linear-gradient(180deg, #ffd866, #e8a21e);
-}
-.pot-seg.full::before { box-shadow: 0 0 6px color-mix(in srgb, #f0b424 60%, transparent); }
-.pot-note { font-size: 12px; color: var(--muted); }
-.pot-melt { min-width: 60px; }
+/* The Melting Pot (22 Dec 2026, the user's pick, "Chest track"): each pot is
+   a track with its chests on it, lit as it reaches them, gold for the one a
+   melt makes now. */
+.pots { list-style: none; margin: 0; padding: 0; display: grid; gap: 13px; }
+.pot-head { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
+.pot-name { font: 10px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); }
+.pot-pts { font-size: 13px; color: var(--muted); }
+.pot-pts .num { font-size: 16px; color: var(--ink); }
+.pot-melt { margin-left: auto; padding: 2px 10px; font-size: 11px; }
+.pot-track { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); }
+.pot-track::before, .pot-track::after { content: ""; position: absolute; left: 0; top: 18px; height: 6px; width: 100%; background: var(--bar-bg); }
+.pot-track::after { width: calc(100% * var(--f)); background: linear-gradient(90deg, #c8791c, #ffd75e); }
+.pot-chest { position: relative; z-index: 1; justify-self: end; width: 40px; text-align: center; font: 600 13px/1.1 var(--num-font); color: var(--muted); }
+.pot-chest img { display: block; width: 40px; height: 40px; image-rendering: pixelated; filter: grayscale(1) brightness(0.55); }
+.pot-chest.ok { color: var(--ink); }
+.pot-chest.ok img { filter: none; }
+.pot-chest.now { color: var(--coin); }
+.pot-chest.now img { filter: drop-shadow(0 0 5px #f0b424); }
 #pot-help { cursor: help; }
 
 /* The Changes view: one block a day, newest first. */

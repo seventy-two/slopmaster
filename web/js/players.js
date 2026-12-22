@@ -1,108 +1,91 @@
-/** The Players bar: everyone, their gear and their damage. */
+/** The Players bar: a scoreboard, two lines each, everything else on hover. */
 import { $, confirmTwice, el, fmt, nums, short } from './util.js';
 import { act } from './api.js';
 import { tip, tipCard } from './tips.js';
-import { allIn, dpc, icon, itemCard, named, slotBar, slotsOf } from './items.js';
+import { icon, itemCard, named } from './items.js';
 
-/** drawPlayers fills the side bar: everyone, their gear and their damage. */
+/**
+ * drawPlayers fills the scoreboard: rank, gun, name and total damage, then
+ * level, hit points, running artefacts and average damage. Each player keeps
+ * their row, so a message doesn't shut an open card.
+ */
 export function drawPlayers(players, meId, medkits = 0) {
     const ol = $('#players');
-    ol.replaceChildren();
     if (!players.length) {
-        ol.append(el('li', 'empty', 'Nobody has played yet.'));
+        ol.replaceChildren(el('li', 'empty', 'Nobody has played yet.'));
         return;
     }
-    // No weapon, or never opened the page (on autopilot): one line each, at the bottom.
-    const small = (p) => p.id !== meId && (!p.weapon || (!p.joined && !p.bot));
-    for (const p of players.filter(small).length ? [...players.filter((p) => !small(p)), ...players.filter(small)] : players) {
-        if (small(p)) {
-            const li = el('li', `compact${p.out ? ' out' : ''}`);
-            const name = el('span', 'pname', p.name);
-            if (!p.joined && p.weapon) tip(name, `On autopilot until they open the page: wearing ${p.weapon.name}`).tabIndex = -1;
-            li.append(name, nums(el('span', 'plevel'), `Lv ${p.level}`));
-            if (p.out) li.append(el('span', 'pko', 'KO'));
-            li.append(el('span', 'dealt', short(p.dealt)));
-            if (p.out && medkits && meId) li.append(reviveButton(p));
-            ol.append(li);
-            continue;
-        }
-        const li = el('li', p.id === meId ? 'me' : '');
-        const row = el('div', 'row');
-        const pname = el('span', 'pname', p.name);
-        if (p.bot) pname.append(tip(el('span', 'bot-tag', 'BOT'), 'A bot: it plays on autopilot.'));
-        const dealt = el('span', 'dealt', short(p.dealt));
-        dealt.title = fmt(p.dealt);
-        row.append(pname, dealt);
-        li.append(row);
-        // Level and hit points: a small bar, or knocked out.
-        const life = el('div', 'plife');
-        life.append(nums(el('span', 'plevel'), `Lv ${p.level}`));
-        if (p.out) {
-            life.append(el('span', 'pko', 'Knocked out'));
-            if (medkits && meId && p.id !== meId) life.append(reviveButton(p));
-        } else {
-            const bar = el('span', `mini${p.hp / p.max_hp < 0.25 ? ' low' : ''}`);
-            tip(bar, `${fmt(p.hp)} / ${fmt(p.max_hp)} HP`).tabIndex = -1;
-            const fill = el('span');
-            fill.style.width = `${(100 * p.hp) / p.max_hp}%`;
-            bar.append(fill);
-            life.append(bar, el('span', 'php', fmt(p.hp)));
-        }
-        li.append(life);
-        // The weapon (hover or tap it for its full card) with its DPC on the
-        // right, then the pet: a line each.
-        if (p.weapon) {
-            const line = el('div', 'pline');
-            const w = tipCard(el('span', 'pweapon'), () => itemCard(p.weapon, { column: true }));
-            w.append(named(p.weapon));
-            if (p.weapon.cursed) w.append(el('span', 'cursed-tag', '\u00a0(cursed)'));
-            line.append(w);
-            // DPC, with the average (crits, echoes, poison counted) under it.
-            if (p.weapon.dpc) {
-                const fig = el('span', 'pdpc');
-                fig.append(dpc(p.weapon.dpc));
-                if (p.weapon.all_in && Math.abs(p.weapon.all_in - p.weapon.dpc) >= 0.005) fig.append(allIn(p.weapon.all_in));
-                line.append(fig);
-            }
-            li.append(line);
-        } else {
-            li.append(el('div', 'pgear', 'No weapon'));
-        }
-        if (p.pet) {
-            const line = el('div', 'pline');
-            const pet = el('span', 'ppet'); // the name only: the sprite is in their own You card
-            pet.append(named(p.pet));
-            line.append(pet);
-            li.append(line);
-        }
-        // The artefacts they have running, a small picture each.
-        if (p.artefacts?.length) {
-            const row = el('div', 'parts');
-            for (const a of p.artefacts) {
-                const ends = new Date(a.until * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                const pic = el('span', 'part');
-                const img = el('img');
-                img.src = `/sprites/items/${a.thing}.png`;
-                img.alt = a.name;
-                pic.append(img);
-                tip(pic, `${a.name} running, until ${ends}`).tabIndex = -1;
-                row.append(pic);
-            }
-            li.append(row);
-        }
-        // Which boss they're on only once they've opened their page.
-        const status = p.joined ? `On ${p.boss} (${fmt(p.boss_num)})` : '';
-        if (status) li.append(el('div', 'pgear', status));
-        // The gun at its own size (64 x 24, cropped), with the slot bar beside it.
-        if (p.weapon) {
-            const row = el('div', 'pgun');
-            const g = icon(p.weapon, 2, true);
-            if (g) row.append(g);
-            if (slotsOf(p.weapon)) row.append(slotBar(p.weapon));
-            if (row.childNodes.length) li.append(row);
-        }
-        ol.append(li);
+    const was = new Map([...ol.children].map((li) => [li.dataset.id, li]));
+    const rows = players.map((p, i) => {
+        const li = was.get(p.id) || el('li');
+        li.dataset.id = p.id;
+        fillRow(li, p, i + 1, meId, medkits);
+        return li;
+    });
+    if (rows.length !== ol.children.length || rows.some((li, i) => ol.children[i] !== li)) ol.replaceChildren(...rows);
+}
+
+function fillRow(li, p, rank, meId, medkits) {
+    li.className = `${p.id === meId ? 'me' : ''}${p.out ? ' out' : ''}`;
+    const gun = el('span', 'pr-gun');
+    const pic = p.weapon && icon(p.weapon, 2, true);
+    if (pic) gun.append(pic);
+    const name = el('span', 'pname', p.name);
+    if (p.bot) name.append(el('span', 'bot-tag', 'BOT'));
+    const line = el('span', 'pr-line');
+    line.append(nums(el('span', 'plevel'), `Lv ${p.level}`));
+    if (p.out) {
+        line.append(el('span', 'pko', 'KO'));
+        if (medkits && meId && p.id !== meId) line.append(reviveButton(p));
+    } else {
+        const bar = el('span', `mini${p.hp / p.max_hp < 0.25 ? ' low' : ''}`);
+        const fill = el('span');
+        fill.style.width = `${(100 * p.hp) / p.max_hp}%`;
+        bar.append(fill);
+        line.append(bar);
     }
+    if (p.artefacts?.length) {
+        const run = el('span', 'pr-arts');
+        for (const a of p.artefacts) run.append(artPic(a));
+        line.append(run);
+    }
+    const w = p.weapon;
+    li.replaceChildren(el('span', 'pr-rank', rank), gun, name, el('span', 'dealt', short(p.dealt)), line,
+        el('span', 'pr-avg', w?.dpc ? `avg ${short(w.all_in || w.dpc)}` : w ? '' : 'no gun'));
+    tipCard(li, () => playerCard(p));
+}
+
+function artPic(a) {
+    const img = el('img');
+    img.src = `/sprites/items/${a.thing}.png`;
+    img.alt = a.name;
+    return img;
+}
+
+/** playerCard is a row's hover card: their numbers, artefacts, pet, boss and gun. */
+function playerCard(p) {
+    const box = el('div', 'pcard');
+    const head = el('div', 'src-head');
+    head.append(el('b', '', p.name), el('span', 'n', `${fmt(p.dealt)} damage`));
+    box.append(head);
+    const line = (label, what) => {
+        const d = el('div', 'pc-line');
+        d.append(el('span', '', label), what);
+        box.append(d);
+    };
+    line('Hit points', el('span', 'n', p.out ? 'Knocked out' : `${fmt(p.hp)} / ${fmt(p.max_hp)}`));
+    for (const a of p.artefacts || []) {
+        const ends = new Date(a.until * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const what = el('span', 'pc-art');
+        what.append(artPic(a), a.name);
+        line(`Until ${ends}`, what);
+    }
+    if (p.pet) line('Pet', named(p.pet));
+    if (p.joined) line('Fighting', el('span', '', `${p.boss} (${fmt(p.boss_num)})`));
+    else if (!p.bot) line('Autopilot', el('span', '', 'until they open the page'));
+    if (p.bot) line('Bot', el('span', '', 'plays on autopilot'));
+    if (p.weapon) box.append(itemCard(p.weapon, { column: true }));
+    return box;
 }
 
 /** reviveButton uses one of your Medkits on a knocked-out friend. */

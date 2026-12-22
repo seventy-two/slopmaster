@@ -30,7 +30,7 @@ import { knownItems, ko, lastEvent, lastHit, setKnownItems, setKo, setLastEvent,
 import { POLL_MS, logout, poll, refresh } from './api.js';
 import { effects, youEffects } from './fx.js';
 import { term } from './tips.js';
-import { drawBoss, drawSources, drawTop, weakMult } from './bosses.js';
+import { drawBoss, drawMineFacts, drawSources, drawTop, weakMult } from './bosses.js';
 import { KO_MS, drawThreat } from './raid.js';
 import { drawPlayers } from './players.js';
 import { drawGear } from './gear.js';
@@ -87,7 +87,8 @@ export function draw(st) {
     document.querySelectorAll('[data-channel]').forEach((e) => { e.textContent = st.channel; });
     $('main').classList.toggle('guest', !me);
     const mult = weakMult(me);
-    drawBoss($('#raid'), st.raid, mult, `Raid ${fmt(st.raid.idx + 1)}`);
+    drawBoss($('#raid'), st.raid);
+    nums($('#raid-title'), `Raid ${fmt(st.raid.idx + 1)}`);
     drawTop(st.raid_top, me?.name);
     if (changed('players', [st.players, me?.id, me?.medkits])) drawPlayers(st.players, me?.id, me?.medkits || 0);
     $('#mine').hidden = !me;
@@ -97,13 +98,9 @@ export function draw(st) {
     $('#you').hidden = !me;
     document.querySelectorAll('.jump [data-me]').forEach((a) => { a.hidden = !me; });
     if (me) {
-        drawBoss($('#mine'), me.boss, mult, `Boss ${fmt(me.boss.idx + 1)}`);
-        const past = me.boss.idx + 1 > st.threat.wall;
-        nums($('#mine-num'), `Boss ${fmt(me.boss.idx + 1)} · Wall ${fmt(st.threat.wall)}`);
-        $('#mine-num').classList.toggle('past-wall', past);
-        term($('#mine-num'), 'wall', past
-            ? `You're past the wall (boss ${fmt(st.threat.wall)}): each boss is 20% tougher than the last, and Vorpal kills just the one you're on (more after a long wait). Every raid kill moves the wall ${st.threat.wall_per_raid} bosses on.`
-            : `Up to the wall (boss ${fmt(st.threat.wall)}) bosses are quick. Every raid kill moves it ${st.threat.wall_per_raid} bosses on.`);
+        drawBoss($('#mine'), me.boss);
+        nums($('#mine-num'), `No. ${fmt(me.boss.idx + 1)}`);
+        drawMineFacts(me.boss, mult, st.threat);
         drawSources(me.boss_sources || []);
         drawNextStep(me);
         drawLife(me, prev?.me);
@@ -125,7 +122,7 @@ export function draw(st) {
         const k = st.kills.find((x) => x.kind === 'raid');
         setKo({ boss: prev.raid, finisher: k?.finisher || '', outcome: k?.outcome || '', until: Date.now() + KO_MS });
     }
-    drawThreat(st);
+    drawThreat(st, mult);
     drawFeed(st);
 
     if (lastHit !== null) {

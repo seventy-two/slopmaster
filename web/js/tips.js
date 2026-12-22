@@ -98,7 +98,7 @@ document.addEventListener('pointerdown', (ev) => {
     if (!t) return hideTip();
     showTip(t);
     clearTimeout(tipTimer); // a tap also focuses the chip; the timer still hides it
-    tipTimer = setTimeout(hideTip, 3000);
+    tipTimer = setTimeout(hideTip, tipCards.has(t) ? 10000 : 3000); // a card takes longer to read
 });
 addEventListener('scroll', hideTip, { passive: true });
 
@@ -198,4 +198,3 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closePin
 const wideSide = matchMedia('(min-width: 1260px)');
 const sideScroll = () => { if (pinned && wideSide.matches && pinned.li.closest('.side')) closePin(); };
 addEventListener('scroll', sideScroll, { passive: true });
-$('#shop-list')?.addEventListener('scroll', sideScroll, { passive: true });

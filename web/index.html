@@ -34,25 +34,22 @@
   </nav>
   <main>
     <section class="card boss-card" id="raid" aria-labelledby="raid-title">
-      <div class="card-head">
-        <h2 id="raid-title">Raid</h2>
-        <span class="tag" id="everyone">Everyone in the channel</span>
-      </div>
       <div class="cutin" id="cutin" hidden></div>
       <div class="boss">
         <div class="sprite" data-sprite></div>
-        <div class="boss-info">
-          <div class="np-title" data-title></div>
+        <div class="bb-head">
+          <div class="bb-top"><h2 id="raid-title">Raid</h2><span class="tag" id="everyone">Everyone in the channel</span></div>
           <div class="boss-name" data-name></div>
-          <div class="weak" data-weak></div>
-          <div class="threat" id="threat"></div>
-          <div class="bar" role="meter" aria-valuemin="0" data-bar><span data-fill></span></div>
-          <div class="hp" data-hp></div>
         </div>
-      </div>
-      <div class="raid-top">
-        <h3>Top damage</h3>
-        <ol id="raid-top" class="top-list"></ol>
+        <div class="bb-rest">
+          <div class="bar" role="meter" aria-valuemin="0" data-bar><span data-fill></span><div class="hp" data-hp></div></div>
+          <div class="bb-facts" data-facts></div>
+          <div class="mods" data-chips><span data-weak></span><span id="threat"></span></div>
+          <div class="bb-dmg">
+            <h3>Damage so far <span class="n" data-yours></span></h3>
+            <div class="bb-stack" id="raid-top"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -72,24 +69,20 @@
     </section>
 
     <section class="card boss-card" id="mine" aria-labelledby="mine-title" hidden>
-      <div class="card-head">
-        <h2 id="mine-title">Your boss</h2>
-        <span class="tag" id="mine-num"></span>
-      </div>
       <div class="boss">
         <div class="sprite" data-sprite></div>
-        <div class="boss-info">
-          <div class="np-title" data-title></div>
+        <div class="bb-head">
+          <div class="bb-top"><h2 id="mine-title">Your boss</h2><span class="tag" id="mine-num"></span></div>
           <div class="boss-name" data-name></div>
-          <div class="weak" data-weak></div>
-          <div class="bar" role="meter" aria-valuemin="0" data-bar><span data-fill></span></div>
-          <div class="hp" data-hp></div>
         </div>
-      </div>
-      <div class="mine-dmg" id="mine-dmg" hidden>
-        <div class="in">
-          <div class="dmg-head"><h3>Your damage</h3><span>This boss</span><span title="On all your own bosses since midnight UTC">Today</span></div>
-          <ul id="mine-dmg-list"></ul>
+        <div class="bb-rest">
+          <div class="bar" role="meter" aria-valuemin="0" data-bar><span data-fill></span><div class="hp" data-hp></div></div>
+          <div class="bb-facts" data-facts></div>
+          <div class="mods" data-chips><span data-weak></span></div>
+          <div class="bb-dmg">
+            <h3>Your damage <span class="n" data-yours></span></h3>
+            <div class="bb-stack" id="mine-dmg"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -151,7 +144,7 @@
         <h2 id="shop-title">Shop</h2>
         <span class="tag" id="shop-coins"></span>
       </div>
-      <ul id="shop-list" class="bag shop"></ul>
+      <div id="shop-list" class="counter"></div>
     </section>
     <section class="card" id="pot" aria-labelledby="pot-title" hidden>
       <div class="card-head">

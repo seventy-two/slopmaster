@@ -141,7 +141,7 @@ export function drawHud(st, prev) {
 }
 
 /** The side column's lists that scroll inside their card (wide screens). */
-const SCROLLERS = ['.feed-body', '#shop-list', '.exchange-body'];
+const SCROLLERS = ['.feed-body', '.exchange-body'];
 
 /** markMore fades the bottom of a side list while there's more to scroll to,
  * so a cut-off line reads as "more below" rather than a broken card. */
@@ -153,6 +153,9 @@ export function markMore() {
 }
 for (const s of SCROLLERS) $(s)?.addEventListener('scroll', markMore, { passive: true });
 addEventListener('resize', markMore);
+// The right column is often taller than the window: it scrolls with the page
+// until its end is in view and stays there (styles.css uses its height).
+new ResizeObserver(([e]) => e.target.style.setProperty('--side-h', `${e.target.offsetHeight}px`)).observe($('.side'));
 
 /**
  * The tab title and icon show the fight (U23): "Rei Kurogane 62% ·

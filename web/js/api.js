@@ -26,7 +26,7 @@ export async function act(path, body, from) {
     // Where it was pressed and what on, noted now: the bag is rebuilt when the answer comes back.
     // (Only bag actions: an Exchange call's id is a listing's, not an item's.)
     const used = /^\/api\/(use|sell)$/.test(path) ? state?.me?.items.find((i) => i.id === body.id) : null;
-    const tile = from?.closest('.item');
+    const tile = from?.closest('.item, .sc-deal');
     // The last of something takes its tile (sometimes its whole bag group)
     // away and the page shrinks under the pin: play those mid-window instead.
     const last = used && (used.kind === 'weapon' || used.kind === 'pet'

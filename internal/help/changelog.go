@@ -13,6 +13,13 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "New look for the raid, players, shop and pots", []string{
+		"Raid and Your boss: a bigger boss, one big health bar with what's left on it, the fight's facts in three boxes, and the damage as one split bar. Point at (or tap) a player's part for their breakdown, or your own bar for yours, with today's totals. Her title and flavour line are on hover over her name.",
+		"Players is a scoreboard, two lines each: rank, gun, damage, level, health, running artefacts and average damage. Point at (or tap) a player for their gun, power-ups, pet and boss.",
+		"The shop shows everything at once: today's deal, crates and chests in a grid with better ones to the right, then kits and keys. Click one to read about it and buy it. Faded ones cost more than you have.",
+		"Each Melting Pot is a track with its chests on it. They light up as you reach them, and the gold one is what you'd get now.",
+		"On wide screens the right-hand column now scrolls with the page.",
+	}},
 	{"2026-12-22", "A Melting Pot for weapons", []string{
 		"There's a third Melting Pot, for weapons: melt spares for three Weapons, Ancient, Legendary or Ultimate Crates. Rarer guns are worth more points. Use Pot on a gun, or Pot next to Sell in your bag to put in every one without power-ups up to a rarity.",
 		"Guns from the weapon pot's crates can't go back in the pot. Power-ups and artefacts from the other pots can, as before.",
