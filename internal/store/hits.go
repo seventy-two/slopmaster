@@ -283,8 +283,10 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	}
 	lineRd, lineLd := rd, ld // what an echo repeats a share of
 	var bites int64          // Thunderclap and Vorpal's slices of the raid boss
+	var thunder int64        // Thunderclap's part of bites
 	if lo.Thunder && rng.Float64() < game.ThunderChance {
-		bites += raidBoss.HP * game.ThunderPct / 100
+		thunder = raidBoss.HP * game.ThunderPct / 100
+		bites += thunder
 		special = append(special, "thunder")
 	}
 
@@ -566,7 +568,7 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	}
 
 	// The season ledger (M7): this message's damage by where it came from.
-	if err := ledgerHit(tx, raidIdx, h.UserID, h.At, rd, ld, bites, megaBites, rallyExtra, echoedR, echoedL, ldVorpal, ladderMega, crit, lcrit); err != nil {
+	if err := ledgerHit(tx, raidIdx, h.UserID, h.At, rd, ld, bites, megaBites, thunder, rallyExtra, echoedR, echoedL, ldVorpal, ladderMega, crit, lcrit); err != nil {
 		return err
 	}
 

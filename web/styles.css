@@ -279,6 +279,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
 :is(.bb-stack, .src-tip) .src-echo, :is(.bb-stack, .src-tip) .src-thorns { --src: var(--special); }
 :is(.bb-stack, .src-tip) .src-vorpal { --src: var(--hp); }
 :is(.bb-stack, .src-tip) .src-megavorpal { --src: var(--hp-hi); }
+:is(.bb-stack, .src-tip) .src-thunder { --src: #4aa3e0; }
 :is(.bb-stack, .src-tip) .src-earlier { --src: var(--muted); }
 :is(.bb-stack, .src-tip) .src-rally { --src: var(--coin); }
 /* The same breakdown on hover, for each player in the raid's Top damage. */

@@ -11,9 +11,9 @@ import (
 // the newest 200. Keys:
 //
 //	msgs                      counted messages
-//	raid:<source>, ladder:<source>  damage: direct, crit, echo, vorpal
-//	                          (Vorpal and Thunderclap's slices), megavorpal
-//	                          (in vorpal until 22 Dec 2026), rally (raid),
+//	raid:<source>, ladder:<source>  damage: direct, crit, echo, vorpal,
+//	                          megavorpal and thunder (raid) (both in vorpal
+//	                          until 22 Dec 2026), rally (raid),
 //	                          poison, thorns (raid), voice
 //	artefacts                 artefacts used
 //	coins:earned, coins:spent slopcoin
@@ -203,7 +203,6 @@ func (s *Store) bossSources(user string, now time.Time) ([]SourceView, error) {
 	}
 	defer rows.Close()
 	names := sourceNames()
-	names["vorpal"] = "Vorpal" // Thunderclap is for the raid boss only
 	out := []SourceView{}
 	for rows.Next() {
 		var v SourceView
@@ -217,9 +216,10 @@ func (s *Store) bossSources(user string, now time.Time) ([]SourceView, error) {
 }
 
 // ledgerHit splits a message's damage by source: Vorpal/Thunderclap slices
-// (megaBites of them Mega Vorpal's; ladderMega says whose ldVorpal is)
+// (megaBites of them Mega Vorpal's, thunder Thunderclap's; ladderMega says
+// whose ldVorpal is)
 // and Rally's extra (raid), echoes, and the rest as a crit or direct hit.
-func ledgerHit(q querier, raidIdx int, user string, at time.Time, rd, ld, bites, megaBites, rally, echoR, echoL, ldVorpal int64, ladderMega, crit, lcrit bool) error {
+func ledgerHit(q querier, raidIdx int, user string, at time.Time, rd, ld, bites, megaBites, thunder, rally, echoR, echoL, ldVorpal int64, ladderMega, crit, lcrit bool) error {
 	kind := func(c bool) string {
 		if c {
 			return "crit"
@@ -230,9 +230,9 @@ func ledgerHit(q querier, raidIdx int, user string, at time.Time, rd, ld, bites,
 	if rd > 0 {
 		echoR = min(echoR, max(0, rd-bites-rally))
 		rest := max(0, rd-bites-rally-echoR)
-		kv = append(kv, "raid:vorpal", bites-megaBites, "raid:megavorpal", megaBites, "raid:rally", rally, "raid:echo", echoR, "raid:"+kind(crit), rest)
+		kv = append(kv, "raid:vorpal", bites-megaBites-thunder, "raid:megavorpal", megaBites, "raid:thunder", thunder, "raid:rally", rally, "raid:echo", echoR, "raid:"+kind(crit), rest)
 		// Rally's extra isn't the hitter's: it went to the ralliers.
-		if err := bookRaidDmg(q, raidIdx, user, []sourceDmg{{"vorpal", bites - megaBites}, {"megavorpal", megaBites}, {"echo", echoR}, {kind(crit), rest}}); err != nil {
+		if err := bookRaidDmg(q, raidIdx, user, []sourceDmg{{"vorpal", bites - megaBites - thunder}, {"megavorpal", megaBites}, {"thunder", thunder}, {"echo", echoR}, {kind(crit), rest}}); err != nil {
 			return err
 		}
 	}
@@ -249,6 +249,6 @@ func ledgerHit(q querier, raidIdx int, user string, at time.Time, rd, ld, bites,
 
 // ledgerSources is the order damage sources are shown in.
 var ledgerSources = []struct{ key, name string }{
-	{"direct", "Plain hits"}, {"crit", "Crits"}, {"echo", "Echoes"}, {"vorpal", "Vorpal and Thunderclap"}, {"megavorpal", "Mega Vorpal"},
+	{"direct", "Plain hits"}, {"crit", "Crits"}, {"echo", "Echoes"}, {"vorpal", "Vorpal"}, {"megavorpal", "Mega Vorpal"}, {"thunder", "Thunderclap"},
 	{"poison", "Poison"}, {"rally", "Rally"}, {"thorns", "Thorns"}, {"voice", "Voice"},
 }

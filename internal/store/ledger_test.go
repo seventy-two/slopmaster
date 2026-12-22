@@ -94,3 +94,29 @@ func TestLedgerBooksWhatLanded(t *testing.T) {
 	require.NoError(t, s.db.QueryRow(`SELECT raid FROM hits WHERE kind = 'poison' ORDER BY id DESC LIMIT 1`).Scan(&fed))
 	assert.Equal(t, int64(100), fed, "the feed shows it too")
 }
+
+// TestThunderclapHasItsOwnLine: its slices are booked apart from Vorpal's,
+// in the ledger and on the raid boss's breakdown.
+func TestThunderclapHasItsOwnLine(t *testing.T) {
+	s := openTestStore(t)
+	gun := weapon(0, true)
+	gun.Weapon.Uniques = []string{"thunder"}
+	require.True(t, game.LoadoutOf(gun.Weapon).Thunder)
+	wearNew(t, s, "a", gun)
+	for i := range 60 {
+		require.NoError(t, s.Apply([]ingest.Hit{chatAt(uint64(i+1), "a", 20, t0.Add(time.Duration(i)*time.Second))}, ingest.Cursor{}))
+		if l := ledgerOf(t, s, "a"); l["raid:thunder"] > 0 {
+			assert.Zero(t, l["raid:vorpal"])
+			top, err := s.raidTop(0)
+			require.NoError(t, err)
+			names := map[string]int64{}
+			for _, x := range top[0].Sources {
+				names[x.Name] = x.N
+			}
+			assert.Positive(t, names["Thunderclap"])
+			assert.NotContains(t, names, "Vorpal")
+			return
+		}
+	}
+	t.Fatal("no Thunderclap in 60 messages")
+}

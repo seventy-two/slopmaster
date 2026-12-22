@@ -13,6 +13,9 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Thunderclap has its own line", []string{
+		"Vorpal and Thunderclap are now separate in the raid damage breakdown and on the Season tab.",
+	}},
 	{"2026-12-22", "The Slop Grid", []string{
 		"There's a new Grid tab: a cherry tree of over 500 small bonuses and 32 named abilities that everyone walks together. Pick one of six classes to start: Gunner, Trickster, Plague, Bulwark, Scavenger or Tactician.",
 		"You get one step a level, and every level you already have counts, so you may have a lot to spend.",

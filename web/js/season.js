@@ -91,7 +91,7 @@ function renderSeason(sv) {
             }
         }
         const note = el('p', 'ledger-note');
-        nums(note, `Messages counted: ${fmt(l.msgs)}. Artefacts used: ${fmt(l.artefacts)}. Slopcoin earned: ${fmt(l.coins_earned)}; spent: ${fmt(l.coins_spent)}. Melted in the pot: ${fmt(l.forge)}.`
+        nums(note, `${sv.season === 3 ? 'Until 22 December 2026, Thunderclap was counted with Vorpal. ' : ''}Messages counted: ${fmt(l.msgs)}. Artefacts used: ${fmt(l.artefacts)}. Slopcoin earned: ${fmt(l.coins_earned)}; spent: ${fmt(l.coins_spent)}. Melted in the pot: ${fmt(l.forge)}.`
             + (l.bought.length ? ` Most bought: ${l.bought.slice(0, 5).map((x) => `${x.name} ×${fmt(x.n)}`).join(', ')}.` : ''));
         led.append(note);
     }
