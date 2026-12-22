@@ -189,6 +189,38 @@ func SweepShare(step int, v Variant, kills int) float64 {
 	return math.Min(SweepMax, s)
 }
 
+// AttackCap is how much more than its share of a player's own level's hit
+// points an attack can take, for players below the boss's level.
+const AttackCap = 1.25
+
+// RaidLevel is the level a raid boss fights at: the average level of the
+// people who fought the last one, each counted by the damage they did, so a
+// few new players passing by don't make it softer on everyone else.
+func RaidLevel(levels []int, dmg []int64) int {
+	var sum, w float64
+	for i, l := range levels {
+		sum += float64(l) * float64(dmg[i])
+		w += float64(dmg[i])
+	}
+	if w <= 0 {
+		return 0
+	}
+	return max(1, int(math.Round(sum/w)))
+}
+
+// AttackHP is the hit points an attack takes off a player of a level (22 Dec
+// 2026, the user: real damage again, so max HP means something). share is of
+// a player at the boss's own level: above it the same hit hurts less, below
+// it more, up to AttackCap times the share of what their level has. A boss
+// with no level (0: the first of a season) hits at the player's own.
+func AttackHP(share float64, bossLevel, level int) float64 {
+	own := share * float64(MaxHP(level))
+	if bossLevel <= 0 {
+		return own
+	}
+	return math.Min(share*float64(MaxHP(bossLevel)), AttackCap*own)
+}
+
 // Rage: at a threshold a variant raid boss (never a normal one) may instead
 // pick one player, likelier the more they've hurt it, and knock them out
 // (a Shield blocks it).

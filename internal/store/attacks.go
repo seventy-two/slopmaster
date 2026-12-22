@@ -41,8 +41,8 @@ func targets(tx *sql.Tx, raid int, now time.Time) ([]target, error) {
 }
 
 // bossAttack is raid boss idx hitting back at threshold step (as it drops
-// to game.StepPct(step) % HP): usually at everyone who has hurt it, a share
-// of each one's own max HP, but a variant boss sometimes flies into a rage
+// to game.StepPct(step) % HP): usually at everyone who has hurt it, for hit
+// points set by its level (game.AttackHP), but a variant boss sometimes flies into a rage
 // at one of them instead.
 func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, at time.Time) error {
 	pct := game.StepPct(step)
@@ -64,6 +64,10 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		}
 	}
 	share := game.MutatedSweep(game.SweepShare(step, boss.Variant, sweepKills(idx)), boss.Mutator)
+	level, err := raidLevel(tx, idx)
+	if err != nil {
+		return err
+	}
 	if len(taunters) > 0 {
 		ts = taunters
 		share *= game.TauntShare
@@ -122,7 +126,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		if err != nil {
 			return err
 		}
-		dmg := share * float64(v.max)
+		dmg := game.AttackHP(share, level, v.level)
 		if err := thorns(tx, t.id, idx, at, boss.Mutator); err != nil {
 			return err
 		}
@@ -149,9 +153,8 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	if len(hit) == 1 {
 		who = hit[0]
 	}
-	sp := int(math.Round(share * 100))
-	text := fmt.Sprintf("%s hits back at %d%%: %d%% of the HP of %s.%s", boss.Name, pct, sp, who, taunt(boss, idx, step))
-	short := fmt.Sprintf("%d%%: %d%% HP off %s", pct, sp, who)
+	text := fmt.Sprintf("%s hits back at %d%%: %s.%s", boss.Name, pct, attackText(share, level, who), taunt(boss, idx, step))
+	short := fmt.Sprintf("%d%%: %s HP off %s", pct, attackSize(share, level), who)
 	if len(shielded) > 0 {
 		text += fmt.Sprintf(" %s blocked it with a Shield.", andList(shielded))
 		short += fmt.Sprintf(" (%s blocked)", andList(shielded))
@@ -181,6 +184,29 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	}
 	return addEventShort(tx, "knockout", fmt.Sprintf("☠️ %s %s.%s", boss.Name, boss.Look.KnockLine(verb, knockVerbs, andList(named)), taunt(boss, idx, step)),
 		fmt.Sprintf("☠️ %s knocked out", andList(downed)), false && len(loudDowned) > 0, at, downedIDs...) // not posted for now (18 Dec 2026, the user)
+}
+
+// raidLevel is the level raid boss idx fights at (0: each player's own).
+func raidLevel(q querier, idx int) (level int, err error) {
+	err = q.QueryRow(`SELECT level FROM raids WHERE idx = ?`, idx).Scan(&level)
+	return level, err
+}
+
+// attackSize is what an attack takes, for the feed: hit points ("280"), or a
+// share ("33%") from a boss with no level.
+func attackSize(share float64, level int) string {
+	if level <= 0 {
+		return fmt.Sprintf("%d%%", int(math.Round(share*100)))
+	}
+	return fmt.Sprint(int(math.Round(game.AttackHP(share, level, level))))
+}
+
+// attackText is an attack in words.
+func attackText(share float64, level int, who string) string {
+	if level <= 0 {
+		return fmt.Sprintf("%s of the HP of %s", attackSize(share, level), who)
+	}
+	return fmt.Sprintf("%s damage to %s", attackSize(share, level), who)
 }
 
 // secondWind spends a player's Second Wind, if they have one ready, leaving

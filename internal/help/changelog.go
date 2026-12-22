@@ -13,6 +13,11 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Raid bosses hit for real damage", []string{
+		"From the next raid boss, attacks take a set number of hit points instead of a percentage of yours, so a higher level and more max HP make you tougher.",
+		"Each raid boss has a level, about the level of whoever did the most damage to the last one. Players below it are protected: an attack takes at most a quarter more than it used to.",
+		"The raid card and your health bar show how much the next attack will take. Rages still knock you out whatever your HP.",
+	}},
 	{"2026-12-22", "Every boss has her own backdrop", []string{
 		"Each boss now stands in a scene painted for her, instead of plain stripes. Mega bosses get a golden throne hall. Mecha bosses stand in a hangar with a giant robot behind them.",
 		"Mega, Mecha, Nuclear and Void bosses have four backdrops each, and take turns through them.",

@@ -398,6 +398,9 @@ var migrations = []string{
 	// RaidTargetHours (22 Dec 2026: ~70M gun damage an hour of chat, so
 	// 250M HP): see raid_resize.go.
 	`INSERT INTO meta (key, value) SELECT 'raid_resize', '50000' FROM raids WHERE ended IS NULL AND power > 1000000;`,
+	// 42: the level a raid boss fights at (0: each player's own, as the ones
+	// before it did).
+	`ALTER TABLE raids ADD COLUMN level INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

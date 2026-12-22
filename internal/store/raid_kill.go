@@ -98,6 +98,7 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	}
 	// The highest level among the hitters, for the catch-up XP.
 	levels := map[string]int{}
+	xpBefore := map[string]int64{}
 	topLevel := 1
 	for _, h := range hitters {
 		var xp int64
@@ -105,8 +106,12 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 			return game.Boss{}, err
 		}
 		levels[h.id] = game.Level(xp)
+		xpBefore[h.id] = xp
 		topLevel = max(topLevel, levels[h.id])
 	}
+	// The levels everyone leaves with, and what they did: the next boss's level.
+	var ranks, botRanks []int
+	var did, botDid []int64
 	rank := 0 // among people: a bot never takes a top-three bonus from one
 	for i, h := range hitters {
 		if i < 3 {
@@ -130,6 +135,11 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 		xp := outcome.XP(game.KillXP(place, levels[h.id], topLevel, fast), done)
 		if _, err := tx.Exec(`UPDATE users SET xp = xp + ? WHERE id = ?`, xp, h.id); err != nil {
 			return game.Boss{}, err
+		}
+		if after := game.Level(xpBefore[h.id] + xp); h.bot {
+			botRanks, botDid = append(botRanks, after), append(botDid, h.dmg)
+		} else {
+			ranks, did = append(ranks, after), append(did, h.dmg)
 		}
 		// A boss that got away gives one extra each and nothing more: no
 		// weapon, and no Finisher or award extras (R2).
@@ -210,8 +220,11 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	if err != nil {
 		return game.Boss{}, err
 	}
-	if _, err := tx.Exec(`INSERT INTO raids (idx, started, clock_start, variant, power, traits, mutator) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		idx+1, at.Unix()+raidArrival(), clock+raidArrival(), v, power, traits.Encode(), mut); err != nil {
+	if len(ranks) == 0 { // only the bots fought it
+		ranks, did = botRanks, botDid
+	}
+	if _, err := tx.Exec(`INSERT INTO raids (idx, started, clock_start, variant, power, traits, mutator, level) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		idx+1, at.Unix()+raidArrival(), clock+raidArrival(), v, power, traits.Encode(), mut, game.RaidLevel(ranks, did)); err != nil {
 		return game.Boss{}, err
 	}
 	next := game.Raid(idx + 1).With(v).Scaled(power).Mutated(mut)

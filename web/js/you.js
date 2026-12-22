@@ -176,10 +176,10 @@ export function lifeTip(st) {
     if (me.out) text = 'Knocked out of this raid.';
     else if (!t.next_pct) text = 'The raid boss has no attacks left.';
     else {
-        const dmg = Math.ceil((t.share / 100) * me.max_hp);
+        const dmg = t.yours, pct = Math.round((100 * dmg) / me.max_hp);
         text = dmg >= me.hp
-            ? `Its next attack (at ${t.next_pct}%) takes ${t.share}% of your max HP, ${fmt(dmg)}: enough to knock you out.`
-            : `Its next attack (at ${t.next_pct}%) takes ${t.share}% of your max HP, ${fmt(dmg)}: you'd be left on ${fmt(me.hp - dmg)}.`;
+            ? `Its next attack (at ${t.next_pct}%) takes ${fmt(dmg)} HP, ${pct}% of your full health: enough to knock you out.`
+            : `Its next attack (at ${t.next_pct}%) takes ${fmt(dmg)} HP, ${pct}% of your full health: you'd be left on ${fmt(me.hp - dmg)}.`;
     }
     tip(life, text).tabIndex = -1;
 }

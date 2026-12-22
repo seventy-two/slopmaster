@@ -371,3 +371,57 @@ func TestKnockoutUsesHerVerbAndTaunt(t *testing.T) {
 	assert.Equal(t, `Yuki hits back at 90%: 25% of the HP of 2 players. "Chill."`, es[0].Text)
 	assert.Equal(t, `☠️ Yuki freezes Name a solid. "Chill."`, es[1].Text)
 }
+
+// TestRaidLevelAttacks: a raid boss with a level hits for the same hit points
+// whoever it hits, but less off someone far below it.
+func TestRaidLevelAttacks(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]ingest.Hit{hit(1, "a", 50), hit(2, "b", 50), hit(3, "c", 50)}, ingest.Cursor{}))
+	for u, level := range map[string]int{"a": 93, "b": 76, "c": 17} {
+		_, err := s.db.Exec(`UPDATE users SET xp = ?, hp = ? WHERE id = ?`, game.LevelXP(level), game.MaxHP(level), u)
+		require.NoError(t, err)
+	}
+	_, err := s.db.Exec(`UPDATE raids SET level = 76`)
+	require.NoError(t, err)
+
+	st, err := s.State("c", t0)
+	require.NoError(t, err)
+	assert.Equal(t, 76, st.Threat.Level)
+	assert.InDelta(t, 850*0.25, st.Threat.HP, 1)
+	assert.InDelta(t, 260*0.25*game.AttackCap, st.Threat.Yours, 1)
+
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	idx, _, boss, err := currentRaid(tx)
+	require.NoError(t, err)
+	require.NoError(t, bossAttack(tx, idx, boss, 1, nil, t0))
+	require.NoError(t, tx.Commit())
+	assert.InDelta(t, 1020-212.5, vitalsAt(t, s, "a", t0).hp, 0.01)
+	assert.InDelta(t, 850-212.5, vitalsAt(t, s, "b", t0).hp, 0.01)
+	assert.InDelta(t, 260-81.25, vitalsAt(t, s, "c", t0).hp, 0.01)
+	es := eventsOf(t, s)
+	assert.Contains(t, es[0].Text, "hits back at 90%: 213 damage to 3 players.")
+	assert.Equal(t, "90%: 213 HP off 3 players", es[0].Short)
+}
+
+// TestNextRaidBossLevel: the next raid boss takes its level from who fought
+// the last one.
+func TestNextRaidBossLevel(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]ingest.Hit{hit(1, "a", 50)}, ingest.Cursor{}))
+	_, err := s.db.Exec(`UPDATE users SET xp = ?`, game.LevelXP(50))
+	require.NoError(t, err)
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	idx, _, boss, err := currentRaid(tx)
+	require.NoError(t, err)
+	_, err = tx.Exec(`UPDATE raid_dmg SET dmg = ? WHERE raid = ?`, boss.HP, idx)
+	require.NoError(t, err)
+	_, err = killRaid(tx, idx, boss, "Name a", rand.New(rand.NewPCG(7, 7)), t0)
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+	level, err := raidLevel(s.db, idx+1)
+	require.NoError(t, err)
+	assert.Greater(t, level, 50, "with the XP from the kill")
+	assert.Equal(t, vitalsAt(t, s, "a", t0).level, level)
+}

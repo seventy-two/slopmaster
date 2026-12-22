@@ -334,7 +334,10 @@ type ShopView struct {
 // RaidThreat is how the raid boss hits back: its next attack and how hard.
 type RaidThreat struct {
 	NextPct int  `json:"next_pct"` // attacks when its HP drops to this % (0: no more)
-	Share   int  `json:"share"`    // percent of each player's max HP it takes
+	Share   int  `json:"share"`    // percent of a player at its level's max HP it takes
+	Level   int  `json:"level"`    // the level it fights at (0: each player's own)
+	HP      int  `json:"hp"`       // hit points that attack takes at its level (0 with no level)
+	Yours   int  `json:"yours"`    // ...and off the viewer
 	Rage    bool `json:"rage"`     // a variant: it can fly into a rage
 	// TireFrom and TireTo are when the boss starts tiring and when it has
 	// no HP left (unix seconds; Season 2, S4), if chat carries on. Its clock

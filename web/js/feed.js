@@ -33,13 +33,13 @@ const asYou = (text, me) => (me ? text.replace(new RegExp(`(^|[\\s,(])${esc(me.n
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /**
- * attackParts reads an attack's short form ("40%: 61% HP off 3 players (Hyp
+ * attackParts reads an attack's short form ("40%: 280 HP off 3 players (Hyp
  * and dk blocked) (Evelyn held on)"), or null for one it doesn't know.
  */
 function attackParts(e) {
     const all = (e.short || '').match(/^(\d+)%: (.+) blocked it$/);
     if (all) return { at: all[1], hp: '', off: '', blocked: all[2], held: '' };
-    const m = (e.short || '').match(/^(\d+)%: (\d+)% HP off (.+?)(?: \((.+?) blocked\))?(?: \((.+?) held on\))?$/);
+    const m = (e.short || '').match(/^(\d+)%: (\d+%?) HP off (.+?)(?: \((.+?) blocked\))?(?: \((.+?) held on\))?$/);
     return m && { at: m[1], hp: m[2], off: m[3], blocked: m[4] || '', held: m[5] || '' };
 }
 
@@ -109,9 +109,9 @@ function fold(key, summary, ...more) {
     return d;
 }
 
-/** attackText is what one attack did: "71% HP off 2 players · you blocked · slamm held on". */
+/** attackText is what one attack did: "280 HP off 2 players · you blocked · slamm held on". */
 function attackText(a, me) {
-    return [a.hp && `${a.hp}% HP off ${asYou(a.off, me)}`, a.blocked && `${asYou(a.blocked, me)} blocked`, a.held && `${asYou(a.held, me)} held on`]
+    return [a.hp && `${/%/.test(a.hp) ? a.hp : fmt(+a.hp)} HP off ${asYou(a.off, me)}`, a.blocked && `${asYou(a.blocked, me)} blocked`, a.held && `${asYou(a.held, me)} held on`]
         .filter(Boolean).join(' · ');
 }
 

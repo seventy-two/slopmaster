@@ -80,3 +80,19 @@ func TestStepNeverOverflows(t *testing.T) {
 	assert.Equal(t, 9, Step(9e18, 9e18-1))
 	assert.Equal(t, 9, Step(100, 500), "more damage than HP")
 }
+
+// TestAttackHP: a raid boss's attack is hit points set by its level, less of
+// a stronger player and capped for a weaker one.
+func TestAttackHP(t *testing.T) {
+	assert.Equal(t, 76, RaidLevel([]int{76, 76}, []int64{5, 1}))
+	assert.Equal(t, 88, RaidLevel([]int{95, 17}, []int64{91, 9}), "counted by damage")
+	assert.Zero(t, RaidLevel(nil, nil))
+
+	assert.InDelta(t, 0.33*850, AttackHP(0.33, 76, 76), 1e-9)
+	assert.InDelta(t, 0.33*850, AttackHP(0.33, 76, 93), 1e-9, "the same hit, off more HP")
+	assert.InDelta(t, 0.33*260*AttackCap, AttackHP(0.33, 76, 17), 1e-9, "capped")
+	assert.InDelta(t, 0.33*260, AttackHP(0.33, 0, 17), 1e-9, "no level: their own")
+	for level := 1; level <= 300; level += 7 {
+		assert.Less(t, AttackHP(SweepMax, 200, level), float64(MaxHP(level)), "never out from full health")
+	}
+}
