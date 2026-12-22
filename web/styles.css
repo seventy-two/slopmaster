@@ -728,6 +728,13 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: 13px; line-height: 1.3; color: var(--ink);
 }
 .pu-line::before { content: ""; width: 8px; height: 8px; flex: none; background: var(--pc); outline: 1px solid color-mix(in srgb, var(--pc), #000 30%); outline-offset: -1px; }
+.pu-lines[hidden] { display: none; }
+/* A bag card's heading and slot bar: press it to fold the lines in or out. */
+.slot-fold { display: block; width: 100%; padding: 4px 0; background: none; border: 0; clip-path: none; box-shadow: none; text-align: left; cursor: pointer; }
+.slot-fold .vhead::after { content: "+"; float: right; font-size: 13px; line-height: 9px; color: var(--accent); }
+.slot-fold[aria-expanded="true"] .vhead::after { content: "\2212"; }
+.slot-fold .slotbar { margin: 0; }
+.slot-fold:hover .vhead { color: var(--ink); }
 .pu-name { white-space: nowrap; }
 .pu-line .pu-name .count { color: inherit; }
 .pu-total { margin-left: auto; font: 600 14px/1.2 var(--num-font); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
@@ -1447,6 +1454,28 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .item.wide .icon.gun { width: 256px; height: 200px; margin: -14px 0; }
     .item.wide .item-name { font-size: 20px; }
 }
+
+/* Messages since the last Vorpal: --dry (0 to 1) is its size, --rage (0 at
+   200 to 1 at 500) how red it is and how hard it shakes. The inside shakes,
+   so the tip's target stays put. */
+.dry-in { display: inline-block; font-size: calc(13px + 4px * var(--rage)); white-space: nowrap; }
+.dry-in b { font: 600 calc(14px + 26px * var(--dry))/1 var(--num-font); font-variant-numeric: tabular-nums; }
+.raging .dry-in {
+    color: color-mix(in srgb, var(--hp) calc(35% + 65% * var(--rage)), var(--ink));
+    animation: rage calc(0.5s - 0.28s * var(--rage)) linear infinite;
+    --d: calc(0.4px + 5px * var(--rage) * var(--rage)); --a: calc(0.3deg + 3.5deg * var(--rage) * var(--rage));
+}
+@keyframes rage {
+    0%, 100% { transform: none; }
+    14% { transform: translate(calc(var(--d) * -1), calc(var(--d) * 0.6)) rotate(calc(var(--a) * -1)); }
+    28% { transform: translate(var(--d), calc(var(--d) * -0.5)) rotate(var(--a)); }
+    42% { transform: translate(calc(var(--d) * -0.7), calc(var(--d) * -0.8)) rotate(calc(var(--a) * 0.5)); }
+    57% { transform: translate(calc(var(--d) * 0.9), calc(var(--d) * 0.7)) rotate(calc(var(--a) * -0.8)); }
+    71% { transform: translate(calc(var(--d) * -1), calc(var(--d) * -0.3)) rotate(calc(var(--a) * 0.9)); }
+    85% { transform: translate(calc(var(--d) * 0.6), var(--d)) rotate(calc(var(--a) * -0.4)); }
+}
+html.still .raging .dry-in { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .raging .dry-in { animation: none; } }
 
 /* Phones: bag tiles two to a row, sprite above the name; the worn weapon's
    chips back above its button. */

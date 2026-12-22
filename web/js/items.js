@@ -68,9 +68,11 @@ function segments(pus, slots) {
 /**
  * slotList is a weapon's power-ups as a list (22 Dec 2026, the user's pick):
  * how full it is, a bar with a block per slot, then a line for each kind
- * with how many there are and what they add up to.
+ * with how many there are and what they add up to. With a `foldId` (an item
+ * in the bag) the lines stay folded away until the heading is pressed.
  */
-function slotList(powerups, slots) {
+const slotsOpen = new Set(); // the bag items whose lines are open, kept over redraws
+function slotList(powerups, slots, foldId = 0) {
     const pus = inOrder(powerups);
     const box = el('div', 'slot-list');
     const bar = el('div', 'slotbar');
@@ -91,6 +93,23 @@ function slotList(powerups, slots) {
         ul.append(li);
     }
     box.append(ul);
+    if (foldId) {
+        const b = el('button', 'slot-fold');
+        b.type = 'button';
+        b.append(...box.querySelectorAll('.vhead, .slotbar'));
+        const show = () => {
+            const open = slotsOpen.has(foldId);
+            ul.hidden = !open;
+            b.setAttribute('aria-expanded', open);
+            tip(b, open ? 'Hide the power-ups' : 'Show the power-ups');
+        };
+        b.addEventListener('click', () => {
+            if (!slotsOpen.delete(foldId)) slotsOpen.add(foldId);
+            show();
+        });
+        show();
+        box.prepend(b);
+    }
     return box;
 }
 
@@ -118,7 +137,15 @@ export function vorpalDry(n, chance) {
     const odds = Math.pow(1 - chance, n);
     const pct = odds >= 0.1 ? Math.round(odds * 100) : odds >= 0.01 ? (odds * 100).toFixed(1) : '<1';
     const d = el('div', 'vorpal-dry');
-    d.textContent = `${fmt(n)} since last Vorpal`;
+    // It grows from the first message, and past 200 it reddens and shakes,
+    // harder all the way to 500 (22 Dec 2026, the user).
+    const rage = Math.min(1, Math.max(0, (n - 200) / 300));
+    d.style.setProperty('--dry', Math.min(1, n / 500).toFixed(3));
+    d.style.setProperty('--rage', rage.toFixed(3));
+    if (rage > 0) d.classList.add('raging');
+    const inner = el('span', 'dry-in');
+    inner.append(el('b', '', fmt(n)), ' since last Vorpal');
+    d.append(inner);
     return tip(d, n === 0
         ? 'Vorpal hit on the last message.'
         : `Messages since the last Vorpal. It hits 1 message in ${Math.round(1 / chance)}, so ${pct}% of players go this long without one.`);
@@ -186,9 +213,10 @@ function uniqueLine(l) {
 /**
  * itemCard draws an item with its button. `count` stacks identical things.
  * `column` keeps a weapon's text in one block and its slots in another (the
- * worn weapon and the Players list's hover card).
+ * worn weapon and the Players list's hover card). `fold` folds its power-ups
+ * away behind the slot bar (the bag).
  */
-export function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
+export function itemCard(it, { count = 1, fresh = false, column = false, fold = false } = {}) {
     const cls = ['item', it.kind === 'powerup' ? 'powerup' : `r${it.rarity}`];
     if (it.cursed) cls.push('cursed');
     if (fresh) cls.push('new');
@@ -240,9 +268,9 @@ export function itemCard(it, { count = 1, fresh = false, column = false } = {}) 
     }
     if (it.vorpal_dry != null) lines.append(vorpalDry(it.vorpal_dry, it.vorpal_chance));
     box.append(lines);
-    const slotted = slots ? slotList(it.powerups, slots) : null;
+    const slotted = slots ? slotList(it.powerups, slots, fold ? it.id : 0) : null;
     if (slotted) box.append(slotted);
-    if (it.source && !it.equipped && it.kind !== 'artefact') box.append(el('div', 'source', `From ${it.source}`));
+    if (it.source && !it.equipped && it.kind !== 'artefact') box.append(el('div', 'source', `From ${it.source.replace(/^a (?=[AEIOU])/, 'an ')}`));
     if (it.action) {
         const row = el('div', 'item-actions');
         const b = el('button', '', it.action);

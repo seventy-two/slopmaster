@@ -282,7 +282,7 @@ function bagGroup(bag, kind, these, full = false) {
         const ul = el('ul', 'bag');
         for (const same of groups.values()) {
             const li = el('li');
-            li.append(itemCard(same[0], { count: same.length, fresh: fresh(same) }));
+            li.append(itemCard(same[0], { count: same.length, fresh: fresh(same), fold: true }));
             ul.append(li);
         }
         group.append(ul);
@@ -291,7 +291,7 @@ function bagGroup(bag, kind, these, full = false) {
         const ul = el('ul', 'bag');
         for (const same of groups.values()) {
             const li = el('li');
-            li.append(itemCard(same[0], { count: same.length, fresh: fresh(same) }));
+            li.append(itemCard(same[0], { count: same.length, fresh: fresh(same), fold: true }));
             ul.append(li);
         }
         group.append(ul);
