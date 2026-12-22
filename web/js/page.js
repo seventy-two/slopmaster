@@ -217,7 +217,7 @@ addEventListener('focus', () => {
 
 /**
  * fitLogo sizes the title art from the picture itself: pixel art shown at a
- * whole multiple (2x for art up to 300 px wide, like the 264 x 127 Season
+ * whole multiple (2x for art up to 300 px wide, like the 222 x 107 Season
  * Three title), so a new title of another shape needs no change to the page.
  * CSS still shrinks it to fit a narrow window.
  */
