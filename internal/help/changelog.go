@@ -13,6 +13,11 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Spam doesn't count", []string{
+		"Messages that are only a number do nothing: no damage, no loot, no Vorpal chance. Counting to 300 was paying better than talking.",
+		"The same message again within 2 minutes does nothing either.",
+		"Past 20 messages in a minute, or 90 in ten, the rest do nothing until you slow down. Normal chat hardly ever gets near that.",
+	}},
 	{"2026-12-22", "A new card for the weapon you wear", []string{
 		"The gun is a lot bigger, its damage is in big figures, and the empty middle is gone.",
 		"Power-ups are a list on every weapon card: eight Damage is one line that says ×8 and what they add up to (+80%). Point at a line for what it does.",

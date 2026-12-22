@@ -76,6 +76,8 @@ type Ingester struct {
 	ChannelID string
 	// Bots are the bots that play (Discord user IDs); other bots never count.
 	Bots map[string]bool
+
+	flood flood // nil until the first Read
 }
 
 // Cursor is where the ingester has read up to.
@@ -111,6 +113,12 @@ func (in *Ingester) Read(cur Cursor, first bool) ([]Hit, Cursor, error) {
 	if cur.Offset > info.Size() {
 		cur.Offset = 0 // replaced or truncated; LastID stops repeats
 	}
+	if in.flood == nil {
+		in.flood = flood{}
+		if err := in.prime(f, cur.Offset); err != nil {
+			return nil, cur, err
+		}
+	}
 	if _, err := f.Seek(cur.Offset, io.SeekStart); err != nil {
 		return nil, cur, err
 	}
@@ -144,6 +152,23 @@ func (in *Ingester) Read(cur Cursor, first bool) ([]Hit, Cursor, error) {
 		hits = append(hits, h)
 	}
 	return hits, cur, nil
+}
+
+// prime shows the flood guard the end of the log before offset.
+func (in *Ingester) prime(f *os.File, offset int64) error {
+	from := max(0, offset-primeBytes)
+	buf := make([]byte, offset-from)
+	if _, err := f.ReadAt(buf, from); err != nil && err != io.EOF {
+		return err
+	}
+	lines := bytes.Split(buf, []byte("\n"))
+	if from > 0 {
+		lines = lines[1:] // most likely the end of a line
+	}
+	for _, l := range lines {
+		in.parse(bytes.TrimSpace(l))
+	}
+	return nil
 }
 
 func (in *Ingester) parse(line []byte) (Hit, bool) {
@@ -189,6 +214,22 @@ func (in *Ingester) parse(line []byte) (Hit, bool) {
 	chars := MessageChars(r.Content, r.Attachments, r.Stickers) + CountChars(r.EmbedText)
 	if chars == 0 || chars > MaxMessageChars {
 		return Hit{}, false // nothing to count, or a pasted wall of text
+	}
+	if !r.Bot {
+		upload := r.Attachments > 0 || r.Stickers > 0
+		if !upload && numbersOnly(r.Content) {
+			return Hit{}, false
+		}
+		key := ""
+		if !upload {
+			key = repeatKey(r.Content)
+		}
+		if in.flood == nil {
+			in.flood = flood{}
+		}
+		if !in.flood.ok(r.AuthorID, id, r.Timestamp, key) {
+			return Hit{}, false // spam
+		}
 	}
 	return Hit{
 		MsgID:  id,
