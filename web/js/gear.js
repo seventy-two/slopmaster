@@ -99,6 +99,34 @@ export function drawGear(me) {
     drawBag(me);
 }
 
+/** How many tiers behind the worn gun is before a Gold Kit is suggested: fewer with one in the bag. */
+const BEHIND = 10, BEHIND_WITH_KIT = 5;
+
+/**
+ * drawRetune says, over a worn gun well behind the ladder, that a Gold
+ * Upgrade Kit raises its tier, with a button to use one (or buy one).
+ */
+export function drawRetune(st) {
+    const p = $('#retune'), me = st.me;
+    const gun = me.items.find((i) => i.equipped && i.kind === 'weapon');
+    const kits = me.items.filter((i) => i.thing === 'gold' && !i.why);
+    const t = gun?.retune;
+    const sold = st.shop.find((s) => s.thing === 'gold' && !s.deal);
+    const show = !!t && t.boss - gun.tier >= (kits.length ? BEHIND_WITH_KIT : BEHIND) && !!(kits.length || sold);
+    p.hidden = !show;
+    if (!show) return;
+    const poor = !kits.length && me.slopcoin < sold.price;
+    const key = JSON.stringify([gun.id, gun.tier, t, kits[0]?.id, kits.length, poor]);
+    if (p.dataset.key === key) return;
+    p.dataset.key = key;
+    const text = nums(el('span', 'ns-text'), `Your gun is tier ${fmt(gun.tier)} and you're on boss ${fmt(t.boss)}. A Gold Upgrade Kit takes it to tier ${fmt(t.to)}: ${fmt(t.gain)}% more damage.`);
+    const b = nums(el('button'), kits.length ? `Use one (${fmt(kits.length)})` : `Buy one: ${fmt(sold.price)}`);
+    b.disabled = poor;
+    if (poor) b.title = `Costs ${fmt(sold.price)} slopcoin`;
+    b.addEventListener('click', () => (kits.length ? act('/api/use', { id: kits[0].id }, b) : act('/api/buy', { thing: 'gold' }, b)));
+    p.replaceChildren(el('span', 'ns-label', 'Gun falling behind'), text, b);
+}
+
 /**
  * compactCard is the worn weapon in one short row: its picture, name and
  * damage. Everything else is on its hover card, or behind Expand.

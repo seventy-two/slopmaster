@@ -119,6 +119,29 @@ type ItemView struct {
 	// Tier is a weapon's tier: the ladder boss it dropped from (shown again
 	// from 16 Dec 2026, the user; 0 counts as 1).
 	Tier int `json:"tier,omitempty"`
+	// Retune is what a Gold Upgrade Kit would do for the worn weapon, when
+	// it would do anything.
+	Retune *RetuneView `json:"retune,omitempty"`
+}
+
+// RetuneView is how far the worn weapon's tier is behind its wearer's ladder
+// boss, and what the next Gold Upgrade Kit does about it (22 Dec 2026, the
+// user: people with old guns didn't know a kit raises their tier).
+type RetuneView struct {
+	Boss int `json:"boss"`
+	To   int `json:"to"`
+	Gain int `json:"gain"` // percent more damage
+}
+
+// withRetune adds that for a wearer on boss (from 1).
+func (v *ItemView) withRetune(w *game.Weapon, boss int) {
+	if w == nil || !w.Identified || !w.Power {
+		return
+	}
+	from := max(1, w.Tier)
+	if to := game.Retune(from, boss); to > from {
+		v.Retune = &RetuneView{Boss: boss, To: to, Gain: game.RetuneGain(from, to)}
+	}
 }
 
 // withVorpalDry adds the wearer's Vorpal and Mega Vorpal dry streaks to a

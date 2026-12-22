@@ -24,10 +24,12 @@ func TestGoldKitRetunes(t *testing.T) {
 	wearNew(t, s, "a", w)
 	_, err := s.db.Exec(`UPDATE users SET ladder = 7 WHERE id = 'a'`) // on boss 8
 	require.NoError(t, err)
+	assert.Equal(t, &RetuneView{Boss: 8, To: 8, Gain: 19}, wornGun(t, s, "a").Retune)
 	gold := give(t, s, "a", thing("gold"))
 	msg, err := s.Use("a", gold, t0)
 	require.NoError(t, err)
 	assert.Contains(t, msg, "from tier 3 to tier 8")
+	assert.Nil(t, wornGun(t, s, "a").Retune, "as high as it goes")
 	gold = give(t, s, "a", thing("gold"))
 	assert.Equal(t, "Your weapon's tier is already as high as your boss", find(mine(t, s, "a"), gold).Why)
 	_, err = s.Use("a", gold, t0)
@@ -90,4 +92,16 @@ func TestUpgradeKitStopsAtMaxSlots(t *testing.T) {
 	_, err = s.Use("a", kit2, t0)
 	refused(t, err, "the most slots")
 	assert.Contains(t, game.Things["upgrade"].Desc, fmt.Sprintf("up to %d", game.MaxSlots))
+}
+
+// wornGun is a player's worn weapon as the page gets it.
+func wornGun(t *testing.T, s *Store, user string) ItemView {
+	t.Helper()
+	for _, it := range mine(t, s, user).Items {
+		if it.Equipped && it.Kind == game.KindWeapon {
+			return it
+		}
+	}
+	t.Fatal("no worn weapon")
+	return ItemView{}
 }

@@ -13,6 +13,9 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Old guns, new tiers", []string{
+		"If your gun's tier is well behind the boss you're on, Gear now says so. A Gold Upgrade Kit raises a Weapon of Power by 10 tiers (up to your boss), and there's a button to use one, or buy one if you have none.",
+	}},
 	{"2026-12-22", "Clearer boss cards", []string{
 		"Poison, crits, echoes and Vorpal now sit down the right edge of both boss cards, always in that order: green means the boss is weak to it, red means it resists it, faded is normal. Hover or tap one for its name.",
 		"The raid boss's next attack, its clock, Rally and your heat each have their own box that never moves. A special rule gets a line of its own.",

@@ -235,6 +235,12 @@ func Retune(tier, boss int) int {
 	return max(tier, min(tier+GoldRetuneTiers, boss))
 }
 
+// RetuneGain is how much harder, in percent, a weapon hits after a Gold
+// Upgrade Kit takes it from one tier to another.
+func RetuneGain(from, to int) int {
+	return int(math.Round(100 * (TierMult(to)/TierMult(from) - 1)))
+}
+
 // MaxSlots is the most power-up slots a weapon can have; Upgrade Kits stop
 // there (the user's cap, 11 Dec 2026). A new Ultimate has 15.
 const MaxSlots = 20

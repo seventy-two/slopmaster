@@ -374,6 +374,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		v := itemView(it, vit.level, vit.grid)
 		if it.Equipped && it.Kind == game.KindWeapon {
 			v.withVorpalDry(it.Weapon, vit.grid, vorpalDry, megaDry)
+			v.withRetune(it.Weapon, ladder+1)
 		}
 		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit, noMedkits, ladder+1)
 		if !it.Equipped {

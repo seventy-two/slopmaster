@@ -36,7 +36,7 @@ import { term, tip } from './tips.js';
 import { drawBoss, drawMineFacts, drawSources, drawTop, drawTraits, weakMult } from './bosses.js';
 import { KO_MS, drawThreat } from './raid.js';
 import { drawPlayers } from './players.js';
-import { drawGear } from './gear.js';
+import { drawGear, drawRetune } from './gear.js';
 import { drawAdrenaline, drawFinds, drawJobs, drawLife, drawNextStep, lifeTip } from './you.js';
 import { drawExchange, drawPots, drawShop } from './market.js';
 import { drawFeed } from './feed.js';
@@ -116,6 +116,7 @@ export function draw(st) {
         // The bag, gear and shop are redrawn only when they change, so a
         // focused button or a click isn't lost to someone else's message.
         if (changed('gear', me.items)) drawGear(me);
+        drawRetune(st);
         if (changed('shop', [st.shop, me.slopcoin, me.deal_bought])) drawShop(st, me);
         if (changed('pots', st.pots)) drawPots(st);
     }
