@@ -333,23 +333,30 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
     #mine .card-head { grid-column: 1 / -1; }
     .mine-dmg:not([hidden]) { align-self: stretch; }
 }
-.dmg-head, .mine-dmg li { display: grid; grid-template-columns: minmax(0, 1fr) 4.6em 4.6em; gap: 0 8px; align-items: baseline; }
+.dmg-head, .mine-dmg li, .src-tip li { display: grid; grid-template-columns: minmax(0, 1fr) 4.6em 4.6em; gap: 0 8px; align-items: baseline; }
 .dmg-head h3 { margin: 0; }
 .dmg-head span { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
-.mine-dmg ul { list-style: none; margin: 4px 0 0; padding: 0; }
-.mine-dmg li {
+.mine-dmg ul, .src-tip ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.mine-dmg li, .src-tip li {
     position: relative; padding: 4px 0 5px; border-bottom: 1px solid var(--line); font-size: 14px; --src: var(--accent-2);
     background: linear-gradient(var(--src), var(--src)) 0 100% / var(--share) 3px no-repeat;
 }
-.mine-dmg .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mine-dmg .n { font: 600 16px/1 var(--num-font); text-align: right; }
-.mine-dmg .n.today, .mine-dmg .n.none { color: var(--muted); }
-.mine-dmg .src-poison { --src: var(--poison); }
-.mine-dmg .src-crit { --src: var(--crit); }
-.mine-dmg .src-echo, .mine-dmg .src-thorns { --src: var(--special); }
-.mine-dmg .src-vorpal { --src: var(--hp); }
-.mine-dmg .src-megavorpal { --src: var(--hp-hi); }
-.mine-dmg .src-earlier { --src: var(--muted); }
+.mine-dmg .name, .src-tip .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mine-dmg .n, .src-tip .n { font: 600 16px/1 var(--num-font); text-align: right; }
+.mine-dmg .n.today, .mine-dmg .n.none, .src-tip .n.today { color: var(--muted); }
+:is(.mine-dmg, .src-tip) .src-poison { --src: var(--poison); }
+:is(.mine-dmg, .src-tip) .src-crit { --src: var(--crit); }
+:is(.mine-dmg, .src-tip) .src-echo, :is(.mine-dmg, .src-tip) .src-thorns { --src: var(--special); }
+:is(.mine-dmg, .src-tip) .src-vorpal { --src: var(--hp); }
+:is(.mine-dmg, .src-tip) .src-megavorpal { --src: var(--hp-hi); }
+:is(.mine-dmg, .src-tip) .src-earlier { --src: var(--muted); }
+:is(.mine-dmg, .src-tip) .src-rally { --src: var(--coin); }
+/* The same breakdown on hover, for each player in the raid's Top damage. */
+.tip.card-tip:has(.src-tip) { width: min(300px, calc(100vw - 16px)); }
+.src-tip { padding: 9px 11px 10px; border: 1px solid var(--accent); }
+.src-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.src-tip li { grid-template-columns: minmax(0, 1fr) 4.4em 2.8em; }
+.src-tip li:last-child { border-bottom: 0; }
 /* Logged out on a very wide screen: the raid boss at 2x, with a bigger name and bar. */
 @media (min-width: 1900px) {
     .guest #raid .sprite { width: 224px; height: 260px; }
@@ -1362,7 +1369,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .bag-kind { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bag-kind .bag-fold { font: inherit; font-size: 10px; letter-spacing: 0.06em; padding: 2px 8px; min-height: 0; }
 .bagtabs .dot { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; background: #ff4d6d; box-shadow: 0 0 6px #ff4d6d; }
-.bag-rest { margin-top: 4px; }
 .bag-mini li.new .fold-name { text-decoration: underline 2px color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
 .bag-mini {
     list-style: none; margin: 0 0 6px; padding: 0;

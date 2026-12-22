@@ -65,7 +65,7 @@ type sourceDmg struct {
 // also when the hit killed a boss and only its overflow is on this one.
 func bookBossDmg(q querier, user string, by []sourceDmg) error {
 	var ladder int
-	var on, booked, total int64
+	var on, booked int64
 	if err := q.QueryRow(`SELECT ladder, ladder_dmg FROM users WHERE id = ?`, user).Scan(&ladder, &on); err != nil {
 		return err
 	}
@@ -75,29 +75,111 @@ func bookBossDmg(q querier, user string, by []sourceDmg) error {
 	if err := q.QueryRow(`SELECT COALESCE(SUM(n), 0) FROM boss_dmg WHERE user = ? AND ladder = ?`, user, ladder).Scan(&booked); err != nil {
 		return err
 	}
-	for _, s := range by {
-		total += s.n
-	}
-	left := on - booked
-	if left <= 0 || total <= 0 {
-		return nil
-	}
-	fresh := left
-	for i, s := range by {
-		n := int64(float64(fresh) * (float64(s.n) / float64(total)))
-		if n = min(n, left); i == len(by)-1 {
-			n = left // the rounding goes on the last
-		}
-		left -= n
-		if n == 0 {
-			continue
-		}
+	for _, s := range shareOut(on-booked, by) {
 		if _, err := q.Exec(`INSERT INTO boss_dmg (user, ladder, source, n) VALUES (?, ?, ?, ?)
-			ON CONFLICT (user, ladder, source) DO UPDATE SET n = n + excluded.n`, user, ladder, s.source, n); err != nil {
+			ON CONFLICT (user, ladder, source) DO UPDATE SET n = n + excluded.n`, user, ladder, s.source, s.n); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// shareOut splits what a hit did, n, between its sources in proportion, to
+// the last point.
+func shareOut(n int64, by []sourceDmg) []sourceDmg {
+	var total int64
+	some := []sourceDmg{}
+	for _, s := range by {
+		if s.n > 0 {
+			some = append(some, s)
+			total += s.n
+		}
+	}
+	if n <= 0 || total <= 0 {
+		return nil
+	}
+	left := n
+	for i := range some {
+		some[i].n = min(left, int64(float64(n)*(float64(some[i].n)/float64(total))))
+		left -= some[i].n
+	}
+	some[len(some)-1].n += left // the rounding goes on the last
+	return some
+}
+
+// bookRaidDmg notes where a player's damage on raid boss idx came from, after
+// a hit on it was dealt: what's new in their raid_dmg is shared out by the
+// hit's sources, so the rows always add up to it, whatever Overheat held
+// back or the boss's last hit point cut off. Only the newest boss is kept.
+func bookRaidDmg(q querier, idx int, user string, by []sourceDmg) error {
+	var fresh int64
+	if err := q.QueryRow(`SELECT COALESCE((SELECT dmg FROM raid_dmg WHERE raid = ?1 AND user = ?2), 0)
+		- COALESCE((SELECT SUM(n) FROM raid_src WHERE raid = ?1 AND user = ?2), 0)`, idx, user).Scan(&fresh); err != nil {
+		return err
+	}
+	if _, err := q.Exec(`DELETE FROM raid_src WHERE raid < ?`, idx); err != nil {
+		return err
+	}
+	for _, s := range shareOut(fresh, by) {
+		if _, err := q.Exec(`INSERT INTO raid_src (raid, user, source, n) VALUES (?, ?, ?, ?)
+			ON CONFLICT (raid, user, source) DO UPDATE SET n = n + excluded.n`, idx, user, s.source, s.n); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RaidHitter is a player in the raid's Top damage, and where theirs came
+// from, biggest first.
+type RaidHitter struct {
+	TopHit
+	Sources []RaidSource `json:"sources"`
+}
+
+// RaidSource is one line of a player's raid damage breakdown.
+type RaidSource struct {
+	Source string `json:"source"`
+	Name   string `json:"name"`
+	N      int64  `json:"n"`
+}
+
+// raidTop is the ten who did most to raid boss idx.
+func (s *Store) raidTop(idx int) ([]RaidHitter, error) {
+	rows, err := s.db.Query(`SELECT u.name, r.dmg, COALESCE(x.source, ''), COALESCE(x.n, 0) FROM
+		(SELECT r.user, r.dmg, u.name FROM raid_dmg r JOIN users u ON u.id = r.user WHERE r.raid = ?1 AND r.dmg > 0 ORDER BY r.dmg DESC, u.name LIMIT 10) r
+		JOIN users u ON u.id = r.user LEFT JOIN raid_src x ON x.raid = ?1 AND x.user = r.user
+		ORDER BY r.dmg DESC, u.name, r.user, x.n DESC, x.source`, idx)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := sourceNames()
+	out := []RaidHitter{}
+	for rows.Next() {
+		var t TopHit
+		var x RaidSource
+		if err := rows.Scan(&t.Name, &t.Dmg, &x.Source, &x.N); err != nil {
+			return nil, err
+		}
+		if len(out) == 0 || out[len(out)-1].TopHit != t {
+			out = append(out, RaidHitter{t, []RaidSource{}})
+		}
+		if x.N > 0 {
+			x.Name = names[x.Source]
+			h := &out[len(out)-1]
+			h.Sources = append(h.Sources, x)
+		}
+	}
+	return out, rows.Err()
+}
+
+// sourceNames is every damage source's name for the page.
+func sourceNames() map[string]string {
+	names := map[string]string{"earlier": "Earlier hits"}
+	for _, src := range ledgerSources {
+		names[src.key] = src.name
+	}
+	return names
 }
 
 // SourceView is one line of Your boss's damage breakdown.
@@ -120,10 +202,7 @@ func (s *Store) bossSources(user string, now time.Time) ([]SourceView, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	names := map[string]string{"earlier": "Before this was counted"}
-	for _, src := range ledgerSources {
-		names[src.key] = src.name
-	}
+	names := sourceNames()
 	names["vorpal"] = "Vorpal" // Thunderclap is for the raid boss only
 	out := []SourceView{}
 	for rows.Next() {
@@ -140,7 +219,7 @@ func (s *Store) bossSources(user string, now time.Time) ([]SourceView, error) {
 // ledgerHit splits a message's damage by source: Vorpal/Thunderclap slices
 // (megaBites of them Mega Vorpal's; ladderMega says whose ldVorpal is)
 // and Rally's extra (raid), echoes, and the rest as a crit or direct hit.
-func ledgerHit(q querier, user string, at time.Time, rd, ld, bites, megaBites, rally, echoR, echoL, ldVorpal int64, ladderMega, crit, lcrit bool) error {
+func ledgerHit(q querier, raidIdx int, user string, at time.Time, rd, ld, bites, megaBites, rally, echoR, echoL, ldVorpal int64, ladderMega, crit, lcrit bool) error {
 	kind := func(c bool) string {
 		if c {
 			return "crit"
@@ -150,7 +229,12 @@ func ledgerHit(q querier, user string, at time.Time, rd, ld, bites, megaBites, r
 	var kv []any
 	if rd > 0 {
 		echoR = min(echoR, max(0, rd-bites-rally))
-		kv = append(kv, "raid:vorpal", bites-megaBites, "raid:megavorpal", megaBites, "raid:rally", rally, "raid:echo", echoR, "raid:"+kind(crit), max(0, rd-bites-rally-echoR))
+		rest := max(0, rd-bites-rally-echoR)
+		kv = append(kv, "raid:vorpal", bites-megaBites, "raid:megavorpal", megaBites, "raid:rally", rally, "raid:echo", echoR, "raid:"+kind(crit), rest)
+		// Rally's extra isn't the hitter's: it went to the ralliers.
+		if err := bookRaidDmg(q, raidIdx, user, []sourceDmg{{"vorpal", bites - megaBites}, {"megavorpal", megaBites}, {"echo", echoR}, {kind(crit), rest}}); err != nil {
+			return err
+		}
 	}
 	if ld > 0 {
 		echoL = min(echoL, max(0, ld-ldVorpal))

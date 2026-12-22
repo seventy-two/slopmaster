@@ -58,9 +58,11 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		} else if v.out {
 			t.raid = 0
 		}
-		if idx, _, _, err := currentRaid(tx); err != nil {
+		idx, _, _, err := currentRaid(tx)
+		if err != nil {
 			return 0, err
-		} else if ok, err := raidArrived(tx, idx, now); err != nil {
+		}
+		if ok, err := raidArrived(tx, idx, now); err != nil {
 			return 0, err
 		} else if !ok {
 			t.raid = 0 // the next raid boss isn't here yet (T6)
@@ -77,6 +79,9 @@ func (s *Store) ApplyPoison(now time.Time) (int, error) {
 		// Booked at what landed: a tick cut short by a kill only counts its
 		// part (B6).
 		if err := ledger(tx, t.user, now, "raid:"+t.kind, landed, "ladder:"+t.kind, t.ladder); err != nil {
+			return 0, err
+		}
+		if err := bookRaidDmg(tx, idx, t.user, []sourceDmg{{t.kind, landed}}); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, ?, ?)`,

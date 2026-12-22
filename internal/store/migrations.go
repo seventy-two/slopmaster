@@ -369,6 +369,18 @@ var migrations = []string{
 	// 38: Mega Vorpal's own dry streak (22 Dec 2026, the user): messages that
 	// rolled for it since the last one.
 	`ALTER TABLE users ADD COLUMN mega_dry INTEGER NOT NULL DEFAULT 0;`,
+	// 39: where each player's damage on the raid boss came from (22 Dec 2026,
+	// the user), for a hover on Top damage. Only the boss that's up is kept;
+	// what's on it already is "earlier".
+	`CREATE TABLE raid_src (
+		raid INTEGER NOT NULL,
+		user TEXT NOT NULL,
+		source TEXT NOT NULL, -- as in the ledger's raid:<source>
+		n INTEGER NOT NULL,
+		PRIMARY KEY (raid, user, source)
+	 );
+	 INSERT INTO raid_src (raid, user, source, n) SELECT raid, user, 'earlier', dmg FROM raid_dmg
+		WHERE dmg > 0 AND raid = (SELECT MAX(idx) FROM raids);`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

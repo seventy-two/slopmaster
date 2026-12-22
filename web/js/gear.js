@@ -182,19 +182,22 @@ let bagAll = localStorage.getItem(ALL_KEY) === '1';
  * Which kinds show as full cards (expanded) rather than short lines, per
  * mode, kept between visits (21 Dec 2026, the user: every section can be
  * opened or folded in both modes). Show all starts every kind expanded;
- * tabs start every kind folded.
+ * tabs start every kind folded but weapons. Folded is short lines only (weapons
+ * kept a row of cards, so with a few the button did nothing; 22 Dec 2026).
  */
 const FOLD_KEY = { all: 'slop:bag-folded-all', tab: 'slop:bag-open-tab' };
 function foldSet(mode) {
     try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY[mode]) || '[]')); } catch { return new Set(); }
 }
+/** foldKey is what a section's fold is kept as: in tabs, weapons start open and so note being shut. */
+const foldKey = (mode, kind) => (mode === 'tab' && kind === 'weapon' ? 'weapon-shut' : kind);
 function isOpen(mode, kind) {
-    const has = foldSet(mode).has(kind);
-    return mode === 'all' ? !has : has;
+    const has = foldSet(mode).has(foldKey(mode, kind));
+    return mode === 'all' || kind === 'weapon' ? !has : has;
 }
 function flipOpen(mode, kind) {
-    const set = foldSet(mode);
-    if (set.has(kind)) set.delete(kind); else set.add(kind);
+    const set = foldSet(mode), key = foldKey(mode, kind);
+    if (set.has(key)) set.delete(key); else set.add(key);
     localStorage.setItem(FOLD_KEY[mode], JSON.stringify([...set]));
 }
 /** foldButton is a section's Expand/Collapse toggle. */
@@ -301,10 +304,10 @@ export function drawBag(me) {
 }
 
 /**
- * bagGroup appends one kind's things to the bag: weapons as cards along the
- * top row and short lines under them, the rest as short lines. With full
- * (Show all, 20 Dec 2026, players: "three clicks to equip something"), every
- * one is a whole card with its buttons, as in Season 2.
+ * bagGroup draws one kind of thing: folded, a short line each (hover for the
+ * card, click to wear or sell); with full, every one a whole card with its
+ * buttons, as in Season 2 (20 Dec 2026, players: "three clicks to equip
+ * something").
  */
 function bagGroup(bag, kind, these, full = false) {
     const group = el('div', 'bag-group');
@@ -326,20 +329,6 @@ function bagGroup(bag, kind, these, full = false) {
         }
         group.append(ul);
         bag.append(group);
-    } else if (kind === 'weapon') {
-        const ul = el('ul', 'bag');
-        for (const same of groups.values()) {
-            const li = el('li');
-            li.append(itemCard(same[0], { count: same.length, fresh: fresh(same), fold: true }));
-            ul.append(li);
-        }
-        group.append(ul);
-        const fit = topRowOnly(group, ul, groups);
-        bag.append(group);
-        // Fold the weapons at once, not when the resize observer gets round to
-        // it a frame later: until then every weapon was a full card, the bag
-        // was a screen taller, and the page jumped and played effects off target.
-        fit();
     } else {
         const mini = el('ul', 'bag-mini');
         for (const same of groups.values()) {
@@ -351,27 +340,6 @@ function bagGroup(bag, kind, these, full = false) {
         bag.append(group);
     }
     return group;
-}
-
-/**
- * topRowOnly keeps the weapons group tidy: only as many full cards as fit on
- * the first row; the rest are short lines underneath (hover for the card,
- * click to wear or sell), like a folded group. Re-done as the width changes;
- * returns the fitting, to run once the group is on the page.
- */
-function topRowOnly(group, ul, groups) {
-    const rest = el('ul', 'bag-mini bag-rest');
-    const minis = [...groups.values()].map((same) => miniItem(same[0], same.length));
-    rest.append(...minis);
-    const fit = () => {
-        const cols = getComputedStyle(ul).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
-        [...ul.children].forEach((li, i) => { li.hidden = i >= cols; });
-        minis.forEach((li, i) => { li.hidden = i < cols; });
-        rest.hidden = minis.length <= cols;
-    };
-    new ResizeObserver(fit).observe(ul);
-    group.append(rest);
-    return fit;
 }
 
 /**

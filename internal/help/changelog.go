@@ -13,6 +13,10 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Who did what to the raid boss", []string{
+		"Point at (or tap) a name in the raid's Top damage to see where their damage came from: crits, poison, Vorpal, Rally and so on. Damage done before this went live shows as one line.",
+		"Fixed: Collapse on your weapons did nothing if you only had a few. It now folds them all into short lines, and the Weapons tab starts expanded.",
+	}},
 	{"2026-12-22", "Dry spells pay off", []string{
 		"Go more than 200 messages without a Vorpal and the next one hits harder: twice as hard at 400, three times at 600, with no upper limit. Up to 200 it's the same as before.",
 		"What's left over after killing your boss carries on to the next ones. A 2x Vorpal on a half-dead boss (past the wall) kills it, kills the next and takes half off the third.",

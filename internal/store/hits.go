@@ -455,6 +455,13 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	if err != nil {
 		return err
 	}
+	if rallyExtra > 0 { // each rallier's part, under their name
+		for _, r := range ralliers {
+			if err := bookRaidDmg(tx, raidIdx, r.id, []sourceDmg{{"rally", 1}}); err != nil {
+				return err
+			}
+		}
+	}
 	// What Overheat held back never hit the raid boss (R4): the feed and
 	// the ledger count what got through, and the feed says it overheated.
 	if res.overheat > 0 {
@@ -504,7 +511,7 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	}
 
 	// The season ledger (M7): this message's damage by where it came from.
-	if err := ledgerHit(tx, h.UserID, h.At, rd, ld, bites, megaBites, rallyExtra, echoedR, echoedL, ldVorpal, ladderMega, crit, lcrit); err != nil {
+	if err := ledgerHit(tx, raidIdx, h.UserID, h.At, rd, ld, bites, megaBites, rallyExtra, echoedR, echoedL, ldVorpal, ladderMega, crit, lcrit); err != nil {
 		return err
 	}
 
@@ -638,6 +645,9 @@ func applyVoice(tx *sql.Tx, h ingest.Hit, lo, lr game.Loadout, raidBoss game.Bos
 		return err
 	}
 	if err := ledger(tx, h.UserID, h.At, "raid:voice", rd, "ladder:voice", ld); err != nil {
+		return err
+	}
+	if err := bookRaidDmg(tx, idx, h.UserID, []sourceDmg{{"voice", landed}}); err != nil {
 		return err
 	}
 	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, kind, at) VALUES (?, ?, ?, ?, 0, 'voice', ?)`,

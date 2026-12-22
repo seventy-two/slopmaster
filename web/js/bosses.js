@@ -2,7 +2,7 @@
 import { sprite } from './pfx.js';
 import { bossSVG } from './sprite.js';
 import { $, el, fmt, nums, short } from './util.js';
-import { term, tip } from './tips.js';
+import { term, tip, tipCard } from './tips.js';
 
 const prevBoss = new WeakMap(); // card -> boss name shown, to animate a new arrival
 
@@ -130,16 +130,38 @@ export function drawSources(sources) {
     }));
 }
 
+/** raidSources is a hitter's hover card: their damage on this raid boss by where it came from. */
+function raidSources(t) {
+    const card = el('div', 'src-tip');
+    const head = el('div', 'src-head');
+    head.append(el('b', '', t.name), el('span', 'n', short(t.dmg)));
+    const ul = el('ul');
+    for (const x of t.sources) {
+        const li = el('li', `src-${x.source}`), pct = (100 * x.n) / t.dmg;
+        li.style.setProperty('--share', `${pct}%`);
+        li.append(el('span', 'name', x.name), el('span', 'n', short(x.n)), el('span', 'n today', pct < 1 ? '<1%' : `${Math.round(pct)}%`));
+        ul.append(li);
+    }
+    card.append(head, ul);
+    return card;
+}
+
+/** drawTop lists who has done most to the raid boss; each has a breakdown on hover. */
 export function drawTop(top, meName) {
     const ol = $('#raid-top');
-    ol.replaceChildren();
     if (!top.length) {
-        ol.append(el('li', 'empty', 'Nobody has hit it yet.'));
+        ol.replaceChildren(el('li', 'empty', 'Nobody has hit it yet.'));
         return;
     }
-    for (const t of top) {
-        const li = el('li', t.name === meName ? 'me' : '');
-        li.append(el('span', '', t.name), el('span', 'n', short(t.dmg)));
-        ol.append(li);
-    }
+    // Each player keeps their row, so a new message doesn't shut an open breakdown.
+    const rows = new Map([...ol.children].map((li) => [li.dataset.name, li]));
+    const now = top.map((t) => {
+        const li = rows.get(t.name) || el('li');
+        li.dataset.name = t.name;
+        li.classList.toggle('me', t.name === meName);
+        li.replaceChildren(el('span', '', t.name), el('span', 'n', short(t.dmg)));
+        tipCard(li, () => raidSources(t));
+        return li;
+    });
+    if (now.length !== ol.children.length || now.some((li, i) => ol.children[i] !== li)) ol.replaceChildren(...now);
 }

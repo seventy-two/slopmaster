@@ -20,7 +20,7 @@ var ChannelName = "#bot-garbage"
 type State struct {
 	Channel string       `json:"channel"`
 	Raid    BossView     `json:"raid"`
-	RaidTop []TopHit     `json:"raid_top"`
+	RaidTop []RaidHitter `json:"raid_top"`
 	Players []PlayerView `json:"players"`
 	Me      *MeView      `json:"me"`
 	Hits    []HitView    `json:"hits"`
@@ -39,7 +39,7 @@ type State struct {
 
 // State reads the game for the page; user is the logged-in player or "".
 func (s *Store) State(user string, now time.Time) (*State, error) {
-	st := &State{Channel: ChannelName, RaidTop: []TopHit{}, Hits: []HitView{}, Kills: []KillView{}}
+	st := &State{Channel: ChannelName, RaidTop: []RaidHitter{}, Hits: []HitView{}, Kills: []KillView{}}
 	idx, dmg, raid, err := raidAt(s.db, now)
 	if err != nil {
 		return nil, err
@@ -110,26 +110,14 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 		st.Shop = append(st.Shop, ShopView{Thing: thing, Name: t.Name, Desc: t.Desc, Price: price, Kind: t.Kind, Deal: true})
 	}
 
-	rows, err := s.db.Query(`SELECT u.name, r.dmg FROM raid_dmg r JOIN users u ON u.id = r.user
-		WHERE r.raid = ? AND r.dmg > 0 ORDER BY r.dmg DESC, u.name LIMIT 10`, idx)
-	if err != nil {
+	if st.RaidTop, err = s.raidTop(idx); err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var t TopHit
-		if err := rows.Scan(&t.Name, &t.Dmg); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		st.RaidTop = append(st.RaidTop, t)
-	}
-	rows.Close()
-
 	if st.Players, err = s.players(now); err != nil {
 		return nil, err
 	}
 
-	rows, err = s.db.Query(`SELECT id, user, name, kind, raid, ladder, crit, vorpal, found, special, at FROM hits ORDER BY id DESC LIMIT 100`)
+	rows, err := s.db.Query(`SELECT id, user, name, kind, raid, ladder, crit, vorpal, found, special, at FROM hits ORDER BY id DESC LIMIT 100`)
 	if err != nil {
 		return nil, err
 	}
