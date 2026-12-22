@@ -181,3 +181,21 @@ func TestSeasonData(t *testing.T) {
 		assert.NotEqual(t, "seasons", sec.ID, "the season's numbers have their own tab")
 	}
 }
+
+// TestBestiaryCountsOnlyKills: a raid boss that got away isn't a kill.
+func TestBestiaryCountsOnlyKills(t *testing.T) {
+	for outcome, want := range map[game.RaidOutcome]int{game.Killed: 1, game.Wounded: 0, game.Escaped: 0} {
+		s := openTestStore(t)
+		require.NoError(t, s.Apply([]ingest.Hit{hit(1, "a", 1)}, ingest.Cursor{}))
+		killRaidNow(t, s, "a")
+		_, err := s.db.Exec(`UPDATE kills SET outcome = ? WHERE kind = 'raid'`, outcome)
+		require.NoError(t, err)
+		cast, err := s.Cast("a", t0.Add(time.Hour))
+		require.NoError(t, err)
+		kills := 0
+		for _, c := range cast {
+			kills += c.Kills
+		}
+		assert.Equal(t, want, kills, outcome)
+	}
+}

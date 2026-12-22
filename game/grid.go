@@ -111,7 +111,7 @@ type Ability string
 const (
 	ExtraBarrel  Ability = "extrabarrel"
 	FirstStrike  Ability = "firststrike"
-	Finisher     Ability = "finisher"
+	Finisher     Ability = "finisher" // "Coup de Grâce" to players: the Finisher is a raid's last hit
 	GiantKiller  Ability = "giantkiller"
 	Climber      Ability = "climber"
 	LoadedDice   Ability = "loadeddice"
@@ -171,7 +171,7 @@ var GridAbilities = []GridAbility{
 	{ID: ExtraBarrel, Name: "Extra Barrel", Text: "+1 power-up slot on any Weapon of Power you wear", Kind: GridDamage, Big: true},
 	{ID: "heavyrounds", Name: "Heavy Rounds", Text: "+12% gun damage", Kind: GridDamage, add: func(g *Grid) { g.Damage += 12 }},
 	{ID: FirstStrike, Name: "First Strike", Text: "Your first message on each raid boss hits twice", Kind: GridDamage},
-	{ID: Finisher, Name: "Finisher", Text: "+25% damage to bosses below 20% HP", Kind: GridDamage},
+	{ID: Finisher, Name: "Coup de Grâce", Text: "+25% damage to bosses below 20% HP", Kind: GridDamage},
 	{ID: GiantKiller, Name: "Giant Killer", Text: "+15% damage to raid bosses", Kind: GridDamage},
 	{ID: Climber, Name: "Climber", Text: "+15% damage to your own boss", Kind: GridDamage},
 	{ID: LoadedDice, Name: "Loaded Dice", Text: "Your echoes can crit", Kind: GridCrits, Big: true},

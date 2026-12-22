@@ -13,6 +13,11 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Small fixes", []string{
+		"The bestiary no longer counts raid bosses that got away as kills, so some of your counts may go down.",
+		"The Slop Grid's Finisher ability is now called Coup de Grâce, so it isn't confused with the Finisher, who lands the last hit on a raid boss. It works the same.",
+		"Evelyn's raid posts now say when a boss got away, instead of always saying she was defeated.",
+	}},
 	{"2026-12-22", "Clearer Help", []string{
 		"Help has been rewritten in shorter sections and plainer words, and everything in it was checked against the game. Descriptions, hovers and messages got the same treatment.",
 		"Some descriptions were wrong or left things out. For example, Lucky Charm only works if your gun already has Lucky on it, and Trophy is +25% drop luck.",

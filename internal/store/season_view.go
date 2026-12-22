@@ -68,11 +68,13 @@ func variantOf(name string) game.Variant {
 func (s *Store) Cast(user string, now time.Time) ([]CastView, error) {
 	m := castMet{seen: map[string]map[game.Variant]bool{}, kills: map[string]int{}}
 	// Raid bosses: those that have turned up (logged out), or those the
-	// viewer hit; kills are the finished ones they hit.
+	// viewer hit; kills are the ones they hit that went down (not those that
+	// got away).
 	q := `SELECT r.idx, r.variant, r.ended IS NOT NULL FROM raids r WHERE r.started <= ?`
 	args := []any{now.Unix()}
 	if user != "" {
-		q = `SELECT r.idx, r.variant, r.ended IS NOT NULL FROM raids r JOIN raid_dmg d ON d.raid = r.idx AND d.user = ? AND d.dmg > 0`
+		q = `SELECT r.idx, r.variant, r.ended IS NOT NULL AND NOT EXISTS (SELECT 1 FROM kills k WHERE k.kind = 'raid' AND k.boss_idx = r.idx AND k.outcome IN ('wounded', 'escaped'))
+			FROM raids r JOIN raid_dmg d ON d.raid = r.idx AND d.user = ? AND d.dmg > 0`
 		args = []any{user}
 	}
 	rows, err := s.db.Query(q, args...)
