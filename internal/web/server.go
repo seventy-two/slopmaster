@@ -67,6 +67,7 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("POST /api/sell", s.sell)
 	s.mux.HandleFunc("POST /api/buy", s.buy)
 	s.mux.HandleFunc("POST /api/pot/add", s.potAdd)
+	s.mux.HandleFunc("POST /api/pot/weapons", s.potWeapons)
 	s.mux.HandleFunc("POST /api/pot/melt", s.potMelt)
 	s.mux.HandleFunc("POST /api/exchange/list", s.list)
 	s.mux.HandleFunc("POST /api/exchange/buy", s.buyListing)

@@ -49,7 +49,14 @@ function weaponTools(these) {
         if (!n) return toast(`No weapons without power-ups up to ${SELL_UPTO[r]}.`, true);
         confirmTwice(sell, `Sell ${n}?`, () => act('/api/sellunknown', { up_to: r }, sell));
     });
-    box.append(sell, pick);
+    const pot = tip(el('button', 'forge', 'Pot'), 'Put every weapon with no power-ups slotted up to the rarity picked into the weapon pot, identified or not.');
+    pot.addEventListener('click', () => {
+        const r = Number(pick.value);
+        const n = bare.filter((i) => i.pot && i.rarity <= r).length;
+        if (!n) return toast(`No weapons for the pot up to ${SELL_UPTO[r]}.`, true);
+        confirmTwice(pot, `Pot ${n}?`, () => act('/api/pot/weapons', { id: 0, up_to: r }, pot));
+    });
+    box.append(sell, pot, pick);
     return box;
 }
 

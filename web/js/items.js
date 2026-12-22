@@ -290,7 +290,7 @@ export function itemCard(it, { count = 1, fresh = false, column = false, fold = 
     box.append(lines);
     const slotted = slots ? slotList(it.powerups, slots, fold ? it.id : 0) : null;
     if (slotted) box.append(slotted);
-    if (it.source && !it.equipped && it.kind !== 'artefact') box.append(el('div', 'source', `From ${it.source.replace(/^a (?=[AEIOU])/, 'an ')}`));
+    if (it.source && !it.equipped && it.kind !== 'artefact') box.append(el('div', 'source', `From ${it.source.replace(/^a (?=[AEIOU])/, 'an ')}${it.from_pot ? ' (can\'t go back in the pot)' : ''}`));
     if (it.action) {
         const row = el('div', 'item-actions');
         const b = el('button', '', it.action);

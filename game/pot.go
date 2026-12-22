@@ -3,7 +3,12 @@ package game
 // The Melting Pot (Season 3, 20 Dec 2026, the user's design; it replaces the
 // Forge). Power-ups (or, in the second pot, artefacts) from the bag go in for
 // points by how rare they are; Melt empties the pot into the best chest its
-// points reach. Anything short of the next chest is lost.
+// points reach. Anything short of the next chest is lost. A melt makes
+// PotChests of the chest, and there's a third pot for weapons (22 Dec 2026,
+// the user). What comes out can't go back in (Item.NoPot).
+
+// PotChests is how many chests (and keys) one melt makes.
+const PotChests = 3
 
 // PotTier is a chest the Melting Pot can make.
 type PotTier struct {
@@ -13,7 +18,7 @@ type PotTier struct {
 	Name   string `json:"name"`
 }
 
-// PowerUpPot and ArtefactPot are the pots' chests, cheapest first. The
+// PowerUpPot, ArtefactPot and WeaponPot are the pots' chests, cheapest first. The
 // cheapest is the ordinary chest with its key.
 var (
 	PowerUpPot = []PotTier{
@@ -27,6 +32,12 @@ var (
 		{50, "artchest2", "", "Rare Artefact Chest"},
 		{120, "artchest3", "", "Epic Artefact Chest"},
 		{300, "artchest4", "", "Legendary Artefact Chest"},
+	}
+	WeaponPot = []PotTier{
+		{50, "crate", "crowbar", "Weapons Crate"},
+		{200, "crate7", "", "Ancient Crate"},
+		{500, "crate8", "", "Legendary Crate"},
+		{2500, "crate9", "", "Ultimate Crate"},
 	}
 )
 
@@ -61,6 +72,30 @@ func PotPoints(id string) int {
 				return 60
 			}
 		}
+	}
+	return 0
+}
+
+// weaponPot is a weapon's points by rarity: about a tenth of its slopcoin.
+var weaponPot = []int{1, 1, 2, 3, 5, 10, 20, 50, 100, 500}
+
+// WeaponPotPoints is what a weapon of a rarity is worth in the Weapon Pot.
+func WeaponPotPoints(r Rarity) int {
+	if r < Junk || r > Ultimate {
+		return 1
+	}
+	return weaponPot[r]
+}
+
+// PotPointsOf is what an item is worth in its pot; 0 if it can't go in.
+func PotPointsOf(it Item) int {
+	switch {
+	case it.NoPot:
+		return 0
+	case it.Kind == KindWeapon:
+		return WeaponPotPoints(it.Rarity)
+	case it.Kind == KindPowerUp, it.Kind == KindArtefact:
+		return PotPoints(it.Thing)
 	}
 	return 0
 }

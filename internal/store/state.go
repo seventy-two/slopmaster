@@ -340,9 +340,8 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		if !it.Equipped {
 			v.Sell = sellValue(it)
 			v.Listable = Listable(it) == ""
-			if it.Kind == game.KindPowerUp || it.Kind == game.KindArtefact {
-				v.Pot = game.PotPoints(it.Thing)
-			}
+			v.Pot = game.PotPointsOf(it.Item)
+			v.FromPot = it.NoPot
 		}
 		m.Items = append(m.Items, v)
 	}

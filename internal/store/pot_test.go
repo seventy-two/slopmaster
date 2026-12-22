@@ -55,19 +55,19 @@ func TestMeltingPot(t *testing.T) {
 
 	st, err := s.State("a", t0)
 	require.NoError(t, err)
-	require.Len(t, st.Pots, 2)
+	require.Len(t, st.Pots, 3)
 	assert.Equal(t, 40, st.Pots[0].Points)
 	assert.Equal(t, 16, st.Pots[0].N)
 	assert.Zero(t, st.Pots[1].Points)
 
 	msg, err = s.PotMelt("a", game.KindPowerUp, t0)
 	require.NoError(t, err)
-	assert.Equal(t, "The pot melts 40 points into a Power-up Chest and its Orange Key.", msg)
+	assert.Equal(t, "The pot melts 40 points into 3 Power-up Chests and 3 Orange Keys.", msg)
 	got := map[string]int{}
 	for _, it := range mine(t, s, "a").Items {
 		got[it.Thing]++
 	}
-	assert.Equal(t, map[string]int{"pupchest": 1, "orangekey": 1, "dd": 1}, got, "every power-up went in")
+	assert.Equal(t, map[string]int{"pupchest": 3, "orangekey": 3, "dd": 1}, got, "every power-up went in")
 	st, err = s.State("a", t0)
 	require.NoError(t, err)
 	assert.Zero(t, st.Pots[0].Points, "melting empties the pot")
@@ -81,5 +81,77 @@ func TestMeltingPot(t *testing.T) {
 	require.NoError(t, err)
 	msg, err = s.PotMelt("a", game.KindArtefact, t0)
 	require.NoError(t, err)
-	assert.Equal(t, "The pot melts 50 points into a Rare Artefact Chest.", msg)
+	assert.Equal(t, "The pot melts 50 points into 3 Rare Artefact Chests.", msg)
+}
+
+// TestWeaponPot: spare weapons go in by rarity, one at a time or all the
+// plain ones up to a rarity; a melt makes three crates, and what's in them
+// can't go back in, even by way of the Exchange.
+func TestWeaponPot(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.Apply([]ingest.Hit{hit(1, "a", 10)}, ingest.Cursor{}))
+	gun := func(r game.Rarity, pups ...string) int64 {
+		it := weapon(0, true, pups...)
+		it.Rarity = r
+		return give(t, s, "a", it)
+	}
+	worn := gun(game.Ultimate)
+	_, err := s.Use("a", worn, t0)
+	require.NoError(t, err)
+	_, err = s.PotWeapons("a", worn, 0)
+	refused(t, err, "isn't in your bag")
+	gun(game.Ancient)
+	gun(game.Mythic)
+	leg := gun(game.Legendary)
+	slotted := gun(game.Ancient, "damage")
+
+	msg, err := s.PotWeapons("a", 0, game.Ancient)
+	require.NoError(t, err)
+	assert.Equal(t, "2 weapons into the pot for 70 points (70 in all).", msg)
+	_, err = s.PotWeapons("a", 0, game.Ancient)
+	refused(t, err, "No weapons without power-ups")
+	msg, err = s.PotWeapons("a", leg, 0)
+	require.NoError(t, err)
+	assert.Contains(t, msg, "1 weapon into the pot for 100 points (170 in all)")
+	_, err = s.PotWeapons("a", slotted, 0)
+	require.NoError(t, err)
+
+	msg, err = s.PotMelt("a", game.KindWeapon, t0)
+	require.NoError(t, err)
+	assert.Equal(t, "The pot melts 220 points into 3 Ancient Crates.", msg)
+	crates := 0
+	for _, it := range mine(t, s, "a").Items {
+		if it.Thing == "crate7" {
+			crates++
+			_, err := s.Use("a", it.ID, t0)
+			require.NoError(t, err)
+		}
+	}
+	assert.Equal(t, 3, crates)
+	fromPot := 0
+	for _, it := range mine(t, s, "a").Items {
+		if it.Kind == game.KindWeapon && !it.Equipped {
+			assert.True(t, it.FromPot)
+			assert.Zero(t, it.Pot)
+			_, err := s.PotWeapons("a", it.ID, 0)
+			refused(t, err, "came out of the pot")
+			fromPot++
+		}
+	}
+	assert.Equal(t, 3, fromPot)
+	_, err = s.PotWeapons("a", 0, game.Ultimate)
+	refused(t, err, "No weapons without power-ups")
+
+	// Power-ups from the pot stay out too, also after a trip to the Exchange.
+	it := thing("megacrit")
+	it.NoPot = true
+	id := give(t, s, "a", it)
+	_, err = s.List("a", id, 1000, 24, t0)
+	require.NoError(t, err)
+	var listing int64
+	require.NoError(t, s.db.QueryRow(`SELECT id FROM listings ORDER BY id DESC LIMIT 1`).Scan(&listing))
+	_, err = s.Withdraw("a", listing, t0)
+	require.NoError(t, err)
+	_, err = s.PotAdd("a", "megacrit", 0, t0)
+	refused(t, err, "came out of the pot")
 }

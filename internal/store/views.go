@@ -88,6 +88,8 @@ type ItemView struct {
 	Listable bool `json:"listable,omitempty"`
 	// Pot is what one goes into the Melting Pot for (0: it doesn't).
 	Pot int `json:"pot,omitempty"`
+	// FromPot: it came out of the pot, so can't go back in.
+	FromPot bool `json:"from_pot,omitempty"`
 	// DPC is an identified weapon's damage per character (game.Weapon.DPC).
 	DPC float64 `json:"dpc,omitempty"`
 	// AllIn is its average per character with its own crits, echoes and

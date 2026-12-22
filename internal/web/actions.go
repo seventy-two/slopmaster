@@ -253,6 +253,21 @@ func (s *Server) potAdd(w http.ResponseWriter, r *http.Request) {
 	s.actionResult(w, user, msg, err)
 }
 
+func (s *Server) potWeapons(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID   int64       `json:"id"`    // one weapon, or 0:
+		UpTo game.Rarity `json:"up_to"` // every one without power-ups up to this
+	}
+	user, ok := s.player(w, r, &body)
+	if !ok {
+		return
+	}
+	s.Mu.Lock()
+	msg, err := s.Store.PotWeapons(user, body.ID, body.UpTo)
+	s.Mu.Unlock()
+	s.actionResult(w, user, msg, err)
+}
+
 func (s *Server) potMelt(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Kind game.Kind `json:"kind"`

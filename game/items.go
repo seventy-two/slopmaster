@@ -38,6 +38,9 @@ type Item struct {
 	// doesn't rename pets already found.
 	Label string `json:"label,omitempty"`
 	Note  string `json:"note,omitempty"`
+	// NoPot: it came out of a Melting Pot chest (or is one), so it can't go
+	// back in: three chests a melt would otherwise refill the pot for ever.
+	NoPot bool `json:"no_pot,omitempty"`
 }
 
 // Slot is where an item is worn: "weapon", "pet" or "" for neither.
