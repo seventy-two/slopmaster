@@ -456,27 +456,37 @@ function picture(n, open) {
     return [blossom(COL[stats[n.id].kind], n.id, SIZE.stat, open), SIZE.stat];
 }
 
-/** The night behind the board, painted once: dusk, a full moon at the centre, stars and petals on the ground. */
-let night = null;
+/**
+ * The night behind the board. The sky (a gradient) and the stars (a repeating
+ * tile) fill the window whatever its shape; the moon and the blossom under
+ * the clusters are a picture painted once, EDGE wider than the board all round
+ * so nothing on it is cut off.
+ */
+let night = null, sky = null, stars = null;
+const EDGE = 160;
 /** Twigs and their buds along the branches, as paths. */
 let twigs = null, buds = null;
 function paintNight() {
     const c = document.createElement('canvas'), W = B.w, H = B.h, rnd = seeded(77);
-    c.width = W / 2;
-    c.height = H / 2;
+    c.width = W / 2 + EDGE;
+    c.height = H / 2 + EDGE;
     const g = c.getContext('2d');
     g.scale(0.5, 0.5);
-    let f = g.createLinearGradient(0, 0, W * 0.2, H);
-    f.addColorStop(0, '#120a26');
-    f.addColorStop(0.45, '#2a1240');
-    f.addColorStop(1, '#6b2756');
-    g.fillStyle = f;
-    g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 700; i++) {
-        const y = rnd() * rnd() * H, z = 1 + rnd() * 2.2;
-        g.fillStyle = `rgba(255, 232, 246, ${0.1 + rnd() * 0.5})`;
-        g.fillRect(rnd() * W, y, z, z);
+    g.translate(EDGE, EDGE);
+    sky = x.createLinearGradient(0, 0, W * 0.2, H);
+    sky.addColorStop(0, '#120a26');
+    sky.addColorStop(0.45, '#2a1240');
+    sky.addColorStop(1, '#6b2756');
+    const tile = document.createElement('canvas'), T = 1400;
+    tile.width = tile.height = T;
+    const s = tile.getContext('2d');
+    for (let i = 0; i < 230; i++) {
+        const z = 1 + rnd() * 2.2;
+        s.fillStyle = `rgba(255, 232, 246, ${0.1 + rnd() * 0.45})`;
+        s.fillRect(rnd() * (T - 4), rnd() * (T - 4), z, z);
     }
+    stars = x.createPattern(tile, 'repeat');
+    let f;
     const m = N.find((n) => n.id === 'slopageddon'), R = 232;
     f = g.createRadialGradient(m.x, m.y, R * 0.9, m.x, m.y, R * 2.6);
     f.addColorStop(0, '#ffdcf05c');
@@ -579,14 +589,13 @@ function paint() {
     }
     clamp();
     x.setTransform(1, 0, 0, 1, 0, 0);
-    x.fillStyle = '#1a0d2c';
-    x.fillRect(0, 0, w, h);
     const k = V.z * d;
     x.setTransform(k, 0, 0, k, w / 2 - V.x * k, h / 2 - V.y * k);
-    // Past the board's sides the night carries on, from its edge pixels.
-    x.drawImage(night, 0, 0, 1, night.height, -4000, 0, 4002, B.h);
-    x.drawImage(night, night.width - 1, 0, 1, night.height, B.w - 2, 0, 4002, B.h);
-    x.drawImage(night, 0, 0, B.w, B.h);
+    for (const f of [sky, stars]) {
+        x.fillStyle = f;
+        x.fillRect(V.x - w / 2 / k, V.y - h / 2 / k, w / k, h / k);
+    }
+    x.drawImage(night, -EDGE, -EDGE, B.w + EDGE * 2, B.h + EDGE * 2);
     x.lineJoin = x.lineCap = 'round';
 
     const lit = new Path2D(), bare = new Path2D(), way = new Path2D();
