@@ -35,7 +35,7 @@ func openChest(tx querier, user string, it StoredItem, now time.Time) (string, e
 		return "", err
 	}
 	for _, c := range game.OpenChest(rng, it.Thing, tier, game.LadderLuck(tier-1)+lo.Trophy) {
-		c.NoPot = it.NoPot // a pot chest's loot stays out of the pot
+		c.NoPot = it.NoPot // a pot crate's gun stays out of the pot
 		if _, err := addItem(tx, user, c, "a "+chest.Name, now); err != nil {
 			return "", err
 		}

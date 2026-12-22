@@ -292,17 +292,28 @@ func helpCoins() Section {
 		Table([]string{"Shop", "Price", "Sells back for"}, shop),
 		P("The daily deal: one power-up or artefact a day, the same for everyone, at %d times what it sells for. One each a day; a new one at midnight (UTC).", game.DealMult),
 		P("Daily jobs: three small jobs a day, the same for everyone, in your You card: two your own (pay %s) and one the whole server fills together, which pays %s to everyone who helped (and anyone who helps after it's done that day). They count messages that hit the raid boss, crits on it, your own bosses killed, raid kills with %d or more players and artefacts used. Bots don't take jobs. New ones at midnight (UTC).", game.PersonalRewardsText(), game.GroupReward.Describe(), game.BigKillPlayers),
-		P("The Melting Pot (its own panel, under the shop): put power-ups, artefacts or weapons from your bag in for points, by how rare they are (Pot points in the power-up table under Weapons and the artefact table under Drop rates; a weapon's are below). Each has its own pot. Melt empties one into %d of the best chest its points reach; points past that chest are lost, so save up for a better one. What you wear, slotted power-ups and running artefacts don't go in, and nor does anything that came out of a pot's chest.", game.PotChests),
+		P("The Melting Pot (its own panel, under the shop): put power-ups, artefacts or weapons from your bag in for points, by how rare they are (Pot points in the power-up table under Weapons and the artefact table under Drop rates; a weapon's are below). Each has its own pot. Melt empties one into the best chest its points reach (the weapon pot makes %d crates); points past that chest are lost, so save up for a better one. What you wear, slotted power-ups and running artefacts don't go in, and nor do weapons that came out of the weapon pot's crates.", game.PotMakes(game.KindWeapon)),
 		weaponPotTable(),
-		Table([]string{"Points", "Power-ups make", "Artefacts make", "Weapon points", "Weapons make"}, potRows()),
+		Table([]string{"Power-up points", "Power-ups make", "Artefact points", "Artefacts make", "Weapon points", "Weapons make"}, potRows()),
 	}}
 }
 
-// potMakes is what a melt at a tier gives.
-func potMakes(t game.PotTier) string {
-	s := fmt.Sprintf("%d %ss", game.PotChests, t.Name)
+// PotMakes is what a melt at a tier gives: "a Rare Power-up Chest", "3
+// Weapons Crates and 3 Crowbars".
+func PotMakes(kind game.Kind, t game.PotTier) string {
+	n := game.PotMakes(kind)
+	some := func(name string) string {
+		if n > 1 {
+			return fmt.Sprintf("%d %ss", n, name)
+		}
+		if strings.ContainsRune("AEIOU", rune(name[0])) {
+			return "an " + name
+		}
+		return "a " + name
+	}
+	s := some(t.Name)
 	if t.Key != "" {
-		s += " + keys"
+		s += " and " + some(game.Things[t.Key].Name)
 	}
 	return s
 }
@@ -324,8 +335,8 @@ func weaponPotTable() Block {
 func potRows() [][]string {
 	var rows [][]string
 	for i, t := range game.PowerUpPot {
-		w := game.WeaponPot[i]
-		rows = append(rows, []string{fmt.Sprintf("%d+", t.Points), potMakes(t), potMakes(game.ArtefactPot[i]), Commas(int64(w.Points)) + "+", potMakes(w)})
+		a, w := game.ArtefactPot[i], game.WeaponPot[i]
+		rows = append(rows, []string{fmt.Sprintf("%d+", t.Points), PotMakes(game.KindPowerUp, t), fmt.Sprintf("%d+", a.Points), PotMakes(game.KindArtefact, a), Commas(int64(w.Points)) + "+", PotMakes(game.KindWeapon, w)})
 	}
 	return rows
 }

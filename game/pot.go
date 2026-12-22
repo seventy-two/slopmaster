@@ -3,12 +3,17 @@ package game
 // The Melting Pot (Season 3, 20 Dec 2026, the user's design; it replaces the
 // Forge). Power-ups (or, in the second pot, artefacts) from the bag go in for
 // points by how rare they are; Melt empties the pot into the best chest its
-// points reach. Anything short of the next chest is lost. A melt makes
-// PotChests of the chest, and there's a third pot for weapons (22 Dec 2026,
-// the user). What comes out can't go back in (Item.NoPot).
+// points reach. Anything short of the next chest is lost. There's a
+// third pot for weapons (22 Dec 2026, the user), which makes three crates a
+// melt; the guns in those can't go back in (Item.NoPot).
 
-// PotChests is how many chests (and keys) one melt makes.
-const PotChests = 3
+// PotMakes is how many chests (and keys) one melt of a pot makes.
+func PotMakes(kind Kind) int {
+	if kind == KindWeapon {
+		return 3
+	}
+	return 1
+}
 
 // PotTier is a chest the Melting Pot can make.
 type PotTier struct {
@@ -27,8 +32,10 @@ var (
 		{120, "pupchest3", "", "Epic Power-up Chest"},
 		{300, "pupchest4", "", "Legendary Power-up Chest"},
 	}
+	// 40, not 20, for the first: a chest's artefact is worth 29 points on
+	// average, so at 20 the pot fed itself.
 	ArtefactPot = []PotTier{
-		{20, "artchest", "redkey", "Artefact Chest"},
+		{40, "artchest", "redkey", "Artefact Chest"},
 		{50, "artchest2", "", "Rare Artefact Chest"},
 		{120, "artchest3", "", "Epic Artefact Chest"},
 		{300, "artchest4", "", "Legendary Artefact Chest"},
@@ -90,7 +97,7 @@ func WeaponPotPoints(r Rarity) int {
 // PotPointsOf is what an item is worth in its pot; 0 if it can't go in.
 func PotPointsOf(it Item) int {
 	switch {
-	case it.NoPot:
+	case it.Kind == KindWeapon && it.NoPot:
 		return 0
 	case it.Kind == KindWeapon:
 		return WeaponPotPoints(it.Rarity)

@@ -60,10 +60,6 @@ func (s *Store) PotAdd(user, thing string, n int, now time.Time) (string, error)
 	if len(have) == 0 {
 		return "", refuse("You have no %s.", t.Name)
 	}
-	have = slices.DeleteFunc(have, func(it StoredItem) bool { return it.NoPot })
-	if len(have) == 0 {
-		return "", refuse("Your %s came out of the pot, so it can't go back in.", t.Name)
-	}
 	if n <= 0 || n > len(have) {
 		n = len(have)
 	}
@@ -144,8 +140,8 @@ func (s *Store) PotWeapons(user string, id int64, upTo game.Rarity) (string, err
 	return fmt.Sprintf("%s into the pot for %s points (%s in all).", what, help.Commas(int64(points)), help.Commas(int64(total))), nil
 }
 
-// PotMelt empties a pot into game.PotChests of the best chest its points reach (with their keys,
-// for the cheapest). Points past that chest are lost.
+// PotMelt empties a pot into the best chest its points reach, game.PotMakes
+// of it (with keys, for the cheapest). Points past that chest are lost.
 func (s *Store) PotMelt(user string, kind game.Kind, now time.Time) (string, error) {
 	if !slices.Contains(potKinds, kind) {
 		return "", refuse("There's no such pot.")
@@ -171,9 +167,10 @@ func (s *Store) PotMelt(user string, kind game.Kind, now time.Time) (string, err
 	if tier.Key != "" {
 		got = append(got, tier.Key)
 	}
+	makes := game.PotMakes(kind)
 	for _, id := range got {
-		for range game.PotChests {
-			if _, err := addItem(tx, user, game.Item{Kind: game.Things[id].Kind, Thing: id, NoPot: true}, "the Melting Pot", now); err != nil {
+		for range makes {
+			if _, err := addItem(tx, user, game.Item{Kind: game.Things[id].Kind, Thing: id, NoPot: kind == game.KindWeapon}, "the Melting Pot", now); err != nil {
 				return "", err
 			}
 		}
@@ -184,10 +181,7 @@ func (s *Store) PotMelt(user string, kind game.Kind, now time.Time) (string, err
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	msg := fmt.Sprintf("The pot melts %s points into %d %ss", help.Commas(int64(points)), game.PotChests, tier.Name)
-	if tier.Key != "" {
-		msg += fmt.Sprintf(" and %d %ss", game.PotChests, game.Things[tier.Key].Name)
-	}
+	msg := fmt.Sprintf("The pot melts %s points into %s", help.Commas(int64(points)), help.PotMakes(kind, tier))
 	return msg + ".", nil
 }
 
@@ -208,7 +202,7 @@ func potViews(q querier, user string) ([]PotView, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, PotView{Kind: k, Points: pts, N: n, Tiers: potTiers(k), Makes: game.PotChests})
+		out = append(out, PotView{Kind: k, Points: pts, N: n, Tiers: potTiers(k), Makes: game.PotMakes(k)})
 	}
 	return out, nil
 }

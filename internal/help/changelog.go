@@ -13,10 +13,10 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
-	{"2026-12-22", "A bigger Melting Pot", []string{
-		"Every melt now makes three chests instead of one, for the same points (with three keys, if they need them).",
-		"There's a third pot, for weapons: melt spares for three Weapons, Ancient, Legendary or Ultimate Crates. Rarer guns are worth more points. Use Pot on a gun, or Pot next to Sell in your bag to put in every one without power-ups up to a rarity.",
-		"What comes out of a pot's chests can't go back into a pot.",
+	{"2026-12-22", "A Melting Pot for weapons", []string{
+		"There's a third Melting Pot, for weapons: melt spares for three Weapons, Ancient, Legendary or Ultimate Crates. Rarer guns are worth more points. Use Pot on a gun, or Pot next to Sell in your bag to put in every one without power-ups up to a rarity.",
+		"Guns from the weapon pot's crates can't go back in the pot. Power-ups and artefacts from the other pots can, as before.",
+		"An Artefact Chest from the artefact pot now takes 40 points, up from 20: at 20, its artefact was usually worth more than it cost.",
 	}},
 	{"2026-12-22", "Vorpal scoreboard", []string{
 		"The Season tab has a Vorpal card: how many times everyone has rolled for a Vorpal and a Mega Vorpal, how many hit, and the longest dry streaks. Rolls and hits count from today.",

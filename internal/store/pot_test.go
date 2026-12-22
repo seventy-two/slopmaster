@@ -1,6 +1,7 @@
 package store
 
 import (
+	"math/rand/v2"
 	"testing"
 
 	"github.com/seventy-two/slopmaster/game"
@@ -62,12 +63,12 @@ func TestMeltingPot(t *testing.T) {
 
 	msg, err = s.PotMelt("a", game.KindPowerUp, t0)
 	require.NoError(t, err)
-	assert.Equal(t, "The pot melts 40 points into 3 Power-up Chests and 3 Orange Keys.", msg)
+	assert.Equal(t, "The pot melts 40 points into a Power-up Chest and an Orange Key.", msg)
 	got := map[string]int{}
 	for _, it := range mine(t, s, "a").Items {
 		got[it.Thing]++
 	}
-	assert.Equal(t, map[string]int{"pupchest": 3, "orangekey": 3, "dd": 1}, got, "every power-up went in")
+	assert.Equal(t, map[string]int{"pupchest": 1, "orangekey": 1, "dd": 1}, got, "every power-up went in")
 	st, err = s.State("a", t0)
 	require.NoError(t, err)
 	assert.Zero(t, st.Pots[0].Points, "melting empties the pot")
@@ -81,12 +82,12 @@ func TestMeltingPot(t *testing.T) {
 	require.NoError(t, err)
 	msg, err = s.PotMelt("a", game.KindArtefact, t0)
 	require.NoError(t, err)
-	assert.Equal(t, "The pot melts 50 points into 3 Rare Artefact Chests.", msg)
+	assert.Equal(t, "The pot melts 50 points into a Rare Artefact Chest.", msg)
 }
 
 // TestWeaponPot: spare weapons go in by rarity, one at a time or all the
 // plain ones up to a rarity; a melt makes three crates, and what's in them
-// can't go back in, even by way of the Exchange.
+// can't go back in.
 func TestWeaponPot(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.Apply([]ingest.Hit{hit(1, "a", 10)}, ingest.Cursor{}))
@@ -141,17 +142,22 @@ func TestWeaponPot(t *testing.T) {
 	assert.Equal(t, 3, fromPot)
 	_, err = s.PotWeapons("a", 0, game.Ultimate)
 	refused(t, err, "No weapons without power-ups")
+}
 
-	// Power-ups from the pot stay out too, also after a trip to the Exchange.
-	it := thing("megacrit")
-	it.NoPot = true
-	id := give(t, s, "a", it)
-	_, err = s.List("a", id, 1000, 24, t0)
-	require.NoError(t, err)
-	var listing int64
-	require.NoError(t, s.db.QueryRow(`SELECT id FROM listings ORDER BY id DESC LIMIT 1`).Scan(&listing))
-	_, err = s.Withdraw("a", listing, t0)
-	require.NoError(t, err)
-	_, err = s.PotAdd("a", "megacrit", 0, t0)
-	refused(t, err, "came out of the pot")
+// TestPotNeverFeedsItself: what a melt makes is worth fewer points than it
+// cost, wherever it can go back in.
+func TestPotNeverFeedsItself(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	for _, kind := range []game.Kind{game.KindPowerUp, game.KindArtefact} {
+		for _, tier := range potTiers(kind) {
+			const n = 20000
+			back := 0
+			for range n * game.PotMakes(kind) {
+				for _, it := range game.OpenChest(r, tier.Chest, 1, 0) {
+					back += game.PotPointsOf(it)
+				}
+			}
+			assert.Less(t, float64(back)/n, 0.8*float64(tier.Points), tier.Name)
+		}
+	}
 }

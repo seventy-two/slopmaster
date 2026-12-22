@@ -9,13 +9,6 @@ import { markMore } from './page.js';
 /** potButton adds "Pot" to a bag stack that can go into the Melting Pot. */
 export function potButtons(row, it, count) {
     if (!state?.me || it.equipped) return;
-    if (it.kind !== 'weapon') {
-        // Copies from the pot's own chests stack with the rest, but can't go back in.
-        const can = state.me.items.filter((i) => i.thing === it.thing && !i.equipped && i.pot);
-        if (!can.length) return;
-        it = can[0];
-        count = can.length;
-    }
     if (!it.pot) return;
     const b = el('button', 'forge', 'Pot');
     tip(b, `Put ${it.name} into the Melting Pot: ${it.pot} point${it.pot === 1 ? '' : 's'}${it.kind === 'weapon' ? '' : ' each'}.`).tabIndex = 0;
@@ -26,8 +19,8 @@ export function potButtons(row, it, count) {
 /** POTS is each pot's heading and what goes in it. */
 const POTS = { powerup: ['Power-ups', 'power-ups'], artefact: ['Artefacts', 'artefacts'], weapon: ['Weapons', 'weapons'] };
 
-/** makes is what a melt gives: "3 Rare Artefact Chests". */
-const makes = (p, t) => `${p.makes} ${t.name}s`;
+/** makes is what a melt gives: "a Rare Artefact Chest", "3 Ancient Crates". */
+const makes = (p, t) => (p.makes > 1 ? `${p.makes} ${t.name}s` : `${/^[AEIOU]/.test(t.name) ? 'an' : 'a'} ${t.name}`);
 
 /** potOf is the player's pot for a bag item's kind. */
 const potOf = (kind) => (state?.pots || []).find((p) => p.kind === kind);
@@ -80,7 +73,7 @@ export function drawPots(st) {
     const help = $('#pot-help');
     if (!help.dataset.tip) {
         help.dataset.tip = '1';
-        tip(help, 'Put power-ups, artefacts or weapons in from your bag (the Pot button) for points: rarer ones are worth more. Melt empties a pot into three of the best chest its points reach; anything past that chest is lost, so save up for a better one. What comes out can\'t go back in.').tabIndex = 0;
+        tip(help, 'Put power-ups, artefacts or weapons in from your bag (the Pot button) for points: rarer ones are worth more. Melt empties a pot into the best chest its points reach (three crates, for weapons); anything past that chest is lost, so save up for a better one. Guns from the pot\'s crates can\'t go back in.').tabIndex = 0;
     }
     const ul = $('#pots');
     ul.replaceChildren();
@@ -103,7 +96,7 @@ export function drawPots(st) {
             const f = Math.max(0, Math.min(1, (p.points - lo) / (t.points - lo)));
             seg.style.setProperty('--f', String(f));
             if (f >= 1) seg.classList.add('full');
-            tip(seg, `${makes(p, t)}${t.key ? ' and their keys' : ''}: ${fmt(t.points)} points`);
+            tip(seg, `${makes(p, t)}${t.key ? (p.makes > 1 ? ' and their keys' : ' and its key') : ''}: ${fmt(t.points)} points`);
             bar.append(seg);
             lo = t.points;
         }
