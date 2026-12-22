@@ -5,7 +5,7 @@ import { $, clock, el, fmt, nums, timeLeft } from './util.js';
 import { ko, state } from './state.js';
 import { refresh } from './api.js';
 import { term, tip } from './tips.js';
-import { raidRule, setFacts, setNodes } from './bosses.js';
+import { raidRule, setFacts, setNodes, setScene } from './bosses.js';
 
 /** The new raid boss's arrival countdown (T6), ticking each second as
  * `show(seconds left)`; the state is fetched again when she's here. */
@@ -68,7 +68,8 @@ function drawCutin(st) {
         box.className = 'cutin';
         box.style.setProperty('--sig', ko.boss.colour || 'var(--accent)');
         const panel = el('div', 'ko-panel');
-        const pic = el('div', 'sprite');
+        const v = ko.boss.variant, pic = el('div', `sprite${v ? ` v-${v} own-art` : ''}`);
+        setScene(pic, ko.boss.scene);
         pic.dataset.rank = `Raid ${fmt(ko.boss.idx + 1)}`;
         pic.dataset.ko = '';
         pic.innerHTML = ko.boss.sprite ? `<img class="boss-art" src="${ko.boss.sprite}" alt="" width="128" height="128">` : `<div class="boss-art">${bossSVG()}</div>`;

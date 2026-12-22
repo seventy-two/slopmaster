@@ -23,7 +23,8 @@ type CastView struct {
 	Blurb   string `json:"blurb,omitempty"`
 	History string `json:"history,omitempty"`
 	Sprite  string `json:"sprite,omitempty"`
-	Anim    string `json:"anim,omitempty"` // as in BossView
+	Anim    string `json:"anim,omitempty"`  // as in BossView
+	Scene   string `json:"scene,omitempty"` // as in BossView
 	// Met: the viewer has fought her (logged out: anyone has).
 	Met bool `json:"met"`
 	// Kills is how often the viewer has killed her: their own ladder kills
@@ -136,7 +137,7 @@ func (s *Store) Cast(user string, now time.Time) ([]CastView, error) {
 	out := []CastView{}
 	for _, d := range cast {
 		c := CastView{ID: d.ID, Name: strings.ReplaceAll(d.Name, "%d", "N"), Title: d.Title, Colour: d.Colour,
-			Blurb: d.Blurb, History: d.History, Sprite: BossSprite(d.ID, game.Normal), Anim: BossAnim(d.ID, game.Normal), Kills: m.kills[d.ID]}
+			Blurb: d.Blurb, History: d.History, Sprite: BossSprite(d.ID, game.Normal), Anim: BossAnim(d.ID, game.Normal), Scene: BossScene(d.ID, game.Normal), Kills: m.kills[d.ID]}
 		c.Met = m.seen[d.ID] != nil
 		for _, vi := range game.Variants {
 			if !m.seen[d.ID][vi.Variant] {

@@ -449,6 +449,16 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
    as drawn. */
 .v-mega { --vc: #f5c542; } .v-mecha { --vc: #7fd3ff; } .v-nuclear { --vc: #7cff3a; } .v-void { --vc: #a64dff; }
 .sprite[class*="v-"]::before { border-color: var(--vc); }
+/* Painted backdrops (22 Dec 2026): her own scene (240x176, feet at the
+   bottom, the middle 80 columns made to be seen), a gold hall for a Mega.
+   Whole-number sizes keep the pixels square. */
+.sprite.scene::before, .v-mega::before {
+    image-rendering: pixelated;
+    background: #0d0b14 var(--scene) 50% 100% / 240px 176px no-repeat;
+}
+.v-mega::before { --scene: url("sprites/bg-mega.png"); background-color: #3a1a08; }
+@container (min-width: 460px) { .boss-card > .boss > .sprite:is(.scene, .v-mega)::before { background-size: 480px 352px; } }
+@media (min-width: 1260px) { .guest .boss-card > .boss > .sprite:is(.scene, .v-mega)::before { background-size: 720px 528px; } }
 .v-mega::before { box-shadow: inset 0 0 0 2px #7a5a00, inset 0 0 22px #f5c542; }
 .v-mega .boss-art { width: 146px; height: 146px; bottom: 4px; }
 .sprite .crown { position: absolute; left: 50%; top: -12px; width: 36px; height: 18px; transform: translateX(-50%); shape-rendering: crispEdges; z-index: 1; }

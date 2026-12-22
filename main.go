@@ -79,6 +79,7 @@ func main() {
 	if bossDir != "" {
 		store.BossSprite = bossSprites(bossDir)
 		store.BossAnim = bossAnims(bossDir)
+		store.BossScene = bossScenes(bossDir)
 		store.PetSprite = func(id string) string { return store.BossSprite(id, game.Normal) }
 	}
 	st, err := store.OpenStore(dbPath)
@@ -224,6 +225,25 @@ func bossAnims(dir string) func(string, game.Variant) string {
 	return func(id string, v game.Variant) string {
 		if v != game.Normal {
 			id += "-" + string(v)
+		}
+		return have[id]
+	}
+}
+
+// bossScenes finds the backdrops painted for a boss (scene/<id>.png in the
+// sprite folder). Variants have backdrops of their own, so they get none.
+func bossScenes(dir string) func(string, game.Variant) string {
+	have := map[string]string{}
+	entries, _ := os.ReadDir(filepath.Join(dir, "scene"))
+	for _, e := range entries {
+		id, ok := strings.CutSuffix(e.Name(), ".png")
+		if info, err := e.Info(); ok && err == nil {
+			have[id] = "/bosses/scene/" + e.Name() + "?v=" + strconv.FormatInt(info.ModTime().Unix(), 36)
+		}
+	}
+	return func(id string, v game.Variant) string {
+		if v != game.Normal {
+			return ""
 		}
 		return have[id]
 	}

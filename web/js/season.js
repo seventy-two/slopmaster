@@ -3,7 +3,7 @@ import { animate } from './bossanim.js';
 import { $, ago, el, fmt, nums, short } from './util.js';
 import { state } from './state.js';
 import { award, tip } from './tips.js';
-import { CROWN } from './bosses.js';
+import { CROWN, setScene } from './bosses.js';
 import { markScrolling } from './help.js';
 import { render } from './app.js';
 
@@ -259,6 +259,7 @@ function bossDialog(c) {
     d.style.setProperty('--sig', c.colour || 'var(--accent)');
     const top = el('div', 'bd-top');
     const pic = frame(c.sprite, '', '', c.colour);
+    if (c.met) setScene(pic, c.scene);
     if (!c.met) pic.querySelector('img')?.style.setProperty('filter', 'brightness(0)');
     const text = el('div', '');
     text.append(el('div', 'np-title', c.met ? c.title || '' : '???'), el('div', 'boss-name', c.met ? c.name : 'Not met yet'));

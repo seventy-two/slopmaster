@@ -178,3 +178,13 @@ func appendLog(t *testing.T, path string, lines ...string) {
 		require.NoError(t, err)
 	}
 }
+
+func TestBossScenes(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "scene"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "scene", "boss-1.png"), []byte("x"), 0o644))
+	scene := bossScenes(dir)
+	require.Contains(t, scene("boss-1", game.Normal), "/bosses/scene/boss-1.png?v=")
+	require.Empty(t, scene("boss-1", game.Mega), "variants have backdrops of their own")
+	require.Empty(t, scene("boss-2", game.Normal))
+}

@@ -29,6 +29,13 @@ const TRAIT = {
     vorpal: ['Vorpal', 'The Vorpal chance'],
 };
 
+/** setScene puts a boss's own backdrop behind her; without one (and for variants, which have theirs) it's plain. */
+export function setScene(sprite, scene) {
+    sprite.classList.toggle('scene', !!scene);
+    if (scene) sprite.style.setProperty('--scene', `url("${scene}")`);
+    else sprite.style.removeProperty('--scene');
+}
+
 /** drawBoss fills a boss card: her portrait, name and bar. */
 export function drawBoss(card, b) {
     const sprite = $('[data-sprite]', card);
@@ -44,6 +51,7 @@ export function drawBoss(card, b) {
         sprite.innerHTML = art + (b.variant === 'mega' ? CROWN : '');
         sprite.dataset.boss = key;
         sprite.className = `sprite${b.variant ? ` v-${b.variant}` : ''}${ownArt ? ' own-art' : ''}`;
+        setScene(sprite, b.scene);
         if (prevBoss.get(card) && prevBoss.get(card) !== b.name && !b.anim) sprite.classList.add('arrive');
         prevBoss.set(card, b.name);
         animate(sprite, b.anim);
