@@ -120,7 +120,7 @@ func (it Item) Lines() []string {
 		case AttrPoison:
 			out = append(out, fmt.Sprintf("%d%% of each hit again as poison", 5*w.Level))
 		case AttrVampire:
-			out = append(out, fmt.Sprintf("Heals %d%% of your HP for each tenth of the raid boss you take off", VampirePerLevel*w.Level))
+			out = append(out, fmt.Sprintf("Heals %d%% of your level's HP for each tenth of the raid boss you take off", VampirePerLevel*w.Level))
 		case AttrKeen:
 			out = append(out, fmt.Sprintf("%+d%% crit chance", KeenPerLevel*w.Level))
 		}
@@ -178,8 +178,8 @@ var Things = map[string]Thing{
 	"lucky":      {Kind: KindPowerUp, Name: "Lucky", Desc: "+1% chance a message to find something. Up to 3.", Color: "#f08a24", Cap: 3},
 	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message to find something, chests included. One per weapon.", Color: "#ffb347", Cap: 1},
 	"energy":     {Kind: KindPowerUp, Name: "Energy", Desc: "Your adrenaline bar holds 20 more, and +1% chance a message to find an artefact. Up to 5.", Color: "#c0c6d0", Cap: 5},
-	"trophy":     {Kind: KindPowerUp, Name: "Trophy", Desc: "Better odds on boss drops. One per weapon.", Color: "#e8c547", Cap: 1},
-	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 20% of your HP for each tenth of the raid boss you take off. Up to 4.", Color: "#c8283c", Cap: 4},
+	"trophy":     {Kind: KindPowerUp, Name: "Trophy", Desc: "+25% drop luck on boss kills and Weapons Crates. One per weapon.", Color: "#e8c547", Cap: 1},
+	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 20% of your level's HP for each tenth of the raid boss you take off. Up to 4.", Color: "#c8283c", Cap: 4},
 	// Very rare, added 14 Dec 2026 (the user's designs).
 	"echop":     {Kind: KindPowerUp, Name: "Echo", Desc: "+10% chance a message echoes for 1-100% of its damage, and an echo can echo. Up to 3.", Color: "#5fd3ff", Cap: 3},
 	"superecho": {Kind: KindPowerUp, Name: "Super Echo", Desc: "+30% chance a message echoes for 1-100% of its damage, and an echo can echo. One per weapon.", Color: "#7c5cff", Cap: 1},
@@ -237,7 +237,7 @@ var Things = map[string]Thing{
 	"dd":      {Kind: KindArtefact, Name: "Double Damage", Desc: "Holds 50 adrenaline while it runs: double damage for an hour.", Cost: 50, Boost: 2, Effect: EffectDamage},
 	"td":      {Kind: KindArtefact, Name: "Triple Damage", Desc: "Holds 100 adrenaline while it runs: triple damage for an hour.", Cost: 100, Boost: 3, Effect: EffectDamage},
 	"qd":      {Kind: KindArtefact, Name: "Quad Damage", Desc: "Holds 150 adrenaline while it runs: quadruple damage for an hour.", Cost: 150, Boost: 4, Effect: EffectDamage},
-	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Holds 40 adrenaline while it runs: three times your chance to find things for an hour.", Cost: 40, Effect: EffectLuck},
+	"charm":   {Kind: KindArtefact, Name: "Lucky Charm", Desc: "Holds 40 adrenaline while it runs: for an hour, three times the chance of a lucky find. You need Lucky on your gun for it to do anything.", Cost: 40, Effect: EffectLuck},
 	"shield":  {Kind: KindArtefact, Name: "Shield", Desc: "Holds 60 adrenaline while it runs: blocks every raid boss attack and rage on you for an hour.", Cost: 60, Effect: EffectShield}, // 40 until the Season 2 review (T10)
 	"booster": {Kind: KindArtefact, Name: "Booster", Desc: "Holds 30 adrenaline while it runs: back to full HP, then three times the healing for an hour.", Cost: 30, Effect: EffectRegen},
 	"venom":   {Kind: KindArtefact, Name: "Venom", Desc: "Holds 60 adrenaline while it runs: twice your poison for an hour.", Cost: 60, Effect: EffectVenom},

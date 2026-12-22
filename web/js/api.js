@@ -59,7 +59,7 @@ export async function act(path, body, from) {
     // #slots stays put while render() rebuilds the cards inside it; the weapon is its left half.
     if (/It's cursed!/.test(msg)) play('shadow/curse', where(gear), { anchor: [0.25, 0.8], actor: standIn(40, 40) });
     if (/^The curse lifts/.test(msg)) play('holy/feather-burst', where(gear), { anchor: [0.25, 0.5], px: 1.5 });
-    if (thing === 'gold' && /^Your .* is now a /.test(msg)) {
+    if (thing === 'gold' && /^Your .* is now an? /.test(msg)) {
         play('holy/feather-burst', where(gear), { anchor: [0.25, 0.5], px: 1.5, glow: '#ffd166', palette: ['#5c4a12', '#8a6e1c', '#c49a2a', '#e8c24a', '#ffe27a', '#fff6cc'] });
     }
     if (thing === 'medkit') {

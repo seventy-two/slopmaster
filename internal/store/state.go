@@ -442,7 +442,7 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 	case game.KindChest:
 		key := game.Things[it.Thing].Key
 		if key != "" && keys[key] == 0 {
-			return "Open", "Needs a " + game.Things[key].Name
+			return "Open", "Needs " + game.A(game.Things[key].Name)
 		}
 		return "Open", ""
 	case game.KindArtefact:

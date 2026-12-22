@@ -47,7 +47,7 @@ var personalJobs = []Job{
 	{Kind: JobRaidMsgs, Target: 15, Text: "Hit the raid boss with %d messages"},
 	{Kind: JobRaidCrits, Target: 3, Text: "Land %d crits on the raid boss"},
 	{Kind: JobLadderKills, Target: 2, Text: "Kill %d of your own bosses"},
-	{Kind: JobBigKill, Target: 1, Text: "Be in a raid kill with %d or more players"},
+	{Kind: JobBigKill, Target: 1, Text: "Fight a raid boss to the end with %d or more players"},
 	{Kind: JobArtefacts, Target: 2, Text: "Use %d artefacts"},
 }
 
@@ -104,14 +104,17 @@ func (rw Reward) Describe() string {
 		} else if i > 0 {
 			out += ", "
 		}
-		name := Things[t].Name
-		if strings.ContainsRune("AEIOU", rune(name[0])) {
-			out += "an " + name
-		} else {
-			out += "a " + name
-		}
+		out += A(Things[t].Name)
 	}
 	return out
+}
+
+// A puts "a" or "an" before a name: "a Red Key", "an Orange Key".
+func A(name string) string {
+	if name != "" && strings.ContainsRune("AEIOU", rune(name[0])) {
+		return "an " + name
+	}
+	return "a " + name
 }
 
 // commaInt writes n with thousands commas.

@@ -41,7 +41,12 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 		}
 		return "", refuse("%s needs %d adrenaline; %d is free. Artefacts running hold the rest until they end.", art.Name, cost, int(free))
 	}
-	mins := each / 60
+	// How long it runs from now: the same effect again adds to what's left.
+	fx, err := effects(tx, user, now)
+	if err != nil {
+		return "", err
+	}
+	mins := (min(max(fx[art.Effect]-now.Unix(), 0)+each, most) + 59) / 60
 	var msg string
 	switch art.Effect {
 	case game.EffectDamage:

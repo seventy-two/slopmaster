@@ -85,7 +85,7 @@ func helpBasics() Section {
 			"Bots: Evelyn and Rosamund play too (BOT in the Players list). Their bags run on autopilot every couple of minutes: they wear their best weapon, slot power-ups (damage first), open chests, use kits and artefacts, sell what they don't need, and put spare rare power-ups on the Slop Exchange (half the price each time one comes back unsold). They never buy, and never take a top-three bonus from a person.",
 			"Autopilot: until you first open this page, the autopilot wears your best weapon that can't be cursed for you, and does nothing else. Bots and players on autopilot aren't named in Discord, except for Mythic and better raid drops.",
 			"Welcome Pack: your first message puts one in your bag: Repair Kits, Medkits, and three chests with their keys.",
-			fmt.Sprintf("Voice: talking in a voice channel with at least one other person (both unmuted and undeafened) deals about %s damage an hour, times your DPC. It's plain damage: no crits, weaknesses, weapon effects, poison, finds or adrenaline.", Commas(ingest.VoicePerHour)),
+			fmt.Sprintf("Voice: talking in a voice channel with at least one other person (both unmuted and undeafened) deals about %s damage an hour, times your DPC. Damage artefacts and Vampire healing count; crits, weaknesses, special effects, poison and finds don't.", Commas(ingest.VoicePerHour)),
 			fmt.Sprintf("Adrenaline: a bar of %d that doesn't fill from chat. Using an artefact holds its cost of the bar for as long as it runs, and gives it back when it ends (or when you're knocked out), so the bar limits how many artefacts you can run at once. Energy makes the bar bigger: each Energy power-up holds %d more, an Energy weapon %d more a level. Energy is also Lucky for artefacts: each Energy power-up is +1%% chance a message to find one, and an Energy weapon +0.5%% a level. You can have one of each kind running. The same artefact again adds an hour to the one running, up to two hours, and holds its own cost too; a stronger damage artefact replaces a weaker one, and a weaker one has to wait. An Hourglass holds its cost until the last thing it lengthened ends. You can't swap to a weapon (or take yours off) while your artefacts hold more than its bar.",
 				game.MaxAdrenaline, game.MaxAdrenaline*game.EnergyBarPowerUp/100, game.MaxAdrenaline*game.EnergyBarPerLevel/100),
 		),
@@ -182,7 +182,7 @@ func helpBosses() Section {
 			fmt.Sprintf("Your hit points: %d at level 1, %d more each level. Levels come from raid kills: when a raid boss dies everyone who hit it gets %s XP, the top %d by damage %s more, and anyone under half the level of the highest-level hitter double. A raid boss killed within %d minutes (of chat time) of arriving pays a quarter of that. Each level takes %s XP. You regenerate from nothing to full in %d hours, except while knocked out, and everyone is healed to full whenever a raid boss dies.",
 				game.BaseHP, game.HPPerLevel, Commas(game.RaidKillXP), game.TopHitters, Commas(game.TopBonusXP), game.FastKillSecs/60, Commas(game.XPPerLevel), game.RegenSeconds/3600),
 			fmt.Sprintf("At 0 hit points you're knocked out: any artefacts you have running stop, and your messages still hit your own boss but not the raid, until the raid boss dies, you use a Medkit, or %d hours pass. Each way brings you back at full hit points.", game.KnockoutSeconds/3600),
-			"Vampiric weapons and Vampire power-ups heal you: each tenth of the raid boss you take off heals your lifesteal % of your max hit points.",
+			"Vampiric weapons and Vampire power-ups heal you: each tenth of the raid boss you take off heals your lifesteal % of your level's hit points (Slop Grid HP isn't counted).",
 			"A Medkit can get a knocked-out friend back up: the Medkit button by their name in the Players list.",
 		),
 	}}
@@ -256,8 +256,8 @@ func helpDrops() Section {
 			fmt.Sprintf("Variants add luck (see Bosses), and a Trophy power-up adds +25%%. Luck past 100%% still counts, more gently: each further 25%% makes every rarer tier %s likelier.", Pct(game.OverLuckStep)),
 		),
 		rarities,
-		P("Luck makes every rarer tier up to 2.5 times likelier at 100%%. Raid weapons are %d times likelier again on top, so never below Superior. Raid kills are posted in Discord with everyone's drops; your own ladder kills aren't.", game.RaidRarityBoost),
-		P("Ladder kills always drop an extra, then a %s chance of another, %s of another after that, and so on, halving each time until one misses (Plunder and the Scavenger artefact add one more each). Raid kills always drop %d to %d extras: a third %s to %s of the time and a fourth %s to %s, by your luck, and whoever lands the killing blow (the Finisher) gets one more. So does each raid award: First Blood (the first hit on the boss), Chatterbox (the most messages that hit it), Head Shot (the biggest single message on it), Medic (the most knocked-out friends revived) and Punching Bag (the most of its attacks taken). Awards go to people, not bots; a tie goes to whoever did more damage. An extra is:",
+		P("Luck makes every rarer tier up to 2.5 times likelier at 100%%. Raid weapons are %d times likelier again on top, so never below Superior. Every %dth raid boss is posted in Discord, with any Mythic or better drops; your own ladder kills never are.", game.RaidRarityBoost, game.RaidPostEvery),
+		P("Ladder kills always drop an extra, then a %s chance of another, %s of another after that, and so on, halving each time until one misses (Plunder, the Scavenger artefact and Deep Pockets on the Slop Grid add one more each). Raid kills always drop %d to %d extras: a third %s to %s of the time and a fourth %s to %s, by your luck, and whoever lands the killing blow (the Finisher) gets one more. So does each raid award: First Blood (the first hit on the boss), Chatterbox (the most messages that hit it), Head Shot (the biggest single message on it), Medic (the most knocked-out friends revived) and Punching Bag (the most of its attacks taken). Awards go to people, not bots; a tie goes to whoever did more damage. An extra is:",
 			Pct(game.LadderExtraMore), Pct(game.LadderExtraMore/2), game.RaidExtrasMin, game.RaidExtrasMin+2,
 			Pct(game.RaidThirdChance), Pct(game.RaidThirdChance+game.RaidThirdLuck), Pct(game.RaidFourthChance), Pct(game.RaidFourthChance+game.RaidFourthLuck)),
 		Table([]string{"Extra", "Chance", "While cursed"}, extras),
@@ -306,10 +306,7 @@ func PotMakes(kind game.Kind, t game.PotTier) string {
 		if n > 1 {
 			return fmt.Sprintf("%d %ss", n, name)
 		}
-		if strings.ContainsRune("AEIOU", rune(name[0])) {
-			return "an " + name
-		}
-		return "a " + name
+		return game.A(name)
 	}
 	s := some(t.Name)
 	if t.Key != "" {

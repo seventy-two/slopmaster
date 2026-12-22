@@ -26,7 +26,7 @@ function nextStep(me) {
     const unknown = bag.find((i) => i.kind === 'weapon' && !i.dpc && !i.why);
     if (unknown) return ['Your ', unknown.name, " is unidentified. Wear it to find out what it does; if it's cursed, a Repair Kit takes it off."];
     const pu = bag.find((i) => i.kind === 'powerup' && i.action && !i.why);
-    if (pu && worn) return ['Slot your ', pu.name, ' into your weapon: press Slot in on it in your bag (Power-ups tab).'];
+    if (pu && worn) return ['Slot your ', pu.name, ' into your weapon: press Slot on it in your bag.'];
     if (me.out && me.medkits) return ["You're knocked out. A ", 'Medkit', ' revives you now: press it next to your hit points.'];
     const locked = bag.find((i) => i.kind === 'chest' && /key|crowbar/i.test(i.why || ''));
     if (locked) return ['Your ', locked.name, ` needs a key: ${locked.why.replace(/\.$/, '')}. Keys are 50 slopcoin in the shop.`];

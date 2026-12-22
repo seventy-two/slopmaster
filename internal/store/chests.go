@@ -20,7 +20,7 @@ func openChest(tx querier, user string, it StoredItem, now time.Time) (string, e
 			return "", err
 		}
 		if len(keys) == 0 {
-			return "", refuse("You need a %s to open the %s.", game.Things[chest.Key].Name, chest.Name)
+			return "", refuse("You need %s to open the %s.", game.A(game.Things[chest.Key].Name), chest.Name)
 		}
 		used = append(used, keys[len(keys)-1].ID)
 	}

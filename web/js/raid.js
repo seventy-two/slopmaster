@@ -156,7 +156,7 @@ export function drawThreat(st, mult) {
     }
     const attack = t.next_pct
         ? { big: t.hp ? `${fmt(t.hp)} HP` : `${t.share}% HP`, small: `hits back at ${t.next_pct}%`, cls: 'bad', about: `When it's down to ${t.next_pct}% (the lit mark on its bar) it hits everyone who has hurt it for ${t.hp
-            ? `${fmt(t.hp)} hit points. It fights at level ${fmt(t.level)}, about the level of whoever did most to the last one; lower levels take a bit less.${st.me ? ` You'd take ${fmt(t.yours)}.` : ''}`
+            ? `${fmt(t.hp)} hit points. It fights at level ${fmt(t.level)}, the average of everyone who fought the last one, weighted by damage. Lower levels take less.${st.me ? ` You'd take ${fmt(t.yours)}.` : ''}`
             : `${t.share}% of their HP.`}` }
         : { big: 'None', small: 'no more attacks', about: 'It has no attacks left.' };
     setFacts($('#raid'), [attack, life, raidRule(st.raid, mult)]);

@@ -45,9 +45,9 @@ func TestCratesUseLadderLuck(t *testing.T) {
 func TestChests(t *testing.T) {
 	s := openTestStore(t)
 	chest := give(t, s, "a", thing("pupchest"))
-	assert.Equal(t, "Needs a Orange Key", find(mine(t, s, "a"), chest).Why)
+	assert.Equal(t, "Needs an Orange Key", find(mine(t, s, "a"), chest).Why)
 	_, err := s.Use("a", chest, t0)
-	refused(t, err, "You need a Orange Key")
+	refused(t, err, "You need an Orange Key")
 
 	key := give(t, s, "a", thing("orangekey"))
 	_, err = s.Use("a", key, t0)

@@ -25,7 +25,8 @@ func (s *Server) grid(w http.ResponseWriter, r *http.Request) {
 // gridBoard sends the board itself, the same for everyone.
 func (s *Server) gridBoard(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"board": json.RawMessage(game.GridJSON),
-		"stats": game.GridStats, "abilities": game.GridAbilities, "classes": game.GridStarts})
+		"stats": game.GridStats, "abilities": game.GridAbilities, "classes": game.GridStarts,
+		"mega_sphere": game.MegaSphereChance, "sphere_share": game.WoundedShare, "reset_price": game.GridResetPrice})
 }
 
 func (s *Server) gridPick(w http.ResponseWriter, r *http.Request) {

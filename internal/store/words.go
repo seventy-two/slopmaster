@@ -13,6 +13,14 @@ func plural(n int) string {
 	return "s"
 }
 
+// capital starts a sentence with s: "a Medkit" is "A Medkit".
+func capital(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
 // andList is "a", "a and b", "a, b and c".
 func andList(names []string) string {
 	if len(names) < 2 {

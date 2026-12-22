@@ -44,8 +44,8 @@ function renderSeason(sv) {
     const sum = $('#season-sum');
     sum.replaceChildren();
     const b = (n) => el('b', '', n);
-    if (sv.raid_kills) sum.append(b(fmt(sv.raid_kills)), ` raid boss${sv.raid_kills === 1 ? '' : 'es'} killed; the biggest had `, b(short(sv.biggest)), ' hit points (the server\'s score). ');
-    else sum.append('No raid boss killed yet. ');
+    if (sv.raid_kills) sum.append(b(fmt(sv.raid_kills)), ` raid boss${sv.raid_kills === 1 ? '' : 'es'} fought; the biggest had `, b(short(sv.biggest)), ' hit points (the server\'s score). ');
+    else sum.append('No raid boss fought yet. ');
     sum.append('The ladder\'s wall is at boss ', b(fmt(sv.wall)), '.');
 
     drawBestiary(sv.cast);
@@ -53,7 +53,7 @@ function renderSeason(sv) {
     const board = $('#board');
     board.replaceChildren();
     const head = el('tr');
-    for (const c of ['Player', 'Ladder boss', 'Raid kills', 'Level']) head.append(el('th', '', c));
+    for (const c of ['Player', 'Ladder boss', 'Raids', 'Level']) head.append(el('th', '', c));
     const thead = el('thead');
     thead.append(head);
     const tbody = el('tbody');
@@ -102,7 +102,7 @@ function renderSeason(sv) {
     for (const k of sv.awards) {
         const li = el('li');
         const what = el('span', '');
-        what.append(bossName(k.boss), ' defeated');
+        what.append(bossName(k.boss));
         const list = el('div', 'awards');
         for (const a of k.awards) {
             const one = el('span', 'aw');
@@ -118,11 +118,11 @@ function renderSeason(sv) {
     past.replaceChildren();
     $('#past-card').hidden = !sv.past.length;
     for (const ps of sv.past) {
-        past.append(nums(el('p', 'past-season'), `Season ${ps.season} ended on ${new Date(ps.ended * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}: ${fmt(ps.raids)} raid bosses killed, the biggest ${short(ps.biggest)} hit points.`));
+        past.append(nums(el('p', 'past-season'), `Season ${ps.season} ended on ${new Date(ps.ended * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}: ${fmt(ps.raids)} raid bosses fought, the biggest ${short(ps.biggest)} hit points.`));
         const wrap = el('div', 'help-table-wrap');
         const t = el('table', 'help-table');
         const hr = el('tr');
-        for (const c of ['Player', 'Ladder boss', 'Level', 'Raid damage', 'Raid kills', 'Weapon']) hr.append(el('th', '', c));
+        for (const c of ['Player', 'Ladder boss', 'Level', 'Raid damage', 'Raids', 'Weapon']) hr.append(el('th', '', c));
         const th = el('thead');
         th.append(hr);
         const tb = el('tbody');

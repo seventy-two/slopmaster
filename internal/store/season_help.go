@@ -22,10 +22,10 @@ func (s *Store) SeasonHelp() (help.Section, error) {
 		return sec, err
 	}
 	if raids == 0 {
-		sec.Blocks = append(sec.Blocks, help.P("Season %d. No raid boss killed yet. The ladder's wall is at boss %d.", game.Season, wall))
+		sec.Blocks = append(sec.Blocks, help.P("Season %d. No raid boss fought yet. The ladder's wall is at boss %d.", game.Season, wall))
 	} else {
 		sec.Blocks = append(sec.Blocks,
-			help.P("Season %d. Raid bosses killed: %s. The biggest so far had %s hit points: that's the server's score. The ladder's wall is at boss %d.",
+			help.P("Season %d. Raid bosses fought: %s. The biggest so far had %s hit points: that's the server's score. The ladder's wall is at boss %d.",
 				game.Season, help.Commas(int64(raids)), help.Commas(biggest), wall))
 	}
 	rows, err := s.db.Query(`SELECT u.name, u.ladder, u.xp,
@@ -47,7 +47,7 @@ func (s *Store) SeasonHelp() (help.Section, error) {
 	}
 	rows.Close()
 	if len(now) > 0 {
-		sec.Blocks = append(sec.Blocks, help.Table([]string{"Player", "Ladder boss", "Raid kills", "Level"}, now))
+		sec.Blocks = append(sec.Blocks, help.Table([]string{"Player", "Ladder boss", "Raids", "Level"}, now))
 	}
 	led, err := s.LedgerHelp()
 	if err != nil {
@@ -74,7 +74,7 @@ func (s *Store) SeasonHelp() (help.Section, error) {
 	}
 	rows.Close()
 	for _, ps := range seasons {
-		sec.Blocks = append(sec.Blocks, help.P("Season %d ended on %s: %s raid bosses killed, the biggest %s hit points.",
+		sec.Blocks = append(sec.Blocks, help.P("Season %d ended on %s: %s raid bosses fought, the biggest %s hit points.",
 			ps.season, time.Unix(ps.ended, 0).UTC().Format("2 January 2006"), help.Commas(int64(ps.raids)), help.Commas(ps.biggest)))
 		rows, err := s.db.Query(`SELECT name, boss, level, raid_dealt, raid_kills, weapon FROM hall WHERE season = ? ORDER BY rank LIMIT 30`, ps.season)
 		if err != nil {
@@ -92,7 +92,7 @@ func (s *Store) SeasonHelp() (help.Section, error) {
 			t = append(t, []string{name, fmt.Sprint(boss), fmt.Sprint(level), help.Commas(dealt), fmt.Sprint(kills), weapon})
 		}
 		rows.Close()
-		sec.Blocks = append(sec.Blocks, help.Table([]string{"Player", "Ladder boss", "Level", "Raid damage", "Raid kills", "Weapon"}, t))
+		sec.Blocks = append(sec.Blocks, help.Table([]string{"Player", "Ladder boss", "Level", "Raid damage", "Raids", "Weapon"}, t))
 	}
 	return sec, nil
 }
@@ -129,7 +129,7 @@ func (s *Store) LedgerHelp() ([]help.Block, error) {
 	blocks := []help.Block{
 		help.P("The ledger: this season's damage by where it came from, since the ledger started (raid damage counts what each message did, even past the boss's last hit point)."),
 		help.Table([]string{"Source", "Raid damage", "Your own bosses"}, dmg),
-		help.P("Messages counted: %s. Artefacts used: %s. Slopcoin earned: %s; spent: %s. Made in the Forge: %s.",
+		help.P("Messages counted: %s. Artefacts used: %s. Slopcoin earned: %s; spent: %s. Melted in the pot: %s.",
 			help.Commas(l.Msgs), help.Commas(l.Artefacts), help.Commas(l.CoinsEarned), help.Commas(l.CoinsSpent), help.Commas(l.Forge)),
 	}
 	if len(bought) > 0 {

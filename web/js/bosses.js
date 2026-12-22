@@ -163,7 +163,7 @@ export function drawMineFacts(b, mult, threat) {
         traitFact(b, mult, true) || NO_WEAK,
         traitFact(b, mult, false) || NO_RESIST,
         past > 0
-            ? { big: `+${fmt(past)}`, small: `past the wall (${fmt(threat.wall)})`, term: 'wall', cls: 'past', about: `You're past the wall (boss ${fmt(threat.wall)}): each boss is 20% tougher than the last, and Vorpal kills just the one you're on (more after a long wait). Every raid kill moves the wall ${threat.wall_per_raid} bosses on.` }
+            ? { big: `+${fmt(past)}`, small: `past the wall (${fmt(threat.wall)})`, term: 'wall', cls: 'past', about: `You're past the wall (boss ${fmt(threat.wall)}): each boss is an extra 20% tougher, and Vorpal kills just the one you're on (more after a long wait). Every raid kill moves the wall ${threat.wall_per_raid} bosses on.` }
             : { big: fmt(threat.wall), small: 'the wall', term: 'wall', about: `Up to the wall (boss ${fmt(threat.wall)}) bosses are quick. Every raid kill moves it ${threat.wall_per_raid} bosses on.` },
     ]);
 }

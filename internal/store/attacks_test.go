@@ -25,9 +25,9 @@ func TestShieldBlocksAnAttack(t *testing.T) {
 	require.NoError(t, tx.Commit())
 	es := eventsOf(t, s)
 	require.Len(t, es, 2)
-	assert.Contains(t, es[0].Text, "25% of the HP of Name b. Name a blocked it with a Shield.")
+	assert.Contains(t, es[0].Text, "25% of the HP of Name b. Name a blocked it.")
 	assert.Contains(t, []string{es[0].Short, es[1].Short}, "90%: 25% HP off Name b (Name a blocked)", "the feed's short form")
-	assert.Contains(t, es[1].Text, "Name a blocked it with a Shield.")
+	assert.Contains(t, es[1].Text, "Name a blocked it.")
 	assert.Equal(t, 100.0, vitalsAt(t, s, "a", t0).hp, "both attacks blocked")
 	assert.Equal(t, 48.0, vitalsAt(t, s, "b", t0).hp, "25% then 27% of 100")
 
