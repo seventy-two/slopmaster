@@ -26,13 +26,20 @@ func useMedkit(tx querier, user string, it StoredItem, now time.Time) (string, e
 	if err := setHP(tx, user, hp, now); err != nil {
 		return "", err
 	}
+	ward := ""
+	if v.grid.Has(game.FieldMedic) {
+		if _, err := tx.Exec(`UPDATE users SET medic = 1 WHERE id = ?`, user); err != nil {
+			return "", err
+		}
+		ward = " The next attack on you is blocked."
+	}
 	if err := deleteItem(tx, it.ID); err != nil {
 		return "", err
 	}
 	if v.out {
-		return fmt.Sprintf("Back on your feet at full health (%d HP). Your messages hit the raid boss again.", v.max), nil
+		return fmt.Sprintf("Back on your feet at full health (%d HP). Your messages hit the raid boss again.%s", v.max, ward), nil
 	}
-	return fmt.Sprintf("Patched up: back to full health (%d HP).", v.max), nil
+	return fmt.Sprintf("Patched up: back to full health (%d HP).%s", v.max, ward), nil
 }
 
 // Revive uses one of a player's Medkits on a knocked-out friend: back up at

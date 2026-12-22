@@ -161,12 +161,14 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 		return err
 	}
 	lo.LevelMult = game.LevelMult(vit.level)
+	grid := vit.grid
+	lo = lo.WithGrid(grid)
 	// A raid boss's mutator (M3) bends the rules for the raid hit only: lr is
 	// the loadout it uses (Arena: the gun without its power-ups).
 	mut := raidBoss.Mutator
 	lr := lo
 	if mut == game.Arena {
-		lr = game.LoadoutOf(game.ArenaWeapon(weapon))
+		lr = game.LoadoutOf(game.ArenaWeapon(weapon)).WithGrid(grid)
 		lr.LevelMult = lo.LevelMult
 	}
 	if h.Voice {
@@ -247,6 +249,38 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 		rd, ld = rd*2, ld*2
 		special = append(special, "double")
 	}
+	// The Slop Grid's conditional damage: raid bosses (Giant Killer), your own
+	// (Climber), either below a fifth of its HP (Finisher), and the first
+	// message on each raid boss (First Strike).
+	times := func(n int64, m float64) int64 { return int64(math.Round(float64(n) * m)) }
+	if grid.Has(game.GiantKiller) {
+		rd = times(rd, game.GiantKillerMult)
+	}
+	if grid.Has(game.Climber) {
+		ld = times(ld, game.ClimberMult)
+	}
+	if grid.Has(game.Finisher) {
+		if float64(raidBoss.HP-raidDmg) < game.FinisherBelow*float64(raidBoss.HP) {
+			rd = times(rd, game.FinisherMult)
+		}
+		if float64(p.boss().HP-p.ladderDmg) < game.FinisherBelow*float64(p.boss().HP) {
+			ld = times(ld, game.FinisherMult)
+		}
+	}
+	if grid.Has(game.FirstStrike) && !vit.out {
+		var before int
+		if err := tx.QueryRow(`SELECT COALESCE(SUM(msgs), 0) FROM raid_dmg WHERE raid = ? AND user = ?`, raidIdx, h.UserID).Scan(&before); err != nil {
+			return err
+		}
+		arrived, err := raidArrived(tx, raidIdx, h.At)
+		if err != nil {
+			return err
+		}
+		if before == 0 && arrived {
+			rd *= 2
+			special = append(special, "firststrike")
+		}
+	}
 	lineRd, lineLd := rd, ld // what an echo repeats a share of
 	var bites int64          // Thunderclap and Vorpal's slices of the raid boss
 	if lo.Thunder && rng.Float64() < game.ThunderChance {
@@ -257,11 +291,11 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	// Vorpal: the player's own boss and the next die outright (past the
 	// wall: just the one), and the raid boss loses a quarter.
 	vorpalOf := func(l game.Loadout) float64 {
-		c := game.VorpalChance * float64(l.Vorpal)
+		edge := 0.0
 		if fx[game.EffectVorpal] > 0 {
-			c += game.VorpalEdgeChance
+			edge = game.VorpalEdgeChance
 		}
-		return c
+		return l.VorpalOdds(edge)
 	}
 	vorpalChance, raidChance := vorpalOf(lo), vorpalOf(lr)
 	// One roll each, checked against each boss's own chance.
@@ -275,8 +309,8 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	if lo.MegaVorpal {
 		mr = rng.Float64()
 	}
-	raidMega := lr.MegaVorpal && mr < game.MegaVorpalChance*rm(game.TraitVorpal)
-	megaVorpal := mr < game.MegaVorpalChance*lm(game.TraitVorpal)
+	raidMega := lr.MegaVorpal && mr < lr.MegaOdds()*rm(game.TraitVorpal)
+	megaVorpal := mr < lo.MegaOdds()*lm(game.TraitVorpal)
 	// A long dry streak makes them stronger (22 Dec 2026, the user).
 	power, megaPower := 1.0, 1.0
 	if vorpal || megaVorpal || raidMega {
@@ -351,12 +385,13 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 			break
 		}
 		share := 0.01 + 0.99*rng.Float64()
+		boon := echoBoon(rng, lo)
 		if onR {
 			sr := share
 			if lr.MegaEcho {
 				sr = 1
 			}
-			e := int64(float64(lineRd) * sr * rm(game.TraitEcho))
+			e := int64(float64(lineRd) * sr * boon * rm(game.TraitEcho))
 			rd += e
 			echoedR += e
 		}
@@ -365,7 +400,7 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 			if lo.MegaEcho {
 				sl = 1
 			}
-			e := int64(float64(lineLd) * sl * lm(game.TraitEcho))
+			e := int64(float64(lineLd) * sl * boon * lm(game.TraitEcho))
 			ld += e
 			echoedL += e
 		}
@@ -374,13 +409,17 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 
 	// Critical Echo: a crit echoes in full.
 	if lo.CritEcho && ((crit && !instagib) || lcrit) {
+		loud := 1.0
+		if grid.Has(game.LoudEcho) {
+			loud = game.LoudEchoMult
+		}
 		if crit && !instagib {
-			e := int64(float64(lineRd) * rm(game.TraitEcho))
+			e := int64(float64(lineRd) * loud * rm(game.TraitEcho))
 			rd += e
 			echoedR += e
 		}
 		if lcrit {
-			e := int64(float64(lineLd) * lm(game.TraitEcho))
+			e := int64(float64(lineLd) * loud * lm(game.TraitEcho))
 			ld += e
 			echoedL += e
 		}
@@ -422,7 +461,7 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 		return err
 	}
 	var rallyExtra int64
-	if rally := game.Rally(len(ralliers)); rally > 0 {
+	if rally := grid.Rally(len(ralliers)); rally > 0 {
 		rallyExtra = int64(float64(rd) * rally)
 		rd += rallyExtra
 		gunRd += int64(float64(gunRd) * rally)
@@ -487,7 +526,7 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	// Lifesteal heals on what landed, not on damage lost past a kill (B7),
 	// but what Overheat held back still heals (21 Dec 2026, the user: an
 	// overheated gun shouldn't stop Vampire).
-	if err := heal(tx, h.UserID, game.Heal(res.landed+res.overheat, raidBoss.HP, vit.max, lr), h.At); err != nil {
+	if err := heal(tx, h.UserID, game.Heal(res.landed+res.overheat, raidBoss.HP, vit.base, lr), h.At); err != nil {
 		return err
 	}
 	kills, err := dealLadder(tx, h.UserID, ld, rng, h.At)
@@ -518,7 +557,7 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 		if err != nil {
 			return err
 		}
-		if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
+		if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.base, lr), h.At); err != nil {
 			return err
 		}
 		rd += plain
@@ -538,12 +577,16 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	// taking 225% of a raid boss, and a Vorpal past the wall killing three.
 	if lo.PoisonPct > 0 || lr.PoisonPct > 0 {
 		// In floats: rd x PoisonPct overflowed int64 for hits past ~7e15 (B3).
-		pr := int64(float64(own) * float64(lr.PoisonPct) / 100 * rm(game.TraitPoison))
-		pl := int64(float64(ld-ldVorpal) * float64(lo.PoisonPct) / 100 * lm(game.TraitPoison))
-		for i := int64(1); i <= PoisonTicks; i++ {
-			tr, tl := pr/PoisonTicks, pl/PoisonTicks
-			if i == PoisonTicks { // the remainder on the last tick
-				tr, tl = pr-tr*(PoisonTicks-1), pl-tl*(PoisonTicks-1)
+		pr := int64(float64(own) * float64(lr.PoisonPct) / 100 * lr.PoisonMult() * rm(game.TraitPoison))
+		pl := int64(float64(ld-ldVorpal) * float64(lo.PoisonPct) / 100 * lo.PoisonMult() * lm(game.TraitPoison))
+		ticks := int64(PoisonTicks)
+		if grid.Has(game.Lingering) {
+			ticks *= 2
+		}
+		for i := int64(1); i <= ticks; i++ {
+			tr, tl := pr/ticks, pl/ticks
+			if i == ticks { // the remainder on the last tick
+				tr, tl = pr-tr*(ticks-1), pl-tl*(ticks-1)
 			}
 			if tr+tl == 0 {
 				continue
@@ -596,7 +639,7 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	chars := max(h.Chars, lo.MinChars) // Padding counts here too
 	coins := 0
 	if fx[game.EffectMidas] > 0 {
-		coins = chars / game.MidasCharsPerCoin
+		coins = int(grid.CoinsFor(int64(chars / game.MidasCharsPerCoin)))
 	}
 	if _, err := tx.Exec(`UPDATE users SET messages = messages + 1, crits = crits + ?, slopcoin = slopcoin + ?, last_msg_at = ? WHERE id = ?`,
 		boolInt(crit), coins, h.At.Unix(), h.UserID); err != nil {
@@ -619,6 +662,19 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, vorpal, found, special, kind, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'hit', ?)`,
 		h.UserID, h.Name, rd, ld, boolInt(crit), boolInt(vorpal || megaVorpal), found, strings.Join(special, ","), h.At.Unix())
 	return err
+}
+
+// echoBoon is what the Slop Grid does to one echo: Loud Echo makes it hit
+// harder, and with Loaded Dice it rolls a crit of its own.
+func echoBoon(rng *rand.Rand, lo game.Loadout) float64 {
+	m := 1.0
+	if lo.Grid.Has(game.LoudEcho) {
+		m = game.LoudEchoMult
+	}
+	if lo.Grid.Has(game.LoadedDice) && rng.Float64()*100 < game.CritChance(lo) {
+		m *= lo.CritDamageMult()
+	}
+	return m
 }
 
 // applyVoice deals a voice tick: the weapon and any artefact count, but no
@@ -646,7 +702,7 @@ func applyVoice(tx *sql.Tx, h ingest.Hit, lo, lr game.Loadout, raidBoss game.Bos
 	if err != nil {
 		return err
 	}
-	if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.max, lr), h.At); err != nil {
+	if err := heal(tx, h.UserID, game.Heal(landed, raidBoss.HP, vit.base, lr), h.At); err != nil {
 		return err
 	}
 	if _, err := dealLadder(tx, h.UserID, ld, rng, h.At); err != nil {

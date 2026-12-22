@@ -21,7 +21,7 @@
   <h1><img class="logo" id="logo" src="/title.png" alt="Slopmaster: Season Three" width="444" height="214"></h1>
   <div class="who-row">
     <nav class="views" aria-label="Pages">
-      <a class="help-link" href="#" data-view="game">Game</a><a class="help-link" href="#season" data-view="season">Season</a><a class="help-link" href="#changes" data-view="changes">Changes</a><button type="button" class="help-link" id="ed-mode" aria-pressed="false">Ed Mode</button><a class="help-link" id="help-link" href="#help" data-view="help">Help</a>
+      <a class="help-link" href="#" data-view="game">Game</a><a class="help-link" href="#grid" data-view="grid">Grid<span class="badge" id="grid-badge" hidden></span></a><a class="help-link" href="#season" data-view="season">Season</a><a class="help-link" href="#changes" data-view="changes">Changes</a><button type="button" class="help-link" id="ed-mode" aria-pressed="false">Ed Mode</button><a class="help-link" id="help-link" href="#help" data-view="help">Help</a>
     </nav>
     <div id="who" class="who"></div>
   </div>
@@ -230,6 +230,28 @@
   <section class="card" id="past-card" aria-labelledby="past-title">
     <div class="card-head"><h2 id="past-title">Past seasons</h2></div>
     <div id="past"></div>
+  </section>
+</div>
+
+<div id="grid" class="grid-page" hidden>
+  <section class="card grid-pick" id="grid-pick" aria-labelledby="grid-pick-title" hidden>
+    <div class="card-head"><h2 id="grid-pick-title">Pick your class</h2><span class="tag">The Slop Grid</span></div>
+    <p class="grid-intro">Your class is where you start on the Slop Grid, and what's close to you. Every path joins up in the end, so nothing is out of reach.</p>
+    <div class="grid-classes" id="grid-classes" role="group" aria-label="Classes"></div>
+    <div class="grid-go"><button type="button" id="grid-start" disabled>Pick a class</button><span id="grid-pick-note">Your first reset is free, if you change your mind.</span></div>
+  </section>
+  <section class="card grid-card" id="grid-card" aria-labelledby="grid-title" hidden>
+    <div class="grid-board" id="grid-board">
+      <canvas id="grid-canvas" role="img" aria-label="The Slop Grid: a board of paths and nodes. Your nodes are listed beside it."></canvas>
+      <canvas id="grid-petals" aria-hidden="true"></canvas>
+      <div class="grid-zoom"><button type="button" data-zoom="me" id="grid-me">Find me</button><button type="button" data-zoom="1.35" aria-label="Zoom in">+</button><button type="button" data-zoom="0.74" aria-label="Zoom out">&minus;</button><button type="button" data-zoom="all">Whole board</button></div>
+      <div class="grid-info" id="grid-info" aria-live="polite"></div>
+    </div>
+    <div class="grid-side">
+      <h2 id="grid-title">Slop Grid</h2>
+      <div class="grid-nums" id="grid-nums"></div>
+      <div id="grid-side"></div>
+    </div>
   </section>
 </div>
 

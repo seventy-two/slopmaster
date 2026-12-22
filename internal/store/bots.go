@@ -79,6 +79,13 @@ func (s *Store) RunBots(now time.Time) (int, error) {
 // runBot takes one action at a time, rereading the bag after each, until
 // there's nothing left worth doing.
 func (s *Store) runBot(id string, bot bool, now time.Time) (int, error) {
+	if bot {
+		if err := s.botGrid(id); err != nil {
+			if _, ok := IsRefused(err); !ok {
+				return 0, err
+			}
+		}
+	}
 	n := 0
 	for ; n < botMaxActions; n++ {
 		st, err := s.State(id, now)

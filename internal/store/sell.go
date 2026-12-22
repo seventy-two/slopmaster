@@ -31,6 +31,10 @@ func (s *Store) sellBare(user string, upTo game.Rarity) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	g, err := gridOf(tx, user)
+	if err != nil {
+		return "", err
+	}
 	var n int
 	var coins int64
 	for _, it := range all {
@@ -41,7 +45,7 @@ func (s *Store) sellBare(user string, upTo game.Rarity) (string, error) {
 			return "", err
 		}
 		n++
-		coins += sellValue(it)
+		coins += sellValue(it, g)
 	}
 	if n == 0 {
 		if upTo < game.Ultimate {
@@ -77,7 +81,11 @@ func (s *Store) Sell(user string, itemID int64) (string, error) {
 	if it.Equipped {
 		return "", refuse("Take the %s off before selling it.", it.Name())
 	}
-	coins := sellValue(it)
+	g, err := gridOf(tx, user)
+	if err != nil {
+		return "", err
+	}
+	coins := sellValue(it, g)
 	if coins <= 0 && it.Source != ExchangeSource {
 		return "", refuse("Pets aren't for sale.")
 	}
@@ -98,11 +106,11 @@ func (s *Store) Sell(user string, itemID int64) (string, error) {
 	return fmt.Sprintf("Sold the %s for %s slopcoin (%s in all).", it.Name(), help.Commas(coins), help.Commas(total)), nil
 }
 
-// sellValue is what the game pays for an item: ExchangeSellValue for a
+// sellValue is what the game pays a player with a Slop Grid for an item: ExchangeSellValue for a
 // weapon bought on the Exchange.
-func sellValue(it StoredItem) int64 {
+func sellValue(it StoredItem, g game.Grid) int64 {
 	if it.Source == ExchangeSource && it.Kind == game.KindWeapon {
 		return ExchangeSellValue
 	}
-	return game.SellValue(it.Item)
+	return g.SellValue(it.Item)
 }

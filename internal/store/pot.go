@@ -30,11 +30,19 @@ func potTiers(kind game.Kind) []game.PotTier {
 	return game.PowerUpPot
 }
 
-// pot reads a player's pot of a kind: its points and how many things are in it.
+// pot reads a player's pot of a kind: its points (more with Smelter) and how
+// many things are in it.
 func pot(q querier, user string, kind game.Kind) (points, n int, err error) {
 	err = q.QueryRow(`SELECT points, n FROM pots WHERE user = ? AND kind = ?`, user, kind).Scan(&points, &n)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, 0, nil
+	}
+	if err != nil {
+		return 0, 0, err
+	}
+	g, err := gridOf(q, user)
+	if g.Has(game.Smelter) {
+		points = int(float64(points) * game.SmelterMult)
 	}
 	return points, n, err
 }

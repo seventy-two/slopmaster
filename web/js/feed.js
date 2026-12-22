@@ -66,7 +66,7 @@ export function eventLine(e, me) {
     }
     const a = e.kind === 'attack' ? attackParts(e) : null;
     let mine = false;
-    if (me && e.kind !== 'revive') {
+    if (me && e.kind !== 'revive' && e.kind !== 'sphere') {
         const about = e.mine || asYou(text, me) !== text;
         const safe = a ? named(a.blocked, me.name) : /Shield takes it/.test(e.text);
         mine = about && !safe;
@@ -76,7 +76,7 @@ export function eventLine(e, me) {
 
 /** MARKS are the signs down the left of News, so kinds can be told apart at a glance. */
 const MARKS = {
-    attack: ['⚔', 'Boss attack'], knockout: ['☠', 'Knocked out'], rage: ['‼', 'Rage'], revive: ['✚', 'Revived'],
+    attack: ['⚔', 'Boss attack'], knockout: ['☠', 'Knocked out'], rage: ['‼', 'Rage'], revive: ['✚', 'Revived'], sphere: ['◆', 'Key Sphere'],
     raid: ['★', 'Raid boss'], ladder: ['▲', 'Own boss'],
 };
 
@@ -134,8 +134,8 @@ function eventRow(run, me) {
             bits.push(fold(`attack:${l.boss}`, `Last: ${attackText(l.attack, me)}`, ...each));
         }
         li = row('attack', e.at, boss || 'The boss', nums(el('span'), one ? ` hit back at ${l.attack.at}%` : ` hit back ${run.length} times`), ...bits);
-    } else if (e.kind === 'revive' && e.short) {
-        li = row('revive', e.at, cap(asYou(e.short.replace(/^\P{L}+/u, ''), me)));
+    } else if ((e.kind === 'revive' || e.kind === 'sphere') && e.short) {
+        li = row(e.kind, e.at, cap(asYou(e.short.replace(/^\P{L}+/u, ''), me)));
     } else {
         li = row(e.kind, e.at, boss, l.boss ? l.rest : cap(l.rest.trim()));
         if (l.said) $('.body', li).append(el('div', 'said', `“${l.said}”`));

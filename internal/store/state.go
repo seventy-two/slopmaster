@@ -62,7 +62,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 		if user != "" {
 			switch v, err := loadVitals(s.db, user, now); {
 			case err == nil:
-				st.Threat.Yours = int(math.Ceil(game.AttackHP(share, st.Threat.Level, v.level)))
+				st.Threat.Yours = int(math.Ceil(game.AttackHP(share, st.Threat.Level, v.level) * (1 - v.grid.Guard/100)))
 			case !errors.Is(err, sql.ErrNoRows): // no row: not a player yet
 				return nil, err
 			}
@@ -97,7 +97,11 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 		st.Threat.Rally = append(st.Threat.Rally, r.name)
 	}
 	if user != "" {
-		st.Threat.RallyBonus = game.Rally(len(st.Threat.Rally))
+		g, err := gridOf(s.db, user)
+		if err != nil {
+			return nil, err
+		}
+		st.Threat.RallyBonus = g.Rally(len(st.Threat.Rally))
 	}
 	if st.Events, err = s.events(`WHERE kind != 'exchange' ORDER BY id DESC LIMIT 30`); err != nil {
 		return nil, err
@@ -175,6 +179,12 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 	}
 	out := []PlayerView{}
 	dry := map[string][2]int64{}
+	type stored struct {
+		xp, hpAt, boostTo int64
+		hp                float64
+		out               bool
+	}
+	was := map[string]stored{}
 	for rows.Next() {
 		var p PlayerView
 		var ladder, boost int
@@ -187,8 +197,7 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 			return nil, err
 		}
 		dry[p.ID] = [2]int64{vd, md}
-		vit := vitalsOf(xp, hp, hpAt, p.Out, boostTo, now)
-		p.Level, p.HP, p.MaxHP, p.Out = vit.level, int(vit.hp), vit.max, vit.out
+		was[p.ID] = stored{xp, hpAt, boostTo, hp, p.Out}
 		p.Boss = game.Ladder(ladder, wall).With(v).Name
 		p.BossNum = ladder + 1
 		if now.Unix() < until && boost > 1 {
@@ -208,6 +217,13 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 		return nil, err
 	}
 	for i := range out {
+		g, err := gridOf(s.db, out[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		w := was[out[i].ID]
+		vit := vitalsOf(w.xp, w.hp, w.hpAt, w.out, w.boostTo, g, now)
+		out[i].Level, out[i].HP, out[i].MaxHP, out[i].Out = vit.level, int(vit.hp), vit.max, vit.out
 		out[i].Artefacts = append(out[i].Artefacts, arts[out[i].ID]...)
 		for _, slot := range []string{"weapon", "pet"} {
 			it, err := worn(s.db, out[i].ID, slot)
@@ -217,11 +233,11 @@ func (s *Store) players(now time.Time) ([]PlayerView, error) {
 			if it == nil {
 				continue
 			}
-			v := itemView(*it, out[i].Level)
+			v := itemView(*it, out[i].Level, g)
 			v.Source = ""
 			if slot == "weapon" {
 				d := dry[out[i].ID]
-				v.withVorpalDry(it.Weapon, d[0], d[1])
+				v.withVorpalDry(it.Weapon, g, d[0], d[1])
 				out[i].Weapon = &v
 			} else {
 				out[i].Pet = &v
@@ -295,7 +311,7 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 	m.Level, m.HP, m.MaxHP, m.Out, m.BackIn = vit.level, int(vit.hp), vit.max, vit.out, vit.backIn
 	m.LevelXP, m.NextXP = game.LevelXP(vit.level), game.LevelXP(vit.level+1)
 	if !vit.out && vit.hp < float64(vit.max) {
-		m.FullIn = int64(math.Ceil((float64(vit.max) - vit.hp) / float64(vit.max) * game.RegenSeconds))
+		m.FullIn = int64(math.Ceil((float64(vit.max) - vit.hp) / vit.perSec))
 	}
 	if left := until - now.Unix(); left > 0 && m.Boost > 1 {
 		m.BoostLeft = left
@@ -326,7 +342,15 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 			m.SecondWind = "spent"
 		}
 	}
-	m.MaxAdrenaline = game.AdrenalineCap(game.LoadoutOf(weapon))
+	board, err := loadGridRow(s.db, user)
+	if err != nil {
+		return nil, err
+	}
+	m.Grid = GridNudge{Steps: board.steps(vit.level), Keys: board.keys}
+	if board.start >= 0 {
+		m.Grid.Class = game.GridStarts[board.start].ID
+	}
+	m.MaxAdrenaline = game.AdrenalineCap(game.LoadoutOf(weapon).WithGrid(vit.grid))
 	// Adrenaline is what's free: the bar less what running artefacts hold.
 	if m.Adrenaline, err = freeAdrenaline(s.db, user, m.MaxAdrenaline, now); err != nil {
 		return nil, err
@@ -347,13 +371,13 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		return nil, err
 	}
 	for _, it := range its {
-		v := itemView(it, vit.level)
+		v := itemView(it, vit.level, vit.grid)
 		if it.Equipped && it.Kind == game.KindWeapon {
-			v.withVorpalDry(it.Weapon, vorpalDry, megaDry)
+			v.withVorpalDry(it.Weapon, vit.grid, vorpalDry, megaDry)
 		}
 		v.Action, v.Why = action(it, weapon, keys, m.Adrenaline, vit, noMedkits, ladder+1)
 		if !it.Equipped {
-			v.Sell = sellValue(it)
+			v.Sell = sellValue(it, vit.grid)
 			v.Listable = Listable(it) == ""
 			v.Pot = game.PotPointsOf(it.Item)
 			v.FromPot = it.NoPot
@@ -384,7 +408,7 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 		}
 		return "Wear", ""
 	case game.KindPowerUp:
-		if ok, why := game.CanSlot(weapon, it.Thing); !ok {
+		if ok, why := game.CanSlotWith(weapon, it.Thing, vit.grid.ExtraSlots()); !ok {
 			return "Slot in", why
 		}
 		return "Slot in", ""
@@ -422,9 +446,9 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 		}
 		return "Open", ""
 	case game.KindArtefact:
-		cost := game.Things[it.Thing].Cost
+		cost := vit.grid.ArtefactCost(game.Things[it.Thing].Cost)
 		// Over the cap or not yet saved up: the same short reason (the user).
-		if adrenaline < float64(cost) || float64(cost) > game.AdrenalineCap(game.LoadoutOf(weapon)) {
+		if adrenaline < float64(cost) || float64(cost) > game.AdrenalineCap(game.LoadoutOf(weapon).WithGrid(vit.grid)) {
 			return "Activate", "Not enough adrenaline"
 		}
 		return "Activate", ""

@@ -109,6 +109,12 @@ func HPNow(stored float64, storedAt, now int64, maxHP int, out bool) float64 {
 // HPNowBoosted is HPNow with a Booster running from boostFrom to boostTo:
 // healing in that window counts RegenMult times.
 func HPNowBoosted(stored float64, storedAt, now int64, maxHP int, out bool, boostFrom, boostTo int64) float64 {
+	return HPNowAt(stored, storedAt, now, maxHP, float64(maxHP)/RegenSeconds, out, boostFrom, boostTo)
+}
+
+// HPNowAt is HPNowBoosted healing perSec hit points a second. The Slop
+// Grid's extra max HP doesn't raise it: healing goes by the level's own.
+func HPNowAt(stored float64, storedAt, now int64, maxHP int, perSec float64, out bool, boostFrom, boostTo int64) float64 {
 	if out {
 		if StillOut(out, storedAt, now) {
 			return 0
@@ -123,7 +129,7 @@ func HPNowBoosted(stored float64, storedAt, now int64, maxHP int, out bool, boos
 		if overlap := min(now, boostTo) - max(storedAt, boostFrom); overlap > 0 {
 			secs += float64(overlap) * (RegenMult - 1)
 		}
-		stored += float64(maxHP) * secs / RegenSeconds
+		stored += perSec * secs
 	}
 	return math.Min(float64(maxHP), stored)
 }
@@ -246,7 +252,11 @@ func Heal(dmg, bossHP int64, maxHP int, lo Loadout) float64 {
 		return 0
 	}
 	tenths := float64(dmg) / (float64(bossHP) / (100 / AttackEvery))
-	return float64(maxHP) * float64(max(0, lo.LifestealPct)) / 100 * tenths
+	h := float64(maxHP) * float64(max(0, lo.LifestealPct)) / 100 * tenths
+	if lo.Grid.Has(Bloodthirst) {
+		h *= BloodthirstMult
+	}
+	return h
 }
 
 // Overheat (Season 3, R4, the user's yes): one player can take at most

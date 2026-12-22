@@ -401,6 +401,12 @@ var migrations = []string{
 	// 42: the level a raid boss fights at (0: each player's own, as the ones
 	// before it did).
 	`ALTER TABLE raids ADD COLUMN level INTEGER NOT NULL DEFAULT 0;`,
+	// 43: the Slop Grid (grid.go), and what two of its abilities remember:
+	// a rage survived (Unbroken), and an attack a Medkit blocks (Field Medic).
+	`CREATE TABLE grid (user TEXT PRIMARY KEY, start INTEGER NOT NULL DEFAULT -1, pos INTEGER NOT NULL DEFAULT -1,
+		nodes TEXT NOT NULL DEFAULT '[]', keys INTEGER NOT NULL DEFAULT 0, resets INTEGER NOT NULL DEFAULT 0);
+	 ALTER TABLE raid_dmg ADD COLUMN unbroken INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE users ADD COLUMN medic INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

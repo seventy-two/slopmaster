@@ -298,7 +298,7 @@ func (s *Store) exchange(user string, now time.Time) ([]ListingView, error) {
 		if err != nil {
 			return nil, err
 		}
-		v := ListingView{ID: l.ID, Item: itemView(StoredItem{Item: l.Item, Source: l.Source}, 1), Seller: seller,
+		v := ListingView{ID: l.ID, Item: itemView(StoredItem{Item: l.Item, Source: l.Source}, 1, game.Grid{}), Seller: seller,
 			Price: l.MinPrice, Left: l.Ends - now.Unix(), Mine: user != "" && l.Seller == user}
 		v.Item.ID = 0
 		out = append(out, v)

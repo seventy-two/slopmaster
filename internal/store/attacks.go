@@ -90,6 +90,14 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		}
 		// A rage always knocks its target out (15 Dec 2026, the user: it
 		// makes the Shield worth having). It used to be 4x a normal attack.
+		// Unbroken: the first one from each raid boss, before a Second Wind.
+		if held, err := unbroken(tx, idx, t.id, v.grid, at); err != nil || held {
+			if err != nil {
+				return err
+			}
+			return addEventShort(tx, "rage", fmt.Sprintf("💢 %s flies into a rage and goes for %s, who won't go down.", boss.Name, t.name),
+				fmt.Sprintf("💢 Rage at %s, who won't go down (Unbroken)", t.name), !t.quiet, at, t.id)
+		}
 		if held, err := secondWind(tx, t.id, at); err != nil || held {
 			if err != nil {
 				return err
@@ -108,7 +116,11 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	var attacked, downedIDs []string // for their timelines
 	for _, t := range ts {
 		attacked = append(attacked, t.id)
-		if blocked, err := useShield(tx, t.id, at); err != nil {
+		blocked, err := useShield(tx, t.id, at)
+		if err == nil && !blocked {
+			blocked, err = useMedic(tx, t.id)
+		}
+		if err != nil {
 			return err
 		} else if blocked {
 			shielded = append(shielded, t.name)
@@ -126,7 +138,7 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 		if err != nil {
 			return err
 		}
-		dmg := game.AttackHP(share, level, v.level)
+		dmg := game.AttackHP(share, level, v.level) * (1 - v.grid.Guard/100)
 		if err := thorns(tx, t.id, idx, at, boss.Mutator); err != nil {
 			return err
 		}
@@ -209,6 +221,32 @@ func attackText(share float64, level int, who string) string {
 	return fmt.Sprintf("%s damage to %s", attackSize(share, level), who)
 }
 
+// unbroken spends a player's Unbroken on raid boss idx, if they have it and
+// haven't yet, leaving them on game.SecondWindHP; it says whether it did.
+func unbroken(tx *sql.Tx, idx int, user string, g game.Grid, at time.Time) (bool, error) {
+	if !g.Has(game.Unbroken) {
+		return false, nil
+	}
+	res, err := tx.Exec(`UPDATE raid_dmg SET unbroken = 1 WHERE raid = ? AND user = ? AND unbroken = 0`, idx, user)
+	if err != nil {
+		return false, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return false, nil
+	}
+	return true, setHP(tx, user, game.SecondWindHP, at)
+}
+
+// useMedic spends the block a Medkit left (Field Medic), if there is one.
+func useMedic(tx *sql.Tx, user string) (bool, error) {
+	res, err := tx.Exec(`UPDATE users SET medic = 0 WHERE id = ? AND medic = 1`, user)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
 // secondWind spends a player's Second Wind, if they have one ready, leaving
 // them on game.SecondWindHP; it says whether it did.
 func secondWind(tx *sql.Tx, user string, at time.Time) (bool, error) {
@@ -235,6 +273,9 @@ func thorns(tx *sql.Tx, user string, idx int, at time.Time, mut game.Mutator) er
 		return err
 	}
 	d, _ := game.Damage(game.Msg{Chars: game.ThornsChars * lo.Thorns}, lo, 1, 1, 1)
+	if lo.Grid.Has(game.Barbs) {
+		d = int64(float64(d) * game.BarbsMult)
+	}
 	h := fnv.New64a()
 	h.Write([]byte("thorns:" + user))
 	_, err = tx.Exec(`INSERT INTO poison (user, raid, ladder, due, kind, seed, raid_idx) VALUES (?, ?, ?, ?, 'thorns', ?, ?)`,

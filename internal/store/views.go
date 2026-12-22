@@ -123,30 +123,35 @@ type ItemView struct {
 
 // withVorpalDry adds the wearer's Vorpal and Mega Vorpal dry streaks to a
 // worn weapon that has them.
-func (v *ItemView) withVorpalDry(w *game.Weapon, dry, megaDry int64) {
+func (v *ItemView) withVorpalDry(w *game.Weapon, g game.Grid, dry, megaDry int64) {
 	if w == nil || !w.Identified {
 		return
 	}
-	lo := game.LoadoutOf(w)
+	lo := game.LoadoutOf(w).WithGrid(g)
 	if lo.MegaVorpal {
-		v.MegaDry, v.MegaChance = &megaDry, game.MegaVorpalChance
+		v.MegaDry, v.MegaChance = &megaDry, lo.MegaOdds()
 	}
-	if n := lo.Vorpal; n > 0 {
-		v.VorpalDry, v.VorpalChance = &dry, game.VorpalChance*float64(n)
+	if lo.Vorpal > 0 {
+		v.VorpalDry, v.VorpalChance = &dry, lo.VorpalOdds(0)
 	}
 }
 
 // itemView is an item for the page; a weapon's DPC is for a player of the
-// given level (its wearer, or whoever is looking).
-func itemView(it StoredItem, level int) ItemView {
+// given level and Slop Grid (its wearer, or whoever is looking).
+func itemView(it StoredItem, level int, g game.Grid) ItemView {
 	v := ItemView{ID: it.ID, Kind: it.Kind, Thing: it.Thing, Rarity: it.Rarity, Name: it.Name(),
 		Lines: it.Lines(), Equipped: it.Equipped, Source: it.Source}
 	if v.Lines == nil {
 		v.Lines = []string{}
 	}
+	if w := it.Weapon; it.Equipped && w != nil && w.Power && w.Identified && g.ExtraSlots() > 0 {
+		more := *w // Extra Barrel: the held gun's slots, one up
+		more.Slots += g.ExtraSlots()
+		v.Lines = game.Item{Kind: it.Kind, Rarity: it.Rarity, Weapon: &more}.Lines()
+	}
 	if w := it.Weapon; it.Kind == game.KindWeapon && w != nil && w.Identified {
-		v.DPC = w.DPC(level)
-		v.AllIn = w.AllIn(level)
+		v.DPC = w.DPC(level, g)
+		v.AllIn = w.AllIn(level, g)
 	}
 	if w := it.Weapon; it.Kind == game.KindWeapon && w != nil {
 		v.Tier = max(1, w.Tier)
@@ -286,6 +291,15 @@ type MeView struct {
 	RaidKills int `json:"raid_kills"`
 	// Heat is their Overheat on the raid boss up now (R4).
 	Heat HeatView `json:"heat"`
+	// Grid is where they are with the Slop Grid, for the tab's count.
+	Grid GridNudge `json:"grid"`
+}
+
+// GridNudge is a player's unspent steps and Key Spheres on the Slop Grid.
+type GridNudge struct {
+	Class string `json:"class"` // "" before picking
+	Steps int    `json:"steps"`
+	Keys  int    `json:"keys"`
 }
 
 // HeatView is a player's Overheat on the raid boss (R4): the raid damage

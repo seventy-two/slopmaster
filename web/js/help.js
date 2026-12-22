@@ -3,6 +3,7 @@ import { $, el, fmt, nums } from './util.js';
 import { state } from './state.js';
 import { TAB_OF, drawHud, setPhoneTab } from './page.js';
 import { loadSeason } from './season.js';
+import { hideGrid, loadGrid } from './grid.js';
 
 // The help page (#help, #help-<section>) replaces the game; the link in the
 // top-right corner goes there and back. The help is fetched once, the first
@@ -99,6 +100,7 @@ function helpBlock(b) {
 export function view() {
     if (location.hash.startsWith('#help')) return 'help';
     if (location.hash.startsWith('#season')) return 'season';
+    if (location.hash.startsWith('#grid')) return 'grid';
     if (location.hash.startsWith('#changes')) return 'changes';
     return 'game';
 }
@@ -115,6 +117,7 @@ export function showTab() {
     $('#help').hidden = v !== 'help';
     $('#season').hidden = v !== 'season';
     $('#changes').hidden = v !== 'changes';
+    $('#grid').hidden = v !== 'grid';
     document.querySelectorAll('.views [data-view]').forEach((a) => {
         if (a.dataset.view === v) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
@@ -122,6 +125,8 @@ export function showTab() {
     document.body.dataset.view = v;
     if (state) drawHud(state, null);
     if (v === 'season') loadSeason();
+    if (v === 'grid') loadGrid();
+    else hideGrid();
     if (v === 'changes') loadChanges();
     if (v !== 'help') return;
     if (!helpLoaded) {

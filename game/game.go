@@ -39,7 +39,7 @@ const (
 // CritChance is the % chance a message crits: the base, crit power-ups and
 // Keen, times Focus while it runs. Deadeye (AlwaysCrit) makes it every one.
 func CritChance(lo Loadout) float64 {
-	c := float64(BaseCrit + lo.CritPct)
+	c := float64(BaseCrit+lo.CritPct) + lo.Grid.Crit
 	if lo.CritChanceMult > 0 {
 		c *= lo.CritChanceMult
 	}
@@ -70,7 +70,7 @@ func Damage(m Msg, lo Loadout, critMult float64, critRoll float64, boost int) (d
 		if critMult <= 0 {
 			critMult = 1
 		}
-		extra := float64(BaseCritDamage+lo.CritDmgPct-100) * critMult
+		extra := (100*lo.CritDamageMult() - 100) * critMult
 		d = d * (100 + extra) / 100
 	}
 	d *= float64(max(1, boost))

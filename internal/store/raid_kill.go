@@ -169,6 +169,17 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 			drops = append(drops, dropOf(h.name, it))
 		}
 	}
+	// Key Spheres for the Slop Grid, to everyone who fought a variant that
+	// went down, whatever their damage.
+	if outcome != game.Escaped {
+		var ids, names []string
+		for _, h := range hitters {
+			ids, names = append(ids, h.id), append(names, h.name)
+		}
+		if err := raidSpheres(tx, idx, boss.Name, was, ids, names, at); err != nil {
+			return game.Boss{}, err
+		}
+	}
 	// Named in the kill post, unless a bot or someone on autopilot (the user:
 	// they're only mentioned for Mythic+ raid loot).
 	finishedBy := ""

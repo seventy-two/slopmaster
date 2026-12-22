@@ -4,9 +4,9 @@ import "math"
 
 // GunMult is a loadout's damage multiplier from the weapon itself: its level
 // and attribute (DamagePct, a cursed weapon never below 10%), times its
-// Damage power-ups (PowerDamagePct).
+// Damage power-ups (PowerDamagePct), times the Slop Grid's.
 func (lo Loadout) GunMult() float64 {
-	return float64(max(10, 100+lo.DamagePct)) / 100 * (1 + float64(lo.PowerDamagePct)/100)
+	return float64(max(10, 100+lo.DamagePct)) / 100 * (1 + float64(lo.PowerDamagePct)/100) * (1 + lo.Grid.Damage/100)
 }
 
 // Effect is what an artefact does while it runs. A player can have one of
@@ -74,7 +74,7 @@ const (
 // the bar (14 Dec 2026, the user's design). Artefacts hold their cost of it
 // while they run (18 Dec 2026).
 func AdrenalineCap(lo Loadout) float64 {
-	return math.Max(MaxAdrenaline, MaxAdrenaline*(1+float64(lo.EnergyPct)/100))
+	return math.Max(MaxAdrenaline, MaxAdrenaline*(1+float64(lo.EnergyPct)/100)) + lo.Grid.Bar
 }
 
 // Loadout is what a player's weapon adds up to.
@@ -116,6 +116,8 @@ type Loadout struct {
 	Thorns                                  int
 	// Analyser is set while the artefact runs: every boss is weak to everything.
 	Analyser bool
+	// Grid is the player's Slop Grid (WithGrid).
+	Grid Grid
 }
 
 // LoadoutOf adds up a weapon's level, attribute and power-ups. No weapon is

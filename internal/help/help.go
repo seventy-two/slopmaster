@@ -53,7 +53,7 @@ func thingName(id string) string {
 
 // Help is the whole help page.
 func Help() []Section {
-	return []Section{helpBasics(), helpWeapons(), helpBosses(), helpDrops(), helpCoins(), helpExchange()}
+	return []Section{helpBasics(), helpWeapons(), helpBosses(), helpGrid(), helpDrops(), helpCoins(), helpExchange()}
 }
 
 func helpExchange() Section {

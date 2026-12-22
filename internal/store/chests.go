@@ -41,10 +41,15 @@ func openChest(tx querier, user string, it StoredItem, now time.Time) (string, e
 		}
 		got = append(got, c.Name())
 	}
+	back := ""
+	if chest.Key != "" && lo.Grid.Has(game.Locksmith) && rng.Float64() < game.LocksmithChance {
+		used = used[:1] // the chest goes, the key stays
+		back = fmt.Sprintf(" The %s isn't even scratched: you keep it.", game.Things[chest.Key].Name)
+	}
 	for _, id := range used {
 		if err := deleteItem(tx, id); err != nil {
 			return "", err
 		}
 	}
-	return fmt.Sprintf("The %s held: %s.", chest.Name, strings.Join(got, ", ")), nil
+	return fmt.Sprintf("The %s held: %s.%s", chest.Name, strings.Join(got, ", "), back), nil
 }

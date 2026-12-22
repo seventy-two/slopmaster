@@ -20,7 +20,13 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	if err != nil {
 		return "", err
 	}
-	limit := game.AdrenalineCap(game.LoadoutOf(weapon))
+	g, err := gridOf(tx, user)
+	if err != nil {
+		return "", err
+	}
+	cost := g.ArtefactCost(art.Cost)
+	each, most := g.ArtefactSecs()
+	limit := game.AdrenalineCap(game.LoadoutOf(weapon).WithGrid(g))
 	// Holds that have ended go (B7: they were only cleared by a knockout).
 	if _, err := tx.Exec(`DELETE FROM reserves WHERE user = ? AND until <= ?`, user, now.Unix()); err != nil {
 		return "", err
@@ -29,13 +35,13 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	if err != nil {
 		return "", err
 	}
-	if free < float64(art.Cost) {
-		if float64(art.Cost) > limit {
-			return "", refuse("%s needs %d adrenaline; your bar holds %d. Energy makes it bigger.", art.Name, art.Cost, int(limit))
+	if free < float64(cost) {
+		if float64(cost) > limit {
+			return "", refuse("%s needs %d adrenaline; your bar holds %d. Energy makes it bigger.", art.Name, cost, int(limit))
 		}
-		return "", refuse("%s needs %d adrenaline; %d is free. Artefacts running hold the rest until they end.", art.Name, art.Cost, int(free))
+		return "", refuse("%s needs %d adrenaline; %d is free. Artefacts running hold the rest until they end.", art.Name, cost, int(free))
 	}
-	mins := game.ArtefactTimeSeconds / 60
+	mins := each / 60
 	var msg string
 	switch art.Effect {
 	case game.EffectDamage:
@@ -45,10 +51,10 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 			return "", refuse("Your %d× damage is still running for %d more minutes; %s would weaken it.",
 				cur, (p.boostUntil-now.Unix()+59)/60, art.Name)
 		}
-		until := now.Unix() + game.ArtefactTimeSeconds
+		until := now.Unix() + each
 		if cur == art.Boost && art.Boost > 1 {
 			// The same again adds its hour, up to two (16 Dec 2026, review 3).
-			until = min(p.boostUntil+game.ArtefactTimeSeconds, now.Unix()+game.EffectMaxSeconds)
+			until = min(p.boostUntil+each, now.Unix()+most)
 		}
 		if _, err := tx.Exec(`UPDATE users SET boost = ?, boost_until = ? WHERE id = ?`, art.Boost, until, user); err != nil {
 			return "", err
@@ -123,7 +129,7 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	if err := tx.QueryRow(q, user).Scan(&until); err != nil {
 		return "", err
 	}
-	if err := reserve(tx, user, string(art.Effect), art.Cost, until); err != nil {
+	if err := reserve(tx, user, string(art.Effect), cost, until); err != nil {
 		return "", err
 	}
 	if err := deleteItem(tx, it.ID); err != nil {

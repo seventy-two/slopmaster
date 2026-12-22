@@ -1778,6 +1778,79 @@ body.has-hud { padding-bottom: 64px; }
 .vc-title + .vc-line { margin-top: 0.8em; }
 @keyframes vc-slam { from { transform: scale(2.4); opacity: 0; } }
 
+/* ---- The Slop Grid ---- */
+.grid-page { max-width: 2200px; margin: 0 auto; padding: 12px 16px; }
+.views .badge {
+    display: inline-block; margin-left: 5px; padding: 1px 5px; min-width: 16px; border-radius: 8px; text-align: center;
+    background: var(--accent); color: var(--panel-solid); font: 600 12px/1.15 var(--num-font); letter-spacing: 0;
+}
+.grid-pick { max-width: 1180px; margin: 0 auto; }
+.grid-intro { margin: 0 0 12px; color: var(--muted); max-width: 75ch; }
+.grid-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 10px; }
+.grid-class {
+    display: grid; grid-template-columns: 76px 1fr; gap: 6px 12px; align-items: center; padding: 12px 14px; text-align: left; white-space: normal;
+    text-transform: none; letter-spacing: 0; font: 14px/1.4 "Petrov Sans", system-ui, sans-serif; color: var(--ink);
+    background: linear-gradient(150deg, color-mix(in srgb, var(--c) 24%, var(--panel-solid)), var(--panel-solid) 62%);
+}
+.grid-class:hover:not(:disabled) { color: var(--ink); box-shadow: inset 0 0 0 1px var(--c); }
+.grid-class[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px var(--c), 0 0 18px color-mix(in srgb, var(--c) 45%, transparent);
+    background: linear-gradient(150deg, color-mix(in srgb, var(--c) 44%, var(--panel-solid)), color-mix(in srgb, var(--c) 10%, var(--panel-solid)) 75%);
+}
+.gc-art { width: 76px; height: 76px; }
+.gc-text { display: grid; gap: 2px; }
+.gc-text b { font-size: 19px; }
+.gc-facts { grid-column: 1 / -1; display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
+.grid-go { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; color: var(--muted); font-size: 13px; }
+.grid-go button { padding: 10px 20px; font-size: 13px; }
+
+.grid-card { display: grid; grid-template-columns: minmax(0, 1fr) 300px; padding: 0; overflow: hidden; }
+.grid-board { position: relative; height: calc(100vh - 264px); min-height: 480px; background: #1a0d2c; overflow: hidden; }
+.grid-board canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#grid-canvas { touch-action: none; cursor: grab; }
+#grid-canvas:active { cursor: grabbing; }
+#grid-petals { pointer-events: none; }
+.grid-zoom { position: absolute; right: 10px; top: 10px; display: flex; gap: 5px; }
+.grid-zoom button { padding: 6px 11px; font-size: 11px; background: var(--panel-solid); }
+.grid-info {
+    position: absolute; left: 10px; bottom: 10px; max-width: min(380px, calc(100% - 20px)); padding: 9px 12px; font-size: 14px; line-height: 1.4;
+    color: #fff2f9; background: #1c0b1ae8; border: 1px solid #e58ec4; border-radius: 4px;
+}
+.grid-info:empty { display: none; }
+.grid-info b { display: block; font-size: 16px; color: color-mix(in srgb, var(--c) 70%, #fff); }
+.grid-info .dim { color: #d9b3cb; font-size: 13px; }
+.grid-info button { margin-top: 7px; padding: 8px 14px; font-size: 12px; background: #d02c84; color: #fff; }
+.grid-info button:hover:not(:disabled) { color: #fff; box-shadow: inset 0 0 0 2px #ffc4e0; }
+.grid-side { padding: 12px 16px; border-left: 1px solid var(--line); overflow-y: auto; max-height: calc(100vh - 264px); min-height: 480px; }
+.grid-nums { display: flex; gap: 18px; margin-top: 8px; }
+.grid-nums div { font-size: 13px; color: var(--muted); }
+.grid-nums b { display: block; font: 600 30px/1 var(--num-font); color: var(--ink); }
+.grid-nums .k b { color: var(--coin); }
+.grid-note { margin: 8px 0; font-size: 13px; color: var(--muted); }
+.grid-tot, .grid-who, .grid-key { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.grid-tot li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.grid-tot .ab { display: block; }
+.grid-tot .ab b { display: block; color: var(--accent); }
+.grid-tot .ab span { font-size: 13px; color: var(--muted); }
+.grid-side .none { color: var(--muted); }
+.grid-who button {
+    display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 5px 8px; margin-bottom: 3px; text-transform: none; letter-spacing: 0;
+    font: 14px "Petrov Sans", system-ui, sans-serif; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 26%, var(--panel-solid)), var(--panel-solid) 80%);
+}
+.grid-who .dim { color: var(--muted); font-size: 13px; }
+.grid-key { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
+.grid-key li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; background: var(--c); }
+.grid-reset { margin-top: 16px; }
+@media (max-width: 900px) {
+    .grid-page { padding: 8px; }
+    .grid-card { grid-template-columns: minmax(0, 1fr); }
+    .grid-board { height: 64vh; min-height: 380px; }
+    .grid-side { border-left: 0; border-top: 1px solid var(--line); max-height: none; min-height: 0; }
+    .grid-classes { grid-template-columns: minmax(0, 1fr); }
+    .grid-class { grid-template-columns: 58px 1fr; padding: 10px; }
+    .gc-art { width: 58px; height: 58px; }
+}
+
 /* Ed Mode (the button by Changes; html.ed, set before the page draws): nothing
    moves. The scripts' effects check reduced() in pfx.js; this stops the rest. */
 html.ed, html.ed *, html.ed *::before, html.ed *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

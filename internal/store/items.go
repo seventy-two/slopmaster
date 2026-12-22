@@ -110,7 +110,7 @@ func deleteItem(q querier, id int64) error {
 // ErrNotYours is returned for an item that isn't the player's.
 var ErrNotYours = errors.New("no such item")
 
-// loadout is what a player's worn weapon and level add up to, and whether
+// loadout is what a player's worn weapon, level and Slop Grid add up to, and whether
 // the weapon is cursed.
 func loadout(q querier, user string) (game.Loadout, bool, error) {
 	w, err := wornWeapon(q, user)
@@ -123,5 +123,10 @@ func loadout(q querier, user string) (game.Loadout, bool, error) {
 	}
 	lo := game.LoadoutOf(w)
 	lo.LevelMult = game.LevelMult(game.Level(xp))
+	g, err := gridOf(q, user)
+	if err != nil {
+		return game.Loadout{}, false, err
+	}
+	lo = lo.WithGrid(g)
 	return lo, w.Cursed(), nil
 }

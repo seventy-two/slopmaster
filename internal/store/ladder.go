@@ -137,7 +137,7 @@ func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Ti
 	}
 	if lo.Midas {
 		if _, err := tx.Exec(`UPDATE users SET slopcoin = slopcoin + ? WHERE id = ?`,
-			int64(game.MidasCoinsPerBoss*(p.ladder+1)), p.id); err != nil {
+			lo.Grid.CoinsFor(int64(game.MidasCoinsPerBoss*(p.ladder+1))), p.id); err != nil {
 			return err
 		}
 	}
@@ -150,7 +150,7 @@ func killLadder(tx *sql.Tx, p player, boss game.Boss, rng *rand.Rand, at time.Ti
 		return err
 	}
 	var drops []Drop
-	for _, it := range game.LadderLoot(rng, p.ladder, lo.Trophy, boss, cursed, boolInt(lo.Plunder)+boolInt(fx[game.EffectScavenge] > 0)) {
+	for _, it := range game.LadderLoot(rng, p.ladder, lo.Trophy, boss, cursed, boolInt(lo.Plunder)+boolInt(fx[game.EffectScavenge] > 0)+boolInt(lo.Grid.Has(game.DeepPockets))) {
 		if _, err := addItem(tx, p.id, it, boss.Name, at); err != nil {
 			return err
 		}

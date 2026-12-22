@@ -16,7 +16,7 @@ func Expected(lo Loadout) float64 {
 		d *= lo.TierMult
 	}
 	p := CritChance(lo) / 100
-	critHit := 1 + float64(BaseCritDamage+lo.CritDmgPct-100)/100
+	critHit := lo.CritDamageMult()
 	if lo.ChainCrit {
 		// Each further crit doubles, ChainCritOdds each, up to ChainCritMax.
 		e, stay := 0.0, 1.0
@@ -45,17 +45,27 @@ func Expected(lo Loadout) float64 {
 		for i := 1; i <= EchoMax; i++ {
 			n += math.Pow(c, float64(i))
 		}
+		if lo.Grid.Has(LoudEcho) {
+			share *= LoudEchoMult
+		}
+		if lo.Grid.Has(LoadedDice) {
+			share *= (1 - p) + p*lo.CritDamageMult()
+		}
 		total += line * share * n
 	}
 	if lo.CritEcho {
 		total += d * p * critHit * tap * exec
 	}
-	return total * (1 + float64(lo.PoisonPct)/100)
+	return total * (1 + float64(lo.PoisonPct)/100*lo.PoisonMult())
 }
 
-// AllIn is Expected for a weapon in the hands of a player of a level.
-func (w *Weapon) AllIn(level int) float64 {
+// AllIn is Expected for a weapon in the hands of a player of a level, with
+// their Slop Grid if it's given.
+func (w *Weapon) AllIn(level int, g ...Grid) float64 {
 	lo := LoadoutOf(w)
+	if len(g) > 0 {
+		lo = lo.WithGrid(g[0])
+	}
 	lo.LevelMult = LevelMult(level)
 	return Expected(lo)
 }

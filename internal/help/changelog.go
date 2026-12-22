@@ -13,6 +13,12 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "The Slop Grid", []string{
+		"There's a new Grid tab: a cherry tree of over 500 small bonuses and 32 named abilities that everyone walks together. Pick one of six classes to start: Gunner, Trickster, Plague, Bulwark, Scavenger or Tactician.",
+		"You get one step a level, and every level you already have counts, so you may have a lot to spend.",
+		"The strongest abilities are behind locks, which open with Key Spheres. Everyone who fights a Mecha, Nuclear or Void raid boss gets one when she goes down, and Megas give one to about 1 in 4.",
+		"Your first reset is free. After that they cost 5,000 slopcoin.",
+	}},
 	{"2026-12-22", "Raid bosses hit for real damage", []string{
 		"From the next raid boss, attacks take a set number of hit points instead of a percentage of yours, so a higher level and more max HP make you tougher.",
 		"Each raid boss has a level, about the level of whoever did the most damage to the last one. Players below it are protected: an attack takes at most a quarter more than it used to.",

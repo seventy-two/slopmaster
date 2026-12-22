@@ -128,9 +128,12 @@ func (w *Weapon) Cursed() bool { return w != nil && w.Level < 0 }
 // DPC is the damage per character of chat a player of the given level
 // does with the weapon, before crits, weaknesses and artefacts: the
 // weapon's level (plain weapons), Damage power-ups and tier, times the
-// player's level multiplier.
-func (w *Weapon) DPC(level int) float64 {
+// player's level multiplier and their Slop Grid's, if it's given.
+func (w *Weapon) DPC(level int, g ...Grid) float64 {
 	lo := LoadoutOf(w)
+	if len(g) > 0 {
+		lo = lo.WithGrid(g[0])
+	}
 	return lo.GunMult() * lo.TierMult * LevelMult(level)
 }
 
@@ -146,7 +149,10 @@ func (w *Weapon) Count(id string) int {
 }
 
 // CanSlot says whether a power-up fits the weapon, and if not, why not.
-func CanSlot(w *Weapon, powerUp string) (bool, string) {
+func CanSlot(w *Weapon, powerUp string) (bool, string) { return CanSlotWith(w, powerUp, 0) }
+
+// CanSlotWith is CanSlot with extra slots on top of the weapon's own.
+func CanSlotWith(w *Weapon, powerUp string, extra int) (bool, string) {
 	t, ok := Things[powerUp]
 	switch {
 	case !ok || t.Kind != KindPowerUp:
@@ -155,7 +161,7 @@ func CanSlot(w *Weapon, powerUp string) (bool, string) {
 		return false, "Wear a Weapon of Power to slot power-ups in."
 	case !w.Power:
 		return false, "Only a Weapon of Power has power-up slots."
-	case len(w.PowerUps) >= w.Slots:
+	case len(w.PowerUps) >= w.Slots+extra:
 		return false, "Your weapon's slots are all full."
 	case w.Count(powerUp) >= t.Cap:
 		return false, fmt.Sprintf("Your weapon already has as many %s as it can take.", t.Name)

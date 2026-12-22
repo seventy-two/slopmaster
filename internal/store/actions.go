@@ -110,13 +110,17 @@ func barHolds(q querier, user string, w *game.Weapon, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	g, err := gridOf(q, user)
+	if err != nil {
+		return err
+	}
 	lo := game.LoadoutOf(w)
 	if w != nil && !w.Identified {
 		// Its bar isn't known until it's worn: an unknown Energy weapon
 		// counts as plain, so the refusal never gives its attribute away.
 		lo = game.Loadout{}
 	}
-	if bar := game.AdrenalineCap(lo); held > bar {
+	if bar := game.AdrenalineCap(lo.WithGrid(g)); held > bar {
 		what := "that weapon's bar is"
 		if w == nil {
 			what = "with no weapon the bar is"
@@ -170,7 +174,11 @@ func slotIn(tx querier, user string, it StoredItem) (string, error) {
 	if w != nil {
 		weapon = w.Weapon
 	}
-	if ok, why := game.CanSlot(weapon, it.Thing); !ok {
+	g, err := gridOf(tx, user)
+	if err != nil {
+		return "", err
+	}
+	if ok, why := game.CanSlotWith(weapon, it.Thing, g.ExtraSlots()); !ok {
 		return "", ErrRefused{why}
 	}
 	w.Weapon.PowerUps = append(w.Weapon.PowerUps, it.Thing)
@@ -180,7 +188,7 @@ func slotIn(tx querier, user string, it StoredItem) (string, error) {
 	if err := deleteItem(tx, it.ID); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s slotted into your %s (%d of %d slots).", it.Name(), w.Name(), len(w.Weapon.PowerUps), w.Weapon.Slots), nil
+	return fmt.Sprintf("%s slotted into your %s (%d of %d slots).", it.Name(), w.Name(), len(w.Weapon.PowerUps), w.Weapon.Slots+g.ExtraSlots()), nil
 }
 
 // Extract uses an Extractor on the worn Weapon of Power: the power-up in

@@ -24,6 +24,7 @@
  *   page.js     phone tabs, the HUD strip, title, favicon, logo
  *   help.js     the Help and Changes views, and switching views
  *   season.js   the Season tab and the bestiary
+ *   grid.js     the Slop Grid: the class picker and the board
  */
 import { ed } from './pfx.js';
 import { previewVorpal } from './vorpalcut.js';
@@ -42,6 +43,7 @@ import { drawFeed } from './feed.js';
 import { drawHud, drawTitle, fitLogo, markMore, markTabs } from './page.js';
 import { showTab } from './help.js';
 import { drawCastStrip, loadCast } from './season.js';
+import { gridNudge } from './grid.js';
 
 /** What each section was last drawn from, as JSON. */
 const drawn = new Map();
@@ -133,6 +135,7 @@ export function draw(st) {
     }
     drawHud(st, prev);
     drawTitle(st, prev);
+    gridNudge(me);
     markTabs();
     markMore();
     setLastHit(st.hits.length ? st.hits[0].id : 0);
