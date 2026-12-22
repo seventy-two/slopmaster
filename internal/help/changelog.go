@@ -13,6 +13,11 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Clearer Help", []string{
+		"Help has been rewritten in shorter sections and plainer words, and everything in it was checked against the game. Descriptions, hovers and messages got the same treatment.",
+		"Some descriptions were wrong or left things out. For example, Lucky Charm only works if your gun already has Lucky on it, and Trophy is +25% drop luck.",
+		"Try on now counts your Slop Grid bonuses when it picks the better gun, as the bag already did.",
+	}},
 	{"2026-12-22", "Thunderclap has its own line", []string{
 		"Vorpal and Thunderclap are now separate in the raid damage breakdown and on the Season tab.",
 	}},

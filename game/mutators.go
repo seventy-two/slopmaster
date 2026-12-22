@@ -29,7 +29,7 @@ type MutatorInfo struct {
 // Mutators, each as likely as the others.
 var Mutators = []MutatorInfo{
 	{Instagib, "Instagib", "Every message crits. Poison and echoes do nothing."},
-	{Arena, "Arena", "Power-ups add no damage or healing. The gun itself, your level, artefacts and Slop Grid still count."},
+	{Arena, "Arena", "Power-ups add no damage or healing. The gun itself, your level, artefacts and the Slop Grid still count."},
 	{Berserk, "Berserk", "You all do 50% more raid damage, and its attacks hit 50% harder."},
 	{LastMan, "Last Man Standing", "No Medkits until it's dead. Everyone still standing then gets an extra drop."},
 	{SuddenDeath, "Sudden Death", "50% more hit points, but it starts to tire after 2 hours, not 3."},

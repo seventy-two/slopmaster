@@ -1,6 +1,7 @@
 package store
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"testing"
 	"time"
@@ -340,4 +341,15 @@ func TestGridFullBoard(t *testing.T) {
 	}
 	_, err := s.State("a", at)
 	require.NoError(t, err)
+}
+
+// TestTryOnCountsTheGrid: Try on names the same DPC as the bag, grid and all.
+func TestTryOnCountsTheGrid(t *testing.T) {
+	s := openTestStore(t)
+	setLevel(t, s, "a", 30)
+	ownNodes(t, s, "a", "heavyrounds")
+	id := give(t, s, "a", weapon(5, false))
+	msg, err := s.TryOn("a", id, t0)
+	require.NoError(t, err)
+	assert.Contains(t, msg, fmt.Sprintf("(%.1f DPC)", find(mine(t, s, "a"), id).DPC))
 }

@@ -264,12 +264,11 @@ func (s *Store) TryOn(user string, itemID int64, now time.Time) (string, error) 
 	if len(try) == 0 {
 		return "", refuse("You have no unidentified weapons.")
 	}
-	var level int
-	if v, err := loadVitals(tx, user, now); err != nil {
+	v, err := loadVitals(tx, user, now)
+	if err != nil {
 		return "", err
-	} else {
-		level = v.level
 	}
+	level, grid := v.level, v.grid
 	var said []string
 	for _, it := range try {
 		old, err := worn(tx, user, "weapon")
@@ -295,7 +294,7 @@ func (s *Store) TryOn(user string, itemID int64, now time.Time) (string, error) 
 				return "", err
 			}
 			return strings.Join(said, " "), nil
-		case old == nil || w.AllIn(level) > old.Weapon.AllIn(level):
+		case old == nil || w.AllIn(level, grid) > old.Weapon.AllIn(level, grid):
 			if err := barHolds(tx, user, w, now); err != nil {
 				if why, ok := IsRefused(err); ok && old != nil {
 					// Better, but its bar can't hold what's running: back it goes.
@@ -303,19 +302,19 @@ func (s *Store) TryOn(user string, itemID int64, now time.Time) (string, error) 
 					if _, err := wear(tx, user, *old); err != nil {
 						return "", err
 					}
-					said = append(said, fmt.Sprintf("The %s is %s (%.1f DPC): better, but back in the bag. %s", was, game.A(got.Name()), w.DPC(level), why))
+					said = append(said, fmt.Sprintf("The %s is %s (%.1f DPC): better, but back in the bag. %s", was, game.A(got.Name()), w.DPC(level, grid), why))
 					continue
 				} else if !ok {
 					return "", err
 				}
 			}
-			said = append(said, fmt.Sprintf("The %s is %s (%.1f DPC): better, so you keep it on.", was, game.A(got.Name()), w.DPC(level)))
+			said = append(said, fmt.Sprintf("The %s is %s (%.1f DPC): better, so you keep it on.", was, game.A(got.Name()), w.DPC(level, grid)))
 		default:
 			old.Equipped = false
 			if _, err := wear(tx, user, *old); err != nil {
 				return "", err
 			}
-			said = append(said, fmt.Sprintf("The %s is %s (%.1f DPC): not better, back in the bag.", was, game.A(got.Name()), w.DPC(level)))
+			said = append(said, fmt.Sprintf("The %s is %s (%.1f DPC): not better, back in the bag.", was, game.A(got.Name()), w.DPC(level, grid)))
 		}
 	}
 	if len(said) > 4 {
