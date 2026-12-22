@@ -337,6 +337,24 @@ var migrations = []string{
 			WHERE source != 'the Slop Exchange' AND source NOT IN (SELECT boss FROM kills)
 				AND at >= (SELECT MIN(started) FROM raids)
 		) WHERE user IS NOT NULL ORDER BY at;`,
+	// 36: raid damage by the hour, for the You tab (22 Dec 2026, the user).
+	// Kept by a trigger, so every kind of hit counts; the hits themselves
+	// are pruned (keepHits). Starts from the hits still there.
+	`CREATE TABLE hourly (
+		user TEXT NOT NULL,
+		hour INTEGER NOT NULL, -- unix seconds it began
+		raid INTEGER NOT NULL DEFAULT 0,
+		msgs INTEGER NOT NULL DEFAULT 0,
+		crits INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (user, hour)
+	 );
+	 INSERT INTO hourly (user, hour, raid, msgs, crits)
+		SELECT user, at - at % 3600, SUM(raid), SUM(kind = 'hit'), SUM(crit) FROM hits GROUP BY 1, 2;
+	 CREATE TRIGGER hits_hourly AFTER INSERT ON hits BEGIN
+		INSERT INTO hourly (user, hour, raid, msgs, crits)
+			VALUES (NEW.user, NEW.at - NEW.at % 3600, NEW.raid, NEW.kind = 'hit', NEW.crit)
+			ON CONFLICT (user, hour) DO UPDATE SET raid = raid + excluded.raid, msgs = msgs + excluded.msgs, crits = crits + excluded.crits;
+	 END;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

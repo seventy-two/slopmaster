@@ -141,25 +141,22 @@ function timelineRow(e, me) {
     if (e.event) return eventRow({ ...e.event }, me);
     const li = el('li');
     const what = el('span', 'tl');
-    const k = e.kill, c = e.chat;
-    if (c) {
-        li.className = 'tl-chat';
+    const k = e.kill, h = e.hour;
+    if (h) {
+        // Raid damage, an hour at a time, in the reader's own time.
+        li.className = 'tl-hour';
+        const hm = (t) => new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        what.append(nums(el('span'), `${short(h.raid)} raid damage`));
         const bits = [];
-        if (c.msgs) bits.push(`${fmt(c.msgs)} message${c.msgs === 1 ? '' : 's'}`);
-        if (c.voice) bits.push(`${fmt(c.voice)} min in voice`);
-        if (c.ticks) bits.push(`${fmt(c.ticks)} poison or thorns hit${c.ticks === 1 ? '' : 's'}`);
-        what.append(nums(el('span'), `${bits.join(' · ')}: ${short(c.raid)} raid, ${short(c.ladder)} own boss`));
-        if (c.crits) what.append(' ', el('span', 'crit-tag', `${c.crits} crit${c.crits === 1 ? '' : 's'}`));
-        if (c.vorpal) what.append(' ', el('span', 'vorpal-tag', 'vorpal'));
-    } else if (k?.kind === 'raid') {
-        const how = k.outcome === 'escaped' ? ' got away' : k.outcome === 'wounded' ? ' got away wounded' : ' defeated';
-        what.append('Raid boss ', bossName(k.boss), how);
-        what.append(nums(el('div', 'sub'), [`${short(k.dmg || 0)} damage from you`, k.finisher && 'you finished it'].filter(Boolean).join(' · ')));
-        if (k.awards?.length) {
-            const aw = el('div', 'awards');
-            for (const a of k.awards) aw.append(award(a));
-            what.append(aw);
-        }
+        if (h.msgs) bits.push(`${fmt(h.msgs)} message${h.msgs === 1 ? '' : 's'}`);
+        if (h.crits) bits.push(`${fmt(h.crits)} crit${h.crits === 1 ? '' : 's'}`);
+        if (bits.length) what.append(nums(el('div', 'sub'), bits.join(' · ')));
+        const now = Date.now() / 1000 < h.from + 3600;
+        li.append(what, nums(el('span', 'n'), now ? 'this hour' : `${hm(h.from)}–${hm(h.from + 3600)}`));
+        return li;
+    }
+    if (k?.kind === 'raid') {
+        what.append('Raid loot from ', bossName(k.boss));
     } else if (k) {
         what.append('You beat ', bossName(k.boss), nums(el('span', 'sub'), ` (${fmt(k.num)})`));
     } else {

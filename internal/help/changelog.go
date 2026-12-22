@@ -14,7 +14,7 @@ type ChangeEntry struct {
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
 	{"2026-12-22", "Your own timeline, layout", []string{
-		"Recent has a You tab: everything that happened to you, newest first. Your boss kills, raid bosses you hit, every single drop and where it came from, attacks on you, revives and Exchange sales.",
+		"Recent has a You tab: everything that happened to you, newest first. Your boss kills, every single drop and where it came from, Exchange sales, and your raid damage added up for each hour.",
 		"On wide screens, Top damage beside the raid boss now fills the card's height, so more players show before it scrolls.",
 	}},
 	{"2026-12-20", "Show all, stopping artefacts, fixes", []string{

@@ -15,40 +15,33 @@ type TimelineView struct {
 	More    bool            `json:"more"` // there are older ones
 }
 
-// TimelineEntry is one line of it. Exactly one of Kill, Event and Chat is
-// set, or none for things that came from somewhere other than a boss.
+// TimelineEntry is one line of it. At most one of Kill, Event and Hour is
+// set; none for things that came from somewhere other than a boss.
 type TimelineEntry struct {
 	At    int64         `json:"at"`
 	Kill  *TimelineKill `json:"kill,omitempty"`
 	Event *EventView    `json:"event,omitempty"`
-	Chat  *TimelineChat `json:"chat,omitempty"`
+	Hour  *TimelineHour `json:"hour,omitempty"`
 	// Source is where Drops came from: the boss, "a lucky find", "the shop"...
 	Source string      `json:"source,omitempty"`
 	Drops  []DropCount `json:"drops,omitempty"`
 }
 
-// TimelineKill is one of the player's own bosses, or a raid boss they hit.
+// TimelineKill is one of the player's own bosses, or a raid boss that gave
+// them loot (nothing else about raids is shown: 22 Dec 2026, the user).
 type TimelineKill struct {
-	Kind     string           `json:"kind"` // raid or ladder
-	Num      int              `json:"num"`  // from 1
-	Boss     string           `json:"boss"`
-	Outcome  game.RaidOutcome `json:"outcome,omitempty"`
-	Done     float64          `json:"done,omitempty"`
-	Dmg      int64            `json:"dmg,omitempty"` // the player's on a raid boss
-	Finisher bool             `json:"finisher,omitempty"`
-	Awards   []string         `json:"awards,omitempty"`
+	Kind string `json:"kind"` // raid or ladder
+	Num  int    `json:"num"`  // from 1
+	Boss string `json:"boss"`
 }
 
-// TimelineChat is a run of the player's hits with nothing else between.
-// Only recent ones are known (keepHits).
-type TimelineChat struct {
-	Msgs   int   `json:"msgs"`
-	Voice  int   `json:"voice"` // minutes
-	Ticks  int   `json:"ticks"` // poison and thorns
-	Crits  int   `json:"crits"`
-	Vorpal int   `json:"vorpal"`
-	Raid   int64 `json:"raid"`
-	Ladder int64 `json:"ladder"`
+// TimelineHour is the player's raid damage in one clock hour, poison,
+// Thorns and voice included.
+type TimelineHour struct {
+	From  int64 `json:"from"` // when it began, unix seconds
+	Raid  int64 `json:"raid"`
+	Msgs  int   `json:"msgs"`
+	Crits int   `json:"crits"`
 }
 
 // DropCount is a drop, and how many of it came at once.
@@ -59,9 +52,8 @@ type DropCount struct {
 	N      int         `json:"n"`
 }
 
-// Timeline is the newest n things that happened to a player: their kills,
-// raid bosses they hit, every drop, boss attacks on them, revives, Exchange
-// sales and their recent hits.
+// Timeline is the newest n things that happened to a player: their own
+// kills, every drop, Exchange sales, and their raid damage an hour at a time.
 func (s *Store) Timeline(user string, n int) (*TimelineView, error) {
 	out := &TimelineView{Entries: []TimelineEntry{}}
 	name, err := playerName(s.db, user)
@@ -69,7 +61,7 @@ func (s *Store) Timeline(user string, n int) (*TimelineView, error) {
 		return nil, err
 	}
 	// One more than asked for from each, to know if there are older ones.
-	all, err := s.timelineKills(user, name, n+1)
+	all, err := s.timelineKills(user, n+1)
 	if err != nil {
 		return nil, err
 	}
@@ -81,34 +73,14 @@ func (s *Store) Timeline(user string, n int) (*TimelineView, error) {
 		return nil, err
 	}
 	all = append(all, evs...)
-	hits, err := s.timelineHits(user)
+	hours, err := s.timelineHours(user, n+1)
 	if err != nil {
 		return nil, err
 	}
-	all = append(all, hits...)
-	// In the same second, what a hit led to comes after (above) the hit.
-	rank := func(e TimelineEntry) int {
-		switch {
-		case e.Chat != nil:
-			return 0
-		case e.Event != nil:
-			return 1
-		}
-		return 2
-	}
-	slices.SortStableFunc(all, func(a, b TimelineEntry) int {
-		return cmp.Or(cmp.Compare(b.At, a.At), cmp.Compare(rank(b), rank(a)))
-	})
+	all = append(all, hours...)
+	slices.SortStableFunc(all, func(a, b TimelineEntry) int { return cmp.Compare(b.At, a.At) })
 	for _, e := range all {
-		if k := len(out.Entries); e.Chat != nil && k > 0 && out.Entries[k-1].Chat != nil {
-			c := out.Entries[k-1].Chat
-			c.Msgs += e.Chat.Msgs
-			c.Voice += e.Chat.Voice
-			c.Ticks += e.Chat.Ticks
-			c.Crits += e.Chat.Crits
-			c.Vorpal += e.Chat.Vorpal
-			c.Raid += e.Chat.Raid
-			c.Ladder += e.Chat.Ladder
+		if e.Kill != nil && e.Kill.Kind == "raid" && e.Drops == nil {
 			continue
 		}
 		if len(out.Entries) == n {
@@ -120,7 +92,7 @@ func (s *Store) Timeline(user string, n int) (*TimelineView, error) {
 	return out, nil
 }
 
-func (s *Store) timelineKills(user, name string, n int) ([]TimelineEntry, error) {
+func (s *Store) timelineKills(user string, n int) ([]TimelineEntry, error) {
 	ks, err := s.kills(`WHERE (k.kind = 'ladder' AND k.user = ?)
 		OR (k.kind = 'raid' AND EXISTS (SELECT 1 FROM raid_dmg d WHERE d.raid = k.boss_idx AND d.user = ? AND d.dmg > 0))
 		ORDER BY k.id DESC LIMIT ?`, user, user, n)
@@ -129,18 +101,7 @@ func (s *Store) timelineKills(user, name string, n int) ([]TimelineEntry, error)
 	}
 	var out []TimelineEntry
 	for _, k := range ks {
-		t := &TimelineKill{Kind: k.Kind, Num: k.BossIdx + 1, Boss: k.Boss, Outcome: k.Outcome, Done: k.Done}
-		if k.Kind == "raid" {
-			if err := s.db.QueryRow(`SELECT dmg FROM raid_dmg WHERE raid = ? AND user = ?`, k.BossIdx, user).Scan(&t.Dmg); err != nil {
-				return nil, err
-			}
-			t.Finisher = k.Finisher == name
-			for _, a := range k.Awards {
-				if a.Name == name {
-					t.Awards = append(t.Awards, a.Award)
-				}
-			}
-		}
+		t := &TimelineKill{Kind: k.Kind, Num: k.BossIdx + 1, Boss: k.Boss}
 		out = append(out, TimelineEntry{At: k.At, Kill: t, Source: k.Boss})
 	}
 	return out, nil
@@ -180,9 +141,11 @@ func (s *Store) timelineDrops(user string, entries []TimelineEntry) ([]TimelineE
 	return entries, rows.Err()
 }
 
+// timelineEvents is the player's Exchange sales and purchases; boss attacks,
+// knockouts and revives are raid news, left to Everyone.
 func (s *Store) timelineEvents(user, name string, n int) ([]TimelineEntry, error) {
 	// Events from before `who` was kept count if they name the player.
-	evs, err := s.events(`WHERE instr(who, ',' || ? || ',') > 0 OR (who = '' AND instr(text, ?) > 0) ORDER BY id DESC LIMIT ?`, user, name, n)
+	evs, err := s.events(`WHERE kind = 'exchange' AND (instr(who, ',' || ? || ',') > 0 OR (who = '' AND instr(text, ?) > 0)) ORDER BY id DESC LIMIT ?`, user, name, n)
 	if err != nil {
 		return nil, err
 	}
@@ -197,29 +160,21 @@ func (s *Store) timelineEvents(user, name string, n int) ([]TimelineEntry, error
 	return out, nil
 }
 
-func (s *Store) timelineHits(user string) ([]TimelineEntry, error) {
-	rows, err := s.db.Query(`SELECT kind, raid, ladder, crit, vorpal, at FROM hits WHERE user = ? ORDER BY id DESC`, user)
+// timelineHours is the player's raid damage by the hour. Each sorts at its
+// hour's end, above what happened during it.
+func (s *Store) timelineHours(user string, n int) ([]TimelineEntry, error) {
+	rows, err := s.db.Query(`SELECT hour, raid, msgs, crits FROM hourly WHERE user = ? AND raid > 0 ORDER BY hour DESC LIMIT ?`, user, n)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var out []TimelineEntry
 	for rows.Next() {
-		var kind string
-		var at int64
-		c := &TimelineChat{}
-		if err := rows.Scan(&kind, &c.Raid, &c.Ladder, &c.Crits, &c.Vorpal, &at); err != nil {
+		h := &TimelineHour{}
+		if err := rows.Scan(&h.From, &h.Raid, &h.Msgs, &h.Crits); err != nil {
 			return nil, err
 		}
-		switch kind {
-		case "hit":
-			c.Msgs = 1
-		case "voice":
-			c.Voice = 1
-		default:
-			c.Ticks = 1
-		}
-		out = append(out, TimelineEntry{At: at, Chat: c})
+		out = append(out, TimelineEntry{At: h.From + 3599, Hour: h})
 	}
 	return out, rows.Err()
 }
