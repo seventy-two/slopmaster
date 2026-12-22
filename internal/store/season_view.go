@@ -225,8 +225,9 @@ type SeasonView struct {
 	Ledger    *LedgerView  `json:"ledger,omitempty"` // nil before anything is counted
 	Past      []PastSeason `json:"past"`
 	// Awards are the newest raid kills with their awards (M2).
-	Awards []KillView `json:"awards"`
-	Cast   []CastView `json:"cast"`
+	Awards  []KillView  `json:"awards"`
+	Cast    []CastView  `json:"cast"`
+	Vorpals VorpalsView `json:"vorpals"`
 }
 
 // SeasonData reads the Season tab for user ("" logged out).
@@ -263,6 +264,9 @@ func (s *Store) SeasonData(user string, now time.Time) (*SeasonView, error) {
 	}
 	rows.Close()
 	if sv.Ledger, err = s.LedgerData(); err != nil {
+		return nil, err
+	}
+	if sv.Vorpals, err = s.vorpals(user); err != nil {
 		return nil, err
 	}
 	if sv.Past, err = s.pastSeasons(); err != nil {

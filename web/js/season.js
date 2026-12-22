@@ -64,6 +64,8 @@ function renderSeason(sv) {
     board.append(thead, tbody);
     $('#board-card').hidden = !sv.board.length;
 
+    drawVorpals(sv);
+
     const led = $('#ledger');
     led.replaceChildren();
     const l = sv.ledger;
@@ -133,6 +135,47 @@ function renderSeason(sv) {
         past.append(wrap);
     }
     markScrolling();
+}
+
+/** drawVorpals shows how often Vorpal and Mega Vorpal were rolled for and hit, and the longest dry streaks. */
+function drawVorpals(sv) {
+    const box = $('#vorpals');
+    box.replaceChildren();
+    for (const [label, rows] of [['Vorpal', sv.vorpals.vorpal], ['Mega Vorpal', sv.vorpals.mega]]) {
+        if (!rows.length) continue;
+        const part = el('div', 'vorpal-part');
+        const sum = (key) => rows.reduce((n, r) => n + r[key], 0);
+        const rolls = sum('rolls'), hits = sum('hits');
+        const driest = rows.reduce((a, r) => (r.best > a.best ? r : a));
+        const rate = (r, h) => (h ? `1 in ${fmt(Math.round(r / h))}` : '–');
+        const stats = el('dl', 'vorpal-stats');
+        for (const [name, value, sub] of [['Rolls', fmt(rolls), ''], ['Hits', fmt(hits), hits ? rate(rolls, hits) : 'none yet'], ['Longest dry', fmt(driest.best), driest.best ? driest.name : '']]) {
+            const d = el('div');
+            d.append(el('dt', '', name), el('dd', '', value), el('dd', 'sub', sub));
+            stats.append(d);
+        }
+        const table = el('table', 'help-table');
+        const head = el('tr');
+        for (const c of ['Player', 'Rolls', 'Hits', 'Rate', 'Longest dry']) head.append(el('th', '', c));
+        const thead = el('thead');
+        thead.append(head);
+        const tbody = el('tbody');
+        for (const r of rows) {
+            const tr = el('tr');
+            const best = el('td', 'num', fmt(r.best));
+            if (r.best && r.best === r.dry) best.append(el('span', 'now', ' now'));
+            tr.append(el('td', r.me ? 'me' : '', r.name), el('td', 'num', fmt(r.rolls)), el('td', 'num', fmt(r.hits)), el('td', 'num', rate(r.rolls, r.hits)), best);
+            tbody.append(tr);
+        }
+        table.append(thead, tbody);
+        const wrap = el('div', 'help-table-wrap');
+        wrap.append(table);
+        part.append(el('h3', '', label), stats, wrap);
+        box.append(part);
+    }
+    $('#vorpal-card').hidden = !box.children.length;
+    // Season 3 was two days old when counting started.
+    nums($('#vorpal-note'), `A roll is a message sent with it slotted (or with Vorpal Edge running).${sv.season === 3 ? ' Rolls and hits are counted from 22 December 2026.' : ''}`);
 }
 
 /** drawCastStrip lines up this season's bosses for How to play: the ones met lit, the rest silhouettes. */

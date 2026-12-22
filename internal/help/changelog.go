@@ -13,6 +13,9 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Vorpal scoreboard", []string{
+		"The Season tab has a Vorpal card: how many times everyone has rolled for a Vorpal and a Mega Vorpal, how many hit, and the longest dry streaks. Rolls and hits count from today.",
+	}},
 	{"2026-12-22", "Who did what to the raid boss", []string{
 		"Point at (or tap) a name in the raid's Top damage to see where their damage came from: crits, poison, Vorpal, Rally and so on. Damage done before this went live shows as one line.",
 		"Fixed: Collapse on your weapons did nothing if you only had a few. It now folds them all into short lines, and the Weapons tab starts expanded.",

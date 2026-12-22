@@ -381,6 +381,19 @@ var migrations = []string{
 	 );
 	 INSERT INTO raid_src (raid, user, source, n) SELECT raid, user, 'earlier', dmg FROM raid_dmg
 		WHERE dmg > 0 AND raid = (SELECT MAX(idx) FROM raids);`,
+	// 40: Vorpal rolls, hits and longest dry streaks for the Season tab (22
+	// Dec 2026, the user). Rolls count from here; streaks already running
+	// are kept.
+	`CREATE TABLE vorpals (
+		user TEXT NOT NULL,
+		mega INTEGER NOT NULL, -- 1 for Mega Vorpal
+		rolls INTEGER NOT NULL DEFAULT 0,
+		hits INTEGER NOT NULL DEFAULT 0,
+		best INTEGER NOT NULL DEFAULT 0, -- the most rolls in a row without one
+		PRIMARY KEY (user, mega)
+	 );
+	 INSERT INTO vorpals (user, mega, best) SELECT id, 0, vorpal_dry FROM users WHERE vorpal_dry > 0;
+	 INSERT INTO vorpals (user, mega, best) SELECT id, 1, mega_dry FROM users WHERE mega_dry > 0;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

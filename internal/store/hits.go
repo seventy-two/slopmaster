@@ -589,22 +589,14 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	if err := ledger(tx, h.UserID, h.At, "msgs", 1, "coins:earned", int64(coins)); err != nil {
 		return err
 	}
-	if lo.MegaVorpal { // Mega Vorpal's dry streak
-		q := `UPDATE users SET mega_dry = mega_dry + 1 WHERE id = ?`
-		if megaVorpal || raidMega {
-			q = `UPDATE users SET mega_dry = 0 WHERE id = ?`
-		}
-		if _, err := tx.Exec(q, h.UserID); err != nil {
+	// The dry streaks: messages that rolled for one since the last.
+	if lo.MegaVorpal {
+		if err := countVorpal(tx, h.UserID, true, megaVorpal || raidMega); err != nil {
 			return err
 		}
 	}
-	// The Vorpal dry streak: messages that rolled for it since the last one.
 	if vorpalChance > 0 {
-		q := `UPDATE users SET vorpal_dry = vorpal_dry + 1 WHERE id = ?`
-		if vorpal {
-			q = `UPDATE users SET vorpal_dry = 0 WHERE id = ?`
-		}
-		if _, err := tx.Exec(q, h.UserID); err != nil {
+		if err := countVorpal(tx, h.UserID, false, vorpal); err != nil {
 			return err
 		}
 	}
