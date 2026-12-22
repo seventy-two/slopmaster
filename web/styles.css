@@ -471,7 +471,9 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
         radial-gradient(ellipse at 50% 60%, #3b1066, #05020a 70%);
 }
 .v-void:not(.own-art) .boss-art { filter: invert(1) hue-rotate(180deg) brightness(0.7) drop-shadow(0 0 6px #a64dff); }
-.v-void.own-art .boss-art { filter: drop-shadow(0 0 6px #a64dff); }
+.v-void.own-art :is(.boss-art, .boss-anim) { filter: drop-shadow(0 0 1px #c98cff) drop-shadow(0 0 6px #a64dff); }
+/* Her own art has a crown or a halo already. */
+.v-mega.own-art .crown { display: none; }
 .boss-name.vn-mega { color: var(--v-mega); }
 .boss-name.vn-mecha { color: var(--v-mecha); }
 .boss-name.vn-nuclear { color: var(--v-nuclear); }
@@ -1194,8 +1196,8 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .boss-dialog .blurb { font-style: italic; color: var(--muted); font-size: 14px; }
 .boss-dialog .lore { font-size: 14px; margin: 10px 0; }
 .boss-dialog .vrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
-.boss-dialog .vrow .sprite { width: 74px; height: 86px; }
-.boss-dialog .vrow .sprite .boss-art { width: 66px; height: 66px; bottom: 4px; }
+.boss-dialog .vrow .sprite { width: 100px; height: 114px; }
+.boss-dialog .vrow .sprite .boss-art { width: 100px; height: 100px; bottom: 0; }
 .boss-dialog .vrow .sprite::after { font-size: 7px; letter-spacing: 0.04em; }
 .boss-dialog .vrow .sprite .crown { width: 24px; height: 12px; top: -8px; }
 @media (pointer: coarse) { .help-link { min-height: 34px; padding: 8px 14px; } }

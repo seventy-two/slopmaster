@@ -13,8 +13,12 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Moving Mega, Mecha, Nuclear and Void bosses", []string{
+		"All 60 variants are animated now too, each with her own look: halos and golden wings, robot suits, toxic green, and horns, hoods and shadows.",
+		"They hit back with their usual attack and something extra. Mega bosses blaze with sunlight, Mecha ones fire missiles, Nuclear ones set off a mushroom cloud, and Void ones open a black hole.",
+	}},
 	{"2026-12-22", "Bosses that move, and Ed Mode", []string{
-		"All 15 bosses are now animated. They fidget while they wait, flinch when you hit them, drop in when they arrive and go flying when they die, and each has her own attack when she hits back. Mega, Mecha, Nuclear and Void ones still use their drawings.",
+		"All 15 bosses are now animated. They fidget while they wait, flinch when you hit them, drop in when they arrive and go flying when they die, and each has her own attack when she hits back.",
 		"Ed Mode, the button between Changes and Help: turns off every animation and updates the page at most every 15 seconds, to save battery. It's remembered on that device.",
 		"In Ed Mode, damage numbers each get their own line instead of piling up on top of each other.",
 		"The logo is a little smaller.",
