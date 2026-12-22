@@ -72,6 +72,7 @@ export async function loadGrid() {
         own = new Set(me?.nodes || []);
         loaded = sigOf(me);
         ways = me?.class ? routes(me.pos) : null;
+        route = { to: null, edges: [] };
     } catch {
         $('#grid-card').hidden = false;
         $('#grid-pick').hidden = true;
@@ -97,7 +98,10 @@ export function hideGrid() { stopPetals(); }
 function setBoard(d) {
     B = d.board;
     N = B.nodes;
-    E = B.edges.map((e) => ({ ...e, p: e.p || [[N[e.a].x, N[e.a].y], [N[e.b].x, N[e.b].y]] }));
+    E = B.edges.map((e) => {
+        const p = e.p || [[N[e.a].x, N[e.a].y], [N[e.b].x, N[e.b].y]], xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+        return { ...e, p, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+    });
     adj = N.map(() => []);
     for (const e of E) {
         adj[e.a].push([e.b, e]);
@@ -129,10 +133,16 @@ function show() {
     $('#grid-me').hidden = !me;
     drawSide();
     drawInfo();
-    draw();
+    redraw();
     startPetals();
 }
-document.fonts?.ready.then(() => { if (B && view() === 'grid' && !$('#grid-card').hidden) draw(); });
+// The board's own fonts can start loading only once it first uses them, so
+// every load that finishes measures and draws the labels again.
+document.fonts?.addEventListener('loadingdone', () => {
+    widths.clear();
+    if (B && view() === 'grid' && !$('#grid-card').hidden) redraw();
+    else shown = null;
+});
 
 /** send does a grid action, then redraws the grid and the rest of the page. */
 let sending = false;
@@ -445,8 +455,12 @@ function blossom(colour, symbol, r, open, gold = false) {
     return c;
 }
 
-/** picture is a node's sprite and radius. */
+/** picture is a node's sprite and radius, looked up once for each state. */
 function picture(n, open) {
+    const at = open ? 'open' : 'shut';
+    return n[at] ??= findPicture(n, open);
+}
+function findPicture(n, open) {
     if (n.k === 'bead') return [blossom('#d987b0', null, SIZE.bead, open), SIZE.bead];
     if (n.k === 'lock') return [blossom('#4a3a48', 'lock', SIZE.lock, open), SIZE.lock];
     if (n.k === 'start') return [blossom('#f6e6f0', null, SIZE.start, open), SIZE.start];
@@ -465,8 +479,8 @@ function picture(n, open) {
  */
 let night = null, sky = null, stars = null;
 const EDGE = 160;
-/** Twigs and their buds along the branches, as paths. */
-let twigs = null, buds = null;
+/** Twigs along the branches: where each starts and ends, and its buds. */
+let twigs = [];
 function paintNight() {
     const c = document.createElement('canvas'), W = B.w, H = B.h, rnd = seeded(77);
     c.width = W / 2 + EDGE;
@@ -534,8 +548,7 @@ function paintNight() {
         }
     }
     night = c;
-    twigs = new Path2D();
-    buds = new Path2D();
+    twigs = [];
     for (const e of E) {
         for (let i = 1; i < e.p.length; i++) {
             const [a, b] = [e.p[i - 1], e.p[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -543,12 +556,7 @@ function paintNight() {
             const t = 0.3 + rnd() * 0.4, px = a[0] + (b[0] - a[0]) * t, py = a[1] + (b[1] - a[1]) * t;
             const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) + (rnd() < 0.5 ? 1 : -1) * (0.6 + rnd() * 0.6), len = 12 + rnd() * 11;
             const qx = px + Math.cos(ang) * len, qy = py + Math.sin(ang) * len;
-            twigs.moveTo(px, py);
-            twigs.lineTo(qx, qy);
-            for (const [ox, oy, r] of [[0, 0, 3.4], [-4 + rnd() * 8, -5, 2.4]]) {
-                buds.moveTo(qx + ox + r, qy + oy);
-                buds.arc(qx + ox, qy + oy, r, 0, TAU);
-            }
+            twigs.push({ px, py, qx, qy, buds: [[qx, qy, 3.4], [qx - 4 + rnd() * 8, qy - 5, 2.4]] });
         }
     }
 }
@@ -571,6 +579,32 @@ function clamp() {
     V.y = hh * 2 >= B.h ? B.h / 2 : Math.max(hh, Math.min(B.h - hh, V.y));
 }
 
+/*
+ * Drawing the whole board is slow (hundreds of outlined texts, wide glowing
+ * strokes, three full layers of sky), so the canvas keeps what it has and only
+ * the parts that changed are drawn again:
+ *
+ *   - moving at the same zoom slides the pixels and draws the strips that came
+ *     into view. It slides by whole pixels, so it stays as sharp as a full
+ *     drawing and never more than half a pixel from where one would put it;
+ *   - pointing at or pressing a node redraws the boxes round its ring and way;
+ *   - zooming stretches a copy of the last sharp drawing (`copy`, the size of
+ *     the canvas, kept only while zooming) and draws it all sharply once the
+ *     zoom rests, or sooner if the stretch gets too big. A single step of zoom
+ *     is always drawn sharply.
+ *
+ * All of it goes through region(), which draws any set of boxes in the same
+ * order as a full drawing. `shown` is what the canvas holds. redraw() forgets
+ * it: call that, not draw(), when anything but the view, `sel` or `hover`
+ * changes (a load, which covers walking, a reset and others' pieces; a font
+ * arriving). A new canvas size forgets it by itself.
+ */
+let shown = null;
+let copy = null;        // the stretched copy, while zooming
+let zoomedAt = -1e9, restTimer = 0, lastK = 0;
+/** How long a zoom must pause to be drawn sharply (ms), and how far a copy may stretch or shrink. */
+const REST = 120, STRETCH = 1.6, SHRINK = 0.7;
+
 let queued = false;
 function draw() {
     if (queued) return;
@@ -580,6 +614,34 @@ function draw() {
         if (B && bd.clientWidth) paint();
     });
 }
+function redraw() {
+    shown = null;
+    draw();
+}
+
+/** Text widths by font and text, until another font arrives. */
+const widths = new Map();
+function widthOf(font, text) {
+    const key = `${font}|${text}`;
+    let w = widths.get(key);
+    if (w === undefined) {
+        x.font = font;
+        widths.set(key, w = x.measureText(text).width);
+    }
+    return w;
+}
+
+/** The paths of the way to a node, found once for each node pointed at; a load clears it. */
+let route = { to: null, edges: [] };
+function wayEdges() {
+    const to = sel ?? hover;
+    if (route.to === to) return route.edges;
+    const w = me && to != null && !own.has(to) ? wayTo(to) : null;
+    const key = (a, b) => `${Math.min(a, b)}-${Math.max(a, b)}`;
+    const on = new Set(w ? w.path.slice(1).map((n, i) => key(n, w.path[i])) : []);
+    route = { to, edges: on.size ? E.filter((e) => on.has(key(e.a, e.b))) : [] };
+    return route.edges;
+}
 
 function paint() {
     if (!night) paintNight();
@@ -587,40 +649,141 @@ function paint() {
     if (cv.width !== w || cv.height !== h) {
         cv.width = w;
         cv.height = h;
+        shown = null;
     }
     clamp();
+    const k = V.z * d, ox = w / 2 - V.x * k, oy = h / 2 - V.y * k;
+    const next = { k, z: V.z, ox, oy, sel, hover, way: wayEdges() };
+    const zooming = shown && shown.k !== k, resting = performance.now() - zoomedAt > REST;
+    if (zooming) {
+        zoomedAt = performance.now();
+        // Counted from when this frame is done, or a slow phone would seem to rest after each one.
+        requestAnimationFrame(() => { zoomedAt = performance.now(); });
+    }
+    if (shown && (copy || (zooming && !resting)) && stretch(k, ox, oy)) return;
+    clearTimeout(restTimer);
+    dropCopy();
+    if (!shown || shown.k !== k || !slide(next)) region([[0, 0, w, h]], next);
+    shown = next;
+}
+
+function dropCopy() {
+    if (copy) copy.width = copy.height = 0; // gives the memory back now, not at the next tidy-up
+    copy = null;
+    lastK = 0;
+}
+
+/** stretch draws the last sharp drawing at a new zoom, and the edges it doesn't reach; false if it's too far off to use. */
+function stretch(k, ox, oy) {
+    const w = cv.width, h = cv.height, r = k / shown.k;
+    if (r > STRETCH || r < SHRINK) return false;
+    const left = ox - shown.ox * r, top = oy - shown.oy * r;
+    // The whole pixels the copy covers, less one all round for its soft edge.
+    const x0 = Math.max(0, left > 0 ? Math.ceil(left) + 1 : 0), x1 = left + w * r < w ? Math.floor(left + w * r) - 1 : w;
+    const y0 = Math.max(0, top > 0 ? Math.ceil(top) + 1 : 0), y1 = top + h * r < h ? Math.floor(top + h * r) - 1 : h;
+    if (x1 <= x0 || y1 <= y0) return false;
+    if (!copy) {
+        copy = document.createElement('canvas');
+        copy.width = w;
+        copy.height = h;
+        copy.getContext('2d').drawImage(cv, 0, 0);
+    }
     x.setTransform(1, 0, 0, 1, 0, 0);
-    const k = V.z * d;
-    x.setTransform(k, 0, 0, k, w / 2 - V.x * k, h / 2 - V.y * k);
+    x.drawImage(copy, left, top, w * r, h * r);
+    const gaps = [[0, 0, w, y0], [0, y1, w, h - y1], [0, y0, x0, y1 - y0], [x1, y0, w - x1, y1 - y0]].filter((g) => g[2] > 0 && g[3] > 0);
+    // Drawn as the copy was (its marks, whether amounts show, how big the names are), so they join up.
+    if (gaps.length) region(gaps, { ...shown, k, ox, oy });
+    // Only a new zoom puts the sharp drawing off: moving on after a pinch mustn't keep it soft.
+    if (k !== lastK) {
+        lastK = k;
+        clearTimeout(restTimer);
+        restTimer = setTimeout(redraw, REST);
+    }
+    return true;
+}
+
+/** slide moves what's drawn to its new place and draws what came into view or changed; false if nothing can be kept. */
+function slide(next) {
+    const w = cv.width, h = cv.height, dx = Math.round(next.ox - shown.ox), dy = Math.round(next.oy - shown.oy);
+    if (Math.abs(dx) >= w || Math.abs(dy) >= h) return false;
+    const k = next.k, ox = next.ox = shown.ox + dx, oy = next.oy = shown.oy + dy;
+    const rects = [];
+    if (dx || dy) {
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        x.drawImage(cv, dx, dy);
+        if (dx) rects.push([dx > 0 ? 0 : w + dx, 0, Math.abs(dx), h]);
+        if (dy) rects.push([0, dy > 0 ? 0 : h + dy, w, Math.abs(dy)]);
+    }
+    // A board box, `pad` wider all round, as whole pixels of the canvas.
+    const box = (x0, y0, x1, y1, pad) => {
+        const l = Math.max(0, Math.floor((x0 - pad) * k + ox) - 1), t = Math.max(0, Math.floor((y0 - pad) * k + oy) - 1);
+        const r = Math.min(w, Math.ceil((x1 + pad) * k + ox) + 1), b = Math.min(h, Math.ceil((y1 + pad) * k + oy) + 1);
+        if (r > l && b > t) rects.push([l, t, r - l, b - t]);
+    };
+    const ringed = (s, i) => i === s.sel || i === s.hover;
+    for (const i of new Set([shown.sel, shown.hover, sel, hover])) {
+        if (i != null && ringed(shown, i) !== ringed(next, i)) box(N[i].x, N[i].y, N[i].x, N[i].y, 34);
+    }
+    if (shown.way !== next.way) for (const e of [...shown.way, ...next.way]) box(...e.box, 3);
+    if (rects.length) region(rects, next);
+    return true;
+}
+
+/** region draws the given boxes of the canvas (whole pixels) and nothing outside them, leaving out what can't reach them. */
+function region(rects, at) {
+    const { k, z, ox, oy, way } = at;
+    x.save();
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.beginPath();
+    for (const r of rects) x.rect(...r);
+    x.clip();
+    x.setTransform(k, 0, 0, k, ox, oy);
+    const boxes = rects.map(([l, t, w, h]) => [(l - ox) / k, (t - oy) / k, (l + w - ox) / k, (t + h - oy) / k]);
+    const all = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])));
+    const meets = (b, x0, y0, x1, y1) => x1 >= b[0] && x0 <= b[2] && y1 >= b[1] && y0 <= b[3];
+    /** Whether a board box could show in what's being drawn. A pixel's slack covers soft edges. */
+    const slack = 1 / k;
+    const seen = (x0, y0, x1, y1, pad) => {
+        pad += slack;
+        x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+        return meets(all, x0, y0, x1, y1) && (boxes.length === 1 || boxes.some((b) => meets(b, x0, y0, x1, y1)));
+    };
     for (const f of [sky, stars]) {
         x.fillStyle = f;
-        x.fillRect(V.x - w / 2 / k, V.y - h / 2 / k, w / k, h / k);
+        for (const b of boxes.length > 4 ? [all] : boxes) x.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
     }
     x.drawImage(night, -EDGE, -EDGE, B.w + EDGE * 2, B.h + EDGE * 2);
     x.lineJoin = x.lineCap = 'round';
 
-    const lit = new Path2D(), bare = new Path2D(), way = new Path2D();
-    const target = sel ?? hover;
-    const w2 = me && target != null && !own.has(target) ? wayTo(target) : null;
-    const onWay = new Set(w2 ? w2.path.slice(1).map((n, i) => `${Math.min(n, w2.path[i])}-${Math.max(n, w2.path[i])}`) : []);
-    for (const e of E) {
-        const trace = (p) => e.p.forEach((q, i) => (i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])));
-        trace(own.has(e.a) && own.has(e.b) ? lit : bare);
-        if (onWay.has(`${Math.min(e.a, e.b)}-${Math.max(e.a, e.b)}`)) trace(way);
-    }
-    if (V.z > 0.4) {
-        line(twigs, [['#1c0b16', 4], ['#6d4148', 2.2]]);
+    // Each kind of path is stroked in one go: apart, the glow would double where they join.
+    const lit = new Path2D(), bare = new Path2D(), dashes = new Path2D();
+    const trace = (p, e) => e.p.forEach((q, i) => (i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])));
+    for (const e of E) if (seen(...e.box, 10)) trace(own.has(e.a) && own.has(e.b) ? lit : bare, e);
+    for (const e of way) if (seen(...e.box, 2)) trace(dashes, e);
+    if (z > 0.4) {
+        const stems = new Path2D(), buds = new Path2D();
+        for (const { px, py, qx, qy, buds: two } of twigs) {
+            if (!seen(Math.min(px, qx), Math.min(py, qy), Math.max(px, qx), Math.max(py, qy), 12)) continue;
+            stems.moveTo(px, py);
+            stems.lineTo(qx, qy);
+            for (const [bx, by, r] of two) {
+                buds.moveTo(bx + r, by);
+                buds.arc(bx, by, r, 0, TAU);
+            }
+        }
+        line(stems, [['#1c0b16', 4], ['#6d4148', 2.2]]);
         x.fillStyle = '#ff9fce';
         x.fill(buds);
     }
     line(bare, [['#1c0b16', 10], ['#6d4148', 6.8], ['#b07f7c', 1.7]]);
     line(lit, [['#ff8cc855', 20], ['#6b1f4a', 9.5], ['#ff8fc6', 6.5], ['#fff0f8', 2.2]]);
     x.setLineDash([9, 8]);
-    line(way, [['#ffe08a', 3.6]]);
+    line(dashes, [['#ffe08a', 3.6]]);
     x.setLineDash([]);
 
     for (const [i, lx, ly] of B.labels) {
         const n = N[i], a = abilities[n.id];
+        if (!seen(Math.min(n.x, lx), Math.min(n.y, ly), Math.max(n.x, lx), Math.max(n.y, ly), 2)) continue;
         x.strokeStyle = n.k === 'start' ? '#1c0b16' : a.big ? '#c99a2a' : '#a4568a';
         x.lineWidth = 4;
         x.beginPath();
@@ -630,12 +793,13 @@ function paint() {
     }
     N.forEach((n, i) => {
         const [pic, r] = picture(n, own.has(i));
+        if (!seen(n.x, n.y, n.x, n.y, Math.max(pic.size / 2, r + 8))) return;
         x.drawImage(pic, n.x - pic.size / 2, n.y - pic.size / 2, pic.size, pic.size);
-        const near = me?.steps && !own.has(i) && cost(i) && ways?.dist[i] < 20000;
-        if (!near && i !== sel && i !== hover) return;
-        x.strokeStyle = i === sel || i === hover ? '#fff' : '#ffe08a';
+        const near = me?.steps && !own.has(i) && cost(i) && ways?.dist[i] < 20000, marked = i === at.sel || i === at.hover;
+        if (!near && !marked) return;
+        x.strokeStyle = marked ? '#fff' : '#ffe08a';
         x.lineWidth = 2.6;
-        x.setLineDash(i === sel || i === hover ? [] : [6, 5]);
+        x.setLineDash(marked ? [] : [6, 5]);
         x.beginPath();
         x.arc(n.x, n.y, r + 6, 0, TAU);
         x.stroke();
@@ -643,14 +807,15 @@ function paint() {
     });
     x.textAlign = 'center';
     x.textBaseline = 'middle';
-    if (V.z > 0.62) {
+    if (z > 0.62) {
         x.font = '600 14px Rajdhani, sans-serif';
         x.lineWidth = 4;
         x.strokeStyle = '#1c0b1a';
         x.fillStyle = '#ffd9ea';
         for (const n of N) {
-            if (n.k !== 'stat') continue;
-            const t = amount(worth(n), stats[n.id].unit);
+            // 40 is well over half the widest amount, in any fallback font.
+            if (n.k !== 'stat' || !seen(n.x - 22, n.y + 21, n.x + 58, n.y + 21, 14)) continue;
+            const t = n.amount ??= amount(worth(n), stats[n.id].unit);
             x.strokeText(t, n.x + 18, n.y + 21);
             x.fillText(t, n.x + 18, n.y + 21);
         }
@@ -658,8 +823,9 @@ function paint() {
     for (const [i, lx, ly] of B.labels) {
         const n = N[i], a = abilities[n.id], start = n.k === 'start', h2 = start ? 30 : 24;
         const t = start ? classes[n.id].name.toUpperCase() : a.name;
+        const wide = widthOf(labelFont(start), t) + 20;
+        if (!seen(lx - wide / 2, ly - h2 / 2, lx + wide / 2, ly + h2 / 2, 2)) continue;
         x.font = labelFont(start);
-        const wide = x.measureText(t).width + 20;
         x.fillStyle = start ? '#1c0b1a' : a.big ? '#7a5710' : '#7a2c62';
         x.strokeStyle = own.has(i) ? '#fff' : start ? COL[classes[n.id].kind] : a.big ? '#ffd866' : '#e58ec4';
         x.lineWidth = 2;
@@ -671,11 +837,14 @@ function paint() {
         x.fillText(t, lx, ly + 1);
     }
     // Everyone's pieces: name tags over their node, stacked where they meet; yours on top.
-    const stack = {};
+    const stack = {}, s = Math.max(1, 0.75 / z), font = `700 ${15 * s}px "Petrov Sans", sans-serif`;
     const pin = (i, name, colour, mine) => {
-        const n = N[i], up = stack[i] = (stack[i] || 0) + 1, s = Math.max(1, 0.75 / V.z);
+        const n = N[i], up = stack[i] = (stack[i] || 0) + 1;
         const y = n.y - 22 - 28 * s * (up - 0.5);
-        x.font = `700 ${15 * s}px "Petrov Sans", sans-serif`;
+        // Measured at one size, near enough to tell whether it's in sight; the size itself is measured to draw it.
+        const about = widthOf('700 15px "Petrov Sans", sans-serif', name) * s * 1.1 + 14 * s;
+        if (!seen(n.x - about / 2, y - 12 * s, n.x + about / 2, y + 20 * s, 2 * s)) return;
+        x.font = font;
         const wide = x.measureText(name).width + 14 * s;
         x.fillStyle = mine ? '#d02c84' : '#1c0b1a';
         x.strokeStyle = mine ? '#fff' : colour;
@@ -697,6 +866,7 @@ function paint() {
     };
     if (me) pin(me.pos, 'YOU', '#fff', true);
     for (const p of pieces) pin(p.pos, p.name, COL[classes[p.class].kind], false);
+    x.restore();
 }
 
 /* ---- Moving about ---- */
@@ -798,11 +968,15 @@ bd.addEventListener('wheel', (e) => {
     draw();
 }, { passive: false });
 new ResizeObserver(() => { if (B) draw(); }).observe(bd);
+// A browser short of memory may drop the canvas's pixels: there's nothing left to slide.
+cv.addEventListener('contextrestored', () => { if (B) redraw(); });
 
 /* ---- Falling petals ---- */
 
 const pc = $('#grid-petals');
-let petalTimer = 0, petals = [];
+let petalTimer = 0, petals = [], onScreen = true;
+// On a phone the board scrolls away above the lists: no petals fall while it's out of sight.
+new IntersectionObserver((seen) => { onScreen = seen[seen.length - 1].isIntersecting; }).observe(bd);
 /** startPetals lets a few petals drift over the board, 20 frames a second; not in Ed Mode or with reduced motion. */
 function startPetals() {
     if (petalTimer || reduced()) return;
@@ -810,7 +984,7 @@ function startPetals() {
     const c = pc.getContext('2d');
     const tick = () => {
         petalTimer = setTimeout(tick, 50);
-        if (!live() || document.documentElement.classList.contains('still')) return;
+        if (!live() || !onScreen || document.documentElement.classList.contains('still')) return;
         const w = bd.clientWidth, h = bd.clientHeight;
         if (pc.width !== w || pc.height !== h) {
             pc.width = w;

@@ -13,6 +13,9 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "A smoother Grid", []string{
+		"The Slop Grid runs much smoother when you drag it, zoom and point at nodes, most of all on phones. It looks the same.",
+	}},
 	{"2026-12-22", "Buy more at once", []string{
 		"Shop cards have Buy 5 and Buy 10, and stay open after you buy, so you can carry on.",
 	}},
