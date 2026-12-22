@@ -1476,8 +1476,8 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 /* Messages since the last Vorpal: --dry (0 to 1) is its size, --rage (0 at
    200 to 1 at 500) how red it is and how hard it shakes. The inside shakes,
    so the tip's target stays put. */
-.dry-in { display: inline-block; font-size: calc(13px + 4px * var(--rage)); white-space: nowrap; }
-.dry-in b { font: 600 calc(14px + 26px * var(--dry))/1 var(--num-font); font-variant-numeric: tabular-nums; }
+.dry-in { display: inline-block; font-size: min(calc(13px + 12px * var(--dry)), 7cqi); white-space: nowrap; }
+.dry-in b { font: 600 min(calc(16px + 60px * var(--dry)), 22cqi)/0.9 var(--num-font); font-variant-numeric: tabular-nums; }
 .raging .dry-in {
     color: color-mix(in srgb, var(--hp) calc(35% + 65% * var(--rage)), var(--ink));
     animation: rage calc(0.5s - 0.28s * var(--rage)) linear infinite;
