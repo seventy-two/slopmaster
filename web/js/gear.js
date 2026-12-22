@@ -1,13 +1,13 @@
-/** Your gear: the worn weapon and pet, and the bag with its tabs and folds. */
-import { $, confirmTwice, el, fmt, nums, syncLoops } from './util.js';
+/** Your gear: the worn weapon and pet, and the bag. */
+import { $, confirmTwice, dpcText, el, fmt, nums, syncLoops } from './util.js';
 import { knownItems, state } from './state.js';
 import { act } from './api.js';
 import { toast } from './fx.js';
 import { closePin, pinCard, pinned, tip, tipCard } from './tips.js';
 import { heatGun, wearGun } from './gunart.js';
-import { KIND_ORDER, bigStats, icon, dryStreaks, heatOf, itemCard, named } from './items.js';
+import { KIND_ORDER, bigStats, dryStreaks, heatOf, icon, itemActions, itemCard, named, versus } from './items.js';
 import { drawPet } from './you.js';
-import { markTabs } from './page.js';
+import { markTabs, phone } from './page.js';
 
 /** The worn weapon's all-in figure, for the ▲/▼ chips on other weapons. */
 export let wornAllIn = 0;
@@ -58,27 +58,6 @@ function weaponTools(these) {
     });
     box.append(sell, pot, pick);
     return box;
-}
-
-/** miniItem is a folded bag group's line for an item: its full card on
- * hover, pinned open (with Use and Sell) on a click. */
-function miniItem(it, count, card = () => itemCard(it, { count })) {
-    const li = tipCard(el('li', 'fold-item'), card);
-    li.setAttribute('role', 'button');
-    li.setAttribute('aria-expanded', 'false');
-    li.addEventListener('click', () => (pinned?.li === li ? closePin() : pinCard(li, card)));
-    li.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); li.click(); }
-    });
-    const i = icon(it, 1);
-    if (i) li.append(i);
-    const nm = it.kind === 'powerup' ? el('span', '', it.name) : named(it);
-    if (it.kind === 'powerup') nm.style.color = `color-mix(in srgb, ${it.color}, var(--ink) var(--pc-ink))`;
-    nm.classList.add('fold-name');
-    li.append(nm);
-    if (count > 1) li.append(el('span', 'count', `×${count}`));
-    if (it.cursed) li.append(el('span', 'cursed-tag', '(cursed)'));
-    return li;
 }
 
 /** Whether the worn weapon's card is the compact one, kept between visits. */
@@ -179,192 +158,174 @@ function drawWorn(weapon) {
     wearGun($('.icon.gun', slots));
 }
 
-/** The bag tab showing (U12), kept between visits. */
-const TAB_KEY = 'slop:bag-tab';
-let bagTab = localStorage.getItem(TAB_KEY) || 'weapon';
-/** Whether the bag shows every kind at once instead of tabs (the toggle), kept between visits. */
-const ALL_KEY = 'slop:bag-all';
-let bagAll = localStorage.getItem(ALL_KEY) === '1';
-/**
- * Which kinds show as full cards (expanded) rather than short lines, per
- * mode, kept between visits (21 Dec 2026, the user: every section can be
- * opened or folded in both modes). Show all starts every kind expanded;
- * tabs start every kind folded but weapons. Folded is short lines only (weapons
- * kept a row of cards, so with a few the button did nothing; 22 Dec 2026).
- */
-const FOLD_KEY = { all: 'slop:bag-folded-all', tab: 'slop:bag-open-tab' };
-function foldSet(mode) {
-    try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY[mode]) || '[]')); } catch { return new Set(); }
-}
-/** foldKey is what a section's fold is kept as: in tabs, weapons start open and so note being shut. */
-const foldKey = (mode, kind) => (mode === 'tab' && kind === 'weapon' ? 'weapon-shut' : kind);
-function isOpen(mode, kind) {
-    const has = foldSet(mode).has(foldKey(mode, kind));
-    return mode === 'all' || kind === 'weapon' ? !has : has;
-}
-function flipOpen(mode, kind) {
-    const set = foldSet(mode), key = foldKey(mode, kind);
-    if (set.has(key)) set.delete(key); else set.add(key);
-    localStorage.setItem(FOLD_KEY[mode], JSON.stringify([...set]));
-}
-/** foldButton is a section's Expand/Collapse toggle. */
-function foldButton(mode, kind, label) {
-    const open = isOpen(mode, kind);
-    const b = el('button', 'bag-fold', open ? 'Collapse' : 'Expand');
-    b.type = 'button';
-    b.setAttribute('aria-expanded', String(open));
-    tip(b, open ? `Fold ${label} into short lines.` : `Show ${label} as full cards with their buttons.`);
-    b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        flipOpen(mode, kind);
-        closePin();
-        drawBag(state.me);
-    });
-    return b;
-}
-/** New loot not yet looked at, by item id: a dot on its tab (and a count on the phone's Bag tab). */
+/** The bag sections folded away, kept between visits. */
+const SHUT_KEY = 'slop:bag-shut';
+let shut;
+try { shut = new Set(JSON.parse(localStorage.getItem(SHUT_KEY) || '[]')); } catch { shut = new Set(); }
+
+/** New loot not yet looked at, by item id: a count on the phone's Bag tab. */
 export const unseen = new Set();
 
 /**
- * drawBag fills the bag as tabs (U12): Weapons, Power-ups, Kits, Chests,
- * Keys, Artefacts (and Pets), each with its count and a dot for new loot.
- * One shows at a time. Weapons are cards along the top row and short lines
- * under them; every other tab is short lines, the card on hover or pinned
- * open on a click.
+ * drawBag fills the bag (22 Dec 2026, the user's pick of four, "Gun rack"):
+ * the weapons as a table to compare them in, the one you have on first, then
+ * everything else as short lists. Every row has all its buttons, so nothing
+ * takes more than a click; its name opens the whole card. Each section folds.
  */
 export function drawBag(me) {
     queueMicrotask(syncLoops); // once it's built: the cards' glows carry on
     const bag = $('#bag');
-    bag.replaceChildren();
     // Only kinds the bag draws: anything else would be counted but invisible.
     const loose = me.items.filter((i) => !i.equipped && KIND_ORDER.some(([k]) => k === i.kind));
+    const worn = me.items.find((i) => i.equipped && i.kind === 'weapon');
     nums($('#bag-count'), loose.length ? `${fmt(loose.length)} item${loose.length === 1 ? '' : 's'}` : '');
     if (knownItems) for (const i of loose) if (!knownItems.has(i.id)) unseen.add(i.id);
     for (const id of unseen) if (!loose.some((i) => i.id === id)) unseen.delete(id);
-    const worn = me.items.find((i) => i.equipped && i.kind === 'weapon');
-    if (!loose.length && !worn) {
-        bag.append(el('p', 'empty', 'Kill bosses for loot.'));
-        markTabs();
-        return;
-    }
-    const kinds = KIND_ORDER.filter(([k]) => loose.some((i) => i.kind === k) || (k === 'weapon' && worn));
-    if (!kinds.some(([k]) => k === bagTab)) bagTab = kinds[0][0];
-    // What's in the tab you're looking at counts as seen.
-    for (const i of loose) if (i.kind === bagTab) unseen.delete(i.id);
-    const tabs = el('div', 'bagtabs');
-    // The toggle (20 Dec 2026, players: "having to click the bag tabs is
-    // annoying"): every kind at once, one under another, or one tab at a time.
-    const toggle = el('button', 'bag-view', bagAll ? 'Tabs' : 'Show all');
-    toggle.type = 'button';
-    tip(toggle, bagAll ? 'Show one kind of thing at a time, in tabs.' : 'Show everything in your bag at once, every item as a full card with its buttons.');
-    toggle.addEventListener('click', () => {
-        bagAll = !bagAll;
-        localStorage.setItem(ALL_KEY, bagAll ? '1' : '');
-        closePin();
-        drawBag(state.me);
-    });
-    if (bagAll) {
-        for (const i of loose) unseen.delete(i.id);
-        tabs.classList.add('all');
-        tabs.append(toggle);
-        bag.append(tabs);
-        for (const [kind, label] of kinds) {
-            const these = loose.filter((i) => i.kind === kind).sort(bagOrder);
-            const head = el('h3', 'bag-kind');
-            const name = el('span');
-            name.append(label, ' ', nums(el('span', 'num'), fmt(these.length)));
-            head.append(name, foldButton('all', kind, label));
-            bag.append(head);
-            bagGroup(bag, kind, these, isOpen('all', kind), worn);
+    if (!phone() || document.body.dataset.tab === 'bag') unseen.clear(); // it's all on show
+    bag.replaceChildren();
+    if (!loose.length) bag.append(el('p', 'empty', 'Kill bosses for loot.'));
+    const guns = loose.filter((i) => i.kind === 'weapon').sort(bagOrder);
+    if (guns.length || worn) {
+        const sec = section('weapon', 'Weapons', guns.length);
+        if (!shut.has('weapon')) {
+            sec.append(weaponTools(guns));
+            const ul = el('ul', 'rack');
+            if (guns.length) {
+                const head = el('li', 'rack-head');
+                head.setAttribute('aria-hidden', 'true');
+                head.append(...['Weapon', 'DPC', 'Average', 'Against yours', ''].map((t) => el('span', '', t)));
+                ul.append(head);
+            }
+            if (worn) ul.append(gunRow(worn));
+            ul.append(...guns.map(gunRow));
+            sec.append(ul);
         }
-        markTabs();
-        return;
+        bag.append(sec);
     }
-    // What's in the tab you're looking at counts as seen.
-    for (const i of loose) if (i.kind === bagTab) unseen.delete(i.id);
-    tabs.setAttribute('role', 'tablist');
-    for (const [kind, label] of kinds) {
-        const n = loose.filter((i) => i.kind === kind).length;
-        const t = el('button', kind === bagTab ? 'on' : '');
-        t.type = 'button';
-        t.setAttribute('role', 'tab');
-        t.setAttribute('aria-selected', String(kind === bagTab));
-        t.append(label, ' ', el('span', 'num', fmt(n)));
-        if (loose.some((i) => i.kind === kind && unseen.has(i.id))) {
-            t.append(el('i', 'dot'));
-            t.setAttribute('aria-label', `${label}, ${n}, new loot`);
+    const lists = el('div', 'bag-lists');
+    for (const [kind, label] of KIND_ORDER) {
+        const these = loose.filter((i) => i.kind === kind).sort(bagOrder);
+        if (kind === 'weapon' || !these.length) continue;
+        const sec = section(kind, label, these.length);
+        if (!shut.has(kind)) {
+            const stacks = stack(these);
+            // One reason for the lot (a gun with full slots) is said once.
+            const why = stacks[0][0].why;
+            if (why && kind === 'powerup' && stacks.every(([i]) => i.why === why)) sec.append(el('p', 'bag-why', why));
+            const ul = el('ul', 'bag-rows');
+            ul.append(...stacks.map(stackRow));
+            sec.append(ul);
         }
-        t.addEventListener('click', () => {
-            bagTab = kind;
-            localStorage.setItem(TAB_KEY, kind);
-            closePin();
-            drawBag(state.me);
-        });
-        tabs.append(t);
+        lists.append(sec);
     }
-    const fold = foldButton('tab', bagTab, kinds.find(([k]) => k === bagTab)[1]);
-    fold.classList.add('push');
-    tabs.append(fold, toggle);
-    bag.append(tabs);
-    const group = bagGroup(bag, bagTab, loose.filter((i) => i.kind === bagTab).sort(bagOrder), isOpen('tab', bagTab), worn);
-    group.setAttribute('role', 'tabpanel');
+    if (lists.children.length) bag.append(lists);
     markTabs();
 }
 
-/**
- * bagGroup draws one kind of thing: folded, a short line each (hover for the
- * card, click to wear or sell); with full, every one a whole card with its
- * buttons, as in Season 2 (20 Dec 2026, players: "three clicks to equip
- * something"). The weapon you have on leads the weapons, marked Equipped
- * (22 Dec 2026, the user), but isn't counted or sold with them.
- */
-function bagGroup(bag, kind, these, full = false, worn = null) {
-    const group = el('div', 'bag-group');
-    if (kind === 'weapon') group.append(weaponTools(these));
-    // Weapons and pets are each their own; the rest stack by what they are.
+/** section is one kind's part of the bag: a heading that folds it, with how many there are. */
+function section(kind, label, n) {
+    const sec = el('section', 'bag-sec');
+    const h = el('h3', 'bag-kind');
+    const b = el('button', 'bag-fold');
+    b.type = 'button';
+    b.append(label, ' ', nums(el('span', 'num'), fmt(n)));
+    b.setAttribute('aria-expanded', String(!shut.has(kind)));
+    b.addEventListener('click', () => {
+        if (!shut.delete(kind)) shut.add(kind);
+        localStorage.setItem(SHUT_KEY, JSON.stringify([...shut]));
+        closePin();
+        drawBag(state.me);
+        $(`#bag .bag-fold[data-kind="${kind}"]`)?.focus({ preventScroll: true });
+    });
+    b.dataset.kind = kind;
+    h.append(b);
+    sec.append(h);
+    return sec;
+}
+
+/** stack groups things that are the same (pets are each their own). */
+function stack(these) {
     const groups = new Map();
     for (const it of these) {
-        const key = kind === 'weapon' || kind === 'pet' ? `#${it.id}` : it.thing;
+        const key = it.kind === 'pet' ? `#${it.id}` : it.thing;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(it);
     }
-    const fresh = (same) => knownItems && same.some((i) => !knownItems.has(i.id));
-    if (full) {
-        const ul = el('ul', 'bag');
-        if (kind === 'weapon' && worn) ul.append(wornInBag(worn, true));
-        for (const same of groups.values()) {
-            const li = el('li');
-            li.append(itemCard(same[0], { count: same.length, fresh: fresh(same), fold: true }));
-            ul.append(li);
-        }
-        group.append(ul);
-        bag.append(group);
-    } else {
-        const mini = el('ul', 'bag-mini');
-        if (kind === 'weapon' && worn) mini.append(wornInBag(worn, false));
-        for (const same of groups.values()) {
-            const li = miniItem(same[0], same.length);
-            if (fresh(same)) li.classList.add('new');
-            mini.append(li);
-        }
-        group.append(mini);
-        bag.append(group);
-    }
-    return group;
+    return [...groups.values()];
 }
 
-/** wornInBag is the equipped weapon at the head of the bag's weapons, as a card or a short line. */
-function wornInBag(worn, full) {
-    // Its Vorpal counts move with every message: they stay on the main card.
-    const card = () => {
-        const c = itemCard(worn, { fold: true });
-        c.querySelectorAll('.vorpal-dry').forEach((d) => d.remove());
-        return c;
-    };
-    const li = full ? el('li') : miniItem(worn, 1, card);
-    if (full) li.append(card());
-    li.classList.add('in-hand');
-    ($('.item-name', li) || li).append(el('span', 'on-tag', 'Equipped'));
+/** isNew says whether any of these arrived since the last look. */
+const isNew = (these) => knownItems && these.some((i) => !knownItems.has(i.id));
+
+/** opensCard makes a row's name show its whole card: on hover, or pinned open by a click. */
+function opensCard(who, card) {
+    tipCard(who, card);
+    who.setAttribute('role', 'button');
+    who.setAttribute('aria-expanded', 'false');
+    who.addEventListener('click', () => (pinned?.li === who ? closePin() : pinCard(who, card)));
+    who.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); who.click(); }
+    });
+    return who;
+}
+
+/** rowButtons is an item's buttons for its row; a reason it can't be used stays on the button and the card. */
+function rowButtons(it, count) {
+    const row = itemActions(it, count) || el('div', 'item-actions');
+    $('.why', row)?.remove();
+    const b = $('button', row), brief = { 'Slot in': 'Slot', Activate: 'Use' }[b?.textContent];
+    if (brief) b.textContent = brief; // so names fit beside three buttons
+    return row;
+}
+
+/** gunRow is a weapon's line in the rack. */
+function gunRow(it) {
+    const li = el('li', `rack-row r${it.rarity}${it.equipped ? ' in-hand' : ''}${it.cursed ? ' cursed' : ''}`);
+    if (!it.equipped && isNew([it])) li.classList.add('new');
+    const who = opensCard(el('div', 'row-who'), () => {
+        // As it is now: the worn one's Vorpal counts move with every message.
+        const now = state.me.items.find((i) => i.id === it.id) || it;
+        return itemCard(now, { fold: !it.equipped, column: it.equipped });
+    });
+    const text = el('div', 'row-text');
+    const name = named(it);
+    name.classList.add('row-name');
+    text.append(name);
+    const sub = nums(el('div', 'row-sub'), [it.name.startsWith(it.rarity_name) ? '' : it.rarity_name, it.tier ? `Tier ${fmt(it.tier)}` : ''].filter(Boolean).join(' · '));
+    if (it.cursed) sub.append(el('span', 'cursed-tag', ' · Cursed'));
+    if (it.equipped) sub.append(el('span', 'on-tag', 'Equipped'));
+    text.append(sub);
+    who.append(...[icon(it), text].filter(Boolean));
+    li.append(who);
+    if (it.dpc) {
+        const figure = (n, label) => {
+            const d = el('div', 'row-fig', dpcText(n));
+            d.dataset.label = label;
+            return d;
+        };
+        const vs = el('div', 'row-vs');
+        vs.append(it.equipped ? el('span', 'muted', 'Yours') : versus(it) || '');
+        li.append(figure(it.dpc, 'DPC'), figure(it.all_in || it.dpc, 'avg'), vs);
+    } else {
+        li.append(tip(el('div', 'row-unknown', 'Not tried yet'), 'Wear it to find out what it is. It might be cursed.'));
+    }
+    li.append(rowButtons(it, 1));
+    return li;
+}
+
+/** stackRow is a line for one kind of thing: its picture, name, how many, and its buttons. */
+function stackRow(same) {
+    const [it] = same;
+    const li = el('li', 'bag-row');
+    li.dataset.thing = it.thing || '';
+    if (isNew(same)) li.classList.add('new');
+    const who = opensCard(el('div', 'row-who'), () => itemCard(it, { count: same.length }));
+    const name = it.kind === 'pet' ? named(it) : el('span', '', it.name);
+    name.classList.add('row-name');
+    if (it.kind === 'powerup') name.style.color = `color-mix(in srgb, ${it.color}, var(--ink) var(--pc-ink))`;
+    who.append(...[icon(it, 1), name].filter(Boolean));
+    if (same.length > 1) who.append(el('span', 'count', `×${fmt(same.length)}`));
+    li.append(who, rowButtons(it, same.length));
     return li;
 }
 

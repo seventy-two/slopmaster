@@ -13,6 +13,11 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "A new bag", []string{
+		"The whole bag is on one page now, with no tabs. Your weapons are a table, so you can compare them at a glance, and everything else is in short lists.",
+		"Every row has all its buttons: Wear, Use, Open, Sell and Pot are one click away. Press a name for the full card.",
+		"Press a section's heading to hide it. It stays hidden until you show it again.",
+	}},
 	{"2026-12-22", "Raid damage makes sense again", []string{
 		"Raid bosses are coming back down to earth. They had been doubling in size after almost every kill, until your gun hardly mattered. From the next raid boss on, hit points are in the hundreds of millions, not billions.",
 		"The minimum damage every message does to a raid boss is much smaller, and poison no longer multiplies it. Your raid numbers are now your gun's own, close to what you do to your own boss.",

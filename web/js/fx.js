@@ -144,7 +144,7 @@ async function chestEffect(chest, got, at) { // eslint-disable-line no-param-rea
  */
 export function openChest(chest, got, at, was) {
     if (!at) {
-        const tile = [...document.querySelectorAll('#bag .item')].find((t) => t.dataset.thing === chest.thing && t.offsetParent);
+        const tile = [...document.querySelectorAll('#bag .bag-row')].find((t) => t.dataset.thing === chest.thing && t.offsetParent);
         const icon = tile && $('.icon', tile);
         if (icon && inView(icon)) {
             at = pin(icon, [0.5, 1]);

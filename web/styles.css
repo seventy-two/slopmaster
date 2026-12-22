@@ -605,11 +605,6 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 }
 .drop-name { color: var(--rc); font-weight: 700; }
 .bag-head { margin-top: 16px; }
-.bag { list-style: none; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
-/* Tiles in a row are the same height, with their buttons along the bottom. */
-.bag > li { display: flex; }
-.bag .item { display: flex; flex-direction: column; }
-.bag .item-actions { margin-top: auto; padding-top: 6px; }
 .item .source { font-size: 12px; color: var(--muted); }
 .item .count { color: var(--accent); }
 .item-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
@@ -692,7 +687,6 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
     .item-actions button { padding: 6px 14px; }
     /* The sell-up-to picker, as tall as the buttons. */
     .bag-tools select { min-height: 34px; }
-    .bag-mini li.fold-item { min-height: 36px; }
 }
 .item.cursed {
     border-color: var(--hp); box-shadow: 0 0 10px color-mix(in srgb, var(--hp) 40%, transparent);
@@ -1336,10 +1330,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .guest #how { grid-column: 2; }
 }
 
-/* The bag as tabs (U12): one kind at a time, each with its count and a dot
-   for loot you haven't looked at. Weapons are cards along the top row and
-   short lines under them; the other tabs are short lines: sprite, name and
-   count, the card on hover or pinned open on a click. */
+/* A card's tabs (Recent). */
 .bagtabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .bagtabs button {
     position: relative; font-size: 11px; padding: 6px 10px; color: var(--muted); background: var(--inset); clip-path: none;
@@ -1347,38 +1338,72 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 }
 .bagtabs button .num { color: var(--accent); }
 .bagtabs button.on { color: var(--ink); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 25%, transparent), transparent), var(--inset); box-shadow: inset 0 -2px 0 var(--accent); }
-.bagtabs .bag-view { margin-left: auto; }
-.bagtabs .bag-fold.push { margin-left: auto; }
-.bagtabs .bag-fold.push + .bag-view { margin-left: 0; }
-.bagtabs.all { justify-content: flex-end; }
-.bag-kind { font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); margin: 12px 0 6px; }
-.bag-kind:first-of-type { margin-top: 0; }
-/* The weapon you have on, first among the bag's weapons. */
-.in-hand > .item, .bag-mini .fold-item.in-hand {
-    outline: 2px solid var(--accent-2); outline-offset: -2px;
-    background-image: linear-gradient(135deg, color-mix(in srgb, var(--accent-2) 24%, transparent), transparent 70%);
-}
-.on-tag { font: 9px "Silkscreen", monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-2); margin-left: 8px; white-space: nowrap; }
-.bag-mini .fold-item.in-hand { grid-column: 1 / -1; }
-.fold-item .on-tag { margin-left: auto; }
-.bag-kind .num { color: var(--accent); }
-.bag-kind { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.bag-kind .bag-fold { font: inherit; font-size: 10px; letter-spacing: 0.06em; padding: 2px 8px; min-height: 0; }
 .bagtabs .dot { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; background: #ff4d6d; box-shadow: 0 0 6px #ff4d6d; }
-.bag-mini li.new .fold-name { text-decoration: underline 2px color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
-.bag-mini {
-    list-style: none; margin: 0 0 6px; padding: 0;
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px;
+/* The bag (22 Dec 2026, "Gun rack"): the weapons as a table, then the rest as
+   lists in as many columns as fit. Every row carries its own buttons. */
+#bag { container-type: inline-size; }
+.bag-sec { break-inside: avoid-column; margin: 0 0 16px; }
+.bag-kind { margin: 0 0 4px; border-bottom: 1px solid var(--line); }
+.bag-kind .bag-fold {
+    display: flex; align-items: baseline; gap: 6px; width: 100%; padding: 4px 0; min-height: 0; text-align: left; clip-path: none;
+    font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--accent-2); background: none; border: 0; box-shadow: none;
 }
-.bag-mini li { display: flex; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
-/* Fixed columns: a long name is cut short (its card shows it whole). */
-.bag-mini .fold-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bag-mini .count, .bag-mini .cursed-tag { flex: none; }
-@media (max-width: 520px) { .bag-mini { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; } }
-.bag-mini span[class^="r"] { color: var(--rc); font-weight: 600; }
-.bag-mini .icon { width: 32px; height: 32px; }
-.bag-mini li.fold-item { cursor: pointer; border-radius: 3px; padding: 1px 4px; margin: -1px -4px; }
-.bag-mini li.fold-item:hover, .bag-mini li.fold-item[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.bag-kind .bag-fold::after { content: "Hide"; margin-left: auto; font-size: 9px; color: var(--muted); }
+.bag-kind .bag-fold[aria-expanded="false"]::after { content: "Show"; }
+.bag-kind .bag-fold:hover::after { color: var(--accent); }
+.bag-kind .num { color: var(--accent); }
+.bag-sec .bag-tools { margin: 8px 0; }
+.rack, .bag-rows { list-style: none; margin: 0; padding: 0; }
+.bag-lists { columns: 3 300px; column-gap: 22px; }
+.bag-why { margin: 4px 0; font-size: 12.5px; color: var(--muted); }
+#bag .item-actions { margin: 0; gap: 5px; flex-wrap: nowrap; justify-content: flex-end; }
+#bag .item-actions button { padding: 3px 8px; font-size: 11px; white-space: nowrap; }
+.rack-row, .rack-head {
+    display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px 108px minmax(270px, auto); gap: 4px 12px; align-items: center;
+}
+.rack-row {
+    padding: 4px 8px 4px 4px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 22%, transparent), transparent 50%);
+}
+.rack-head { padding: 0 8px 3px 4px; font: 9px "Silkscreen", monospace; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+/* The weapon you have on, first and set apart. */
+.rack-row.in-hand { outline: 2px solid var(--accent-2); outline-offset: -2px; margin-bottom: 4px; padding-block: 7px; background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 22%, transparent), color-mix(in srgb, var(--accent-2) 14%, transparent)); }
+.on-tag { font: 9px "Silkscreen", monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-2); margin-left: 8px; white-space: nowrap; }
+.row-who { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.row-who:hover .row-name { text-decoration: underline 1px; text-underline-offset: 3px; }
+.rack-row .icon.gun { flex: none; width: 64px; height: 44px; object-fit: cover; }
+.row-text { min-width: 0; }
+.row-name { min-width: 0; line-height: 1.2; }
+.rack-row .row-name { font-weight: 600; font-size: 15px; color: var(--rc); }
+.row-sub { font-size: 12.5px; color: var(--muted); }
+.row-fig { font: 600 17px/1 var(--num-font); font-variant-numeric: tabular-nums; }
+.row-unknown { grid-column: 2 / 5; font-size: 13px; color: var(--muted); }
+.row-vs { font-size: 13px; }
+.bag-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 35px; break-inside: avoid;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); font-size: 14px;
+}
+.bag-row .row-who { flex: 1; gap: 6px; }
+.bag-row .icon { flex: none; width: 28px; height: 28px; }
+.bag-row .count { color: var(--accent); font-size: 14px; }
+.bag-row .item-actions { flex: none; }
+.bag-row .row-name[class*="r"] { overflow-wrap: anywhere; }
+#bag .new .row-name { text-decoration: underline 2px color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
+#bag .cursed-tag { color: var(--hp); }
+/* Narrower: the figures and the buttons share a line under the name. */
+@container (max-width: 820px) {
+    .rack-head { display: none; }
+    .rack-row { display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 6px 8px 7px 4px; }
+    .rack-row .row-who { flex: 1 1 260px; }
+    .rack-row .item-actions { margin-left: auto !important; }
+    .row-fig::after { content: " " attr(data-label); font: 12px "Petrov Sans", sans-serif; color: var(--muted); }
+}
+@container (max-width: 420px) {
+    .rack-row .row-who { flex-basis: 100%; }
+    .rack-row > .row-who + * { margin-left: 4px; }
+    .bag-row { min-height: 44px; }
+}
 /* A folded item's card, pinned open with its buttons. */
 .pin-card {
     position: absolute; z-index: 60; width: min(300px, calc(100vw - 16px));
@@ -1386,8 +1411,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 }
 .pin-card .item { margin: 0; }
 .pin-card:has(.icon.gun) { width: min(480px, calc(100vw - 16px)); }
-.bag-mini .count { color: var(--accent); }
-.bag-mini .cursed-tag { color: var(--hp); font-size: 12px; }
 
 /* Numbers are in Rajdhani (--num-font; the user's pick on 15 Dec 2026, over
    VT323, which was hard to read): narrow, techy and clear at small sizes.
@@ -1397,7 +1420,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 }
 .hp { font-size: 14px; line-height: 1.1; }
 .feed .n, .finds .n { font-size: 13px; }
-.item .count, .bag-mini .count { font-size: 13px; }
+.item .count { font-size: 13px; }
 /* Numbers inside labels and buttons (nums() in js/util.js), sized to Silkscreen's caps. */
 .num { font: 600 1.2em/1 var(--num-font); font-variant-numeric: tabular-nums; }
 .dpc { font-size: 15px; }
@@ -1496,19 +1519,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 html.still .raging .dry-in { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .raging .dry-in { animation: none; } }
 
-/* Phones: bag tiles two to a row, sprite above the name; the worn weapon's
-   chips back above its button. */
-@media (max-width: 520px) {
-    #bag .bag { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-    #bag .bag .item { padding: 8px; }
-    #bag .bag .item-head { flex-direction: column; align-items: flex-start; gap: 2px; }
-    #bag .bag .item-head .icon { width: 48px; height: 48px; }
-    #bag .bag .item-head .icon.gun { width: 64px; height: 50px; object-fit: cover; }
-    #bag .bag .item-name { font-size: 14px; line-height: 1.25; }
-    #bag .bag .item .lines, #bag .bag .item .source { font-size: 12px; }
-    #bag .bag .item-actions { gap: 6px; }
-    #bag .bag .item-actions button { padding: 6px 9px; }
-}
 /* Battery: the looping decorations above (variant bosses, low HP, pets, rarity
    shine) keep the browser drawing every frame. They pause while the page is
    idle (no input for a while), the window isn't focused or the tab is hidden

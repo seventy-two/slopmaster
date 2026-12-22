@@ -200,7 +200,7 @@ export function allIn(n) {
 }
 
 /** versus is a ▲/▼ chip: how a weapon's all-in compares with the one you're wearing. */
-function versus(it) {
+export function versus(it) {
     if (it.kind !== 'weapon' || it.equipped || !it.all_in || !wornAllIn) return null;
     const p = it.all_in / wornAllIn - 1;
     const c = Math.abs(p) < 0.005 ? el('span', 'vs-chip same', '= yours')
@@ -291,6 +291,22 @@ export function itemCard(it, { count = 1, fresh = false, column = false, fold = 
     const slotted = slots ? slotList(it.powerups, slots, fold ? it.id : 0) : null;
     if (slotted) box.append(slotted);
     if (it.source && !it.equipped && it.kind !== 'artefact') box.append(el('div', 'source', `From ${it.source.replace(/^a (?=[AEIOU])/, 'an ')}${it.from_pot ? ' (can\'t go back in the pot)' : ''}`));
+    const buttons = itemActions(it, count);
+    if (buttons) box.append(buttons);
+    if (column) {
+        const main = el('div', 'vmain');
+        main.append(...[...box.childNodes].filter((n) => n !== slotted));
+        box.append(main);
+        if (slotted) {
+            box.append(slotted);
+            box.classList.add('vs');
+        }
+    }
+    return box;
+}
+
+/** itemActions is an item's row of buttons (Wear, Use, Sell, Pot...), or nothing if it has none. */
+export function itemActions(it, count = 1) {
     if (it.action) {
         const row = el('div', 'item-actions');
         const b = el('button', '', it.action);
@@ -312,23 +328,15 @@ export function itemCard(it, { count = 1, fresh = false, column = false, fold = 
         potButtons(row, it, count);
         // An artefact's reason shows only on hover, on the button.
         if (it.why && it.kind !== 'artefact') row.append(el('span', 'why', it.why));
-        box.append(row);
-    } else if (it.sell || it.listable || (state?.me && it.pot)) {
+        return row;
+    }
+    if (it.sell || it.listable || (state?.me && it.pot)) {
         const row = el('div', 'item-actions');
         if (it.sell || it.listable) row.append(sellButton(it));
         potButtons(row, it, count);
-        box.append(row);
+        return row;
     }
-    if (column) {
-        const main = el('div', 'vmain');
-        main.append(...[...box.childNodes].filter((n) => n !== slotted));
-        box.append(main);
-        if (slotted) {
-            box.append(slotted);
-            box.classList.add('vs');
-        }
-    }
-    return box;
+    return null;
 }
 
 /**

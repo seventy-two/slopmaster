@@ -13,7 +13,7 @@ import { castOf } from './season.js';
 
 /** Phones (under 700 px) show one part of the game at a time. */
 const phoneMQ = matchMedia('(max-width: 699px)');
-const phone = () => phoneMQ.matches;
+export const phone = () => phoneMQ.matches;
 const PHONE_TAB_KEY = 'slop:phone-tab';
 /** The newest boss event you've seen on the Feed tab. */
 const FEED_KEY = 'slop:feed-seen';

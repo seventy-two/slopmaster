@@ -233,8 +233,8 @@ export async function turnGun(card) {
     step();
 }
 
-// The bag's full cards turn their gun while the mouse is over them.
-const bagCard = (e) => e?.closest?.('#bag .item');
+// The bag's weapon rows turn their gun while the mouse is over them.
+const bagCard = (e) => e?.closest?.('#bag .rack-row');
 document.addEventListener('pointerover', (ev) => {
     if (ev.pointerType !== 'touch' && bagCard(ev.target)) turnGun(bagCard(ev.target));
 });
