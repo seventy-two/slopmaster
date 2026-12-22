@@ -23,10 +23,10 @@ export function weakMult(me) {
 
 /** What each trait's weakness or resistance changes, for its chip's hover. */
 const TRAIT = {
-    poison: ['poison', 'Poison ticks'],
-    crit: ['crits', 'The extra damage a crit adds'],
-    echo: ['echoes', 'Echoes'],
-    vorpal: ['Vorpal', 'The Vorpal chance'],
+    poison: ['poison', 'poison damage'],
+    crit: ['crits', 'the extra damage from crits'],
+    echo: ['echoes', 'echoes'],
+    vorpal: ['Vorpal', 'your chance of a Vorpal'],
 };
 
 /**
@@ -124,19 +124,19 @@ function traitFact(b, mult, weak) {
     const ts = (weak ? b.weak : b.resist) || [];
     if (!ts.length) return null;
     const names = ts.map((t) => (TRAIT[t] || [t])[0]).join(', ');
-    const what = ts.map((t) => (TRAIT[t] || [t, t])[1]).join('; ').toLowerCase();
+    const what = ts.map((t) => (TRAIT[t] || [t, t])[1]).join(', ');
     return {
         big: `${names[0].toUpperCase()}${names.slice(1)} ${weak ? `×${mult}` : '×½'}`,
         small: weak ? 'weak to' : 'resists',
         cls: weak ? 'bad' : '',
         about: weak
-            ? `Weak to ${names}: ${what} ×${mult} against this boss${mult === 3 ? ' (×3 with your Weakspot)' : ' (×3 with the Weakspot unique)'}.`
-            : `Resists ${names}: ${what} count half against this boss (Opportunist ignores it).`,
+            ? `Against this boss: ${what} ×${mult}${mult === 3 ? ', thanks to Weakspot' : ' (×3 with Weakspot)'}.`
+            : `Against this boss: ${what} ×½. Opportunist ignores it.`,
     };
 }
 
 const NO_WEAK = { big: 'None', small: 'no weaknesses', about: 'Nothing does extra damage to this boss.' };
-const NO_RESIST = { big: 'None', small: 'no resistances', about: 'Nothing is halved against this boss.' };
+const NO_RESIST = { big: 'None', small: 'no resistances', about: 'This boss resists nothing.' };
 
 /**
  * raidRule is the raid card's third box: her special rule if she has one,
@@ -163,8 +163,8 @@ export function drawMineFacts(b, mult, threat) {
         traitFact(b, mult, true) || NO_WEAK,
         traitFact(b, mult, false) || NO_RESIST,
         past > 0
-            ? { big: `+${fmt(past)}`, small: `past the wall (${fmt(threat.wall)})`, term: 'wall', cls: 'past', about: `You're past the wall (boss ${fmt(threat.wall)}): each boss is an extra 20% tougher, and Vorpal kills just the one you're on (more after a long wait). Every raid kill moves the wall ${threat.wall_per_raid} bosses on.` }
-            : { big: fmt(threat.wall), small: 'the wall', term: 'wall', about: `Up to the wall (boss ${fmt(threat.wall)}) bosses are quick. Every raid kill moves it ${threat.wall_per_raid} bosses on.` },
+            ? { big: `+${fmt(past)}`, small: `past the wall (${fmt(threat.wall)})`, term: 'wall', cls: 'past', about: `You're past the wall (boss ${fmt(threat.wall)}). Each boss here is an extra 20% tougher, and Vorpal kills one, not two. Every raid boss killed moves the wall on ${threat.wall_per_raid}.` }
+            : { big: fmt(threat.wall), small: 'the wall', term: 'wall', about: `Bosses are quick up to boss ${fmt(threat.wall)}, and get much tougher after it. Every raid boss killed moves the wall on ${threat.wall_per_raid}.` },
     ]);
 }
 

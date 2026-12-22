@@ -12,7 +12,7 @@ func TestNames(t *testing.T) {
 	assert.Contains(t, w.Lines()[0], "Unidentified")
 	w.Weapon.Identified = true
 	assert.Equal(t, "Lucky Minigun +3", w.Name())
-	assert.Equal(t, []string{"+60% damage", "+1.5% chance a message to find something"}, w.Lines()[:2])
+	assert.Equal(t, []string{"+60% damage", "+1.5% chance a message finds something"}, w.Lines()[:2])
 
 	c := Item{Kind: KindWeapon, Weapon: &Weapon{Gun: "Flak Cannon", Level: -2, Identified: true}}
 	assert.Equal(t, "Flak Cannon -2", c.Name())

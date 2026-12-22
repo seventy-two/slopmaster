@@ -241,7 +241,7 @@ function describe(n) {
     if (n.k === 'stat') return [stats[n.id].name, `${amount(worth(n), stats[n.id].unit)} ${stats[n.id].name.replace(/^(?!HP)./, (c) => c.toLowerCase())}`, COL[stats[n.id].kind]];
     if (n.k === 'lock') return ['Lock', 'Opens with a Key Sphere, and stays open.', '#ecbd35'];
     if (n.k === 'start') return [classes[n.id].name, 'A starting point.', COL[classes[n.id].kind]];
-    return ['Bud', 'Free to pass.', '#ffb3d6'];
+    return ['Bud', 'Free to walk over.', '#ffb3d6'];
 }
 
 function drawInfo() {
@@ -267,7 +267,7 @@ function drawInfo() {
     let why = '';
     if (me.pos === i) why = 'You are here.';
     else if (!w) why = 'Behind a lock.';
-    else if (lock && !me.keys) why = 'You need a Key Sphere, from a variant raid boss.';
+    else if (lock && !me.keys) why = 'You need a Key Sphere, from a Mega, Mecha, Nuclear or Void raid boss.';
     else if (w.steps > me.steps) why = `${fmt(w.steps)} steps away. You have ${fmt(me.steps)}.`;
     if (why) {
         box.append(nums(el('div', 'dim'), why));

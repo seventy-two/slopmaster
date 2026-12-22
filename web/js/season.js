@@ -44,9 +44,9 @@ function renderSeason(sv) {
     const sum = $('#season-sum');
     sum.replaceChildren();
     const b = (n) => el('b', '', n);
-    if (sv.raid_kills) sum.append(b(fmt(sv.raid_kills)), ` raid boss${sv.raid_kills === 1 ? '' : 'es'} fought; the biggest had `, b(short(sv.biggest)), ' hit points (the server\'s score). ');
+    if (sv.raid_kills) sum.append(b(fmt(sv.raid_kills)), ` raid boss${sv.raid_kills === 1 ? '' : 'es'} fought; the biggest had `, b(short(sv.biggest)), ' hit points. That\'s the server\'s score. ');
     else sum.append('No raid boss fought yet. ');
-    sum.append('The ladder\'s wall is at boss ', b(fmt(sv.wall)), '.');
+    sum.append('The wall is at boss ', b(fmt(sv.wall)), '.');
 
     drawBestiary(sv.cast);
 
@@ -107,6 +107,7 @@ function renderSeason(sv) {
         for (const a of k.awards) {
             const one = el('span', 'aw');
             one.append(award(a.award), ` ${a.name}`);
+            if (list.childNodes.length) list.append(' · ');
             list.append(one);
         }
         what.append(list);

@@ -430,7 +430,7 @@ func action(it StoredItem, weapon *game.Weapon, keys map[string]int, adrenaline 
 		case it.Thing == "upgrade" && weapon.Slots >= game.MaxSlots:
 			return "Use", fmt.Sprintf("Your weapon has the most slots (%d)", game.MaxSlots)
 		case it.Thing == "gold" && weapon.Power && game.Retune(weapon.Tier, boss) == max(1, weapon.Tier):
-			return "Use", "Your weapon's tier is already your boss's"
+			return "Use", "Your weapon's tier is already as high as your boss"
 		case it.Thing == "gold" && weapon.Cursed():
 			return "Use", "Needs a weapon +0 or better"
 		case it.Thing == "extractor" && (!weapon.Power || len(weapon.PowerUps) == 0):

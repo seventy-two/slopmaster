@@ -54,7 +54,7 @@ func (s *Store) PotAdd(user, thing string, n int, now time.Time) (string, error)
 	t, ok := game.Things[thing]
 	pts := game.PotPoints(thing)
 	if !ok || pts == 0 || (t.Kind != game.KindPowerUp && t.Kind != game.KindArtefact) {
-		return "", refuse("Only power-ups and artefacts go in the Melting Pot.")
+		return "", refuse("Only power-ups, artefacts and weapons go in the Melting Pot.")
 	}
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -132,7 +132,7 @@ func (s *Store) PotWeapons(user string, id int64, upTo game.Rarity) (string, err
 		if id != 0 {
 			return "", refuse("That weapon isn't in your bag.")
 		}
-		return "", refuse("No weapons without power-ups up to %s to put in the pot.", upTo)
+		return "", refuse("You have no weapons up to %s for the pot. Ones with power-ups in are left out.", upTo)
 	}
 	total, err := fillPot(tx, user, game.KindWeapon, points, n)
 	if err != nil {

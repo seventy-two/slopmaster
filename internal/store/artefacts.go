@@ -37,9 +37,9 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	}
 	if free < float64(cost) {
 		if float64(cost) > limit {
-			return "", refuse("%s needs %d adrenaline; your bar holds %d. Energy makes it bigger.", art.Name, cost, int(limit))
+			return "", refuse("%s needs %d adrenaline and your bar only holds %d. Energy makes it bigger.", art.Name, cost, int(limit))
 		}
-		return "", refuse("%s needs %d adrenaline; %d is free. Artefacts running hold the rest until they end.", art.Name, cost, int(free))
+		return "", refuse("%s needs %d adrenaline and you have %d free. Your running artefacts hold the rest until they end.", art.Name, cost, int(free))
 	}
 	// How long it runs from now: the same effect again adds to what's left.
 	fx, err := effects(tx, user, now)
@@ -97,9 +97,9 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	case game.EffectDeadeye:
 		msg = fmt.Sprintf("Every message crits for the next %d minutes.", mins)
 	case game.EffectAnalyse:
-		msg = fmt.Sprintf("Every boss counts as weak to everything you do for the next %d minutes.", mins)
+		msg = fmt.Sprintf("Every boss is weak to poison, crits, echoes and Vorpal for the next %d minutes.", mins)
 	case game.EffectTaunt:
-		msg = fmt.Sprintf("Raid attacks and rages land on you alone for the next %d minutes, and attacks take half as much.", mins)
+		msg = fmt.Sprintf("For the next %d minutes you take every raid attack and rage for everyone. Attacks hit you half as hard.", mins)
 	case game.EffectScavenge:
 		msg = fmt.Sprintf("Your own boss kills drop an extra for the next %d minutes.", mins)
 	case game.EffectHourglass:
@@ -110,7 +110,7 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 		if n == 0 {
 			return "", refuse("You have no artefacts running for the Hourglass to lengthen.")
 		}
-		msg = fmt.Sprintf("%d more minutes on your %d artefact%s running.", game.HourglassSeconds/60, n, plural(n))
+		msg = fmt.Sprintf("%d more minutes for your %d running artefact%s.", game.HourglassSeconds/60, n, plural(n))
 	default:
 		return "", refuse("Nothing happens.")
 	}

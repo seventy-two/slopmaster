@@ -40,7 +40,7 @@ func TestMeltingPot(t *testing.T) {
 	give(t, s, "a", thing("dd"))
 
 	_, err := s.PotAdd("a", "medkit", 0, t0)
-	refused(t, err, "Only power-ups and artefacts")
+	refused(t, err, "Only power-ups, artefacts and weapons")
 	_, err = s.PotAdd("a", "crit", 0, t0)
 	refused(t, err, "no Crit")
 	msg, err := s.PotAdd("a", "damage", 5, t0)
@@ -110,7 +110,7 @@ func TestWeaponPot(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "2 weapons into the pot for 70 points (70 in all).", msg)
 	_, err = s.PotWeapons("a", 0, game.Ancient)
-	refused(t, err, "No weapons without power-ups")
+	refused(t, err, "You have no weapons up to Ancient for the pot")
 	msg, err = s.PotWeapons("a", leg, 0)
 	require.NoError(t, err)
 	assert.Contains(t, msg, "1 weapon into the pot for 100 points (170 in all)")
@@ -141,7 +141,7 @@ func TestWeaponPot(t *testing.T) {
 	}
 	assert.Equal(t, 3, fromPot)
 	_, err = s.PotWeapons("a", 0, game.Ultimate)
-	refused(t, err, "No weapons without power-ups")
+	refused(t, err, "You have no weapons up to Ultimate for the pot")
 }
 
 // TestPotNeverFeedsItself: what a melt makes is worth fewer points than it

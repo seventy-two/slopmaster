@@ -77,12 +77,12 @@ type Unique struct {
 // Uniques are the special effects: Mythic and Ancient weapons roll one,
 // Legendary two, Ultimate three (UniqueCount).
 var Uniques = map[string]Unique{
-	"doubletap":   {"Double Tap", "10% chance a message hits twice"},
+	"doubletap":   {"Double Tap", "a message has a 10% chance to hit twice"},
 	"executioner": {"Executioner", "+50% damage to a boss under 25% HP"},
 	"weakspot":    {"Weakspot", "weaknesses are tripled instead of doubled"},
 	"thunder":     {"Thunderclap", "5% chance a message also deals 3% of the raid boss's HP"},
 	"plunder":     {"Plunder", "your own boss kills drop an extra item"},
-	"midas":       {"Midas", "your own boss kills pay slopcoin (10 x the boss's number)"},
+	"midas":       {"Midas", "your own boss kills pay slopcoin, 10 times the boss's number"},
 	// Crits, 15 Dec 2026.
 	"overkill":  {"Overkill", "crits do triple damage instead of double"},
 	"chaincrit": {"Chain Crit", "a crit has a 50% chance to crit again (up to 3 times)"},

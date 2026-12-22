@@ -29,9 +29,9 @@ func TestGoldKitRetunes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, msg, "from tier 3 to tier 8")
 	gold = give(t, s, "a", thing("gold"))
-	assert.Equal(t, "Your weapon's tier is already your boss's", find(mine(t, s, "a"), gold).Why)
+	assert.Equal(t, "Your weapon's tier is already as high as your boss", find(mine(t, s, "a"), gold).Why)
 	_, err = s.Use("a", gold, t0)
-	refused(t, err, "as high as the boss")
+	refused(t, err, "can't go past the boss you're on (8)")
 }
 
 func TestPowerUpsAndKits(t *testing.T) {

@@ -91,7 +91,7 @@ func TestPets(t *testing.T) {
 	assert.InDelta(t, 1300, count(bush.With(Void)), 150, "Void: x2.6")
 
 	p := PetOf(bush.Pet)
-	assert.Equal(t, []string{"Still looking", "Cosmetic. Only its owner drops it, and hardly ever."}, p.Lines())
+	assert.Equal(t, []string{"Still looking", "Just for show. Only its own boss drops it, and hardly ever."}, p.Lines())
 	assert.Equal(t, "Legendary pet", Item{Kind: KindPet, Rarity: Legendary}.Name(), "pets from before")
 }
 
