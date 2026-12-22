@@ -10,6 +10,31 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestBuyMany: five or ten at once, all or none.
+func TestBuyMany(t *testing.T) {
+	s := openTestStore(t)
+	require.NoError(t, s.TouchUser("a", "Name a"))
+	_, err := s.db.Exec(`UPDATE users SET slopcoin = 320`)
+	require.NoError(t, err)
+	msg, err := s.BuyMany("a", "redkey", 5, t0)
+	require.NoError(t, err)
+	assert.Equal(t, "Bought 5 × Red Key for 250 slopcoin (70 left).", msg)
+	_, err = s.BuyMany("a", "redkey", 5, t0)
+	assert.ErrorContains(t, err, "5 × Red Key costs 250 slopcoin; you have 70")
+	for _, n := range []int{0, -5, MaxBuy + 1} {
+		_, err = s.BuyMany("a", "redkey", n, t0)
+		assert.ErrorContains(t, err, "1 to 10 at a time")
+	}
+	deal, _ := game.DailyDeal(dealDay(t0))
+	_, err = s.db.Exec(`UPDATE users SET slopcoin = 100000000`)
+	require.NoError(t, err)
+	_, err = s.BuyMany("a", deal, 5, t0)
+	assert.ErrorContains(t, err, "one each")
+	st, err := s.State("a", t0)
+	require.NoError(t, err)
+	assert.Len(t, st.Me.Items, 5)
+}
+
 func TestShop(t *testing.T) {
 	s := openTestStore(t)
 	require.NoError(t, s.TouchUser("a", "Name a"))

@@ -134,7 +134,9 @@ export function drawShop(st, me) {
     nums($('#shop-coins'), `${fmt(me.slopcoin)} slopcoin`);
     const box = $('#shop-list');
     // A card pinned open stays open across a redraw (coins came in), on the new button.
+    // Its focused button too, so the keyboard can buy again.
     const open = pinned && box.contains(pinned.li) ? pinned.li.dataset.thing : '';
+    const focus = open ? [...pinned.box.querySelectorAll('button')].indexOf(document.activeElement) : -1;
     if (open) closePin();
     box.replaceChildren();
     const goods = st.shop.filter((x) => !x.deal);
@@ -173,7 +175,10 @@ export function drawShop(st, me) {
     box.append(grid, kits);
     if (open) {
         const b = box.querySelector(`[data-thing="${open}"]`);
-        if (b) pinCard(b, () => shopCard(goods.find((x) => x.thing === open), me));
+        if (b) {
+            pinCard(b, () => shopCard(goods.find((x) => x.thing === open), me));
+            pinned.box.querySelectorAll('button')[focus]?.focus({ preventScroll: true });
+        }
     }
 }
 
@@ -188,17 +193,17 @@ function dealBox(s, me) {
     return box;
 }
 
-/** buyButton buys s; off when it's too dear, or today's deal is gone. */
-function buyButton(s, me, label) {
+/** buyButton buys n of s; off when it's too dear, or today's deal is gone. */
+function buyButton(s, me, label, n = 1) {
     const b = nums(el('button'), label);
-    b.disabled = me.slopcoin < s.price || (s.deal && me.deal_bought);
+    b.disabled = me.slopcoin < s.price * n || (s.deal && me.deal_bought);
     if (s.deal && me.deal_bought) b.title = 'Bought today: a new deal at midnight (UTC)';
-    else if (b.disabled) b.title = `Costs ${fmt(s.price)} slopcoin`;
-    b.addEventListener('click', () => act('/api/buy', { thing: s.thing }, b));
+    else if (b.disabled) b.title = `Costs ${fmt(s.price * n)} slopcoin`;
+    b.addEventListener('click', () => act('/api/buy', { thing: s.thing, n }, b));
     return b;
 }
 
-/** shopCard is one thing in the shop: sprite, name, blurb and Buy. */
+/** shopCard is one thing in the shop: sprite, name, blurb and Buy, for one, five or ten. It stays open to buy more. */
 function shopCard(s, me) {
     const box = el('div', 'item shop-item');
     const head = el('div', 'item-head');
@@ -207,7 +212,11 @@ function shopCard(s, me) {
     head.append(el('div', 'item-name', s.name));
     box.append(head, el('div', 'lines', s.desc));
     const row = el('div', 'item-actions');
-    row.append(buyButton(s, me, `Buy · ${fmt(s.price)}`));
+    for (const n of [1, 5, 10]) {
+        const b = buyButton(s, me, `Buy ${n}`, n);
+        b.append(el('span', 'n', short(s.price * n)));
+        row.append(b);
+    }
     box.append(row);
     return box;
 }

@@ -95,7 +95,7 @@ export function drawGear(me) {
     const bag = JSON.stringify([wornAllIn, { ...weapon, vorpal_dry: null, mega_dry: null }, me.items.filter((i) => i !== weapon)]);
     if (bag === bagShown) return;
     bagShown = bag;
-    closePin(); // its item may have changed or gone
+    if (pinned && $('#gear').contains(pinned.li)) closePin(); // its item may have changed or gone; a shop card stays
     drawBag(me);
 }
 

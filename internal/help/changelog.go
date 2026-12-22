@@ -13,6 +13,9 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Buy more at once", []string{
+		"Shop cards have Buy 5 and Buy 10, and stay open after you buy, so you can carry on.",
+	}},
 	{"2026-12-22", "Vorpals hit both bosses", []string{
 		"A Vorpal or Mega Vorpal now always hits the raid boss and your own boss together. Before, each boss had its own odds, so one could land on the raid boss and miss yours.",
 		"The chance counts both bosses: one weak to Vorpal (×3 with Weakspot) and one that resists it (×½) makes ×1.5. If both are weak, or both resist, it counts once.",

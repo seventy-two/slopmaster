@@ -227,13 +227,18 @@ func (s *Server) withdraw(w http.ResponseWriter, r *http.Request) {
 func (s *Server) buy(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Thing string `json:"thing"`
+		N     *int   `json:"n"` // one without it
 	}
 	user, ok := s.player(w, r, &body)
 	if !ok {
 		return
 	}
+	n := 1
+	if body.N != nil {
+		n = *body.N
+	}
 	s.Mu.Lock()
-	msg, err := s.Store.Buy(user, body.Thing, s.Now())
+	msg, err := s.Store.BuyMany(user, body.Thing, n, s.Now())
 	s.Mu.Unlock()
 	s.actionResult(w, user, msg, err)
 }
