@@ -785,7 +785,7 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .pc-line > :first-child { color: var(--muted); flex: none; }
 .pc-line > :last-child { text-align: right; min-width: 0; }
 .pc-art { display: inline-flex; align-items: center; gap: 5px; }
-.pcard .item { margin-top: 7px; }
+.tip.card-tip .pcard > .item { margin-top: 12px; }
 
 /* Adrenaline and artefacts. */
 .bar.adrenaline span {
