@@ -15,7 +15,7 @@ type ChangeEntry struct {
 var Changelog = []ChangeEntry{
 	{"2026-12-22", "A new bag", []string{
 		"The whole bag is on one page now, with no tabs. Your weapons are a table, so you can compare them at a glance, and everything else is in short lists.",
-		"Every row has all its buttons: Wear, Use, Open, Sell and Pot are one click away. Press a name for the full card.",
+		"Every row has all its buttons: Wear, Use, Open, Sell and Pot are one click away. Press a weapon to open out its details, or anything else's name for its card.",
 		"Press a section's heading to hide it. It stays hidden until you show it again.",
 	}},
 	{"2026-12-22", "Raid damage makes sense again", []string{

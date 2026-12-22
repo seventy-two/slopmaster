@@ -587,13 +587,13 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .item .slot-name { font-size: 10px; color: var(--accent-2); text-transform: uppercase; letter-spacing: 0.06em; }
 .item .item-name { font-weight: 700; color: var(--rc, var(--ink)); }
 .item .lines { font-size: 13px; color: var(--muted); }
-.item .lines div::before { content: "› "; color: var(--accent); }
-.item .lines div.unique::before { content: none; } /* ★ is its bullet */
+.row-more .lines div::before, .item .lines div::before { content: "› "; color: var(--accent); }
+.row-more .lines div.unique::before, .item .lines div.unique::before { content: none; } /* ★ is its bullet */
 /* The Vorpal dry streak, in Vorpal's own grey. */
 .item .lines .vorpal-dry { width: fit-content; color: color-mix(in srgb, #9aa3b5, var(--ink) var(--pc-ink)); font-weight: 600; }
 /* An unidentified weapon: one short line, the explanation on hover. */
-.item .lines div.unid { width: fit-content; font-style: italic; }
-.item .lines div.unid::before { content: "? "; font-style: normal; }
+.row-more .lines div.unid, .item .lines div.unid { width: fit-content; font-style: italic; }
+.row-more .lines div.unid::before, .item .lines div.unid::before { content: "? "; font-style: normal; }
 .item.new { box-shadow: 0 0 0 2px var(--rc), 0 0 12px var(--rc); }
 .r0 { --rc: var(--r0); } .r1 { --rc: var(--r1); } .r2 { --rc: var(--r2); } .r3 { --rc: var(--r3); } .r4 { --rc: var(--r4); }
 .r5 { --rc: var(--r5); } .r6 { --rc: var(--r6); } .r7 { --rc: var(--r7); } .r8 { --rc: var(--r8); } .r9 { --rc: var(--r9); }
@@ -924,8 +924,8 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .item.r7, .item.r8, .item.r8::before, .item.r9::before, .item.r9,
     .item.r8 .item-name, .item.r9 .item-name { animation: none; }
 }
-.item .lines .unique { color: var(--rc); font-weight: 600; }
-.item .lines .unique small { display: block; padding-left: 1.1em; font-size: 12px; font-weight: 400; color: var(--muted); }
+.row-more .lines .unique, .item .lines .unique { color: var(--rc); font-weight: 600; }
+.row-more .lines .unique small, .item .lines .unique small { display: block; padding-left: 1.1em; font-size: 12px; font-weight: 400; color: var(--muted); }
 .feed .special-tag { color: var(--special); font-weight: 700; }
 .dmg.double { color: #ffdf4d; }
 .dmg.thunder { color: #8fd8ff; }
@@ -1391,6 +1391,22 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .bag-row .row-name[class*="r"] { overflow-wrap: anywhere; }
 #bag .new .row-name { text-decoration: underline 2px color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
 #bag .cursed-tag { color: var(--hp); }
+/* A click opens a weapon out: what it does on the left, its power-ups on the right. */
+.rack-row { cursor: pointer; }
+.rack-row .item-actions, .row-more { cursor: auto; }
+.rack-row .row-who::before { content: "▸"; flex: none; width: 10px; font-size: 12px; color: var(--muted); }
+.rack-row.open .row-who::before { content: "▾"; color: var(--accent); }
+.rack-row:hover .row-who::before { color: var(--accent); }
+.row-more {
+    grid-column: 1 / -1; flex: 1 0 100%; margin: 2px 0 6px; padding: 8px 10px; font-size: 14px;
+    display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: flex-start;
+    background: color-mix(in srgb, var(--inset) 70%, transparent);
+}
+.row-more > .row-does { flex: 1 1 260px; }
+.row-more > .slot-list { flex: 1.5 1 300px; margin: 0; }
+.row-more .unique { margin-top: 4px; }
+.row-more .source { margin-top: 6px; font-size: 12px; color: var(--muted); }
+
 /* Narrower: the figures and the buttons share a line under the name. */
 @container (max-width: 820px) {
     .rack-head { display: none; }

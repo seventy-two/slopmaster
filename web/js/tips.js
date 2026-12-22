@@ -77,7 +77,7 @@ function showTip(e) {
     }
 }
 
-function hideTip() {
+export function hideTip() {
     clearTimeout(tipTimer);
     tipBox.hidden = true;
     tipFor = null;

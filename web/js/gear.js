@@ -3,7 +3,7 @@ import { $, confirmTwice, dpcText, el, fmt, nums, syncLoops } from './util.js';
 import { knownItems, state } from './state.js';
 import { act } from './api.js';
 import { toast } from './fx.js';
-import { closePin, pinCard, pinned, tip, tipCard } from './tips.js';
+import { closePin, hideTip, pinCard, pinned, tip, tipCard } from './tips.js';
 import { heatGun, wearGun } from './gunart.js';
 import { KIND_ORDER, bigStats, dryStreaks, heatOf, icon, itemActions, itemCard, named, versus } from './items.js';
 import { drawPet } from './you.js';
@@ -170,7 +170,8 @@ export const unseen = new Set();
  * drawBag fills the bag (22 Dec 2026, the user's pick of four, "Gun rack"):
  * the weapons as a table to compare them in, the one you have on first, then
  * everything else as short lists. Every row has all its buttons, so nothing
- * takes more than a click; its name opens the whole card. Each section folds.
+ * takes more than a click. A weapon opens out for its details, anything else's
+ * name opens its card. Each section folds.
  */
 export function drawBag(me) {
     queueMicrotask(syncLoops); // once it's built: the cards' glows carry on
@@ -278,15 +279,54 @@ function rowButtons(it, count) {
     return row;
 }
 
+/** The weapons opened out in the rack, by item id: they stay open over redraws. */
+const opened = new Set();
+
+/**
+ * opensOut makes a click on a weapon's row (not its buttons) open its details
+ * under it, for as many weapons as you like. Closed, hovering its name shows
+ * the card; a touch screen has no hover, so there it only opens out.
+ */
+function opensOut(li, who, it, card) {
+    const more = el('div', 'row-more');
+    const show = () => {
+        const open = opened.has(it.id);
+        who.setAttribute('aria-expanded', String(open));
+        li.classList.toggle('open', open);
+        if (open) {
+            const c = card();
+            // The worn one's Vorpal counts are on its own card, kept up to date there.
+            c.querySelectorAll('.vorpal-dry').forEach((d) => d.remove());
+const does = el('div', 'row-does');
+            does.append(...[...c.children].filter((n) => n.matches('.lines, .lines ~ .source')));
+            more.replaceChildren(does, ...c.querySelectorAll('.slot-list'));
+            li.append(more);
+        } else more.remove();
+        if (open || !matchMedia('(hover: hover)').matches) delete who.dataset.tip;
+        else tipCard(who, card);
+    };
+    who.tabIndex = 0;
+    who.setAttribute('role', 'button');
+    const flip = () => {
+        if (!opened.delete(it.id)) opened.add(it.id);
+        hideTip();
+        show();
+        queueMicrotask(syncLoops);
+    };
+    li.addEventListener('click', (ev) => {
+        if (!ev.target.closest('button, .row-more') && !getSelection().toString()) flip();
+    });
+    who.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); }
+    });
+    show();
+}
+
 /** gunRow is a weapon's line in the rack. */
 function gunRow(it) {
     const li = el('li', `rack-row r${it.rarity}${it.equipped ? ' in-hand' : ''}${it.cursed ? ' cursed' : ''}`);
     if (!it.equipped && isNew([it])) li.classList.add('new');
-    const who = opensCard(el('div', 'row-who'), () => {
-        // As it is now: the worn one's Vorpal counts move with every message.
-        const now = state.me.items.find((i) => i.id === it.id) || it;
-        return itemCard(now, { fold: !it.equipped, column: it.equipped });
-    });
+    const who = el('div', 'row-who');
     const text = el('div', 'row-text');
     const name = named(it);
     name.classList.add('row-name');
@@ -310,6 +350,11 @@ function gunRow(it) {
         li.append(tip(el('div', 'row-unknown', 'Not tried yet'), 'Wear it to find out what it is. It might be cursed.'));
     }
     li.append(rowButtons(it, 1));
+    opensOut(li, who, it, () => {
+        // As it is now: the worn one's Vorpal counts move with every message.
+        const now = state.me.items.find((i) => i.id === it.id) || it;
+        return itemCard(now);
+    });
     return li;
 }
 
