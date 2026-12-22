@@ -16,6 +16,8 @@ var Changelog = []ChangeEntry{
 	{"2026-12-22", "Bosses that move, and Ed Mode", []string{
 		"All 15 bosses are now animated. They fidget while they wait, flinch when you hit them, drop in when they arrive and go flying when they die, and each has her own attack when she hits back. Mega, Mecha, Nuclear and Void ones still use their drawings.",
 		"Ed Mode, the button between Changes and Help: turns off every animation and updates the page at most every 15 seconds, to save battery. It's remembered on that device.",
+		"In Ed Mode, damage numbers each get their own line instead of piling up on top of each other.",
+		"The logo is a little smaller.",
 	}},
 	{"2026-12-22", "New look for the raid, players, shop and pots", []string{
 		"Raid and Your boss: a bigger boss, one big health bar with what's left on it, the fight's facts in three boxes, and the damage as one split bar. Point at (or tap) a player's part for their breakdown, or your own bar for yours, with today's totals. Her title and flavour line are on hover over her name.",

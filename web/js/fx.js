@@ -257,10 +257,30 @@ function bark(card, line) {
     setTimeout(() => b.remove(), 4000);
 }
 
+/**
+ * A damage number that doesn't float away (Ed Mode, reduced motion) gets a line
+ * of its own: the first free one, or the oldest number's once the picture's full.
+ */
+const LANE = 26;
+function ownLine(sprite, d) {
+    const up = [...sprite.querySelectorAll('.dmg')], used = new Set(up.map((x) => x.dataset.lane));
+    const lanes = Math.max(1, Math.floor((sprite.clientHeight - 20) / LANE));
+    let lane = 0;
+    while (lane < lanes && used.has(String(lane))) lane++;
+    if (lane === lanes) {
+        lane = Number(up[0].dataset.lane);
+        up[0].remove();
+    }
+    d.dataset.lane = lane;
+    d.style.top = `${18 + lane * LANE}px`;
+    d.style.lineHeight = `${LANE}px`;
+}
+
 /** floatDamage puts a damage number over a sprite. */
 function floatDamage(sprite, n, kind) {
     const label = { crit: `Crit ${short(n)}`, chain: `Chain crit ${fmt(n)}`, vorpal: 'Vorpal!', megavorpal: 'MEGA VORPAL!', double: `Double ${fmt(n)}`, thunder: `Thunder ${fmt(n)}`, echo: 'Echo' }[kind] || fmt(n);
     const d = el('div', `dmg ${kind}`.trim(), label);
+    if (reduced()) ownLine(sprite, d);
     sprite.append(d);
     d.addEventListener('animationend', () => d.remove());
     setTimeout(() => d.remove(), 2000);
