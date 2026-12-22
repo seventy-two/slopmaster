@@ -110,6 +110,26 @@ function ruleChips(b, mult) {
     return row;
 }
 
+/**
+ * drawSources lists where the damage on your own boss came from (Your boss,
+ * where the card has the room): this boss, with a bar for its share, and today.
+ */
+export function drawSources(sources) {
+    const all = sources.reduce((a, x) => a + x.boss, 0);
+    $('#mine-dmg').hidden = !sources.length;
+    $('#mine-dmg-list').replaceChildren(...sources.map((x) => {
+        const li = el('li', `src-${x.source}`);
+        const pct = all ? (100 * x.boss) / all : 0;
+        li.style.setProperty('--share', `${pct}%`);
+        const boss = el('span', x.boss ? 'n' : 'n none', x.boss ? short(x.boss) : '–');
+        if (x.boss) boss.title = `${fmt(x.boss)}, ${pct < 1 ? 'under 1' : Math.round(pct)}% of it`;
+        const today = el('span', 'n today', x.today ? short(x.today) : '–');
+        if (x.today) today.title = fmt(x.today);
+        li.append(el('span', 'name', x.name), boss, today);
+        return li;
+    }));
+}
+
 export function drawTop(top, meName) {
     const ol = $('#raid-top');
     ol.replaceChildren();

@@ -323,6 +323,9 @@ func (s *Store) me(user string, now time.Time) (*MeView, error) {
 		}
 		m.Items = append(m.Items, v)
 	}
+	if m.BossSources, err = s.bossSources(user, now); err != nil {
+		return nil, err
+	}
 	if m.Finds, err = s.finds(user, now); err != nil {
 		return nil, err
 	}

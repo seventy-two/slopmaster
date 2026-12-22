@@ -315,6 +315,39 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
     main:not(.guest) #raid .raid-top h3 { margin-top: 0; }
     main:not(.guest) #raid-top { flex: 1 1 0; min-height: 0; max-height: none; }
 }
+/* Your boss's damage breakdown, only where the card has room to spare: under
+   the boss when the raid card beside it is taller, or to its right on very
+   wide screens. It's a size container, so it never makes the card taller,
+   and its contents go when there's too little height for them. */
+.mine-dmg { display: none; }
+@media (min-width: 701px) {
+    #mine:not([hidden]) { display: flex; flex-direction: column; }
+    .mine-dmg:not([hidden]) { display: block; container-type: size; flex: 1 1 0; min-height: 0; }
+    .mine-dmg .in { display: none; height: 100%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--bevel-lo) transparent; }
+    @container (min-height: 84px) { .mine-dmg .in { display: block; } }
+}
+@media (max-width: 1899px) { .mine-dmg .in { padding-top: 10px; box-sizing: border-box; } }
+@media (min-width: 1900px) {
+    #mine:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 20px; align-items: start; }
+    #mine .card-head { grid-column: 1 / -1; }
+    .mine-dmg:not([hidden]) { align-self: stretch; }
+}
+.dmg-head, .mine-dmg li { display: grid; grid-template-columns: minmax(0, 1fr) 4.6em 4.6em; gap: 0 8px; align-items: baseline; }
+.dmg-head h3 { margin: 0; }
+.dmg-head span { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+.mine-dmg ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.mine-dmg li {
+    position: relative; padding: 4px 0 5px; border-bottom: 1px solid var(--line); font-size: 14px; --src: var(--accent-2);
+    background: linear-gradient(var(--src), var(--src)) 0 100% / var(--share) 3px no-repeat;
+}
+.mine-dmg .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mine-dmg .n { font: 600 16px/1 var(--num-font); text-align: right; }
+.mine-dmg .n.today, .mine-dmg .n.none { color: var(--muted); }
+.mine-dmg .src-poison { --src: var(--poison); }
+.mine-dmg .src-crit { --src: var(--crit); }
+.mine-dmg .src-echo, .mine-dmg .src-thorns { --src: var(--special); }
+.mine-dmg .src-vorpal { --src: var(--hp); }
+.mine-dmg .src-earlier { --src: var(--muted); }
 /* Logged out on a very wide screen: the raid boss at 2x, with a bigger name and bar. */
 @media (min-width: 1900px) {
     .guest #raid .sprite { width: 224px; height: 260px; }

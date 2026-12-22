@@ -215,6 +215,8 @@ type MeView struct {
 	Out       bool         `json:"out,omitempty"` // knocked out of the raid
 	FullIn    int64        `json:"full_in"`       // seconds until full HP (0: full, or out)
 	BackIn    int64        `json:"back_in"`       // knocked out: seconds until it wears off
+	// BossSources is where the damage on their own boss came from.
+	BossSources []SourceView `json:"boss_sources"`
 	// Finds are the player's lucky finds in the last findsShown, newest first.
 	Finds []FindView `json:"finds"`
 	// DealBought: they've had today's daily deal.

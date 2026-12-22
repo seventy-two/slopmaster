@@ -355,6 +355,17 @@ var migrations = []string{
 			VALUES (NEW.user, NEW.at - NEW.at % 3600, NEW.raid, NEW.kind = 'hit', NEW.crit)
 			ON CONFLICT (user, hour) DO UPDATE SET raid = raid + excluded.raid, msgs = msgs + excluded.msgs, crits = crits + excluded.crits;
 	 END;`,
+	// 37: where the damage on each player's own boss came from (22 Dec 2026,
+	// the user), for Your boss. Only the boss they're on is kept; what's on
+	// it already is "earlier", as nobody knows.
+	`CREATE TABLE boss_dmg (
+		user TEXT NOT NULL,
+		ladder INTEGER NOT NULL,
+		source TEXT NOT NULL, -- as in the ledger's ladder:<source>
+		n INTEGER NOT NULL,
+		PRIMARY KEY (user, ladder, source)
+	 );
+	 INSERT INTO boss_dmg (user, ladder, source, n) SELECT id, ladder, 'earlier', ladder_dmg FROM users WHERE ladder_dmg > 0;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

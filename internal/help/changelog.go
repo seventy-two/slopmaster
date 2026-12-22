@@ -13,7 +13,8 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
-	{"2026-12-22", "Recent, tidied up", []string{
+	{"2026-12-22", "Your damage, Recent tidied up", []string{
+		"Your boss shows where your damage on it came from (plain hits, crits, poison, Thorns and so on), with today's totals beside it. It needs a bit of room, so not on phones.",
 		"Recent has three tabs: News (boss attacks and kills in one list, newest first), Chat (who's been hitting, and how hard) and You. The panel is taller too.",
 		"Boss attacks are short lines now, and only red when they actually hurt you, not when your Shield took it. Click one with a + to see each attack.",
 		"Fixed: the glow around your worn weapon started over every time you sent a message.",

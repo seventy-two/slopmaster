@@ -29,7 +29,7 @@ import { knownItems, ko, lastEvent, lastHit, setKnownItems, setKo, setLastEvent,
 import { POLL_MS, logout, poll, refresh } from './api.js';
 import { effects, youEffects } from './fx.js';
 import { term } from './tips.js';
-import { drawBoss, drawTop, weakMult } from './bosses.js';
+import { drawBoss, drawSources, drawTop, weakMult } from './bosses.js';
 import { KO_MS, drawThreat } from './raid.js';
 import { drawPlayers } from './players.js';
 import { drawGear } from './gear.js';
@@ -103,6 +103,7 @@ export function draw(st) {
         term($('#mine-num'), 'wall', past
             ? `You're past the wall (boss ${fmt(st.threat.wall)}): each boss is 20% tougher than the last, and Vorpal kills just the one you're on. Every raid kill moves the wall ${st.threat.wall_per_raid} bosses on.`
             : `Up to the wall (boss ${fmt(st.threat.wall)}) bosses are quick. Every raid kill moves it ${st.threat.wall_per_raid} bosses on.`);
+        drawSources(me.boss_sources || []);
         drawNextStep(me);
         drawLife(me, prev?.me);
         lifeTip(st);
