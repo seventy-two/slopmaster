@@ -71,6 +71,19 @@ func TestBossSprites(t *testing.T) {
 	assert.Equal(t, 200, rec.Code)
 }
 
+func TestBossAnims(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "anim"), 0o755))
+	for _, f := range []string{"rho-idle.webp", "rho-attack.webp", "tau-attack.webp"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "anim", f), []byte("webp"), 0o644))
+	}
+	f := bossAnims(dir)
+	assert.Regexp(t, `^/bosses/anim/rho\?v=\w+$`, f("rho", game.Normal))
+	assert.Empty(t, f("rho", game.Mecha), "her Mecha is another picture")
+	assert.Empty(t, f("tau", game.Normal), "no idle, no animation")
+	assert.Empty(t, bossAnims(t.TempDir())("rho", game.Normal), "no folder")
+}
+
 func TestLoadRoster(t *testing.T) {
 	defer game.SetRoster(game.DefaultRoster)
 	path := filepath.Join(t.TempDir(), "roster.json")

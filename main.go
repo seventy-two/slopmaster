@@ -20,6 +20,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -77,6 +78,7 @@ func main() {
 	}
 	if bossDir != "" {
 		store.BossSprite = bossSprites(bossDir)
+		store.BossAnim = bossAnims(bossDir)
 		store.PetSprite = func(id string) string { return store.BossSprite(id, game.Normal) }
 	}
 	st, err := store.OpenStore(dbPath)
@@ -204,6 +206,26 @@ func bossSprites(dir string) func(string, game.Variant) string {
 			return u
 		}
 		return have[id+".png"]
+	}
+}
+
+// bossAnims finds the bosses with animation sheets (anim/<id>-idle.webp and the
+// other clips in the sprite folder). A variant is a different picture, so it
+// only moves if it has sheets of its own.
+func bossAnims(dir string) func(string, game.Variant) string {
+	have := map[string]string{}
+	entries, _ := os.ReadDir(filepath.Join(dir, "anim"))
+	for _, e := range entries {
+		id, ok := strings.CutSuffix(e.Name(), "-idle.webp")
+		if info, err := e.Info(); ok && err == nil {
+			have[id] = "/bosses/anim/" + id + "?v=" + strconv.FormatInt(info.ModTime().Unix(), 36)
+		}
+	}
+	return func(id string, v game.Variant) string {
+		if v != game.Normal {
+			id += "-" + string(v)
+		}
+		return have[id]
 	}
 }
 

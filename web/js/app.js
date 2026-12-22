@@ -13,6 +13,7 @@
  *   fx.js       effects: hits, kills, loot, chests, artefacts; toasts
  *   tips.js     hover tips, jargon terms, pinned cards
  *   items.js    item cards, sprites, power-up slots, DPC
+ *   bossanim.js the bosses' moving pictures
  *   bosses.js   boss cards (raid and your own) and the top hitters
  *   raid.js     the raid boss's next attack, arrival clock and K.O. card
  *   players.js  the Players bar
@@ -24,12 +25,13 @@
  *   help.js     the Help and Changes views, and switching views
  *   season.js   the Season tab and the bestiary
  */
+import { ed } from './pfx.js';
 import { previewVorpal } from './vorpalcut.js';
 import { $, el, fmt, live, nums, syncLoops } from './util.js';
 import { knownItems, ko, lastEvent, lastHit, setKnownItems, setKo, setLastEvent, setLastHit, setState, state } from './state.js';
 import { POLL_MS, logout, poll, refresh } from './api.js';
 import { effects, youEffects } from './fx.js';
-import { term } from './tips.js';
+import { term, tip } from './tips.js';
 import { drawBoss, drawMineFacts, drawSources, drawTop, weakMult } from './bosses.js';
 import { KO_MS, drawThreat } from './raid.js';
 import { drawPlayers } from './players.js';
@@ -148,21 +150,56 @@ loadCast();
 // message anywhere in the server would otherwise refetch the whole state);
 // coming back fetches once. Looping decorations pause when idle (html.still).
 let stale = false;
+let events = null;
 poll();
-setInterval(() => { if (live()) poll(); }, POLL_MS);
+setInterval(() => { if (live() && !(ed() && events)) poll(); }, POLL_MS);
 document.addEventListener('visibilitychange', () => {
+    if (ed()) listen(live()); // no connection held open in a hidden tab
     if (live() && stale) {
         stale = false;
         refresh();
     }
     settle();
 });
-if ('EventSource' in window) {
-    new EventSource('/api/events').onmessage = () => {
-        if (live()) refresh();
-        else stale = true;
+/** listen opens (or closes) the server's stream of "something changed" notices. */
+function listen(on) {
+    if (!('EventSource' in window) || on === !!events) return;
+    if (!on) {
+        events.close();
+        events = null;
+        stale = true;
+        return;
+    }
+    events = new EventSource('/api/events');
+    events.onmessage = () => {
+        if (!live()) stale = true;
+        else if (ed()) refreshSlowly();
+        else refresh();
     };
 }
+listen(true);
+
+/** In Ed Mode everyone else's messages are gathered up: one fetch and redraw every 15 seconds at most. */
+let slowTimer = 0, slowLast = 0;
+function refreshSlowly() {
+    if (slowTimer) return;
+    slowTimer = setTimeout(() => {
+        slowTimer = 0;
+        slowLast = Date.now();
+        if (live()) refresh();
+        else stale = true;
+    }, Math.max(0, slowLast + POLL_MS - Date.now()));
+}
+
+// Ed Mode's switch. It reloads: nothing already moving has to be hunted down.
+const edButton = $('#ed-mode');
+edButton.setAttribute('aria-pressed', String(ed()));
+tip(edButton, ed() ? 'Ed Mode is on: nothing moves, and the page updates every 15 seconds. Press to turn it off.'
+    : 'Turns off all animations and updates less often, to save battery.');
+edButton.addEventListener('click', () => {
+    try { localStorage.setItem('slop:ed', ed() ? '0' : '1'); } catch { return; }
+    location.reload();
+});
 
 /** Five minutes with the window unfocused (or the tab hidden) stills the
     loops, but only on battery: a plugged-in machine (or a desktop, which

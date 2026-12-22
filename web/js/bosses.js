@@ -1,4 +1,5 @@
 /** Boss cards: the raid boss and your own, and the raid's top hitters. */
+import { animate } from './bossanim.js';
 import { sprite } from './pfx.js';
 import { bossSVG } from './sprite.js';
 import { $, el, fmt, nums, short } from './util.js';
@@ -43,8 +44,9 @@ export function drawBoss(card, b) {
         sprite.innerHTML = art + (b.variant === 'mega' ? CROWN : '');
         sprite.dataset.boss = key;
         sprite.className = `sprite${b.variant ? ` v-${b.variant}` : ''}${ownArt ? ' own-art' : ''}`;
-        if (prevBoss.get(card) && prevBoss.get(card) !== b.name) sprite.classList.add('arrive');
+        if (prevBoss.get(card) && prevBoss.get(card) !== b.name && !b.anim) sprite.classList.add('arrive');
         prevBoss.set(card, b.name);
+        animate(sprite, b.anim);
     }
     const name = $('[data-name]', card);
     name.textContent = b.name;

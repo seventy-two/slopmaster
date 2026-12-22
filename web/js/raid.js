@@ -1,4 +1,5 @@
 /** The raid card's extras: the next attack, a new boss's arrival, the K.O. card. */
+import { act, animate } from './bossanim.js';
 import { bossSVG } from './sprite.js';
 import { $, clock, el, fmt, nums, timeLeft } from './util.js';
 import { ko, state } from './state.js';
@@ -81,6 +82,8 @@ function drawCutin(st) {
         text.append(nums(el('div', 'ko-what'), `Raid ${fmt(ko.boss.idx + 1)} ${what}`), el('div', 'ko-name', ko.boss.name), sub);
         panel.append(pic, el('div', 'stamp', fled ? 'FLED' : 'K.O.'), text);
         box.replaceChildren(panel);
+        animate(pic, ko.boss.anim);
+        if (!fled) act(pic, 'defeat', { hold: true });
         arrivalClock(t.arrives, (n) => { left.textContent = clock(n); });
         koTimer = setTimeout(() => drawCutin(state), ko.until - Date.now());
         return;

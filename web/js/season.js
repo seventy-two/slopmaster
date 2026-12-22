@@ -1,4 +1,5 @@
 /** The Season tab (U14) and the bestiary (U8): the season's numbers and its cast. */
+import { animate } from './bossanim.js';
 import { $, ago, el, fmt, nums, short } from './util.js';
 import { state } from './state.js';
 import { award, tip } from './tips.js';
@@ -286,4 +287,5 @@ function bossDialog(c) {
     close.addEventListener('click', () => d.close());
     d.append(close);
     d.showModal();
+    if (c.met) animate(pic, c.anim);
 }

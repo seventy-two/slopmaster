@@ -1,4 +1,5 @@
 /** Spending slopcoin: the shop, the Melting Pot and the Slop Exchange. */
+import { ed } from './pfx.js';
 import { $, ago, clock, confirmTwice, el, fmt, nums, short, timeLeft } from './util.js';
 import { state } from './state.js';
 import { act } from './api.js';
@@ -218,7 +219,9 @@ const LISTING_HOURS = [1, 6, 12, 24, 48];
 
 /** Each listing's countdown and when it ends, ticked once a second. */
 let auctionClocks = [];
+let clockBeat = 0;
 setInterval(() => {
+    if (document.hidden || (ed() && ++clockBeat % 10)) return;
     for (const c of auctionClocks) c.e.textContent = auctionLeft(Math.max(0, (c.ends - Date.now()) / 1000));
 }, 1000);
 

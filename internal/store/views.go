@@ -34,11 +34,17 @@ type BossView struct {
 	Title  string   `json:"title,omitempty"`
 	Colour string   `json:"colour,omitempty"`
 	Lines  []string `json:"lines,omitempty"`
+	// Anim is where her animation sheets are, less "-<clip>.webp" ("" for none).
+	Anim string `json:"anim,omitempty"`
 }
 
 // BossSprite says where a boss's picture is ("" for none); main sets it
 // from the roster's sprite folder.
 var BossSprite = func(id string, v game.Variant) string { return "" }
+
+// BossAnim says where a boss's animation sheets are ("" for none): a path to
+// add "-<clip>.webp" to, with a version after a "?". main sets it.
+var BossAnim = func(id string, v game.Variant) string { return "" }
 
 // PetSprite says where a pet's picture is ("" for none); pets' pictures sit
 // with the bosses' (<pet id>.png).
@@ -47,7 +53,7 @@ var PetSprite = func(id string) string { return "" }
 func bossView(idx int, b game.Boss, dmg int64) BossView {
 	v := BossView{Idx: idx, ID: b.ID, Name: b.Name, HP: b.HP, Dmg: dmg, WeakText: b.Traits.WeakText(), ResistText: b.Traits.ResistText(),
 		Blurb: b.Blurb, History: b.History, Variant: b.Variant, Sprite: BossSprite(b.ID, b.Variant),
-		Weak: b.Traits.Weak, Resist: b.Traits.Resist, Title: b.Look.Title, Colour: b.Look.Colour, Lines: b.Look.Lines}
+		Weak: b.Traits.Weak, Resist: b.Traits.Resist, Title: b.Look.Title, Colour: b.Look.Colour, Lines: b.Look.Lines, Anim: BossAnim(b.ID, b.Variant)}
 	if mi, ok := game.MutatorOf(b.Mutator); ok {
 		v.Mutator, v.MutatorName, v.MutatorDesc = mi.ID, mi.Name, mi.Desc
 	}

@@ -8,7 +8,7 @@
  * `image-rendering: pixelated`, over the element it plays on, following it
  * every frame as the page scrolls or shifts; the canvas removes itself when
  * the effect ends. Effects never take a click, and nothing
- * plays with reduced motion.
+ * plays with reduced motion or in Ed Mode.
  *
  * `?pfx=<category/name>` in the address plays one in the middle of the window.
  */
@@ -19,7 +19,9 @@ const mods = new Map();
 export const MAX_LIVE = 8;
 let live = 0;
 
-export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** ed says whether Ed Mode is on: no motion and fewer updates, to save battery (22 Dec 2026, the user's ask; set in index.html before anything draws). */
+export const ed = () => document.documentElement.classList.contains('ed');
+export const reduced = () => ed() || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function load(id) {
     if (!mods.has(id)) mods.set(id, Promise.all([import(`/pixelfx/fx/${id}.js`), import('/pixelfx/core/index.js')]));

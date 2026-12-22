@@ -2,6 +2,7 @@
  * Effects (pixelfx): what plays when something happens (hits, poison, kills,
  * arrivals, new loot, chests, artefacts), and the toasts that say so.
  */
+import { act } from './bossanim.js';
 import { pin, play, preload, reduced, sprite } from './pfx.js';
 import { $, el, fmt, inView, short } from './util.js';
 import { knownItems, lastEvent, lastHit, quietLoot } from './state.js';
@@ -280,6 +281,7 @@ function hitEffect(sprite, h, n, delay) {
         : h.kind === 'poison' ? 'poison' : sp.includes('chain') ? 'chain' : h.crit ? 'crit' : '';
     setTimeout(() => {
         shake(sprite);
+        act(sprite, 'hurt');
         floatDamage(sprite, n, kind);
     }, delay);
     const special = { vorpal: 'melee/scythe-reap', megavorpal: 'melee/scythe-reap', poison: 'impacts/blunt-hit', crit: 'impacts/crit-hit', chain: 'impacts/crit-hit',
@@ -338,8 +340,20 @@ export function effects(prev, st) {
         play('explosions/firework-burst', raidSprite, { anchor: [0.5, 0.6], px: 2, must: true });
         arrival(raidSprite, st.raid, 900);
     }
-    if (prev?.threat.arrives && !st.threat.arrives) arrival(raidSprite, st.raid);
-    if (mineDied) arrival(mineSprite, st.me.boss);
+    if (prev?.threat.arrives && !st.threat.arrives) {
+        arrival(raidSprite, st.raid);
+        act(raidSprite, 'arrive');
+    }
+    // Your boss falls before the next one drops in (if both have moving pictures).
+    if (mineDied) {
+        const falls = !reduced() && prev.me.boss.anim && st.me.boss.anim;
+        arrival(mineSprite, st.me.boss, falls ? 2800 : 0);
+        if (falls) act(mineSprite, 'defeat', { anim: prev.me.boss.anim, then: 'arrive' });
+        else act(mineSprite, 'arrive');
+    }
+    // She hits back, or flies into a rage first.
+    const back = !st.threat.arrives && st.events.find((e) => e.id > lastEvent && now - e.at < FRESH_S && (e.kind === 'attack' || e.kind === 'rage'));
+    if (back) act(raidSprite, back.kind, back.kind === 'rage' ? { loops: 2, then: 'attack' } : {});
     // She says something when she hits back (U6): the newest line, for 4 seconds.
     const said = st.events.find((e) => e.id > lastEvent && now - e.at < FRESH_S && TAUNT.test(e.text));
     if (said && !st.threat.arrives) bark($('#raid'), said.text.match(TAUNT)[1]);
