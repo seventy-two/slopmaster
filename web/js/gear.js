@@ -74,6 +74,16 @@ function miniItem(it, count) {
     return li;
 }
 
+/** Whether the worn weapon's card is the compact one, kept between visits. */
+const COMPACT_KEY = 'slop:gear-compact';
+let compact = localStorage.getItem(COMPACT_KEY) === '1';
+$('#gear-size').addEventListener('click', () => {
+    compact = !compact;
+    localStorage.setItem(COMPACT_KEY, compact ? '1' : '0');
+    if (state?.me) drawGear(state.me);
+    syncLoops();
+});
+
 /** What the worn weapon's card and the bag last showed. */
 let wornShown = '', bagShown = '';
 
@@ -86,7 +96,7 @@ let wornShown = '', bagShown = '';
 export function drawGear(me) {
     const weapon = me.items.find((i) => i.equipped && i.kind === 'weapon');
     wornAllIn = weapon?.all_in || 0;
-    const worn = JSON.stringify({ ...weapon, vorpal_dry: null, had: !!weapon });
+    const worn = JSON.stringify({ ...weapon, vorpal_dry: null, had: !!weapon, compact });
     if (worn !== wornShown) {
         wornShown = worn;
         drawWorn(weapon);
@@ -101,9 +111,36 @@ export function drawGear(me) {
     drawBag(me);
 }
 
+/**
+ * compactCard is the worn weapon in one short row: its picture, name and
+ * damage. Everything else is on its hover card, or behind Expand.
+ */
+function compactCard(weapon) {
+    const card = el('div', `item r${weapon.rarity} worn slim${weapon.cursed ? ' cursed' : ''}`);
+    const name = el('div', 'slim-name');
+    name.append(el('div', 'item-name', weapon.name), nums(el('div', 'source'), `${weapon.rarity_name} · Tier ${fmt(weapon.tier)}`));
+    card.append(...[icon(weapon), name, weapon.dpc ? bigStats(weapon, true) : null].filter(Boolean));
+    card.tabIndex = 0;
+    // Looked up when it shows, for the Vorpal count of the moment.
+    return tipCard(card, () => {
+        const full = itemCard(state.me.items.find((i) => i.id === weapon.id) || weapon, { column: true });
+        $('.item-actions', full)?.remove(); // a hover card can't be clicked
+        return full;
+    });
+}
+
 function drawWorn(weapon) {
     const slots = $('#slots');
     slots.replaceChildren();
+    const size = $('#gear-size');
+    size.hidden = !weapon;
+    size.textContent = compact ? 'Expand' : 'Compact';
+    size.setAttribute('aria-expanded', !compact);
+    if (weapon && compact) {
+        slots.append(compactCard(weapon));
+        wearGun($('.icon.gun', slots));
+        return;
+    }
     // The worn weapon, the whole width: its picture on the left, its
     // damage and effects beside it, the slots on the right.
     if (!weapon) {

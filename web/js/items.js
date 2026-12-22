@@ -160,11 +160,13 @@ export function dpc(n) {
 /**
  * bigStats is the worn weapon's damage in big figures: DPC and, when it
  * differs, the average. Same size, font and left edge, so they line up.
+ * `plain` leaves out their own tips (the compact card has one of its own).
  */
-export function bigStats(it) {
+export function bigStats(it, plain = false) {
     const box = el('div', 'big-stats');
     const one = (n, label, key) => {
-        const s = term(el('div', `big-stat${key === 'dpc' ? ' main' : ''}`), key, n >= 10000 ? `${fmt(n)}: ${TERMS[key][0].toLowerCase()}` : undefined);
+        const s = el('div', `big-stat${key === 'dpc' ? ' main' : ''}`);
+        if (!plain) term(s, key, n >= 10000 ? `${fmt(n)}: ${TERMS[key][0].toLowerCase()}` : undefined);
         s.append(el('b', '', dpcText(n)), el('span', '', label));
         box.append(s);
     };

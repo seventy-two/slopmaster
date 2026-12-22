@@ -17,6 +17,7 @@ var Changelog = []ChangeEntry{
 		"The gun is a lot bigger, its damage is in big figures, and the empty middle is gone.",
 		"Power-ups are a list on every weapon card: eight Damage is one line that says ×8 and what they add up to (+80%). Point at a line for what it does.",
 		"In the bag the list is folded away: press the slot bar on a card to open it.",
+		"Compact, at the top of Gear, shrinks the card to the gun, its name and its damage. Point at it for the rest.",
 		"The count since your last Vorpal grows as it climbs. Past 200 it starts to shake, and by 500 it's furious.",
 		"Fixed: a new message no longer restarts a spinning gun, and only closes a bag card you have open if your bag changed.",
 	}},
