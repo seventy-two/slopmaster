@@ -49,9 +49,9 @@ func (s *Store) sellBare(user string, upTo game.Rarity) (string, error) {
 	}
 	if n == 0 {
 		if upTo < game.Ultimate {
-			return "", refuse("No weapons without power-ups up to %s to sell.", upTo)
+			return "", refuse("You have no weapons up to %s to sell. Ones with power-ups in are left out.", upTo)
 		}
-		return "", refuse("No weapons without power-ups to sell.")
+		return "", refuse("You have no weapons to sell. Ones with power-ups in are left out.")
 	}
 	var total int64
 	if err := tx.QueryRow(`UPDATE users SET slopcoin = slopcoin + ? WHERE id = ? RETURNING slopcoin`, coins, user).Scan(&total); err != nil {

@@ -134,7 +134,7 @@ func TestSwapKeepsTheBar(t *testing.T) {
 	plain.Weapon.Identified = true
 	id := give(t, s, "a", plain)
 	_, err = s.Use("a", id, t0)
-	refused(t, err, "Your artefacts are holding 140 adrenaline; that weapon's bar is 100")
+	refused(t, err, "Your artefacts are holding 140 adrenaline, but that weapon's bar is 100")
 	_, err = s.Unequip("a", "weapon", t0)
 	refused(t, err, "with no weapon the bar is 100")
 	_, err = s.Use("a", id, t0.Add(61*time.Minute))

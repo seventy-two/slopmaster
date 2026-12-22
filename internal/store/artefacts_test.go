@@ -23,7 +23,7 @@ func TestArtefactsHoldAdrenaline(t *testing.T) {
 	require.NoError(t, err)
 	assert.InDelta(t, 0, mine(t, s, "a").Adrenaline, 1e-9, "60 + 40 of 100")
 	_, err = s.Use("a", give(t, s, "a", thing("booster")), t0)
-	refused(t, err, "Booster needs 30 adrenaline; 0 is free")
+	refused(t, err, "Booster needs 30 adrenaline and you have 0 free")
 
 	// An Hourglass needs 80: not until the others end.
 	hg := give(t, s, "a", thing("hourglass"))
@@ -190,7 +190,7 @@ func TestDeactivate(t *testing.T) {
 	plain.Weapon.Identified = true
 	id := give(t, s, "a", plain)
 	_, err = s.Use("a", id, t0)
-	refused(t, err, "Stop one first")
+	refused(t, err, "stop it with the ×")
 
 	_, err = s.Deactivate("a", game.EffectShield, t0)
 	refused(t, err, "isn't running")

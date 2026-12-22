@@ -30,7 +30,7 @@ func (s *Store) Buy(user, thing string, now time.Time) (string, error) {
 	}
 	name := game.Things[thing].Name
 	if coins < price {
-		return "", refuse("A %s costs %s slopcoin; you have %s.", name, help.Commas(price), help.Commas(coins))
+		return "", refuse("%s costs %s slopcoin; you have %s.", capital(game.A(name)), help.Commas(price), help.Commas(coins))
 	}
 	if deal {
 		res, err := tx.Exec(`UPDATE users SET deal_day = ? WHERE id = ? AND deal_day != ?`, day, user, day)
@@ -53,7 +53,7 @@ func (s *Store) Buy(user, thing string, now time.Time) (string, error) {
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Bought a %s for %s slopcoin (%s left).", name, help.Commas(price), help.Commas(coins-price)), nil
+	return fmt.Sprintf("Bought %s for %s slopcoin (%s left).", game.A(name), help.Commas(price), help.Commas(coins-price)), nil
 }
 
 // dealDay is the day a daily deal is for: the UTC date.

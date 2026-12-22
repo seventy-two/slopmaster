@@ -94,9 +94,9 @@ func wear(tx querier, user string, it StoredItem) (string, error) {
 	}
 	switch {
 	case it.Weapon.Cursed():
-		return fmt.Sprintf("The %s is a %s. It's cursed! It's stuck in your hand until you use a Repair Kit.", was, it.Name()), nil
+		return fmt.Sprintf("The %s is %s. It's cursed! It's stuck in your hand until you use a Repair Kit.", was, game.A(it.Name())), nil
 	case identified:
-		return fmt.Sprintf("The %s is a %s.", was, it.Name()), nil
+		return fmt.Sprintf("The %s is %s.", was, game.A(it.Name())), nil
 	}
 	return fmt.Sprintf("You wield the %s.", it.Name()), nil
 }
@@ -125,7 +125,7 @@ func barHolds(q querier, user string, w *game.Weapon, now time.Time) error {
 		if w == nil {
 			what = "with no weapon the bar is"
 		}
-		return refuse("Your artefacts are holding %d adrenaline; %s %d. Stop one first (the × on it, under your adrenaline) or wait for it to end.", int(held), what, int(bar))
+		return refuse("Your artefacts are holding %d adrenaline, but %s %d. Wait for one to end, or stop it with the × on it, under your adrenaline.", int(held), what, int(bar))
 	}
 	return nil
 }
@@ -290,7 +290,7 @@ func (s *Store) TryOn(user string, itemID int64, now time.Time) (string, error) 
 		w := got.Weapon
 		switch {
 		case w.Cursed():
-			said = append(said, fmt.Sprintf("The %s is a %s. It's cursed! It's stuck in your hand until you use a Repair Kit.", was, got.Name()))
+			said = append(said, fmt.Sprintf("The %s is %s. It's cursed! It's stuck in your hand until you use a Repair Kit.", was, game.A(got.Name())))
 			if err := tx.Commit(); err != nil {
 				return "", err
 			}
@@ -303,19 +303,19 @@ func (s *Store) TryOn(user string, itemID int64, now time.Time) (string, error) 
 					if _, err := wear(tx, user, *old); err != nil {
 						return "", err
 					}
-					said = append(said, fmt.Sprintf("The %s is a %s (%.1f DPC): better, but back in the bag. %s", was, got.Name(), w.DPC(level), why))
+					said = append(said, fmt.Sprintf("The %s is %s (%.1f DPC): better, but back in the bag. %s", was, game.A(got.Name()), w.DPC(level), why))
 					continue
 				} else if !ok {
 					return "", err
 				}
 			}
-			said = append(said, fmt.Sprintf("The %s is a %s (%.1f DPC): better, so you keep it on.", was, got.Name(), w.DPC(level)))
+			said = append(said, fmt.Sprintf("The %s is %s (%.1f DPC): better, so you keep it on.", was, game.A(got.Name()), w.DPC(level)))
 		default:
 			old.Equipped = false
 			if _, err := wear(tx, user, *old); err != nil {
 				return "", err
 			}
-			said = append(said, fmt.Sprintf("The %s is a %s (%.1f DPC): not better, back in the bag.", was, got.Name(), w.DPC(level)))
+			said = append(said, fmt.Sprintf("The %s is %s (%.1f DPC): not better, back in the bag.", was, game.A(got.Name()), w.DPC(level)))
 		}
 	}
 	if len(said) > 4 {

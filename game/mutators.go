@@ -28,11 +28,11 @@ type MutatorInfo struct {
 
 // Mutators, each as likely as the others.
 var Mutators = []MutatorInfo{
-	{Instagib, "Instagib", "Every message crits; poison and echoes do nothing."},
-	{Arena, "Arena", "Power-ups do nothing: only your gun's rarity, level, attribute, special effects and tier count (and your level)."},
-	{Berserk, "Berserk", "Everyone does +50% raid damage, and its attacks take 50% more."},
-	{LastMan, "Last Man Standing", "No Medkits or revives until it dies; everyone still standing at the kill gets an extra drop."},
-	{SuddenDeath, "Sudden Death", "50% more hit points, but it starts tiring at 2 hours, not 3."},
+	{Instagib, "Instagib", "Every message crits. Poison and echoes do nothing."},
+	{Arena, "Arena", "Power-ups add no damage or healing. The gun itself, your level, artefacts and Slop Grid still count."},
+	{Berserk, "Berserk", "You all do 50% more raid damage, and its attacks hit 50% harder."},
+	{LastMan, "Last Man Standing", "No Medkits until it's dead. Everyone still standing then gets an extra drop."},
+	{SuddenDeath, "Sudden Death", "50% more hit points, but it starts to tire after 2 hours, not 3."},
 }
 
 // MutatorChance is a raid boss's chance to spawn with a mutator.

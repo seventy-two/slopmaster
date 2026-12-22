@@ -140,7 +140,7 @@ export function drawThreat(st, mult) {
     const now = t.clock_stops ? Math.min(real, Math.max(t.clock_stops, t.at)) : real;
     const from = Math.round(4 - (t.tire_to - t.tire_from) / 3600);
     const life = {
-        about: `This raid boss starts tiring after ${from} hours of chat, losing HP evenly until it has none at 4 hours. Its clock runs only while people chat: a quiet spell counts ten minutes at most${paused ? ', and it has stopped until the next message' : ''}. The damage already on it counts.`,
+        about: `It starts to tire after ${from} hours of chat, and has no HP left at 4 hours. The clock only runs while people are chatting${paused ? ', so it has stopped until the next message' : ''}.`,
     };
     if (now < t.tire_from) {
         life.big = timeLeft(Math.ceil(t.tire_from - now));
@@ -155,13 +155,13 @@ export function drawThreat(st, mult) {
         life.cls = 'bad';
     }
     const attack = t.next_pct
-        ? { big: t.hp ? `${fmt(t.hp)} HP` : `${t.share}% HP`, small: `hits back at ${t.next_pct}%`, cls: 'bad', about: `When it's down to ${t.next_pct}% (the lit mark on its bar) it hits everyone who has hurt it for ${t.hp
-            ? `${fmt(t.hp)} hit points. It fights at level ${fmt(t.level)}, about the level of whoever did most to the last one; lower levels take a bit less.${st.me ? ` You'd take ${fmt(t.yours)}.` : ''}`
+        ? { big: t.hp ? `${fmt(t.hp)} HP` : `${t.share}% HP`, small: `hits back at ${t.next_pct}%`, cls: 'bad', about: `When it's down to ${t.next_pct}% (the lit mark on its bar), it hits everyone who has hurt it for ${t.hp
+            ? `${fmt(t.hp)} hit points. It fights at level ${fmt(t.level)}, the average of everyone who fought the last one, weighted by damage. Lower levels take less.${st.me ? ` You'd take ${fmt(t.yours)}.` : ''}`
             : `${t.share}% of their HP.`}` }
         : { big: 'None', small: 'no more attacks', about: 'It has no attacks left.' };
     setFacts($('#raid'), [attack, life, raidRule(st.raid, mult)]);
     const parts = [];
-    if (t.rage) parts.push(tip(el('span', 'm rage', 'Can rage'), 'It can fly into a rage at one player, which knocks them out.'));
+    if (t.rage) parts.push(tip(el('span', 'm rage', 'Can rage'), 'Now and then it flies into a rage instead of attacking, and knocks one player out. A Shield blocks it.'));
     // Overheat (R4): your share of the cap this window, and when it cools
     // once you've hit it.
     const heat = st.me?.heat;
@@ -169,14 +169,14 @@ export function drawThreat(st, mult) {
         const full = heat.dealt >= heat.cap;
         const h = nums(el('span', full ? 'm heat hot' : 'm heat'),
             full ? `Overheated: cools in ${timeLeft(Math.ceil(heat.cools - real))}` : `Heat ${Math.min(99, Math.floor(100 * heat.dealt / heat.cap))}%`);
-        tip(h, `Overheat: you can take at most a tenth of a raid boss's hit points (${fmt(heat.cap)} on this one) in any ten minutes. Past that your messages still hit your own boss but not the raid boss until your gun cools. Vorpal, Mega Vorpal and Thunderclap cut through.`);
+        tip(h, `Overheat: you can take at most a tenth of a raid boss (${fmt(heat.cap)} HP of this one) in any ten minutes. After that, only Vorpal, Mega Vorpal and Thunderclap hurt it until your gun cools. Your own boss still takes everything.`);
         parts.push(h);
     }
     if (t.rally.length) {
         const r = nums(el('span', 'm rally'), st.me
             ? `Rally +${Math.round(t.rally_bonus * 100)}%`
             : `${t.rally.length} rallying`);
-        tip(r, `Rally: each other player who has hit this boss, isn't knocked out and has chatted in the last hour adds 10% to your raid damage, up to 50%, and the extra counts as their damage. Now: ${t.rally.join(', ')}.`);
+        tip(r, `Rally: everyone else fighting this boss adds 10% to your raid damage, up to 50%, if they've chatted in the last hour. The extra counts as their damage. Now: ${t.rally.join(', ')}.`);
         parts.push(r);
     }
     setNodes($('#threat'), parts);

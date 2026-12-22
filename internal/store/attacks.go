@@ -168,10 +168,10 @@ func bossAttack(tx *sql.Tx, idx int, boss game.Boss, step int, rng *rand.Rand, a
 	text := fmt.Sprintf("%s hits back at %d%%: %s.%s", boss.Name, pct, attackText(share, level, who), taunt(boss, idx, step))
 	short := fmt.Sprintf("%d%%: %s HP off %s", pct, attackSize(share, level), who)
 	if len(shielded) > 0 {
-		text += fmt.Sprintf(" %s blocked it with a Shield.", andList(shielded))
+		text += fmt.Sprintf(" %s blocked it.", andList(shielded))
 		short += fmt.Sprintf(" (%s blocked)", andList(shielded))
 		if len(hit) == 0 {
-			text = fmt.Sprintf("%s hits back at %d%%, but %s blocked it with a Shield.", boss.Name, pct, andList(shielded))
+			text = fmt.Sprintf("%s hits back at %d%%, but %s blocked it.", boss.Name, pct, andList(shielded))
 			short = fmt.Sprintf("%d%%: %s blocked it", pct, andList(shielded))
 		}
 	}

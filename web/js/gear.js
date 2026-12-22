@@ -22,18 +22,18 @@ function weaponTools(these) {
     const box = el('div', 'bag-tools');
     const bare = these.filter((i) => !i.equipped && !(i.powerups?.length));
     if (bare.length) {
-        const all = tip(el('button', 'sell', `Sell all · ${bare.length}`), 'Sell every weapon in the bag with no power-ups slotted, whatever its rarity or tier.');
+        const all = tip(el('button', 'sell', `Sell all · ${bare.length}`), 'Sell every weapon in your bag, except ones with power-ups in.');
         all.addEventListener('click', () => confirmTwice(all, `Sell ${bare.length}?`, () => act('/api/sellbare', {}, all)));
         box.append(all);
     }
     if (unknown.length) {
-        const tryAll = tip(el('button', '', `Try on all · ${unknown.length}`), 'Try each unidentified weapon in turn and keep the best on. Stops at a cursed one.');
+        const tryAll = tip(el('button', '', `Try on all · ${unknown.length}`), 'Try each unidentified weapon and keep the best one on. Stops if one is cursed.');
         tryAll.addEventListener('click', () => act('/api/tryon', { id: 0 }, tryAll));
         box.append(tryAll);
     }
     if (!bare.length) return box;
     const pick = el('select');
-    pick.setAttribute('aria-label', 'Sell weapons with no power-ups up to this rarity');
+    pick.setAttribute('aria-label', 'Sell or pot weapons up to this rarity');
     const upto = Number(localStorage.getItem(UPTO_KEY) ?? 1);
     SELL_UPTO.forEach((n, r) => {
         const o = el('option', '', `up to ${n}`);
@@ -42,18 +42,18 @@ function weaponTools(these) {
         pick.append(o);
     });
     pick.addEventListener('change', () => localStorage.setItem(UPTO_KEY, pick.value));
-    const sell = tip(el('button', 'sell', 'Sell'), 'Sell every weapon with no power-ups slotted up to the rarity picked, identified or not. The one you wear stays.');
+    const sell = tip(el('button', 'sell', 'Sell'), 'Sell every weapon in your bag up to the rarity you pick, even unidentified ones. Ones with power-ups in stay.');
     sell.addEventListener('click', () => {
         const r = Number(pick.value);
         const n = bare.filter((i) => i.rarity <= r).length;
-        if (!n) return toast(`No weapons without power-ups up to ${SELL_UPTO[r]}.`, true);
+        if (!n) return toast(`You have no weapons up to ${SELL_UPTO[r]} without power-ups in.`, true);
         confirmTwice(sell, `Sell ${n}?`, () => act('/api/sellunknown', { up_to: r }, sell));
     });
-    const pot = tip(el('button', 'forge', 'Pot'), 'Put every weapon with no power-ups slotted up to the rarity picked into the weapon pot, identified or not.');
+    const pot = tip(el('button', 'forge', 'Pot'), 'Put every weapon in your bag up to the rarity you pick into the weapon pot, even unidentified ones. Ones with power-ups in stay.');
     pot.addEventListener('click', () => {
         const r = Number(pick.value);
         const n = bare.filter((i) => i.pot && i.rarity <= r).length;
-        if (!n) return toast(`No weapons for the pot up to ${SELL_UPTO[r]}.`, true);
+        if (!n) return toast(`You have no weapons up to ${SELL_UPTO[r]} for the pot.`, true);
         confirmTwice(pot, `Pot ${n}?`, () => act('/api/pot/weapons', { id: 0, up_to: r }, pot));
     });
     box.append(sell, pot, pick);
@@ -133,7 +133,7 @@ function drawWorn(weapon) {
     // damage and effects beside it, the slots on the right.
     if (!weapon) {
         const empty = el('div', 'item empty-slot');
-        empty.append(el('div', 'slot-name', 'Weapon'), el('div', '', 'Empty: your messages hit at +0. Wear a weapon from your bag.'));
+        empty.append(el('div', 'slot-name', 'Weapon'), el('div', '', 'Nothing here, so you\'re punching. Wear a weapon from your bag.'));
         slots.append(empty);
     } else {
         const card = itemCard(weapon, { column: true });
@@ -184,7 +184,7 @@ export function drawBag(me) {
     for (const id of unseen) if (!loose.some((i) => i.id === id)) unseen.delete(id);
     if (!phone() || document.body.dataset.tab === 'bag') unseen.clear(); // it's all on show
     bag.replaceChildren();
-    if (!loose.length) bag.append(el('p', 'empty', 'Kill bosses for loot.'));
+    if (!loose.length) bag.append(el('p', 'empty', 'Nothing yet. Kill bosses for loot.'));
     const guns = loose.filter((i) => i.kind === 'weapon').sort(bagOrder);
     if (guns.length || worn) {
         const sec = section('weapon', 'Weapons', guns.length);

@@ -165,8 +165,8 @@ function dryStreak(n, chance, name, full) {
     d.append(inner);
     return tip(d, (n === 0
         ? `${name} hit on the last message.`
-        : `Messages since the last ${name}. It hits 1 message in ${Math.round(1 / chance)}, so ${pct}% of players go this long without one.`)
-        + (n > full ? ` The next one is ${(n / full).toFixed(1)}× as strong.` : ` Past ${full}, the next one gets stronger the longer you wait.`));
+        : `Messages since the last ${name}. It hits 1 message in ${Math.round(1 / chance)}, so ${pct}% of waits get this long.`)
+        + (n > full ? ` The next one is ${(n / full).toFixed(1)}× as strong.` : ` After ${full}, the next one gets stronger the longer you wait.`));
 }
 
 /** dpc shows a weapon's damage per character, explained on hover. */
@@ -205,7 +205,7 @@ export function versus(it) {
     const p = it.all_in / wornAllIn - 1;
     const c = Math.abs(p) < 0.005 ? el('span', 'vs-chip same', '= yours')
         : el('span', `vs-chip ${p > 0 ? 'up' : 'down'}`, `${p > 0 ? '▲' : '▼'} ${Math.abs(p) >= 10 ? `${Math.round(p + 1)}×` : `${Math.round(Math.abs(p) * 100)}%`} vs yours`);
-    tip(c, 'Average damage compared with the weapon you\'re wearing').tabIndex = -1;
+    tip(c, 'Its average compared with the weapon you\'re wearing').tabIndex = -1;
     return c;
 }
 
@@ -320,7 +320,7 @@ export function itemActions(it, count = 1) {
         row.append(b);
         // An unidentified weapon: try it on, and keep it on only if it's better.
         if (it.kind === 'weapon' && !it.equipped && it.lines.some((l) => l.startsWith('Unidentified'))) {
-            const t = tip(el('button', '', 'Try on'), 'Wear it to see what it is, then put your old weapon back unless this one is better (all-in). Stops if it\'s cursed.');
+            const t = tip(el('button', '', 'Try on'), 'See what it is, and keep it on only if its average is better than yours. If it\'s cursed, you\'re stuck with it.');
             t.addEventListener('click', () => act('/api/tryon', { id: it.id }, t));
             row.append(t);
         }

@@ -22,13 +22,14 @@ func helpGrid() Section {
 		abilities = append(abilities, []string{a.Name, a.Text, lock})
 	}
 	return Section{ID: "slop-grid", Title: "The Slop Grid", Blocks: []Block{
-		P("A board of small bonuses and named abilities that everyone walks together, on the Grid tab. You pick a class first, which is only where you start: every path joins up."),
+		P("The Grid tab is one big board that everyone walks together, picking up small bonuses and named abilities. You pick a class first. That's only where you start: every path joins up."),
 		List(
-			"You get one step a level, counting the levels you already have. Each new node costs a step; buds, starting points and nodes you already own are free to walk over.",
-			"Press a node to see the way there and what it costs, then Walk here to go.",
-			fmt.Sprintf("Locks need a Key Sphere, and stay open. When a Mecha, Nuclear or Void raid boss goes down, everyone who fought her gets one, however little damage they did. A Mega gives each person who fought a %s chance of one. Ordinary bosses, and any that get away, give none.", Pct(game.MegaSphereChance)),
-			fmt.Sprintf("A reset gives back every step and Key Sphere, and you pick a class again. Your first is free, then they cost %s slopcoin.", Commas(game.GridResetPrice)),
-			"Healing goes by your level's own hit points, so extra max HP from the grid is a bigger cushion, not faster healing.",
+			"Steps: you get one a level, and the levels you already have count. Each new node costs a step.",
+			"Free to walk: buds, starting points and nodes you already own.",
+			"Moving: press a node to see the way there and what it costs, then press Walk here.",
+			"Locks: open with a Key Sphere, and stay open for you.",
+			fmt.Sprintf("Key Spheres: come from Mecha, Nuclear and Void raid bosses. Everyone who hit her gets one, however little damage they did, as long as at least %s of her was done. After a Mega, each of you has a %s chance of one. Ordinary bosses have none.", Pct(game.WoundedShare), Pct(game.MegaSphereChance)),
+			fmt.Sprintf("Starting again: a reset gives back every step and Key Sphere, and you pick a class again. Your first is free, then they cost %s slopcoin.", Commas(game.GridResetPrice)),
 		),
 		Table([]string{"Node", "Each", "Big ones"}, stats),
 		Table([]string{"Ability", "What it does", "Behind a lock"}, abilities),

@@ -107,12 +107,12 @@ addEventListener('scroll', hideTip, { passive: true });
  * one-line tip, and a click (a second tap on a phone) opens its Help section.
  */
 export const TERMS = {
-    dpc: ['Damage per character. Each character you type does this much damage, before crits, weaknesses and artefacts.', 'weapons'],
-    avg: ["Average damage per character with this weapon's own crits, echoes and poison counted (not Vorpal, artefacts or weaknesses). The fair way to compare two guns.", 'weapons'],
-    tier: ['The boss this weapon came from: each tier hits a little harder than the one before.', 'weapons'],
-    wall: ['Bosses up to the wall are quick; past it each is tougher than the last. Every raid kill moves it on.', 'bosses'],
-    free: ['Adrenaline not held by a running artefact: what you can spend on another one now. An artefact holds its cost while it runs and gives it back when it ends.', 'weapons'],
-    mutator: ["This raid boss's rule for the whole fight.", 'bosses'],
+    dpc: ['Damage per character: what each character you type does, before crits, weaknesses and artefacts.', 'weapons'],
+    avg: ["Average damage per character, with this gun's own crits, echoes and poison counted in. The fair way to compare two guns.", 'weapons'],
+    tier: ['The ladder boss you were on when you got this weapon. Each tier hits a little harder.', 'weapons'],
+    wall: ['Bosses up to the wall are quick. Past it they get tougher fast. Killing raid bosses moves it on.', 'bosses'],
+    free: ['Adrenaline you can use on another artefact now. A running artefact holds some, and gives it back when it ends.', 'artefacts'],
+    mutator: ["This raid boss's special rule, for the whole fight.", 'raid'],
     award: ['A raid award: an extra drop for whoever earned it in that fight.', 'drops'],
 };
 const AWARDS = {
@@ -121,7 +121,7 @@ const AWARDS = {
     'Head Shot': 'the biggest single message on it',
     Medic: 'the most knocked-out friends revived',
     'Punching Bag': 'the most of its attacks taken',
-    'Last Man Standing': 'everyone still standing when a Last Man Standing boss died',
+    'Last Man Standing': 'still standing when a Last Man Standing boss died',
 };
 
 /** term marks e as a piece of jargon: its tip (or `text`) and a way into Help. */

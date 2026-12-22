@@ -19,14 +19,14 @@ function nextStep(me) {
     const bag = me.items.filter((i) => !i.equipped);
     const worn = me.items.find((i) => i.equipped && i.kind === 'weapon');
     const pack = bag.find((i) => i.thing === 'welcome');
-    if (pack) return ['You have a ', pack.name, '. Press Open on it in your bag: it holds kits, Medkits and three chests with their keys.'];
+    if (pack) return ['You have a ', pack.name, '. Press Open on it in your bag: it has Repair Kits, Medkits and three chests with their keys.'];
     const better = bag.filter((i) => i.kind === 'weapon' && i.dpc && !i.why && (!worn || (i.all_in || i.dpc) > (worn.all_in || worn.dpc || 0)))
         .sort((a, b) => (b.all_in || b.dpc) - (a.all_in || a.dpc))[0];
     if (better) return ['Your ', better.name, ` does more damage than ${worn ? 'the gun you\'re wearing' : 'your bare hands'}. Press Wear on it in your bag.`];
     const unknown = bag.find((i) => i.kind === 'weapon' && !i.dpc && !i.why);
-    if (unknown) return ['Your ', unknown.name, " is unidentified. Wear it to find out what it does; if it's cursed, a Repair Kit takes it off."];
+    if (unknown) return ['Your ', unknown.name, " is unidentified. Wear it to find out what it does; if it's cursed, a Repair Kit fixes it."];
     const pu = bag.find((i) => i.kind === 'powerup' && i.action && !i.why);
-    if (pu && worn) return ['Slot your ', pu.name, ' into your weapon: press Slot in on it in your bag (Power-ups tab).'];
+    if (pu && worn) return ['Slot your ', pu.name, ' into your weapon: press Slot on it in your bag.'];
     if (me.out && me.medkits) return ["You're knocked out. A ", 'Medkit', ' revives you now: press it next to your hit points.'];
     const locked = bag.find((i) => i.kind === 'chest' && /key|crowbar/i.test(i.why || ''));
     if (locked) return ['Your ', locked.name, ` needs a key: ${locked.why.replace(/\.$/, '')}. Keys are 50 slopcoin in the shop.`];
@@ -156,7 +156,7 @@ export function drawLife(me, prev) {
     const ko = $('#ko');
     ko.hidden = !me.out;
     if (me.out) {
-        ko.textContent = `Knocked out: your messages don't hit the raid boss until it dies, a Medkit, or ${timeLeft(me.back_in)} from now. Your own boss still takes them.`;
+        ko.textContent = `Knocked out: your messages only hit your own boss. You're back in ${timeLeft(me.back_in)}, or sooner if you use a Medkit or the raid boss goes.`;
     }
     drawKoMedkit(me);
     const xp = $('#xp');
@@ -166,7 +166,7 @@ export function drawLife(me, prev) {
     xp.setAttribute('aria-valuenow', into);
     $('span', xp).style.width = `${Math.min(100, (100 * into) / span)}%`;
     $('#xp-text').textContent = `${fmt(into)} / ${fmt(span)} XP to level ${me.level + 1}`;
-    tip(xp, `XP comes from raid kills: everyone who hit the boss gets the same, the top three by damage a quarter more, and anyone under half the top hitter's level double. Each level is +10% damage and +10 HP.`).tabIndex = -1;
+    tip(xp, `XP comes from raid bosses you've hit. The top three by damage get a quarter more, and low levels catch up faster. Each level is +10% damage, +10 HP and a step on the Slop Grid.`).tabIndex = -1;
 }
 
 /** lifeTip says what the raid boss's next attack would do to you. */
@@ -197,7 +197,7 @@ export function drawAdrenaline(me) {
     at.replaceChildren(`${fmt(Math.floor(a))} / ${fmt(Math.floor(cap))} `, term(el('span', '', 'free'), 'free'), held > 0 ? ` · ${fmt(held)} held` : '');
     const arts = me.items.filter((i) => i.kind === 'artefact');
     const ready = [...new Set(arts.filter((i) => !i.why).map((i) => i.name))];
-    const how = 'An artefact holds its cost of the bar while it runs and gives it back when it ends.';
+    const how = 'A running artefact holds some of the bar, and gives it back when it ends.';
     tip(bar, !arts.length ? `${how} You have no artefacts.`
         : ready.length ? `${how} Enough free for: ${ready.join(', ')}.` : `${how} Not enough free for any of your artefacts.`).tabIndex = -1;
     const boost = $('#boost');
@@ -217,8 +217,8 @@ export function drawAdrenaline(me) {
     }));
     if (me.second_wind) {
         fx.append(tip(el('span', `boost fx fx-wind${me.second_wind === 'spent' ? ' spent' : ''}`), me.second_wind === 'ready'
-            ? 'Second Wind: the next knockout leaves you on 1 HP instead.'
-            : 'Second Wind is spent: it comes back when you kill your own boss.'));
+            ? 'Second Wind: the next knockout leaves you on 1 HP.'
+            : 'Second Wind is used up. Kill your own boss to get it back.'));
         fx.lastChild.textContent = `Second Wind · ${me.second_wind}`;
     }
 }
@@ -232,7 +232,7 @@ function stopButton(effect, name) {
     const b = el('button', 'fx-stop', '×');
     b.type = 'button';
     b.setAttribute('aria-label', `Stop ${name}`);
-    tip(b, `Stop ${name} now. Its adrenaline is free again; the artefact is used up.`);
+    tip(b, `Stop ${name} now. You get its adrenaline back, but not the artefact.`);
     b.addEventListener('click', () => confirmTwice(b, 'Stop?', () => {
         b.classList.remove('armed'); // so the redraw that follows isn't held back
         act('/api/deactivate', { effect }, b);

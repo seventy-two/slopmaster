@@ -10,7 +10,7 @@ import { view } from './help.js';
 
 /** The board (/api/grid/board): nodes, paths and what each thing is. */
 let B = null;
-let N = [], E = [], adj = [], stats = {}, abilities = {}, classes = {};
+let N = [], E = [], adj = [], stats = {}, abilities = {}, classes = {}, odds = {};
 /** The viewer's own board (null logged out), what they own, and everyone else's pieces. */
 let me = null, own = new Set(), pieces = [];
 /** What the page last knew of the viewer's grid, to notice a new level or sphere. */
@@ -103,6 +103,7 @@ function setBoard(d) {
         adj[e.a].push([e.b, e]);
         adj[e.b].push([e.a, e]);
     }
+    odds = { mega: Math.round(100 * d.mega_sphere), done: Math.round(100 * d.sphere_share), reset: d.reset_price };
     for (const s of d.stats) stats[s.id] = s;
     for (const a of d.abilities) abilities[a.id] = a;
     for (const c of d.classes) classes[c.id] = c;
@@ -240,7 +241,7 @@ function describe(n) {
     if (n.k === 'stat') return [stats[n.id].name, `${amount(worth(n), stats[n.id].unit)} ${stats[n.id].name.replace(/^(?!HP)./, (c) => c.toLowerCase())}`, COL[stats[n.id].kind]];
     if (n.k === 'lock') return ['Lock', 'Opens with a Key Sphere, and stays open.', '#ecbd35'];
     if (n.k === 'start') return [classes[n.id].name, 'A starting point.', COL[classes[n.id].kind]];
-    return ['Bud', 'Free to pass.', '#ffb3d6'];
+    return ['Bud', 'Free to walk over.', '#ffb3d6'];
 }
 
 function drawInfo() {
@@ -266,7 +267,7 @@ function drawInfo() {
     let why = '';
     if (me.pos === i) why = 'You are here.';
     else if (!w) why = 'Behind a lock.';
-    else if (lock && !me.keys) why = 'You need a Key Sphere, from a variant raid boss.';
+    else if (lock && !me.keys) why = 'You need a Key Sphere, from a Mega, Mecha, Nuclear or Void raid boss.';
     else if (w.steps > me.steps) why = `${fmt(w.steps)} steps away. You have ${fmt(me.steps)}.`;
     if (why) {
         box.append(nums(el('div', 'dim'), why));
@@ -296,7 +297,7 @@ function drawSide() {
             d.append(el('b', '', fmt(v)), what);
             top.append(d);
         }
-        side.append(nums(el('p', 'grid-note'), `One step a level: you're level ${fmt(me.level)}. Key Spheres open the locks. Everyone who fights a Mecha, Nuclear or Void raid boss gets one when she goes down, and Megas give one to about 1 in 4.`));
+        side.append(nums(el('p', 'grid-note'), `One step a level: you're level ${fmt(me.level)}. Key Spheres open the locks. Mecha, Nuclear and Void raid bosses give one to everyone who hit them, as long as at least ${odds.done}% of the boss was done. Megas give you a ${odds.mega}% chance.`));
         side.append(el('h3', '', `What you have, ${classes[me.class].name}`));
         const list = el('ul', 'grid-tot');
         const sum = {};
@@ -346,7 +347,7 @@ function drawSide() {
             picked = null;
             send('reset', {});
         }));
-        side.append(b, nums(el('p', 'grid-note'), `Gives back every step and Key Sphere, and you pick a class again. ${me.reset_price ? `Costs ${price}.` : 'Your first is free, then 5,000 slopcoin.'}`));
+        side.append(b, nums(el('p', 'grid-note'), `Gives back every step and Key Sphere, and you pick a class again. ${me.reset_price ? `Costs ${price}.` : `Your first is free, then ${fmt(odds.reset)} slopcoin.`}`));
     }
 }
 

@@ -148,7 +148,7 @@ func (s *Store) GridWalk(user string, to int) (string, error) {
 		lock := n.Kind == game.GridLock && !owned[to]
 		if lock {
 			if g.keys < 1 {
-				return "", refuse("That lock needs a Key Sphere. Mecha, Nuclear and Void raid bosses give everyone who fought one, and Megas sometimes do.")
+				return "", refuse("That lock needs a Key Sphere. Mecha, Nuclear and Void raid bosses give one to everyone who hit them, and Megas sometimes do.")
 			}
 			g.keys--
 		}

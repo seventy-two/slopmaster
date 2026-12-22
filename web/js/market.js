@@ -73,7 +73,7 @@ export function drawPots(st) {
     const help = $('#pot-help');
     if (!help.dataset.tip) {
         help.dataset.tip = '1';
-        tip(help, 'Put power-ups, artefacts or weapons in from your bag (the Pot button) for points: rarer ones are worth more. Melt empties a pot into the best chest its points reach (three crates, for weapons); anything past that chest is lost, so save up for a better one. Guns from the pot\'s crates can\'t go back in.').tabIndex = 0;
+        tip(help, 'Press Pot on spare things in your bag to put them in for points. Rarer ones are worth more. Melt turns the pot into the best chest you\'ve reached, and any points past it are lost. Guns from the pot\'s own crates can\'t go back in.').tabIndex = 0;
     }
     const ul = $('#pots');
     ul.replaceChildren();
@@ -318,7 +318,7 @@ export function sellDialog(it) {
     });
     const list = el('button', 'primary', 'Put it on the Exchange');
     choose.append(now, list);
-    const blurb = el('p', 'muted', 'Sell it to the game now, or put it on the Slop Exchange at your own price for another player to buy.');
+    const blurb = el('p', 'muted', 'Sell it to the game now, or set your own price and let another player buy it.');
     const cancel = el('button', 'quiet', 'Cancel');
     cancel.addEventListener('click', () => d.close());
     d.append(blurb, choose, cancel);
@@ -344,7 +344,7 @@ export function sellDialog(it) {
         }
         form.append(
             field('Price', price, `The game would pay ${fmt(it.sell)}. The first player to pay your price gets it.`),
-            field('Length', hours),
+            field('For sale for', hours),
         );
         const go = el('button', 'primary', 'List it');
         go.type = 'submit';

@@ -20,15 +20,15 @@ func PowerUpTotal(id string, n int) string {
 	case "poison", "poison5", "poisonp", "poisonpp":
 		return fmt.Sprintf("%d%% poison", lo.PoisonPct)
 	case "vorpal":
-		return "1 in 200"
+		return fmt.Sprintf("1 in %.0f", 1/VorpalChance)
 	case "megavorpal":
-		return "1 in 300"
+		return fmt.Sprintf("1 in %.0f", 1/MegaVorpalChance)
 	case "lucky", "superlucky":
 		return "+" + strconv.FormatFloat(lo.FindPct, 'f', -1, 64) + "% finds"
 	case "energy":
 		return fmt.Sprintf("+%d bar", lo.EnergyPct)
 	case "trophy":
-		return "better drops"
+		return fmt.Sprintf("+%.0f%% luck", lo.Trophy*100)
 	case "vampire":
 		return fmt.Sprintf("heals %d%%", lo.LifestealPct)
 	case "echop", "superecho":

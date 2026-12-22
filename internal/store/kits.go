@@ -43,7 +43,7 @@ func useKit(tx querier, user string, it StoredItem) (string, error) {
 			old := max(1, w.Weapon.Tier)
 			to := game.Retune(old, boss)
 			if to == old {
-				return "", refuse("Your %s is tier %d, as high as the boss you're on (%d) allows.", was, old, boss)
+				return "", refuse("Your %s is tier %d. It can't go past the boss you're on (%d).", was, old, boss)
 			}
 			w.Weapon.Tier = to
 			if err := saveItem(tx, w.Item); err != nil {
@@ -69,9 +69,9 @@ func useKit(tx querier, user string, it StoredItem) (string, error) {
 	}
 	switch it.Thing {
 	case "repair":
-		return fmt.Sprintf("The curse lifts: your %s is now a %s.", was, w.Name()), nil
+		return fmt.Sprintf("The curse lifts: your %s is now %s.", was, game.A(w.Name())), nil
 	case "upgrade":
 		return fmt.Sprintf("Your %s now has %d power-up slots.", w.Name(), w.Weapon.Slots), nil
 	}
-	return fmt.Sprintf("Your %s is now a %s with %d power-up slots.", was, w.Name(), w.Weapon.Slots), nil
+	return fmt.Sprintf("Your %s is now %s with %d power-up slots.", was, game.A(w.Name()), w.Weapon.Slots), nil
 }
