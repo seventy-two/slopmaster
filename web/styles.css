@@ -153,7 +153,7 @@ body::after {
     background: repeating-linear-gradient(0deg, var(--scan) 0 1px, transparent 1px 3px);
 }
 a { color: var(--accent-2); }
-h2, h3, .tag, .help-table th, .slot-name, button, .boost, .chip {
+h2, h3, .tag, .help-table th, .slot-name, button, .boost {
     font-family: "Silkscreen", "Petrov Sans", monospace;
 }
 
@@ -719,21 +719,22 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 }
 .item.cursed .item-name::after { content: " (cursed)"; color: var(--hp); font-weight: 600; }
 /* Power-ups slotted into a weapon, in their own colours. */
-.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.chip {
-    font-size: 9px; padding: 2px 5px; text-transform: uppercase;
-    border: 1px solid var(--pc, var(--line)); color: color-mix(in srgb, var(--pc, var(--muted)), var(--ink) var(--pc-ink));
-    background: color-mix(in srgb, var(--pc, transparent) 14%, transparent);
+.slot-list { margin-top: 8px; container-type: inline-size; }
+.slot-list .slotbar { margin: 0 0 4px; }
+.slot-list .slotbar .seg i { height: 8px; }
+.pu-lines { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 14px; }
+.pu-line {
+    display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; padding: 3px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: 13px; line-height: 1.3; color: var(--ink);
 }
-.chip.empty { --pc: var(--line); color: var(--muted); border-style: dashed; }
-/* In the bag (and a bag item's pinned card), an empty slot is a small square
-   with no text; the worn weapon's slot column keeps its labelled chips. */
-#bag .chip.empty, .pin-card .chip.empty { font-size: 0; padding: 0; width: 14px; height: 14px; align-self: center; }
-#bag .chips, .pin-card .chips { align-items: center; }
-.item .chips + .source { margin-top: 4px; } /* "From ..." not hard up against the slots */
+.pu-line::before { content: ""; width: 8px; height: 8px; flex: none; background: var(--pc); outline: 1px solid color-mix(in srgb, var(--pc), #000 30%); outline-offset: -1px; }
+.pu-name { white-space: nowrap; }
+.pu-line .pu-name .count { color: inherit; }
+.pu-total { margin-left: auto; font: 600 14px/1.2 var(--num-font); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+@container (min-width: 330px) { .pu-lines { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.item .slot-list + .source { margin-top: 6px; } /* "From ..." not hard up against the slots */
 /* On light steel a pale power-up colour (Energy, Trophy) would leave no outline. */
 @media (prefers-color-scheme: light) {
-    .chip { border-color: color-mix(in srgb, var(--pc, var(--line)), var(--ink) 35%); }
     .slotbar .seg i { border-color: color-mix(in srgb, var(--pc), var(--ink) 45%); }
 }
 .powerup { --rc: var(--pc); }
@@ -837,9 +838,9 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 }
 @keyframes dmgfade { to { opacity: 0; } }
 /* A slot just filled (or added), an artefact just started: one flash. */
-.chip.slotted, .boost.slotted { animation: slotted 0.9s steps(6) 1; }
+.pu-line.slotted, .seg i.slotted, .boost.slotted { animation: slotted 0.9s steps(6) 1; }
 @keyframes slotted { 0%, 50% { box-shadow: 0 0 0 2px var(--pc, #fff), 0 0 14px var(--pc, #fff); filter: brightness(1.8); } }
-@media (prefers-reduced-motion: reduce) { .chip.slotted, .boost.slotted { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pu-line.slotted, .seg i.slotted, .boost.slotted { animation: none; } }
 /* Chat rows: who and their raid damage on top, what happened and when underneath. */
 .feed li.chat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
 .feed li.chat .cname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -885,19 +886,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 /* The left end fades, so a shot leaves the picture rather than being cut off. */
 .gun-anim { position: absolute; pointer-events: none; z-index: 2; max-width: none; image-rendering: pixelated; image-rendering: crisp-edges;
     -webkit-mask-image: linear-gradient(to right, transparent 10%, #000 22%); mask-image: linear-gradient(to right, transparent 10%, #000 22%); }
-/* The worn gun sits centred in its part of the card, with room each side for its shots. */
-.item.worn .vart:has(.icon.gun) { position: relative; margin: 0 23px; }
-@media (min-width: 1500px) { .item.worn .vart:has(.icon.gun) { margin: 0 35px; } }
-@media (max-width: 700px) { .item.worn .vart:has(.icon.gun) { align-self: center; } }
-.item.worn .icon { width: 96px; height: 96px; } /* the worn pet at 3x */
-/* The worn gun at 3x. The three-quarter guns fill rows 7-57 of their 64 px
-   square, so the box is 64:50 at a whole-number scale: only the empty rows
-   above and below are cropped. */
-.item.worn .icon.gun { width: 192px; height: 150px; object-fit: cover; }
-@media (max-width: 520px) { .item.worn .icon.gun { width: 128px; height: 100px; } }
-/* A gun's name goes under it (worn and in hover cards), not squeezed beside it. */
-.item.worn:has(.icon.gun) .item-head { flex-direction: column; align-items: flex-start; gap: 4px; }
-
 /* Pets bob about: two whole-pixel steps, so they move like a sprite. */
 .icon.pet { animation: petbob 0.9s steps(1) infinite; }
 @keyframes petbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
@@ -1283,9 +1271,8 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 /* The scoreboard's slot bar: a segment per slot, in its power-up's colour. */
 .slotbar[data-tip] { cursor: pointer; }
 .tip.card-tip:has(.slot-tip) { width: auto; }
-.slot-tip { padding: 8px 10px; border: 1px solid var(--accent); }
-.slot-tip .chips { flex-direction: column; flex-wrap: nowrap; gap: 3px; margin-top: 0; }
-.slot-tip .chip { width: 96px; }
+.slot-tip { width: 230px; padding: 8px 10px; border: 1px solid var(--accent); }
+.slot-tip .slot-list { margin-top: 0; }
 .slotbar { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .slotbar .seg { display: flex; gap: 2px; flex: 1; }
 .slotbar .seg i { flex: 1; height: 10px; max-width: 22px; background: var(--pc); border: 1px solid color-mix(in srgb, var(--pc), #000 30%); }
@@ -1418,32 +1405,47 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     .players { position: sticky; top: 12px; max-height: calc(100vh - 24px); }
 }
 
-/* The worn weapon's power-up slots: a column down the right on wider
-   screens, the usual row of chips underneath on narrow ones. */
 .vhead {
-    display: none; margin-bottom: 4px; font-family: "Silkscreen", monospace; font-size: 9px;
+    margin-bottom: 4px; font-family: "Silkscreen", monospace; font-size: 9px;
     color: var(--accent-2); letter-spacing: 0.06em; text-transform: uppercase;
 }
-.slot-tip .vhead { display: block; }
-@media (min-width: 701px) {
-    .item.vs { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
-    .item.vs > .vmain { min-width: 0; }
-    .item.vs > .vcol { padding-left: 10px; border-left: 1px solid color-mix(in srgb, var(--rc) 40%, var(--line)); }
-    .item.vs .vhead { display: block; }
-    .item.vs .vcol .chips { flex-direction: column; flex-wrap: nowrap; gap: 3px; margin-top: 0; }
-    .item.vs .vcol .chip { width: 96px; }
-    .item.vs .vcol.two .chips {
-        display: grid; grid-template-columns: repeat(2, 96px); grid-template-rows: repeat(var(--rows), auto);
-        grid-auto-flow: column; gap: 3px 6px;
-    }
-    /* The worn weapon across the whole card: picture, text, slots. */
-    .item.wide.vs { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 18px; }
-    .item.wide .vart { align-self: center; }
+
+/* The worn weapon (22 Dec 2026, the user's pick of "Banner"): a big gun, its
+   damage and effects, and its slots. Laid out by the card's own width. */
+#slots { container: gear / inline-size; }
+.item.wide {
+    padding: 12px 14px; display: grid; gap: 0 24px; align-items: start;
+    grid-template-columns: 320px minmax(0, 1fr);
 }
-/* Slots stay pinned to the right at every width (21 Dec 2026, the user). */
-/* Mid widths: a smaller gun so the text keeps its room. */
-@media (min-width: 701px) and (max-width: 1499px) {
-    .item.wide .vart .icon.gun { width: 128px; height: 100px; }
+.item.wide.vs { grid-template-columns: 320px minmax(0, 1fr) minmax(0, 1.15fr); }
+.item.wide .vart { align-self: center; position: relative; display: grid; place-items: center; }
+/* A pool of the rarity's light behind the gun. */
+.item.wide .vart::before { content: ""; position: absolute; inset: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--rc) 34%, transparent), transparent); }
+/* Whole-number zoom, 5x here. The guns fill about 50 of their 64 rows, so
+   only empty rows are cropped. */
+.item.wide .icon.gun { position: relative; width: 320px; height: 250px; object-fit: cover; }
+.item.wide .item-name { font-size: 20px; line-height: 1.2; }
+.item.wide .slot-list { margin-top: 0; }
+.item.wide .lines { font-size: 14px; }
+.item.wide .lines .unique { margin-top: 5px; }
+.item.wide .lines .unique small { padding-left: 0; font-size: 13px; }
+.big-stats { display: flex; gap: 28px; margin: 10px 0; }
+.big-stat { font: 600 14px/1.1 var(--num-font); color: var(--muted); }
+.big-stat.term { text-decoration: none; }
+.big-stat b { display: block; font: 600 36px/1 var(--num-font); font-variant-numeric: tabular-nums; color: var(--ink); }
+.big-stat.main b { color: var(--accent); }
+.vfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.vfoot .item-actions { margin: 0; }
+@container gear (max-width: 900px) {
+    .item.wide { grid-template-columns: 192px minmax(0, 1fr); gap: 0 18px; }
+    .item.wide.vs { grid-template-columns: 192px minmax(0, 1fr) minmax(0, 1.25fr); }
+    .item.wide .icon.gun { width: 192px; height: 150px; }
+    .item.wide .item-name { font-size: 18px; }
+}
+@container gear (max-width: 560px) {
+    .item.wide, .item.wide.vs { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .item.wide .icon.gun { width: 256px; height: 200px; margin: -14px 0; }
+    .item.wide .item-name { font-size: 20px; }
 }
 
 /* Phones: bag tiles two to a row, sprite above the name; the worn weapon's
@@ -1459,14 +1461,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     #bag .bag .item-actions { gap: 6px; }
     #bag .bag .item-actions button { padding: 6px 9px; }
 }
-@media (max-width: 700px) {
-    .item.vs { display: flex; flex-direction: column; }
-    .item.vs > .vmain { display: contents; }
-    .item.vs > .vcol { order: 1; }
-    .item.wide > .vart { order: -1; }
-    .item.vs .item-actions { order: 2; }
-}
-
 /* Battery: the looping decorations above (variant bosses, low HP, pets, rarity
    shine) keep the browser drawing every frame. They pause while the page is
    idle (no input for a while), the window isn't focused or the tab is hidden

@@ -1,6 +1,6 @@
 /** Hover tips, jargon terms (with a way into Help) and pinned item cards. */
 import { turnGun } from './gunart.js';
-import { $, el } from './util.js';
+import { $, el, syncLoops } from './util.js';
 import { draw } from './app.js';
 
 /**
@@ -30,15 +30,20 @@ export function tipCard(e, draw) {
 }
 
 let tipFor = null; // what the tip box is showing now
+let tipDrawn = ''; // the drawn card in it, as it was made
 function showTip(e) {
     if (pinned?.li === e) return; // its card is already open
     if (tipFor === e && !tipBox.hidden) return; // already up: don't redraw it somewhere else
+    const draw = tipCards.get(e), card = draw?.();
+    // The list was redrawn under the mouse: the same card stays as it is.
+    const redrawn = !tipBox.hidden && tipFor && !tipFor.isConnected;
     tipFor = e;
-    const draw = tipCards.get(e);
+    if (redrawn && card && card.outerHTML === tipDrawn) return;
+    tipDrawn = card?.outerHTML || '';
     tipBox.classList.toggle('card-tip', !!draw);
     if (draw) {
-        tipBox.replaceChildren(draw());
-        queueMicrotask(() => turnGun(tipBox)); // once it's placed
+        tipBox.replaceChildren(card);
+        queueMicrotask(() => { turnGun(tipBox); syncLoops(); }); // once it's placed
     }
     else tipBox.textContent = e.dataset.tip;
     tipBox.hidden = false;

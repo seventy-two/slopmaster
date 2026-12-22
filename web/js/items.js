@@ -1,4 +1,4 @@
-/** How items look: sprites, names, power-up chips, DPC and the item card. */
+/** How items look: sprites, names, power-up slots, DPC and the item card. */
 import { SELL_CONFIRM_MS, dpcText, el, fmt, nums } from './util.js';
 import { state } from './state.js';
 import { act } from './api.js';
@@ -43,23 +43,6 @@ function keepLevel(name) {
     return name.replace(/ ([+\-−]\d+)$/, '\u00a0$1');
 }
 
-/** chips shows a weapon's power-ups in their colours, then its empty slots. */
-function chips(powerups, slots) {
-    const box = el('div', 'chips');
-    for (const p of powerups || []) {
-        const c = el('span', 'chip', p.name);
-        c.style.setProperty('--pc', p.color);
-        if (p.desc) tip(c, `${p.name}: ${p.desc}`);
-        box.append(c);
-    }
-    for (let i = (powerups || []).length; i < (slots || 0); i++) {
-        const c = tip(el('span', 'chip empty', 'empty'), 'An empty slot: slot in a power-up from your bag.');
-        c.tabIndex = -1; // the label says it; 20 of them shouldn't be 20 tab stops
-        box.append(c);
-    }
-    return box;
-}
-
 /** Power-ups in a fixed order, so slot bars line up from player to player. */
 const PU_ORDER = ['Damage', 'Super Damage', 'Poison', 'Super Poison', 'Poison+', 'Poison++', 'Vampire',
     'Crit', 'Crit Damage', 'Super Crit', 'Mega Crit', 'Mega Crit Damage',
@@ -67,15 +50,11 @@ const PU_ORDER = ['Damage', 'Super Damage', 'Poison', 'Super Poison', 'Poison+',
     'Opener', 'Thorns', 'Second Wind', 'Padding', 'Trophy'];
 const puRank = (n) => (PU_ORDER.indexOf(n) + PU_ORDER.length + 1) % (PU_ORDER.length + 1);
 
-/**
- * slotBar sums up a player's weapon slots in the scoreboard: one segment
- * per slot in its power-up's colour (empty ones dashed) and the count, with
- * the slots as chips on hover.
- */
-export function slotBar(w) {
-    const pus = [...(w.powerups || [])].sort((a, b) => puRank(a.name) - puRank(b.name));
-    const slots = slotsOf(w);
-    const bar = el('div', 'slotbar');
+/** inOrder is a weapon's power-ups in that order. */
+const inOrder = (pus) => [...(pus || [])].sort((a, b) => puRank(a.name) - puRank(b.name));
+
+/** segments is one block per slot, in its power-up's colour; empty ones are dashed. */
+function segments(pus, slots) {
     const seg = el('span', 'seg');
     for (const p of pus) {
         const i = el('i');
@@ -83,11 +62,50 @@ export function slotBar(w) {
         seg.append(i);
     }
     for (let i = pus.length; i < slots; i++) seg.append(el('i', 'empty'));
-    bar.append(seg, el('span', 'n', `${pus.length}/${slots}`));
-    // On hover: the slots as the worn weapon shows them, a column of chips.
+    return seg;
+}
+
+/**
+ * slotList is a weapon's power-ups as a list (22 Dec 2026, the user's pick):
+ * how full it is, a bar with a block per slot, then a line for each kind
+ * with how many there are and what they add up to.
+ */
+function slotList(powerups, slots) {
+    const pus = inOrder(powerups);
+    const box = el('div', 'slot-list');
+    const bar = el('div', 'slotbar');
+    bar.append(segments(pus, slots));
+    box.append(nums(el('div', 'vhead'), `Slots ${pus.length}/${slots}`), bar);
+    const kinds = new Map();
+    for (const p of pus) kinds.set(p.name, { p, n: (kinds.get(p.name)?.n || 0) + 1 });
+    if (!kinds.size) return box;
+    const ul = el('ul', 'pu-lines');
+    for (const { p, n } of kinds.values()) {
+        const li = tip(el('li', 'pu-line'), `${p.name}: ${p.desc}`);
+        li.dataset.pu = p.name;
+        li.tabIndex = 0;
+        li.style.setProperty('--pc', p.color);
+        const name = el('span', 'pu-name', p.name);
+        if (n > 1) name.append(' ', el('span', 'count', `×${n}`));
+        li.append(name, el('span', 'pu-total', p.total));
+        ul.append(li);
+    }
+    box.append(ul);
+    return box;
+}
+
+/**
+ * slotBar sums up a player's weapon slots in the scoreboard: the bar and the
+ * count, with the full list on hover.
+ */
+export function slotBar(w) {
+    const pus = inOrder(w.powerups);
+    const slots = slotsOf(w);
+    const bar = el('div', 'slotbar');
+    bar.append(segments(pus, slots), el('span', 'n', `${pus.length}/${slots}`));
     return tipCard(bar, () => {
         const box = el('div', 'slot-tip');
-        box.append(nums(el('div', 'vhead'), `Slots ${pus.length}/${slots}`), chips(pus, slots));
+        box.append(slotList(pus, slots));
         return box;
     });
 }
@@ -96,7 +114,7 @@ export function slotBar(w) {
  * vorpalDry is a worn Vorpal weapon's dry streak: messages since the
  * wearer's last Vorpal, and how often a streak gets that long.
  */
-function vorpalDry(n, chance) {
+export function vorpalDry(n, chance) {
     const odds = Math.pow(1 - chance, n);
     const pct = odds >= 0.1 ? Math.round(odds * 100) : odds >= 0.01 ? (odds * 100).toFixed(1) : '<1';
     const d = el('div', 'vorpal-dry');
@@ -110,6 +128,22 @@ function vorpalDry(n, chance) {
 export function dpc(n) {
     return term(el('span', 'dpc', `${dpcText(n)} DPC`), 'dpc',
         n >= 10000 ? `${fmt(n)} DPC: ${TERMS.dpc[0].toLowerCase()}` : undefined);
+}
+
+/**
+ * bigStats is the worn weapon's damage in big figures: DPC and, when it
+ * differs, the average. Same size, font and left edge, so they line up.
+ */
+export function bigStats(it) {
+    const box = el('div', 'big-stats');
+    const one = (n, label, key) => {
+        const s = term(el('div', `big-stat${key === 'dpc' ? ' main' : ''}`), key, n >= 10000 ? `${fmt(n)}: ${TERMS[key][0].toLowerCase()}` : undefined);
+        s.append(el('b', '', dpcText(n)), el('span', '', label));
+        box.append(s);
+    };
+    one(it.dpc, 'DPC', 'dpc');
+    if (it.all_in && Math.abs(it.all_in - it.dpc) >= 0.005) one(it.all_in, 'Average', 'avg');
+    return box;
 }
 
 /** allIn shows a weapon's all-in figure: DPC with its crits, echoes and poison averaged in. */
@@ -151,8 +185,8 @@ function uniqueLine(l) {
 
 /**
  * itemCard draws an item with its button. `count` stacks identical things.
- * `column` puts a weapon's power-up slots in a column down the right (the
- * worn weapon; CSS turns it back into a row on narrow screens).
+ * `column` keeps a weapon's text in one block and its slots in another (the
+ * worn weapon and the Players list's hover card).
  */
 export function itemCard(it, { count = 1, fresh = false, column = false } = {}) {
     const cls = ['item', it.kind === 'powerup' ? 'powerup' : `r${it.rarity}`];
@@ -206,8 +240,8 @@ export function itemCard(it, { count = 1, fresh = false, column = false } = {}) 
     }
     if (it.vorpal_dry != null) lines.append(vorpalDry(it.vorpal_dry, it.vorpal_chance));
     box.append(lines);
-    const slotChips = slots ? chips(it.powerups, slots) : null;
-    if (slotChips) box.append(slotChips);
+    const slotted = slots ? slotList(it.powerups, slots) : null;
+    if (slotted) box.append(slotted);
     if (it.source && !it.equipped && it.kind !== 'artefact') box.append(el('div', 'source', `From ${it.source}`));
     if (it.action) {
         const row = el('div', 'item-actions');
@@ -237,18 +271,14 @@ export function itemCard(it, { count = 1, fresh = false, column = false } = {}) 
         potButtons(row, it, count);
         box.append(row);
     }
-    if (column && slotChips) {
+    if (column) {
         const main = el('div', 'vmain');
-        main.append(...[...box.childNodes].filter((n) => n !== slotChips));
-        const col = el('div', 'vcol');
-        col.append(nums(el('div', 'vhead'), `Slots ${(it.powerups || []).length}/${slots}`), slotChips);
-        // More than 10 slots: two equal columns, filled top to bottom.
-        if (slots > 10) {
-            col.classList.add('two');
-            slotChips.style.setProperty('--rows', Math.ceil(slots / 2));
+        main.append(...[...box.childNodes].filter((n) => n !== slotted));
+        box.append(main);
+        if (slotted) {
+            box.append(slotted);
+            box.classList.add('vs');
         }
-        box.append(main, col);
-        box.classList.add('vs');
     }
     return box;
 }

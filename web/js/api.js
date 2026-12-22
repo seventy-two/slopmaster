@@ -72,17 +72,17 @@ export async function act(path, body, from) {
     render(data);
     if (opened) openChest(used, opened, last ? spot : null, spot);
     setQuietLoot(false);
-    // After the redraw: the chip that was just filled flashes in the power-up's colour.
+    // After the redraw: the line of the power-up just slotted flashes in its colour.
     if (/slotted into/.test(msg) && used) {
-        const chip = [...document.querySelectorAll('#slots .chip:not(.empty)')].filter((c) => c.textContent === used.name).pop();
-        if (chip) {
-            chip.classList.add('slotted');
-            burst(chip, used.color || '#ffe066');
+        const line = [...document.querySelectorAll('#slots .pu-line')].find((l) => l.dataset.pu === used.name);
+        if (line) {
+            line.classList.add('slotted');
+            burst(line, used.color || '#ffe066');
         }
     }
     // An Upgrade Kit: the new empty slot flashes.
     if (thing === 'upgrade' && /power-up slots\.$/.test(msg)) {
-        const slot = [...document.querySelectorAll('#slots .chip.empty')].pop();
+        const slot = [...document.querySelectorAll('#slots .seg i.empty')].pop();
         if (slot) {
             slot.classList.add('slotted');
             burst(slot, '#c66cff');

@@ -105,6 +105,8 @@ export function fireGun(crit, delay = 0) {
 /* ---- Turning the gun you point at ---- */
 
 let turning = null; // { view, timer }
+/** The last turn, so the same gun drawn again a moment later carries on where it was. */
+let lastTurn = { gun: '', from: 0, at: 0 };
 
 export function stopTurn() {
     if (!turning) return;
@@ -126,9 +128,11 @@ export async function turnGun(card) {
     if (turning !== t) return; // moved on while it loaded
     if (!pic || !img.isConnected) return stopTurn();
     t.view = overlay(img);
-    const from = performance.now();
+    const now = performance.now();
+    const from = lastTurn.gun === gun && now - lastTurn.at < 1000 ? lastTurn.from : now;
     const step = () => {
         if (!img.isConnected || !img.clientWidth) return stopTurn();
+        lastTurn = { gun, from, at: performance.now() };
         show(t.view, pic, (TURN_FROM + Math.floor((performance.now() - from) / SHEETS.turn[1])) % SHEETS.turn[0]);
         t.timer = setTimeout(step, SHEETS.turn[1]);
     };

@@ -5,7 +5,7 @@ import { act } from './api.js';
 import { toast } from './fx.js';
 import { closePin, pinCard, pinned, tip, tipCard } from './tips.js';
 import { wearGun } from './gunart.js';
-import { KIND_ORDER, icon, itemCard, named } from './items.js';
+import { KIND_ORDER, bigStats, icon, itemCard, named, vorpalDry } from './items.js';
 import { drawPet } from './you.js';
 import { markTabs } from './page.js';
 
@@ -74,34 +74,63 @@ function miniItem(it, count) {
     return li;
 }
 
+/** What the worn weapon's card and the bag last showed. */
+let wornShown = '', bagShown = '';
+
+/**
+ * drawGear draws the worn weapon and the bag, each only when its own items
+ * changed. Your messages move only the Vorpal count, which is written in
+ * place, so a message never redraws the cards (and restarts what's moving on
+ * them, or closes one you have open).
+ */
 export function drawGear(me) {
-    closePin(); // its item may have changed or gone
-    const slots = $('#slots');
-    slots.replaceChildren();
-    // The worn weapon, the whole width: its picture on the left, the text
-    // beside it, the slots in a column on the right.
     const weapon = me.items.find((i) => i.equipped && i.kind === 'weapon');
     wornAllIn = weapon?.all_in || 0;
+    const worn = JSON.stringify({ ...weapon, vorpal_dry: null, had: !!weapon });
+    if (worn !== wornShown) {
+        wornShown = worn;
+        drawWorn(weapon);
+    } else if (weapon?.vorpal_dry != null) {
+        $('#slots .vorpal-dry')?.replaceWith(vorpalDry(weapon.vorpal_dry, weapon.vorpal_chance));
+    }
+    drawPet(me);
+    const bag = JSON.stringify([wornAllIn, me.items.filter((i) => i !== weapon)]);
+    if (bag === bagShown) return;
+    bagShown = bag;
+    closePin(); // its item may have changed or gone
+    drawBag(me);
+}
+
+function drawWorn(weapon) {
+    const slots = $('#slots');
+    slots.replaceChildren();
+    // The worn weapon, the whole width: its picture on the left, its
+    // damage and effects beside it, the slots on the right.
     if (!weapon) {
         const empty = el('div', 'item empty-slot');
         empty.append(el('div', 'slot-name', 'Weapon'), el('div', '', 'Empty: your messages hit at +0. Wear a weapon from your bag.'));
         slots.append(empty);
     } else {
         const card = itemCard(weapon, { column: true });
+        const main = $('.vmain', card);
         const art = $('.item-head .icon', card);
         if (art) {
             const side = el('div', 'vart');
             side.append(art);
             card.prepend(side);
         }
-        ($('.vmain', card) || card).prepend(el('div', 'slot-name', 'Weapon'));
+        if (weapon.dpc) {
+            $('.dpc-sub', main)?.remove();
+            $('.dpc-line', main).replaceWith(bigStats(weapon));
+        }
+        // The button and the Vorpal count go under the slots, where there's room.
+        const foot = el('div', 'vfoot');
+        foot.append(...[$('.item-actions', main), $('.vorpal-dry', main)].filter(Boolean));
+        ($('.slot-list', card) || main).append(foot);
         card.classList.add('worn', 'wide');
         slots.append(card);
     }
     wearGun($('.icon.gun', slots));
-    drawPet(me);
-
-    drawBag(me);
 }
 
 /** The bag tab showing (U12), kept between visits. */

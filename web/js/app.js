@@ -12,7 +12,7 @@
  *   api.js      fetching: poll, refresh, act (an action) and logout
  *   fx.js       effects: hits, kills, loot, chests, artefacts; toasts
  *   tips.js     hover tips, jargon terms, pinned cards
- *   items.js    item cards, sprites, power-up chips, DPC
+ *   items.js    item cards, sprites, power-up slots, DPC
  *   bosses.js   boss cards (raid and your own) and the top hitters
  *   raid.js     the raid boss's next attack, arrival clock and K.O. card
  *   players.js  the Players bar

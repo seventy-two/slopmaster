@@ -13,6 +13,11 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "A new card for the weapon you wear", []string{
+		"The gun is a lot bigger, its damage is in big figures, and the empty middle is gone.",
+		"Power-ups are a list on every weapon card: eight Damage is one line that says ×8 and what they add up to (+80%). Point at a line for what it does.",
+		"Fixed: a new message no longer restarts a spinning gun, and only closes a bag card you have open if your bag changed.",
+	}},
 	{"2026-12-22", "3D guns, artefacts on show, a quick Medkit", []string{
 		"All 16 guns are redrawn from new 3D models. The one you wear moves, and fires every time you send a message: a bigger shot for a crit or a Vorpal. The others turn round when you point at them.",
 		"Fixed: the gun you wear sat off-centre on its card.",
