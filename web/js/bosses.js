@@ -21,13 +21,16 @@ export function weakMult(me) {
     return w?.lines.some((l) => l.startsWith('★ Weakspot')) ? 3 : 2;
 }
 
-/** What each trait's weakness or resistance changes, for its chip's hover. */
-const TRAIT = {
-    poison: ['poison', 'poison damage'],
-    crit: ['crits', 'the extra damage from crits'],
-    echo: ['echoes', 'echoes'],
-    vorpal: ['Vorpal', 'your chance of a Vorpal'],
-};
+/**
+ * TRAITS is the strip down a boss card's right edge, always in this order:
+ * the trait, its name, its icon and what a weakness or resistance changes.
+ */
+const TRAITS = [
+    ['poison', 'Poison', 'poison', 'poison damage'],
+    ['crit', 'Crits', 'crit', 'the extra damage from crits'],
+    ['echo', 'Echoes', 'echop', 'echoes'],
+    ['vorpal', 'Vorpal', 'vorpal', 'your chance of a Vorpal'],
+];
 
 /**
  * backdrop is the class for which of a variant's four backdrops (bg-1 to
@@ -100,7 +103,7 @@ export function setNodes(e, nodes) {
 }
 
 /**
- * setFacts fills a card's three boxes, each { big, small, about, cls, term }.
+ * setFacts fills a card's boxes, each { big, small, about, cls, term }.
  * A box keeps its element, so a message doesn't shut its hover.
  */
 export function setFacts(card, facts) {
@@ -117,55 +120,48 @@ export function setFacts(card, facts) {
         else tip(box, f.about);
         box.tabIndex = 0;
     });
+    while (row.children.length > facts.length) row.lastChild.remove();
 }
-
-/** traitFact is a boss's weaknesses or resistances as a box; null without any. */
-function traitFact(b, mult, weak) {
-    const ts = (weak ? b.weak : b.resist) || [];
-    if (!ts.length) return null;
-    const names = ts.map((t) => (TRAIT[t] || [t])[0]).join(', ');
-    const what = ts.map((t) => (TRAIT[t] || [t, t])[1]).join(', ');
-    return {
-        big: `${names[0].toUpperCase()}${names.slice(1)} ${weak ? `×${mult}` : '×½'}`,
-        small: weak ? 'weak to' : 'resists',
-        cls: weak ? 'bad' : '',
-        about: weak
-            ? `Against this boss: ${what} ×${mult}${mult === 3 ? ', thanks to Weakspot' : ' (×3 with Weakspot)'}.`
-            : `Against this boss: ${what} ×½. Opportunist ignores it.`,
-    };
-}
-
-const NO_WEAK = { big: 'None', small: 'no weaknesses', about: 'Nothing does extra damage to this boss.' };
-const NO_RESIST = { big: 'None', small: 'no resistances', about: 'This boss resists nothing.' };
 
 /**
- * raidRule is the raid card's third box: her special rule if she has one,
- * otherwise what she's weak to, or resists. What didn't fit goes in chips.
+ * drawTraits fills the strip: green for what she's weak to, red for what she
+ * resists (crossed out when the raid's rule turns it off), faded for normal.
  */
-export function raidRule(b, mult) {
-    const all = [
-        b.mutator_name && { big: b.mutator_name, small: 'special rule', term: 'mutator', cls: `mut mut-${b.mutator}`, about: `${b.mutator_name}: ${b.mutator_desc}` },
-        traitFact(b, mult, true),
-        traitFact(b, mult, false),
-    ].filter(Boolean);
-    setNodes($('#raid [data-weak]'), all.slice(1).map((f) => {
-        const c = nums(el('span', `m ${f.cls ? 'wk' : 'rs'}`), `${f.cls ? 'Weak' : 'Resists'}: ${f.big}`);
-        tip(c, f.about).tabIndex = 0;
-        return c;
-    }));
-    return all[0] || NO_WEAK;
+export function drawTraits(card, b, mult) {
+    const box = $('[data-traits]', card);
+    TRAITS.forEach(([trait, name, icon, what], i) => {
+        const off = b.mutator === 'instagib' && (trait === 'poison' || trait === 'echo');
+        const [cls, n, about] = off ? ['bad off', '✕', `does nothing to this boss (${b.mutator_name})`]
+            : b.weak?.includes(trait) ? ['good', `×${mult}`, `she's weak to it. ${what[0].toUpperCase()}${what.slice(1)} ×${mult}${mult === 3 ? ', thanks to Weakspot' : ' (×3 with Weakspot)'}`]
+                : b.resist?.includes(trait) ? ['bad', '×½', `she resists it. ${what[0].toUpperCase()}${what.slice(1)} ×½. Opportunist ignores it`]
+                    : ['', '×1', 'normal against this boss'];
+        let e = box.children[i];
+        if (!e) {
+            e = box.appendChild(el('div'));
+            const pic = el('img');
+            pic.src = `/sprites/items/${icon}.png`;
+            pic.alt = '';
+            e.append(pic, el('b'));
+            e.setAttribute('role', 'img');
+        }
+        e.className = cls;
+        e.lastChild.textContent = n;
+        const text = `${name}: ${about}.`;
+        if (e.dataset.tip !== text) tip(e, text).setAttribute('aria-label', text);
+    });
 }
 
-/** drawMineFacts fills your boss's boxes: weak to, resists, and where the wall is. */
-export function drawMineFacts(b, mult, threat) {
-    const n = b.idx + 1, past = n - threat.wall;
+/** drawMineFacts fills your boss's boxes: how far you are from the wall, and where it is. */
+export function drawMineFacts(b, threat) {
+    const past = b.idx + 1 - threat.wall;
+    const about = past > 0
+        ? `You're past the wall (boss ${fmt(threat.wall)}). Each boss here is an extra 20% tougher, and Vorpal kills one, not two. Every raid boss killed moves the wall on ${threat.wall_per_raid}.`
+        : `Bosses are quick up to boss ${fmt(threat.wall)}, and get much tougher after it. Every raid boss killed moves the wall on ${threat.wall_per_raid}.`;
     setFacts($('#mine'), [
-        traitFact(b, mult, true) || NO_WEAK,
-        traitFact(b, mult, false) || NO_RESIST,
-        past > 0
-            ? { big: `+${fmt(past)}`, small: `past the wall (${fmt(threat.wall)})`, term: 'wall', cls: 'past', about: `You're past the wall (boss ${fmt(threat.wall)}). Each boss here is an extra 20% tougher, and Vorpal kills one, not two. Every raid boss killed moves the wall on ${threat.wall_per_raid}.` }
-            : { big: fmt(threat.wall), small: 'the wall', term: 'wall', about: `Bosses are quick up to boss ${fmt(threat.wall)}, and get much tougher after it. Every raid boss killed moves the wall on ${threat.wall_per_raid}.` },
-    ]);
+        past > 0 ? { big: `+${fmt(past)}`, small: 'past the wall', cls: 'past' }
+            : past < 0 ? { big: fmt(-past), small: 'to go to the wall' } : { big: 'Here', small: 'this boss is the wall' },
+        { big: `Boss ${fmt(threat.wall)}`, small: 'where the wall is' },
+    ].map((f) => ({ ...f, about, term: 'wall' })));
 }
 
 /**

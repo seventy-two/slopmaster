@@ -33,7 +33,7 @@ import { knownItems, ko, lastEvent, lastHit, setKnownItems, setKo, setLastEvent,
 import { POLL_MS, logout, poll, refresh } from './api.js';
 import { effects, youEffects } from './fx.js';
 import { term, tip } from './tips.js';
-import { drawBoss, drawMineFacts, drawSources, drawTop, weakMult } from './bosses.js';
+import { drawBoss, drawMineFacts, drawSources, drawTop, drawTraits, weakMult } from './bosses.js';
 import { KO_MS, drawThreat } from './raid.js';
 import { drawPlayers } from './players.js';
 import { drawGear } from './gear.js';
@@ -104,7 +104,8 @@ export function draw(st) {
     if (me) {
         drawBoss($('#mine'), me.boss);
         nums($('#mine-num'), `No. ${fmt(me.boss.idx + 1)}`);
-        drawMineFacts(me.boss, mult, st.threat);
+        drawMineFacts(me.boss, st.threat);
+        drawTraits($('#mine'), me.boss, mult);
         drawSources(me.boss_sources || []);
         drawNextStep(me);
         drawLife(me, prev?.me);

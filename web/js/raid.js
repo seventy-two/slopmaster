@@ -5,7 +5,7 @@ import { $, clock, el, fmt, nums, timeLeft } from './util.js';
 import { ko, state } from './state.js';
 import { refresh } from './api.js';
 import { term, tip } from './tips.js';
-import { raidRule, setFacts, setNodes, setScene, backdrop } from './bosses.js';
+import { drawTraits, setFacts, setNodes, setScene, backdrop } from './bosses.js';
 
 /** The new raid boss's arrival countdown (T6), ticking each second as
  * `show(seconds left)`; the state is fetched again when she's here. */
@@ -124,7 +124,21 @@ function drawCutin(st) {
     arrivalClock(t.arrives, (n) => nums(when, `Incoming · Raid ${fmt(b.idx + 1)} · ${clock(n)}`));
 }
 
-/** drawThreat fills the raid card's boxes (its next attack, its clock, its rule) and the chips under them. */
+/** brief is a time short enough for a box: "2h 36m". */
+const brief = (secs) => timeLeft(secs).replace(/ (h|m)(in)?/g, '$1');
+
+/** rule is a line under the boxes for something special about this raid boss. */
+function rule(name, text, cls = '') {
+    const e = el('div', `bb-rule ${cls}`);
+    e.append(el('b', '', name), el('span', '', text));
+    return e;
+}
+
+/**
+ * drawThreat fills the raid card's boxes, always in the same order (its next
+ * attack, its clock, Rally, your heat), its traits, and a line for each
+ * special rule.
+ */
 export function drawThreat(st, mult) {
     const t = st.threat;
     $('#raid').classList.toggle('arriving', !!t.arrives);
@@ -140,46 +154,52 @@ export function drawThreat(st, mult) {
     const now = t.clock_stops ? Math.min(real, Math.max(t.clock_stops, t.at)) : real;
     const from = Math.round(4 - (t.tire_to - t.tire_from) / 3600);
     const life = {
-        about: `It starts to tire after ${from} hours of chat, and has no HP left at 4 hours. The clock only runs while people are chatting${paused ? ', so it has stopped until the next message' : ''}.`,
+        about: `${now < t.tire_from ? `${timeLeft(Math.ceil(t.tire_from - now))} of chat until it starts to tire. ` : ''}It starts to tire after ${from} hours of chat, and has no HP left at 4 hours. The clock only runs while people are chatting${paused ? ', so it has stopped until the next message' : ''}.`,
     };
     if (now < t.tire_from) {
-        life.big = timeLeft(Math.ceil(t.tire_from - now));
-        life.small = paused ? 'until it tires (paused)' : 'of chat until it tires';
+        life.big = brief(Math.ceil(t.tire_from - now));
+        life.small = paused ? 'paused' : 'until tired';
     } else if (now < t.tire_to) {
-        life.big = `${Math.round((100 * (now - t.tire_from)) / (t.tire_to - t.tire_from))}% gone`;
-        life.small = 'tiring';
+        life.big = `${Math.round((100 * (now - t.tire_from)) / (t.tire_to - t.tire_from))}%`;
+        life.small = 'tired';
         life.cls = 'bad';
     } else {
         life.big = 'Worn out';
-        life.small = 'the next hit kills it';
+        life.small = 'one hit left';
         life.cls = 'bad';
     }
     const attack = t.next_pct
-        ? { big: t.hp ? `${fmt(t.hp)} HP` : `${t.share}% HP`, small: `hits back at ${t.next_pct}%`, cls: 'bad', about: `When it's down to ${t.next_pct}% (the lit mark on its bar), it hits everyone who has hurt it for ${t.hp
+        ? { big: t.hp ? `${fmt(t.hp)} HP` : `${t.share}% HP`, small: `hits at ${t.next_pct}%`, cls: 'bad', about: `When it's down to ${t.next_pct}% (the lit mark on its bar), it hits everyone who has hurt it for ${t.hp
             ? `${fmt(t.hp)} hit points. It fights at level ${fmt(t.level)}, the average of everyone who fought the last one, weighted by damage. Lower levels take less.${st.me ? ` You'd take ${fmt(t.yours)}.` : ''}`
             : `${t.share}% of their HP.`}` }
-        : { big: 'None', small: 'no more attacks', about: 'It has no attacks left.' };
-    setFacts($('#raid'), [attack, life, raidRule(st.raid, mult)]);
-    const parts = [];
-    if (t.rage) parts.push(tip(el('span', 'm rage', 'Can rage'), 'Now and then it flies into a rage instead of attacking, and knocks one player out. A Shield blocks it.'));
+        : { big: 'None', small: 'attacks left', about: 'It has no attacks left.' };
+    const n = t.rally.length;
+    const rally = {
+        big: !n ? 'None' : st.me ? `+${Math.round(t.rally_bonus * 100)}%` : fmt(n),
+        small: n && !st.me ? 'rallying' : 'rally',
+        cls: n ? 'rally' : 'none',
+        about: `Rally: everyone else fighting this boss adds 10% to your raid damage, up to 50%, if they've chatted in the last hour. The extra counts as their damage. ${n ? `Now: ${t.rally.join(', ')}.` : 'Nobody is rallying now.'}`,
+    };
+    const facts = [attack, life, rally];
     // Overheat (R4): your share of the cap this window, and when it cools
     // once you've hit it.
     const heat = st.me?.heat;
-    if (heat && heat.dealt > 0 && heat.cools > real) {
-        const full = heat.dealt >= heat.cap;
-        const h = nums(el('span', full ? 'm heat hot' : 'm heat'),
-            full ? `Overheated: cools in ${timeLeft(Math.ceil(heat.cools - real))}` : `Heat ${Math.min(99, Math.floor(100 * heat.dealt / heat.cap))}%`);
-        tip(h, `Overheat: you can take at most a tenth of a raid boss (${fmt(heat.cap)} HP of this one) in any ten minutes. After that, only Vorpal, Mega Vorpal and Thunderclap hurt it until your gun cools. Your own boss still takes everything.`);
-        parts.push(h);
+    if (st.me) {
+        const on = heat && heat.dealt > 0 && heat.cools > real;
+        const full = on && heat.dealt >= heat.cap;
+        facts.push({
+            big: full ? brief(Math.ceil(heat.cools - real)) : on ? `${Math.min(99, Math.floor((100 * heat.dealt) / heat.cap))}%` : 'None',
+            small: full ? 'overheated' : 'heat',
+            cls: full ? 'bad' : on ? '' : 'none',
+            about: `Overheat: you can take at most a tenth of a raid boss${heat ? ` (${fmt(heat.cap)} HP of this one)` : ''} in any ten minutes. After that, only Vorpal, Mega Vorpal and Thunderclap hurt it until your gun cools${full ? `, in ${timeLeft(Math.ceil(heat.cools - real))}` : ''}. Your own boss still takes everything.`,
+        });
     }
-    if (t.rally.length) {
-        const r = nums(el('span', 'm rally'), st.me
-            ? `Rally +${Math.round(t.rally_bonus * 100)}%`
-            : `${t.rally.length} rallying`);
-        tip(r, `Rally: everyone else fighting this boss adds 10% to your raid damage, up to 50%, if they've chatted in the last hour. The extra counts as their damage. Now: ${t.rally.join(', ')}.`);
-        parts.push(r);
-    }
-    setNodes($('#threat'), parts);
+    setFacts($('#raid'), facts);
+    drawTraits($('#raid'), st.raid, mult);
+    const rules = [];
+    if (st.raid.mutator_name) rules.push(term(rule(st.raid.mutator_name, st.raid.mutator_desc, `mut-${st.raid.mutator}`), 'mutator'));
+    if (t.rage) rules.push(tip(rule('Can rage', 'May knock one player out. A Shield blocks it.', 'rage'), 'Now and then it flies into a rage instead of attacking, and knocks one player out. A Shield blocks it.'));
+    setNodes($('#raid [data-rules]'), rules);
     // One mark on its bar: where it next hits back.
     const bar = $('#raid [data-bar]');
     const mark = $('.mark', bar) || bar.appendChild(el('i', 'mark'));

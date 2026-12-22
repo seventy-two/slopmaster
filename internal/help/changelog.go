@@ -13,6 +13,10 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Clearer boss cards", []string{
+		"Poison, crits, echoes and Vorpal now sit down the right edge of both boss cards, always in that order: green means the boss is weak to it, red means it resists it, faded is normal. Hover or tap one for its name.",
+		"The raid boss's next attack, its clock, Rally and your heat each have their own box that never moves. A special rule gets a line of its own.",
+	}},
 	{"2026-12-22", "Small fixes", []string{
 		"The bestiary no longer counts raid bosses that got away as kills, so some of your counts may go down.",
 		"The Slop Grid's Finisher ability is now called Coup de Grâce, so it isn't confused with the Finisher, who lands the last hit on a raid boss. It works the same.",
