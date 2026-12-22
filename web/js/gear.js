@@ -62,11 +62,11 @@ function weaponTools(these) {
 
 /** miniItem is a folded bag group's line for an item: its full card on
  * hover, pinned open (with Use and Sell) on a click. */
-function miniItem(it, count) {
-    const li = tipCard(el('li', 'fold-item'), () => itemCard(it, { count }));
+function miniItem(it, count, card = () => itemCard(it, { count })) {
+    const li = tipCard(el('li', 'fold-item'), card);
     li.setAttribute('role', 'button');
     li.setAttribute('aria-expanded', 'false');
-    li.addEventListener('click', () => (pinned?.li === li ? closePin() : pinCard(li, () => itemCard(it, { count }))));
+    li.addEventListener('click', () => (pinned?.li === li ? closePin() : pinCard(li, card)));
     li.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); li.click(); }
     });
@@ -113,7 +113,7 @@ export function drawGear(me) {
         $('#slots').querySelectorAll('.vorpal-dry').forEach((d, i) => fresh[i] && d.replaceWith(fresh[i]));
     }
     drawPet(me);
-    const bag = JSON.stringify([wornAllIn, me.items.filter((i) => i !== weapon)]);
+    const bag = JSON.stringify([wornAllIn, { ...weapon, vorpal_dry: null, mega_dry: null }, me.items.filter((i) => i !== weapon)]);
     if (bag === bagShown) return;
     bagShown = bag;
     closePin(); // its item may have changed or gone
@@ -241,12 +241,13 @@ export function drawBag(me) {
     nums($('#bag-count'), loose.length ? `${fmt(loose.length)} item${loose.length === 1 ? '' : 's'}` : '');
     if (knownItems) for (const i of loose) if (!knownItems.has(i.id)) unseen.add(i.id);
     for (const id of unseen) if (!loose.some((i) => i.id === id)) unseen.delete(id);
-    if (!loose.length) {
+    const worn = me.items.find((i) => i.equipped && i.kind === 'weapon');
+    if (!loose.length && !worn) {
         bag.append(el('p', 'empty', 'Kill bosses for loot.'));
         markTabs();
         return;
     }
-    const kinds = KIND_ORDER.filter(([k]) => loose.some((i) => i.kind === k));
+    const kinds = KIND_ORDER.filter(([k]) => loose.some((i) => i.kind === k) || (k === 'weapon' && worn));
     if (!kinds.some(([k]) => k === bagTab)) bagTab = kinds[0][0];
     // What's in the tab you're looking at counts as seen.
     for (const i of loose) if (i.kind === bagTab) unseen.delete(i.id);
@@ -274,7 +275,7 @@ export function drawBag(me) {
             name.append(label, ' ', nums(el('span', 'num'), fmt(these.length)));
             head.append(name, foldButton('all', kind, label));
             bag.append(head);
-            bagGroup(bag, kind, these, isOpen('all', kind));
+            bagGroup(bag, kind, these, isOpen('all', kind), worn);
         }
         markTabs();
         return;
@@ -305,7 +306,7 @@ export function drawBag(me) {
     fold.classList.add('push');
     tabs.append(fold, toggle);
     bag.append(tabs);
-    const group = bagGroup(bag, bagTab, loose.filter((i) => i.kind === bagTab).sort(bagOrder), isOpen('tab', bagTab));
+    const group = bagGroup(bag, bagTab, loose.filter((i) => i.kind === bagTab).sort(bagOrder), isOpen('tab', bagTab), worn);
     group.setAttribute('role', 'tabpanel');
     markTabs();
 }
@@ -314,9 +315,10 @@ export function drawBag(me) {
  * bagGroup draws one kind of thing: folded, a short line each (hover for the
  * card, click to wear or sell); with full, every one a whole card with its
  * buttons, as in Season 2 (20 Dec 2026, players: "three clicks to equip
- * something").
+ * something"). The weapon you have on leads the weapons, marked Equipped
+ * (22 Dec 2026, the user), but isn't counted or sold with them.
  */
-function bagGroup(bag, kind, these, full = false) {
+function bagGroup(bag, kind, these, full = false, worn = null) {
     const group = el('div', 'bag-group');
     if (kind === 'weapon') group.append(weaponTools(these));
     // Weapons and pets are each their own; the rest stack by what they are.
@@ -329,6 +331,7 @@ function bagGroup(bag, kind, these, full = false) {
     const fresh = (same) => knownItems && same.some((i) => !knownItems.has(i.id));
     if (full) {
         const ul = el('ul', 'bag');
+        if (kind === 'weapon' && worn) ul.append(wornInBag(worn, true));
         for (const same of groups.values()) {
             const li = el('li');
             li.append(itemCard(same[0], { count: same.length, fresh: fresh(same), fold: true }));
@@ -338,6 +341,7 @@ function bagGroup(bag, kind, these, full = false) {
         bag.append(group);
     } else {
         const mini = el('ul', 'bag-mini');
+        if (kind === 'weapon' && worn) mini.append(wornInBag(worn, false));
         for (const same of groups.values()) {
             const li = miniItem(same[0], same.length);
             if (fresh(same)) li.classList.add('new');
@@ -347,6 +351,21 @@ function bagGroup(bag, kind, these, full = false) {
         bag.append(group);
     }
     return group;
+}
+
+/** wornInBag is the equipped weapon at the head of the bag's weapons, as a card or a short line. */
+function wornInBag(worn, full) {
+    // Its Vorpal counts move with every message: they stay on the main card.
+    const card = () => {
+        const c = itemCard(worn, { fold: true });
+        c.querySelectorAll('.vorpal-dry').forEach((d) => d.remove());
+        return c;
+    };
+    const li = full ? el('li') : miniItem(worn, 1, card);
+    if (full) li.append(card());
+    li.classList.add('in-hand');
+    ($('.item-name', li) || li).append(el('span', 'on-tag', 'Equipped'));
+    return li;
 }
 
 /**

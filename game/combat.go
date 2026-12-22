@@ -236,8 +236,12 @@ func OverheatCap(hp int64) int64 { return max(1, int64(float64(hp)*OverheatShare
 // The minimum hit (Season 3, R5, the user's yes): each character a person
 // (not a bot) types does at least 1/MinHitChars of the raid boss's full hit
 // points, so a newcomer's message shows on the card: 30 characters is at
-// least 0.15%. Whatever a gun does above that is unchanged.
-const MinHitChars = 20000
+// least 0.0015%. Whatever a gun does above that is unchanged.
+//
+// 20,000 -> 2,000,000 (22 Dec 2026, the user): at 20,000 it outgrew every gun
+// once bosses reached billions, and as it grows with the boss, the bosses
+// doubled without end. It's now about a tenth of a good gun's hit.
+const MinHitChars = 2_000_000
 
 // MinRaidHit is the least raid damage a person's message of chars counted
 // characters does to a raid boss of hp (as it spawned).

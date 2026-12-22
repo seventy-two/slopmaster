@@ -13,6 +13,13 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-22", "Raid damage makes sense again", []string{
+		"Raid bosses are coming back down to earth. They had been doubling in size after almost every kill, until your gun hardly mattered. From the next raid boss on, hit points are in the hundreds of millions, not billions.",
+		"The minimum damage every message does to a raid boss is much smaller, and poison no longer multiplies it. Your raid numbers are now your gun's own, close to what you do to your own boss.",
+		"Only real gun damage makes the next raid boss bigger. Vorpals take the same share of it as before.",
+		"The weapon you have equipped now comes first in your bag, marked Equipped.",
+		"Nuclear bosses have a new background.",
+	}},
 	{"2026-12-22", "Moving Mega, Mecha, Nuclear and Void bosses", []string{
 		"All 60 variants are animated now too, each with her own look: halos and golden wings, robot suits, toxic green, and horns, hoods and shadows.",
 		"They hit back with their usual attack and something extra. Mega bosses blaze with sunlight, Mecha ones fire missiles, Nuclear ones set off a mushroom cloud, and Void ones open a black hole.",

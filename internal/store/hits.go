@@ -390,6 +390,11 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	if mut == game.Berserk {
 		rd = int64(float64(rd) * game.BerserkMult)
 	}
+	gunRd := rd // what the gun did; the minimum below isn't poison's to multiply
+	resizing, err := raidResizing(tx)
+	if err != nil {
+		return err
+	}
 	// Every message counts (R5): a person's message does at least a share
 	// of the raid boss's full hit points for each character it counted.
 	if !h.Bot || h.Shadow {
@@ -397,7 +402,17 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 		if err != nil {
 			return err
 		}
-		rd = max(rd, game.MinRaidHit(full.HP, h.Chars))
+		least := game.MinRaidHit(full.HP, h.Chars)
+		if resizing {
+			least *= 100
+		}
+		rd = max(rd, least)
+	}
+	fill := 0.0 // how much of the hit is that minimum, not the gun
+	if resizing {
+		gunRd = rd
+	} else if rd > gunRd {
+		fill = 1 - float64(gunRd)/float64(rd)
 	}
 
 	// Rally (Season 2, S6): others in the fight raise your raid damage, and
@@ -410,11 +425,12 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	if rally := game.Rally(len(ralliers)); rally > 0 {
 		rallyExtra = int64(float64(rd) * rally)
 		rd += rallyExtra
+		gunRd += int64(float64(gunRd) * rally)
 	}
 
 	// Knocked out: the raid boss is out of reach until it dies (or a
 	// Medkit); the player's own boss isn't.
-	plain := rd // the message's own damage (echoes in, bites out), for Aftershock
+	plain := gunRd // the message's own damage (echoes in, bites and the minimum out), for Aftershock
 	rd += bites
 	arrived, err := raidArrived(tx, raidIdx, h.At)
 	if err != nil {
@@ -429,11 +445,11 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	// their loot luck. The hitter keeps the rest, and the killing blow.
 	// Vorpal and Thunderclap's slices are marked: they don't count towards
 	// the next boss's size (R3).
-	parts := []credit{{id: h.UserID, dmg: rd, slice: min(bites, rd)}}
+	parts := []credit{{id: h.UserID, dmg: rd, slice: min(bites, rd), fill: fill}}
 	if rallyExtra > 0 {
 		each := rallyExtra / int64(len(ralliers))
 		for _, r := range ralliers {
-			parts = append(parts, credit{id: r.id, dmg: each})
+			parts = append(parts, credit{id: r.id, dmg: each, fill: fill})
 			parts[0].dmg -= each
 		}
 	}

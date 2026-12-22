@@ -172,7 +172,7 @@ func (b Boss) Tired(age int64) Boss {
 //
 //	next = this x RaidOnTarget x damage done x RaidTargetHours / hours it lasted
 //
-// counting at most TireTo hours (of chat time, R1), kept between RaidSizeMin
+// counting RaidLeastHours at least and TireTo at most (of chat time, R1), kept between RaidSizeMin
 // and RaidSizeMax times this one. Since Season 3 (R3) the damage done is
 // counted in plain bosses of this size, so a Mecha's (x2 HP) full kill is
 // 2, and Vorpal and Thunderclap's slices are left out; the steps were x0.25
@@ -184,6 +184,9 @@ const (
 	RaidTargetHours = 3.5
 	RaidSizeMin     = 0.5
 	RaidSizeMax     = 2.0
+	// RaidLeastHours: a few minutes' burst (a Vorpal or two) isn't a pace
+	// anyone keeps up, so a quicker kill counts as this long (22 Dec 2026).
+	RaidLeastHours = 1.0
 )
 
 // NextRaidSize is how much bigger (or smaller) the next raid boss is than
@@ -192,7 +195,7 @@ const (
 // is 2). A boss that only died because it tired shrinks (B4: one 5% done
 // that fell over at 3 h 57 m used to grow x1.2).
 func NextRaidSize(age int64, done float64) float64 {
-	hours := math.Min(float64(max(age, 60))/3600, TireTo/3600)
+	hours := math.Max(RaidLeastHours, math.Min(float64(age)/3600, TireTo/3600))
 	x := RaidOnTarget * math.Max(0, done) * RaidTargetHours / hours
 	return math.Max(RaidSizeMin, math.Min(RaidSizeMax, x))
 }

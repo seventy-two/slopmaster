@@ -188,9 +188,15 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	// how long it took, and how much damage players did, in sizes of a
 	// plain boss of this size (R3, B2: a Mecha killed on time shows the
 	// players can take twice the boss), leaving out Vorpal and Thunderclap's
-	// slices (R3: luck shouldn't make the next boss bigger).
+	// slices (R3: luck shouldn't make the next boss bigger) and
+	// the minimum hit (it grows with the boss, so they doubled for ever).
 	plain := game.Raid(idx).Scaled(size).HP
 	power := max(1, size*game.NextRaidSize(age, float64(max(0, total-slices))/float64(plain)))
+	if resize, err := takeRaidResize(tx); err != nil {
+		return game.Boss{}, err
+	} else if resize > 0 {
+		power = resize
+	}
 	power = min(power, game.HPCap/(game.RaidBaseHP*4)) // never near the int64 limit, even as a Void
 	v := game.RollVariant(rng)
 	if game.StrongRaid(idx + 1) {

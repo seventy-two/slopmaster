@@ -394,6 +394,10 @@ var migrations = []string{
 	 );
 	 INSERT INTO vorpals (user, mega, best) SELECT id, 0, vorpal_dry FROM users WHERE vorpal_dry > 0;
 	 INSERT INTO vorpals (user, mega, best) SELECT id, 1, mega_dry FROM users WHERE mega_dry > 0;`,
+	// 41: the next raid boss comes back down to a size guns can take in
+	// RaidTargetHours (22 Dec 2026: ~70M gun damage an hour of chat, so
+	// 250M HP): see raid_resize.go.
+	`INSERT INTO meta (key, value) SELECT 'raid_resize', '50000' FROM raids WHERE ended IS NULL AND power > 1000000;`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via

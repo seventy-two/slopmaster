@@ -34,6 +34,9 @@ type credit struct {
 	id    string
 	dmg   int64
 	slice int64
+	// fill is how much of the rest (0 to 1) is the minimum hit topping a gun
+	// up (R5). It grows with the boss, so it doesn't size the next one either.
+	fill float64
 }
 
 // dealRaidSplit is one hit on the raid boss booked to several players (Rally,
@@ -107,8 +110,13 @@ func dealRaidHit(tx *sql.Tx, parts []credit, attacks bool, rng *rand.Rand, at ti
 		}
 		parts[0].dmg = left
 	}
-	if slice := min(parts[0].slice, parts[0].dmg); slice > 0 {
-		if _, err := tx.Exec(`UPDATE raids SET slices = slices + ? WHERE idx = ?`, slice, raidIdx); err != nil {
+	var uncounted int64 // what the next boss isn't sized on
+	for _, c := range parts {
+		slice := min(c.slice, c.dmg)
+		uncounted += slice + int64(float64(c.dmg-slice)*c.fill)
+	}
+	if uncounted > 0 {
+		if _, err := tx.Exec(`UPDATE raids SET slices = slices + ? WHERE idx = ?`, uncounted, raidIdx); err != nil {
 			return res, err
 		}
 	}

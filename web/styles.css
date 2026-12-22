@@ -460,8 +460,14 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
         linear-gradient(180deg, #10283a, #0d0b14);
 }
 .v-mecha:not(.own-art) .boss-art { filter: saturate(0.3) brightness(1.1) sepia(0.2) hue-rotate(170deg); }
-.v-nuclear::before { box-shadow: inset 0 0 26px #3fae2a, inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+/* A mushroom cloud over a ruined city: her head comes up to the cap. */
+.v-nuclear::before {
+    image-rendering: pixelated;
+    background: #0a1c0c url("sprites/bg-nuclear.png") 50% 38% / cover no-repeat;
+    box-shadow: inset 0 0 20px rgb(63 174 42 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
 .v-nuclear .boss-art { filter: drop-shadow(0 0 6px #7cff3a) saturate(1.3); }
+.v-nuclear.own-art :is(.boss-art, .boss-anim) { filter: drop-shadow(0 0 1px #0a1c0c) drop-shadow(0 0 5px rgb(124 255 58 / 0.7)); }
 .v-void::before {
     background:
         radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px),
@@ -1347,6 +1353,14 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .bagtabs.all { justify-content: flex-end; }
 .bag-kind { font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); margin: 12px 0 6px; }
 .bag-kind:first-of-type { margin-top: 0; }
+/* The weapon you have on, first among the bag's weapons. */
+.in-hand > .item, .bag-mini .fold-item.in-hand {
+    outline: 2px solid var(--accent-2); outline-offset: -2px;
+    background-image: linear-gradient(135deg, color-mix(in srgb, var(--accent-2) 24%, transparent), transparent 70%);
+}
+.on-tag { font: 9px "Silkscreen", monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-2); margin-left: 8px; white-space: nowrap; }
+.bag-mini .fold-item.in-hand { grid-column: 1 / -1; }
+.fold-item .on-tag { margin-left: auto; }
 .bag-kind .num { color: var(--accent); }
 .bag-kind { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bag-kind .bag-fold { font: inherit; font-size: 10px; letter-spacing: 0.06em; padding: 2px 8px; min-height: 0; }

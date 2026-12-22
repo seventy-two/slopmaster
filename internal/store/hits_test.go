@@ -2,6 +2,7 @@ package store
 
 import (
 	"math"
+	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
@@ -246,12 +247,12 @@ func TestMutators(t *testing.T) {
 	})
 }
 
-// TestMinimumHit (R5): a person's message does at least 1/20,000 of the raid
+// TestMinimumHit (R5): a person's message does at least 1/2,000,000 of the raid
 // boss's full hit points a character, however weak their gun; a bot's
 // doesn't, and a strong gun is unchanged.
 func TestMinimumHit(t *testing.T) {
 	s := openTestStore(t)
-	_, err := s.db.Exec(`UPDATE raids SET power = 1000 WHERE idx = 0`) // 5 million HP
+	_, err := s.db.Exec(`UPDATE raids SET power = 100000 WHERE idx = 0`) // 500 million HP
 	require.NoError(t, err)
 	_, _, boss, err := currentRaid(s.db)
 	require.NoError(t, err)
@@ -259,10 +260,34 @@ func TestMinimumHit(t *testing.T) {
 	bot := hit(2, "bot", 30)
 	bot.Bot = true
 	require.NoError(t, s.Apply([]ingest.Hit{hit(1, "a", 30)}, ingest.Cursor{}))
-	assert.Equal(t, int64(7500), raidDealt(t, s, 0, "a"), "0.15% of the boss")
+	assert.Equal(t, int64(7500), raidDealt(t, s, 0, "a"), "0.0015% of the boss")
 	require.NoError(t, s.Apply([]ingest.Hit{bot}, ingest.Cursor{}))
 	assert.Less(t, raidDealt(t, s, 0, "bot"), int64(7500), "bots hit as their guns do")
 	assert.Less(t, ladderDealt(t, s, "a"), int64(7500), "your own boss takes your gun's damage")
+	var uncounted int64
+	require.NoError(t, s.db.QueryRow(`SELECT slices FROM raids WHERE idx = 0`).Scan(&uncounted))
+	assert.InDelta(t, 7500-ladderDealt(t, s, "a"), uncounted, 60, "the minimum doesn't size the next boss, the gun does")
+}
+
+// TestRaidResize (22 Dec 2026): the boss that's up keeps the old minimum, the
+// next one gets the size that was waiting, once.
+func TestRaidResize(t *testing.T) {
+	s := openTestStore(t)
+	_, err := s.db.Exec(`UPDATE raids SET power = 1000 WHERE idx = 0`) // 5 million HP
+	require.NoError(t, err)
+	require.NoError(t, setMeta(s.db, raidResizeKey, "50"))
+	require.NoError(t, s.Apply([]ingest.Hit{hit(1, "a", 30)}, ingest.Cursor{}))
+	assert.Equal(t, int64(7500), raidDealt(t, s, 0, "a"), "the old minimum")
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	require.NoError(t, dealRaid(tx, "a", 5_000_000, rand.New(rand.NewPCG(1, 1)), t0))
+	require.NoError(t, tx.Commit())
+	var power float64
+	require.NoError(t, s.db.QueryRow(`SELECT power FROM raids WHERE idx = 1`).Scan(&power))
+	assert.Equal(t, 50.0, power)
+	on, err := raidResizing(s.db)
+	require.NoError(t, err)
+	assert.False(t, on)
 }
 
 // TestMidasCharmPaysACharacter (R12): the Midas Charm pays a slopcoin for
