@@ -245,7 +245,7 @@ func helpBosses() Section {
 		List(
 			say("Weak to: %s× the poison, echoes, extra crit damage or Vorpal chance (%s× with Weakspot).", fmt.Sprintf("%g", game.WeakMult), fmt.Sprintf("%g", game.WeakspotMult)),
 			"Resists: half of it. Opportunist ignores resistances.",
-			say("For example: Vorpal is %s a message against a boss weak to it, and %s against one that resists it.", oneIn(game.VorpalChance*game.WeakMult), oneIn(game.VorpalChance*game.ResistMult)),
+			say("Vorpal: hits both bosses at once, so its chance counts both. If either is weak to it, that's %s a message; if either resists it, %s. One of each is %s. Two the same count once.", oneIn(game.VorpalChance*game.WeakMult), oneIn(game.VorpalChance*game.ResistMult), oneIn(game.VorpalChance*game.VorpalMult(game.WeakMult, game.ResistMult))),
 		),
 		P("Any boss can also turn up as a variant, with more hit points and better drops. Every %s raid boss is always a Mecha, Nuclear or Void.", "sixth"),
 		Table([]string{"Variant", "Chance", "Hit points", "Drop luck"}, variants),

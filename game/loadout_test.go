@@ -45,3 +45,12 @@ func TestTraitsForLoadouts(t *testing.T) {
 	assert.Equal(t, 2.0, tr.MultFor(TraitCrit, Loadout{Analyser: true}))
 	assert.Equal(t, 3.0, tr.MultFor(TraitEcho, Loadout{Analyser: true, Weakspot: true}))
 }
+
+func TestVorpalMult(t *testing.T) {
+	for _, c := range []struct{ raid, own, want float64 }{
+		{1, 1, 1}, {2, 1, 2}, {1, 0.5, 0.5}, {3, 0.5, 1.5}, {0.5, 3, 1.5}, {2, 0.5, 1},
+		{3, 3, 3}, {0.5, 0.5, 0.5}, // the same on both counts once
+	} {
+		assert.InDelta(t, c.want, VorpalMult(c.raid, c.own), 1e-9, "%g and %g", c.raid, c.own)
+	}
+}

@@ -282,6 +282,15 @@ const (
 	MegaVorpalDryFull = 300
 )
 
+// VorpalMult is what the two bosses' weaknesses and resistances (raid, own:
+// each a Mult) do to the one chance of a Vorpal, which hits both (22 Dec
+// 2026, the user: a Vorpal used to land on either alone). A weakness and a
+// resistance multiply, so x3 and x0.5 are x1.5. The same on both counts
+// once: x3 twice would be x9, and Analyser gives you that at will.
+func VorpalMult(raid, own float64) float64 {
+	return max(1, raid, own) * min(1, raid, own)
+}
+
 // VorpalPower is how strong a Vorpal (or Mega Vorpal) is after dry messages
 // without one: 1 up to the average wait, then in step with it and no upper
 // limit (a Vorpal at 400 is 2, a Mega at 600; 22 Dec 2026, the user).

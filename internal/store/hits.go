@@ -291,7 +291,20 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	}
 
 	// Vorpal: the player's own boss and the next die outright (past the
-	// wall: just the one), and the raid boss loses a quarter.
+	// wall: just the one), and the raid boss loses a quarter. One roll for
+	// both, its chance going by both bosses' traits; by your own's alone
+	// while the raid boss is out of reach (knocked out, or not here yet) or
+	// its Arena rules Vorpal out.
+	arrived, err := raidArrived(tx, raidIdx, h.At)
+	if err != nil {
+		return err
+	}
+	odds := func(onRaid bool) float64 {
+		if !onRaid || vit.out || !arrived {
+			return lm(game.TraitVorpal)
+		}
+		return game.VorpalMult(rm(game.TraitVorpal), lm(game.TraitVorpal))
+	}
 	vorpalOf := func(l game.Loadout) float64 {
 		edge := 0.0
 		if fx[game.EffectVorpal] > 0 {
@@ -300,10 +313,9 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 		return l.VorpalOdds(edge)
 	}
 	vorpalChance, raidChance := vorpalOf(lo), vorpalOf(lr)
-	// One roll each, checked against each boss's own chance.
-	vr := rng.Float64()
-	raidVorpal := raidChance > 0 && vr < raidChance*rm(game.TraitVorpal)
-	ladderVorpal := vorpalChance > 0 && vr < vorpalChance*lm(game.TraitVorpal)
+	vr, vm := rng.Float64(), odds(raidChance > 0)
+	raidVorpal := raidChance > 0 && vr < raidChance*vm
+	ladderVorpal := vorpalChance > 0 && vr < vorpalChance*vm
 	vorpal := raidVorpal || ladderVorpal
 	// Mega Vorpal: six of your bosses (two past the wall) and half the raid
 	// boss.
@@ -311,8 +323,9 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	if lo.MegaVorpal {
 		mr = rng.Float64()
 	}
-	raidMega := lr.MegaVorpal && mr < lr.MegaOdds()*rm(game.TraitVorpal)
-	megaVorpal := mr < lo.MegaOdds()*lm(game.TraitVorpal)
+	mm := odds(lr.MegaVorpal)
+	raidMega := lr.MegaVorpal && mr < lr.MegaOdds()*mm
+	megaVorpal := mr < lo.MegaOdds()*mm
 	// A long dry streak makes them stronger (22 Dec 2026, the user).
 	power, megaPower := 1.0, 1.0
 	if vorpal || megaVorpal || raidMega {
@@ -473,10 +486,6 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	// Medkit); the player's own boss isn't.
 	plain := gunRd // the message's own damage (echoes in, bites and the minimum out), for Aftershock
 	rd += bites
-	arrived, err := raidArrived(tx, raidIdx, h.At)
-	if err != nil {
-		return err
-	}
 	if vit.out || !arrived { // or the next raid boss isn't here yet (T6)
 		rd, plain, rallyExtra = 0, 0, 0
 	}

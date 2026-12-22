@@ -135,6 +135,8 @@ export function drawTraits(card, b, mult) {
             : b.weak?.includes(trait) ? ['good', `×${mult}`, `she's weak to it. ${what[0].toUpperCase()}${what.slice(1)} ×${mult}${mult === 3 ? ', thanks to Weakspot' : ' (×3 with Weakspot)'}`]
                 : b.resist?.includes(trait) ? ['bad', '×½', `she resists it. ${what[0].toUpperCase()}${what.slice(1)} ×½. Opportunist ignores it`]
                     : ['', '×1', 'normal against this boss'];
+        // A Vorpal hits both bosses at once, so its chance counts both.
+        const both = trait === 'vorpal' ? ' A Vorpal hits both bosses, so its chance counts them both.' : '';
         let e = box.children[i];
         if (!e) {
             e = box.appendChild(el('div'));
@@ -146,7 +148,7 @@ export function drawTraits(card, b, mult) {
         }
         e.className = cls;
         e.lastChild.textContent = n;
-        const text = `${name}: ${about}.`;
+        const text = `${name}: ${about}.${both}`;
         if (e.dataset.tip !== text) tip(e, text).setAttribute('aria-label', text);
     });
 }

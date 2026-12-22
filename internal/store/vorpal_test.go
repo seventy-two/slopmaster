@@ -303,3 +303,55 @@ func TestDryMegaVorpal(t *testing.T) {
 		require.True(t, found, "dry %d", c.dry)
 	}
 }
+
+// TestVorpalHitsBoth (22 Dec 2026, the user): a Vorpal hits the raid boss and
+// your own together, at the odds of both bosses' traits; knocked out, only
+// your own boss's count. A message's rolls don't change with the bosses, so
+// the same odds make the very same messages Vorpals.
+func TestVorpalHitsBoth(t *testing.T) {
+	const n = 120
+	run := func(raid, own game.Traits, out bool) (procs []int) {
+		s := openTestStore(t)
+		wearNew(t, s, "a", weapon(0, true, "vorpal"))
+		// A knockout would end Vorpal Edge.
+		require.NoError(t, startEffect(s.db, "a", game.EffectShield, t0))
+		require.NoError(t, startEffect(s.db, "a", game.EffectVorpal, t0))
+		_, err := s.db.Exec(`UPDATE effects SET until = until * 2`) // the whole test
+		require.NoError(t, err)
+		hp := 100
+		if out {
+			hp = 0
+		}
+		for i := 1; i <= n; i++ {
+			_, err := s.db.Exec(`UPDATE raids SET traits = ?, dmg = 0 WHERE ended IS NULL`, raid.Encode())
+			require.NoError(t, err)
+			_, err = s.db.Exec(`UPDATE users SET ladder = 30, ladder_dmg = 0, ladder_traits = ?, vorpal_dry = 0, out = ?, hp = ?, hp_at = ? WHERE id = 'a'`, own.Encode(), out, hp, t0.Unix())
+			require.NoError(t, err)
+			require.NoError(t, s.Apply([]ingest.Hit{hit(uint64(i), "a", 1)}, ingest.Cursor{}))
+			var v bool
+			var rd int64
+			require.NoError(t, s.db.QueryRow(`SELECT vorpal, raid FROM hits WHERE user = 'a' AND kind = 'hit' ORDER BY id DESC LIMIT 1`).Scan(&v, &rd))
+			if !v {
+				require.Equal(t, 31, ladderOf(t, s, "a"), "still on the same boss")
+				continue
+			}
+			procs = append(procs, i)
+			require.Equal(t, 32, ladderOf(t, s, "a"), "your own boss dies")
+			if out {
+				require.Zero(t, rd)
+			} else {
+				require.Greater(t, rd, int64(100), "and the raid boss is hit")
+			}
+		}
+		return procs
+	}
+	weak := game.Traits{Weak: []game.Trait{game.TraitVorpal}}
+	resist := game.Traits{Resist: []game.Trait{game.TraitVorpal}}
+	none := game.Traits{}
+	plain, double := run(none, none, false), run(weak, none, false)
+	require.NotEmpty(t, plain)
+	assert.Greater(t, len(double), len(plain), "a weak raid boss makes them likelier for both")
+	assert.Subset(t, double, plain)
+	assert.Equal(t, plain, run(weak, resist, false), "x2 and x0.5 are x1")
+	assert.Equal(t, plain, run(weak, none, true), "knocked out, the raid boss's weakness doesn't count")
+}
