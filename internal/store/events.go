@@ -35,6 +35,7 @@ type EventView struct {
 	Text  string `json:"text"`
 	Short string `json:"short,omitempty"` // the page's feed line, if it has one
 	At    int64  `json:"at"`
+	Mine  bool   `json:"mine,omitempty"` // it happened to the viewer (State only)
 	who   string // ",id,id,": who it happened to
 }
 

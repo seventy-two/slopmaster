@@ -83,4 +83,17 @@ export function timeLeft(secs) {
     const m = Math.ceil(secs / 60);
     return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 }
+
+/**
+ * syncLoops puts every looping CSS animation (the glow round an Ultimate, the
+ * shine) on one clock, the page's. A card rebuilt by a redraw then carries on
+ * where the old one was instead of starting its glow again. Call it after
+ * rebuilding part of the page; paused loops (html.still) are left alone.
+ */
+export function syncLoops() {
+    for (const a of document.getAnimations?.() || []) {
+        if (a.animationName && a.playState === 'running' && a.startTime !== 0
+            && a.effect.getTiming().iterations === Infinity) a.startTime = 0;
+    }
+}
 export function live() { return document.visibilityState === 'visible'; }

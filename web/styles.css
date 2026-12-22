@@ -255,7 +255,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
         display: flex; flex-direction: column; gap: 12px;
         position: sticky; top: 12px; max-height: calc(100vh - 24px);
     }
-    .side > #feed { order: -1; flex: 0 100 auto; min-height: 200px; display: flex; flex-direction: column; }
+    .side > #feed { order: -1; flex: 0 100 auto; min-height: clamp(200px, 34vh, 520px); display: flex; flex-direction: column; }
     .side > #feed .feed-body {
         flex: 0 1 auto; min-height: 0; overflow: auto;
         margin-right: -10px; padding-right: 10px;
@@ -287,7 +287,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap:
     .side > #feed:not(:has(.feed-body li:not(.empty))),
     .side > #exchange:not(:has(#listings > li)) { min-height: 0; flex-shrink: 0; }
     /* With Recent empty, the shop has its room. */
-    .side:has(#hits > li.empty):not(:has(#events > li, #kills > li)) > #shop .shop { max-height: none; }
+    .side:has(#news > li.empty, #hits > li.empty) > #shop .shop { max-height: none; }
     /* A list with more below fades out at the bottom edge (markMore). */
     .side .more { mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
     .side .shop { grid-template-columns: 1fr; }
@@ -821,11 +821,20 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 .bagtabs.feed-tabs { margin: -4px 0; padding: 0; border: 0; flex-wrap: nowrap; }
 .bagtabs.feed-tabs button { padding: 4px 8px; }
 .bagtabs.feed-tabs[hidden] { display: none; }
-/* The You tab: everything that happened to you, newest first. */
-.timeline .tl { min-width: 0; overflow-wrap: anywhere; }
-.timeline .tl-hour .tl > span { font-weight: 700; }
+/* The You tab: everything that happened to you, newest first, under a
+   heading an hour with its raid damage. */
+.timeline .body { min-width: 0; overflow-wrap: anywhere; }
 .timeline .drop-thing { color: var(--ink); }
-.timeline .drops { font-size: 13px; color: var(--muted); margin-top: 1px; }
+.timeline .drops { color: var(--muted); }
+.timeline div.drops { font-size: 13px; }
+.feed li.tl-hour {
+    display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: baseline; padding: 6px 8px; margin: 8px 0 2px; border: 0;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 16%, transparent), transparent), var(--inset);
+}
+.feed li.tl-hour:first-child { margin-top: 0; }
+.tl-hour .hr { color: var(--accent); font-weight: 700; }
+.tl-hour .sub { grid-column: 1 / -1; }
+.tl-hour .sub:empty { display: none; }
 #timeline-more { width: 100%; margin: 8px 0 2px; }
 .feed-h { margin: 14px 0 2px; }
 .feed-h:first-of-type { margin-top: 0; }
@@ -944,9 +953,6 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .forge-opt.no { opacity: 0.45; }
 .forge-opt.no .fo-price { color: var(--muted); font-size: 13px; }
 /* Raid awards on a kill in Recent (M2). */
-.feed .awards { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 12px; color: var(--muted); margin-top: 1px; }
-.feed .awards .aw { min-width: 0; overflow-wrap: anywhere; }
-.feed .awards .award { color: var(--accent); text-transform: uppercase; font-size: 11px; letter-spacing: 0.03em; white-space: nowrap; }
 /* A new raid boss on its way (a minute after a kill): the countdown, and the boss faded in. */
 /* A new raid boss on her way (the minute after a kill, U5): a fighting-game
    cut-in fills the boss's place. First the dead boss greys out under a K.O.
@@ -1014,23 +1020,35 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 #mine-num.past-wall { color: var(--rage); }
 .rage-tag { color: var(--rage); font-weight: 700; }
 .rage-tag { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
-/* Recent's boss attacks (U15): plain, the boss's name in her colour; red
-   and bold only when the line is about you. */
-.feed .ev { min-width: 0; }
-.feed .ev-attack .ev { color: var(--muted); }
-.feed .ev-me .ev { color: var(--hp); font-weight: 700; }
-.feed .ev-me .bname { color: inherit; }
-.feed .ev-icon { font-variant-emoji: text; }
-.feed .ev-run summary { display: inline; cursor: pointer; list-style: none; }
-.feed .ev-run summary::-webkit-details-marker { display: none; }
-.feed .ev-run summary::after { content: " +"; font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); }
-.feed .ev-run[open] summary::after { content: " –"; }
-.feed .ev-run { display: inline; }
-.feed .ev-run .ev-one { font-size: 13px; padding-left: 12px; }
+/* News: a mark for the kind, what happened, and when. Red only when it hurt
+   you; a raid boss's end has a wash behind it, as it closes a fight. */
+.news .row { justify-content: flex-start; }
+.news .mark { flex: none; width: 16px; text-align: center; color: var(--muted); font-variant-emoji: text; line-height: 1.4; }
+.news .body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.news .k-knockout .mark, .news .k-rage .mark { color: var(--rage); }
+.news .k-revive .mark { color: var(--poison); }
+.news .k-raid .mark { color: var(--accent); }
+.news .k-raid { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 16%, transparent), transparent); }
+.news .hurt .mark, .news .hurt > .body > .sub, .news .hurt > .body > .fold > summary, .news .ev-one.hurt { color: var(--hp); }
+.news .k-knockout.hurt .body { color: var(--hp); font-weight: 700; }
+.news .drops { font-size: 13px; }
+.feed .fold { font-size: 13px; color: var(--muted); }
+.feed .fold summary { cursor: pointer; list-style: none; }
+.feed .fold summary::-webkit-details-marker { display: none; }
+.feed .fold summary::after { content: " +"; font: 11px "Silkscreen", monospace; color: var(--accent); }
+.feed .fold[open] summary::after { content: " –"; }
+.feed .fold > div { padding: 2px 0 0 10px; }
+.feed .fold .award { color: var(--accent); }
+.feed-note { margin: 2px 0 4px; font-size: 13px; color: var(--muted); }
+.feed .cname.me { color: var(--accent-2); }
+.feed .hot-tag { color: var(--rage); font-weight: 700; }
+.feed time.n { min-width: 26px; text-align: right; flex: none; }
 /* Her line, under a knockout or rage. */
 .feed .said { font: 14px "DotGothic16", "Petrov Sans", sans-serif; font-weight: 400; color: var(--muted); margin-top: 1px; }
 /* On light steel the bright red is too pale to read: the weakness's dark red. */
-@media (prefers-color-scheme: light) { .feed .ev-me .ev { color: var(--weak); } }
+@media (prefers-color-scheme: light) {
+    .news .hurt .mark, .news .hurt > .body > .sub, .news .hurt > .body > .fold > summary, .news .ev-one.hurt, .news .k-knockout.hurt .body { color: var(--weak); }
+}
 
 .player-list .plife { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: 2px 0; }
 .player-list .plevel { font-family: "Silkscreen", monospace; font-size: 11px; color: var(--accent); flex: none; }
@@ -1452,7 +1470,6 @@ html.still :is(.item.r6, .item.r7, .item.r8, .item.r9)::after { animation: none;
 .extract-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
 .extract-list .chip { cursor: pointer; font: inherit; font-size: 13px; }
 .help-you { color: var(--accent-2); font-weight: 700; }
-.feed .kills .sub { color: var(--muted); font-size: 12px; }
 /* Logged out on a wide screen: the players list as the middle column, the window's height. */
 @media (min-width: 1260px) {
     .layout:has(> main.guest) { grid-template-columns: minmax(0, 1fr) 300px 330px; }

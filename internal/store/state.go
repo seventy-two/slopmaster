@@ -84,8 +84,11 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	if user != "" {
 		st.Threat.RallyBonus = game.Rally(len(st.Threat.Rally))
 	}
-	if st.Events, err = s.events(`WHERE kind != 'exchange' ORDER BY id DESC LIMIT 12`); err != nil {
+	if st.Events, err = s.events(`WHERE kind != 'exchange' ORDER BY id DESC LIMIT 30`); err != nil {
 		return nil, err
+	}
+	for i := range st.Events {
+		st.Events[i].Mine = user != "" && strings.Contains(st.Events[i].who, ","+user+",")
 	}
 	if st.Exchange, err = s.exchange(user, now); err != nil {
 		return nil, err
@@ -144,7 +147,7 @@ func (s *Store) State(user string, now time.Time) (*State, error) {
 	}
 	rows.Close()
 
-	if st.Kills, err = s.kills(`ORDER BY k.id DESC LIMIT 30`); err != nil {
+	if st.Kills, err = s.kills(`ORDER BY k.id DESC LIMIT 60`); err != nil {
 		return nil, err
 	}
 	if user != "" {

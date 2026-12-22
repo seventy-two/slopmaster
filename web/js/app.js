@@ -19,12 +19,12 @@
  *   gear.js     your worn gear and the bag
  *   you.js      the You card: life, adrenaline, pet, finds, jobs, tips
  *   market.js   the shop, the Melting Pot and the Slop Exchange
- *   feed.js     Recent: boss events, kills and hits
+ *   feed.js     Recent: the News, Chat and You tabs
  *   page.js     phone tabs, the HUD strip, title, favicon, logo
  *   help.js     the Help and Changes views, and switching views
  *   season.js   the Season tab and the bestiary
  */
-import { $, el, fmt, live, nums } from './util.js';
+import { $, el, fmt, live, nums, syncLoops } from './util.js';
 import { knownItems, ko, lastEvent, lastHit, setKnownItems, setKo, setLastEvent, setLastHit, setState, state } from './state.js';
 import { POLL_MS, logout, poll, refresh } from './api.js';
 import { effects, youEffects } from './fx.js';
@@ -56,6 +56,7 @@ function changed(key, data) {
 export function render(st) {
     const y = scrollY;
     draw(st);
+    syncLoops();
     if (scrollY !== y) scrollTo(scrollX, y);
 }
 

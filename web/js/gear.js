@@ -1,5 +1,5 @@
 /** Your gear: the worn weapon and pet, and the bag with its tabs and folds. */
-import { $, confirmTwice, el, fmt, nums } from './util.js';
+import { $, confirmTwice, el, fmt, nums, syncLoops } from './util.js';
 import { knownItems, state } from './state.js';
 import { act } from './api.js';
 import { toast } from './fx.js';
@@ -153,6 +153,7 @@ export const unseen = new Set();
  * open on a click.
  */
 export function drawBag(me) {
+    queueMicrotask(syncLoops); // once it's built: the cards' glows carry on
     const bag = $('#bag');
     bag.replaceChildren();
     // Only kinds the bag draws: anything else would be counted but invisible.
