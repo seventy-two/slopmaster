@@ -443,32 +443,27 @@ h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 400; color: var(--accent-
 }
 
 /* Variants change the frame, not the girl (U4): Mega a gold frame with a
-   crown and a bigger picture, Mecha a HUD scan grid, Nuclear a green aura,
+   crown and a bigger picture, Mecha a robot hangar, Nuclear a green aura,
    Void a starfield. A variant without art of its own also tints the picture
    (Mecha cold, Void an inverted silhouette); one with its own art is shown
    as drawn. */
 .v-mega { --vc: #f5c542; } .v-mecha { --vc: #7fd3ff; } .v-nuclear { --vc: #7cff3a; } .v-void { --vc: #a64dff; }
 .sprite[class*="v-"]::before { border-color: var(--vc); }
 /* Painted backdrops (22 Dec 2026): her own scene (240x176, feet at the
-   bottom, the middle 80 columns made to be seen), a gold hall for a Mega.
+   bottom, the middle 80 columns made to be seen), a gold hall for a
+   Mega, a robot hangar for a Mecha.
    Whole-number sizes keep the pixels square. */
-.sprite.scene::before, .v-mega::before {
+.sprite.scene::before, .v-mega::before, .v-mecha::before {
     image-rendering: pixelated;
     background: #0d0b14 var(--scene) 50% 100% / 240px 176px no-repeat;
 }
 .v-mega::before { --scene: url("sprites/bg-mega.png"); background-color: #3a1a08; }
-@container (min-width: 460px) { .boss-card > .boss > .sprite:is(.scene, .v-mega)::before { background-size: 480px 352px; } }
-@media (min-width: 1260px) { .guest .boss-card > .boss > .sprite:is(.scene, .v-mega)::before { background-size: 720px 528px; } }
+.v-mecha::before { --scene: url("sprites/bg-mecha.png"); }
+@container (min-width: 460px) { .boss-card > .boss > .sprite:is(.scene, .v-mega, .v-mecha)::before { background-size: 480px 352px; } }
+@media (min-width: 1260px) { .guest .boss-card > .boss > .sprite:is(.scene, .v-mega, .v-mecha)::before { background-size: 720px 528px; } }
 .v-mega::before { box-shadow: inset 0 0 0 2px #7a5a00, inset 0 0 22px #f5c542; }
 .v-mega .boss-art { width: 146px; height: 146px; bottom: 4px; }
 .sprite .crown { position: absolute; left: 50%; top: -12px; width: 36px; height: 18px; transform: translateX(-50%); shape-rendering: crispEdges; z-index: 1; }
-.v-mecha::before {
-    background:
-        linear-gradient(rgb(127 211 255 / 0.18) 1px, transparent 1px) 0 0 / 100% 6px,
-        linear-gradient(90deg, transparent 48%, rgb(127 211 255 / 0.3) 50%, transparent 52%),
-        radial-gradient(ellipse 70% 55% at 50% 62%, rgb(127 211 255 / 0.35), transparent 72%),
-        linear-gradient(180deg, #10283a, #0d0b14);
-}
 .v-mecha:not(.own-art) .boss-art { filter: saturate(0.3) brightness(1.1) sepia(0.2) hue-rotate(170deg); }
 /* A mushroom cloud over a ruined city: her head comes up to the cap. */
 .v-nuclear::before {

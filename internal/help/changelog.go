@@ -14,7 +14,7 @@ type ChangeEntry struct {
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
 	{"2026-12-22", "Every boss has her own backdrop", []string{
-		"Each boss now stands in a scene painted for her, instead of plain stripes. Mega bosses get a golden throne hall.",
+		"Each boss now stands in a scene painted for her, instead of plain stripes. Mega bosses get a golden throne hall. Mecha bosses stand in a hangar with a giant robot behind them.",
 	}},
 	{"2026-12-22", "A new bag", []string{
 		"The whole bag is on one page now, with no tabs. Your weapons are a table, so you can compare them at a glance, and everything else is in short lists.",
