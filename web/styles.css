@@ -884,10 +884,11 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
 .icon.gun.playing { opacity: 0; } /* a canvas plays over it (gunart.js) */
 /* The left end fades, so a shot leaves the picture rather than being cut off. */
 .gun-anim { position: absolute; pointer-events: none; z-index: 2; max-width: none; image-rendering: pixelated; image-rendering: crisp-edges;
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 14%); mask-image: linear-gradient(to right, transparent, #000 14%); }
-/* Room in front of the worn gun for its shots (the card clips at its edge). */
-.item.worn .vart:has(.icon.gun) { position: relative; margin-left: 46px; }
-@media (min-width: 1500px) { .item.worn .vart:has(.icon.gun) { margin-left: 70px; } }
+    -webkit-mask-image: linear-gradient(to right, transparent 10%, #000 22%); mask-image: linear-gradient(to right, transparent 10%, #000 22%); }
+/* The worn gun sits centred in its part of the card, with room each side for its shots. */
+.item.worn .vart:has(.icon.gun) { position: relative; margin: 0 23px; }
+@media (min-width: 1500px) { .item.worn .vart:has(.icon.gun) { margin: 0 35px; } }
+@media (max-width: 700px) { .item.worn .vart:has(.icon.gun) { align-self: center; } }
 .item.worn .icon { width: 96px; height: 96px; } /* the worn pet at 3x */
 /* The worn gun at 3x. The three-quarter guns fill rows 7-57 of their 64 px
    square, so the box is 64:50 at a whole-number scale: only the empty rows
@@ -1437,7 +1438,7 @@ footer { max-width: var(--page); margin: 0 auto; padding: 8px 16px 32px; color: 
     }
     /* The worn weapon across the whole card: picture, text, slots. */
     .item.wide.vs { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 18px; }
-    .item.wide .vart { align-self: start; padding-top: 18px; }
+    .item.wide .vart { align-self: center; }
 }
 /* Slots stay pinned to the right at every width (21 Dec 2026, the user). */
 /* Mid widths: a smaller gun so the text keeps its room. */

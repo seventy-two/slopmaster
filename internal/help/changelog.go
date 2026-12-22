@@ -15,6 +15,7 @@ type ChangeEntry struct {
 var Changelog = []ChangeEntry{
 	{"2026-12-22", "3D guns, artefacts on show, a quick Medkit", []string{
 		"All 16 guns are redrawn from new 3D models. The one you wear moves, and fires every time you send a message: a bigger shot for a crit or a Vorpal. The others turn round when you point at them.",
+		"Fixed: the gun you wear sat off-centre on its card.",
 		"The Players list shows which artefacts everyone has running. Point at one for its name and when it ends.",
 		"Knocked out with a Medkit in your bag? There's a button for it next to your hit points.",
 	}},
