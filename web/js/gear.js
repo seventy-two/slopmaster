@@ -99,8 +99,8 @@ export function drawGear(me) {
     drawBag(me);
 }
 
-/** How many tiers behind the worn gun is before a Gold Kit is suggested: fewer with one in the bag. */
-const BEHIND = 10, BEHIND_WITH_KIT = 5;
+/** How many tiers behind the worn gun is before a Gold Kit is suggested. */
+const BEHIND = 10;
 
 /**
  * drawRetune says, over a worn gun well behind the ladder, that a Gold
@@ -112,7 +112,7 @@ export function drawRetune(st) {
     const kits = me.items.filter((i) => i.thing === 'gold' && !i.why);
     const t = gun?.retune;
     const sold = st.shop.find((s) => s.thing === 'gold' && !s.deal);
-    const show = !!t && t.boss - gun.tier >= (kits.length ? BEHIND_WITH_KIT : BEHIND) && !!(kits.length || sold);
+    const show = !!t && t.boss - gun.tier >= BEHIND && !!(kits.length || sold);
     p.hidden = !show;
     if (!show) return;
     const poor = !kits.length && me.slopcoin < sold.price;

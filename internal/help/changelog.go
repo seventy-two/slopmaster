@@ -13,6 +13,9 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-23", "Fewer nudges", []string{
+		"\"Gun falling behind\" now only shows when your gun is 10 or more tiers behind your boss. It used to show from 5 if you had a Gold Upgrade Kit.",
+	}},
 	{"2026-12-23", "The Slopmaster Wiki", []string{
 		"There's a new Wiki tab. It explains how everything works in more detail than Help, with tips, examples and a glossary, and you can search it.",
 		"Anyone who's logged in can edit any page or write a new one. Every old version is kept, so nothing can be lost.",
