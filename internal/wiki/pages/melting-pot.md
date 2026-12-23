@@ -7,7 +7,7 @@ summary: Turn a bag full of spares into better chests.
 
 ## How it works
 
-1. Press **Pot** on something in your bag. Nothing comes back out.
+1. Press **Pot** on something in your bag. For a stack, choose one, all but one, or all of them. Nothing comes back out.
 2. Watch the track. The gold chest is the one you'd get now.
 3. Press **Melt** when you're happy.
 

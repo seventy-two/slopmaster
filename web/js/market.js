@@ -42,14 +42,15 @@ function potDialog(it, count) {
     const p = potOf(it.kind) || { points: 0, tiers: [] };
     d.replaceChildren(el('h2', '', `${it.name} into the Melting Pot`));
     const list = el('div', 'forge-list');
-    const opts = count > 1 ? [1, count] : [1];
+    // With two, "all but 1" is the same as 1.
+    const opts = count > 2 ? [1, count - 1, count] : count > 1 ? [1, count] : [1];
     for (const n of opts) {
         const after = p.points + n * it.pot;
         const { best } = potTier(p, after);
         const b = el('button', 'forge-opt');
         b.type = 'button';
         const what = el('span', 'fo-what');
-        what.append(nums(el('span', 'fo-in'), n === count && n > 1 ? `All ${n}` : `${n}`));
+        what.append(nums(el('span', 'fo-in'), n === 1 ? '1' : n === count ? `All ${n}` : 'All but 1'));
         const text = el('span', 'fo-text');
         text.append(nums(el('b', ''), `+${fmt(n * it.pot)} points (${fmt(after)} in the pot)`),
             el('small', '', best ? `Melting then makes ${makes(p, best)}` : `Melting needs ${p.tiers[0]?.points ?? 20} points`));

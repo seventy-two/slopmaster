@@ -13,6 +13,9 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-23", "Keep one back", []string{
+		"Putting a stack into the Melting Pot now has an \"All but 1\" choice.",
+	}},
 	{"2026-12-23", "Fewer nudges", []string{
 		"\"Gun falling behind\" now only shows when your gun is 10 or more tiers behind your boss. It used to show from 5 if you had a Gold Upgrade Kit.",
 	}},
