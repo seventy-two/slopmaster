@@ -188,7 +188,7 @@ func helpPower() Section {
 			say("On the raid boss: that's %d%% of it at %d messages, and all of it at %d.", 2*game.VorpalRaidPct, 2*game.VorpalDryFull, game.VorpalDryFull*100/game.VorpalRaidPct),
 			"On your ladder: whatever is left after killing your boss goes into the next. Past the wall, a double Vorpal on a half-dead boss kills it, kills the next and takes half off the one after.",
 			say("Mega Vorpal: has its own count, and starts to grow past %d messages (double at %d).", game.MegaVorpalDryFull, 2*game.MegaVorpalDryFull),
-			say("Echoes: each one has its own chance of a Vorpal, a tenth of the message's (%s with one slotted). A message can only be one Vorpal, and echoes don't roll for Mega Vorpal.", oneIn(game.VorpalChance*game.EchoVorpalShare)),
+			say("Echoes: each one has its own chance of a Vorpal, a tenth of the message's (%s with one slotted). If more than one lands in a message they add up, with the dry bonus on the first. Echoes don't roll for Mega Vorpal.", oneIn(game.VorpalChance*game.EchoVorpalShare)),
 			"What counts: only messages sent with the power-up slotted, or with Vorpal Edge running. Voice doesn't.",
 		),
 		P("Kits work on the weapon you're wearing, and Medkits on you:"),

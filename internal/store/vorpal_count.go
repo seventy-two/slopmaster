@@ -1,14 +1,15 @@
 package store
 
 // countVorpal books one message's roll for a Vorpal (or a Mega Vorpal): the
-// dry streak, and the season's rolls, hits and longest streak.
-func countVorpal(q querier, user string, mega, hit bool) error {
+// dry streak, and the season's rolls, hits (its echoes can add some) and
+// longest streak.
+func countVorpal(q querier, user string, mega bool, hits int) error {
 	col := "vorpal_dry"
 	if mega {
 		col = "mega_dry"
 	}
 	set := col + " + 1"
-	if hit {
+	if hits > 0 {
 		set = "0"
 	}
 	if _, err := q.Exec(`UPDATE users SET `+col+` = `+set+` WHERE id = ?`, user); err != nil {
@@ -17,7 +18,7 @@ func countVorpal(q querier, user string, mega, hit bool) error {
 	_, err := q.Exec(`INSERT INTO vorpals (user, mega, rolls, hits, best)
 		SELECT id, ?1, 1, ?2, `+col+` FROM users WHERE id = ?3
 		ON CONFLICT (user, mega) DO UPDATE SET rolls = rolls + 1, hits = hits + excluded.hits, best = MAX(best, excluded.best)`,
-		boolInt(mega), boolInt(hit), user)
+		boolInt(mega), hits, user)
 	return err
 }
 

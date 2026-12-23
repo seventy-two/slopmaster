@@ -314,8 +314,9 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	}
 	vorpalChance, raidChance := vorpalOf(lo), vorpalOf(lr)
 	vr, vm := rng.Float64(), odds(raidChance > 0)
-	raidVorpal := raidChance > 0 && vr < raidChance*vm
-	ladderVorpal := vorpalChance > 0 && vr < vorpalChance*vm
+	// How many Vorpals the message is, on each boss: its own, and its echoes'.
+	raidVorpals := boolInt(raidChance > 0 && vr < raidChance*vm)
+	ladderVorpals := boolInt(vorpalChance > 0 && vr < vorpalChance*vm)
 	// Mega Vorpal: six of your bosses (two past the wall) and half the raid
 	// boss.
 	mr := 2.0
@@ -336,20 +337,17 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 		return math.Min(game.EchoChanceMax, c)
 	}
 	// Each echo has a small chance of its own to be a Vorpal (23 Dec 2026, the
-	// user), hitting both bosses as the message's would. Only its chance is
-	// the echo's: a message is one Vorpal at most, so an echo's roll does
-	// nothing more once there is one, and there's none for Mega Vorpal.
+	// user), hitting both bosses as the message's would. They add up, however
+	// many there are. There's none for Mega Vorpal.
 	echoVorpal := func() {
 		if raidChance <= 0 && vorpalChance <= 0 {
 			return
 		}
 		u := rng.Float64() / game.EchoVorpalShare
-		if raidVorpal || ladderVorpal {
-			return
-		}
-		raidVorpal = raidChance > 0 && u < raidChance*vm
-		ladderVorpal = vorpalChance > 0 && u < vorpalChance*vm
-		if raidVorpal || ladderVorpal {
+		onRaid, onLadder := boolInt(raidChance > 0 && u < raidChance*vm), boolInt(vorpalChance > 0 && u < vorpalChance*vm)
+		raidVorpals += onRaid
+		ladderVorpals += onLadder
+		if onRaid+onLadder > 0 {
 			special = append(special, "evorpal")
 		}
 	}
@@ -403,48 +401,52 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 		special = append(special, "echo")
 		echoVorpal()
 	}
-	vorpal := raidVorpal || ladderVorpal
+	vorpals := max(raidVorpals, ladderVorpals)
 	// A long dry streak makes them stronger (22 Dec 2026, the user).
 	power, megaPower := 1.0, 1.0
-	if vorpal || megaVorpal || raidMega {
+	if vorpals > 0 || megaVorpal || raidMega {
 		var dry, megaDry int64
 		if err := tx.QueryRow(`SELECT vorpal_dry, mega_dry FROM users WHERE id = ?`, h.UserID).Scan(&dry, &megaDry); err != nil {
 			return err
 		}
 		power, megaPower = game.VorpalPower(false, dry), game.VorpalPower(true, megaDry)
 	}
-	// Both at once: the bigger of the two counts.
+	// Every one of them counts, up to the whole boss. The dry streak makes the
+	// first Vorpal stronger; the rest are plain, so each adds 1 to the power.
 	var megaBites int64 // Mega Vorpal's part of bites
-	if raidMega || raidVorpal {
+	if raidMega || raidVorpals > 0 {
 		var share, megaShare float64
-		if raidVorpal {
-			share = min(1, game.VorpalRaidShare(false)*power)
-		}
 		if raidMega {
 			megaShare = min(1, game.VorpalRaidShare(true)*megaPower)
 		}
-		if megaShare >= share {
-			megaBites = int64(float64(raidBoss.HP) * megaShare)
-			bites += megaBites
-		} else {
-			bites += int64(float64(raidBoss.HP) * share)
+		if raidVorpals > 0 {
+			share = min(1-megaShare, game.VorpalRaidShare(false)*(power+float64(raidVorpals-1)))
 		}
+		megaBites = int64(float64(raidBoss.HP) * megaShare)
+		bites += megaBites + int64(float64(raidBoss.HP)*share)
 	}
 	// Your own boss dies outright, before or past the wall; the extra kills
 	// come after the hit lands. What Vorpal adds carries no poison (T1).
 	var ldVorpal int64
 	// How many bosses' worth it is, here and past the wall, and whose.
 	var bars, pastBars float64
-	var ladderMega bool
-	if megaVorpal || ladderVorpal {
+	// With both kinds, the ledger books it all to the bigger. More than one
+	// plain Vorpal's worth is spent as a dry one's is.
+	var ladderMega, carry bool
+	if megaVorpal || ladderVorpals > 0 {
 		before := ld
-		if ladderVorpal {
-			bars = float64(game.VorpalKillCount(false, p.pastWall())) * power
-			pastBars = float64(game.VorpalKillCount(false, true)) * power
+		if ladderVorpals > 0 {
+			total := power + float64(ladderVorpals-1)
+			bars = float64(game.VorpalKillCount(false, p.pastWall())) * total
+			pastBars = float64(game.VorpalKillCount(false, true)) * total
+			carry = total > 1
 		}
-		if m := float64(game.VorpalKillCount(true, p.pastWall())) * megaPower; megaVorpal && m >= bars {
-			ladderMega, power = true, megaPower
-			bars, pastBars = m, float64(game.VorpalKillCount(true, true))*megaPower
+		if megaVorpal {
+			m := float64(game.VorpalKillCount(true, p.pastWall())) * megaPower
+			ladderMega = m >= bars
+			carry = megaPower > 1 || ladderVorpals > 0
+			bars += m
+			pastBars += float64(game.VorpalKillCount(true, true)) * megaPower
 		}
 		if hp := p.boss().HP; hp > 0 {
 			bars -= float64(max(0, hp-p.ladderDmg)) / float64(hp) // spent on this one
@@ -563,12 +565,12 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	if err != nil {
 		return err
 	}
-	if megaVorpal || ladderVorpal {
+	if megaVorpal || ladderVorpals > 0 {
 		// The first kill was the hit above; the rest go down outright. Once
 		// past the wall, it stops at the past-the-wall count.
-		// A dry one carries on until its power is spent.
+		// A dry one, or several, carry on until their power is spent.
 		var extra int64
-		if power > 1 {
+		if carry {
 			extra, err = vorpalCarry(tx, h.UserID, bars, pastBars, rng, h.At)
 		} else {
 			extra, err = forceLadderKills(tx, h.UserID,
@@ -680,17 +682,17 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	}
 	// The dry streaks: messages that rolled for one since the last.
 	if lo.MegaVorpal {
-		if err := countVorpal(tx, h.UserID, true, megaVorpal || raidMega); err != nil {
+		if err := countVorpal(tx, h.UserID, true, boolInt(megaVorpal || raidMega)); err != nil {
 			return err
 		}
 	}
 	if vorpalChance > 0 {
-		if err := countVorpal(tx, h.UserID, false, vorpal); err != nil {
+		if err := countVorpal(tx, h.UserID, false, vorpals); err != nil {
 			return err
 		}
 	}
 	_, err = tx.Exec(`INSERT INTO hits (user, name, raid, ladder, crit, vorpal, found, special, kind, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'hit', ?)`,
-		h.UserID, h.Name, rd, ld, boolInt(crit), boolInt(vorpal || megaVorpal), found, strings.Join(special, ","), h.At.Unix())
+		h.UserID, h.Name, rd, ld, boolInt(crit), boolInt(vorpals > 0 || megaVorpal), found, strings.Join(special, ","), h.At.Unix())
 	return err
 }
 
