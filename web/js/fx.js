@@ -245,7 +245,7 @@ function youNote(parts, bad = false) {
 }
 
 /** SPECIAL names the unique effects in the feed. */
-export const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo', chain: 'chain crit', megavorpal: 'MEGA VORPAL', opener: 'opener', aftershock: 'aftershock', overheat: 'overheated', firststrike: 'first strike' };
+export const SPECIAL = { double: 'double tap', thunder: 'thunderclap', execute: 'execute', echo: 'echo', chain: 'chain crit', megavorpal: 'MEGA VORPAL', evorpal: 'Vorpal from an echo', opener: 'opener', aftershock: 'aftershock', overheat: 'overheated', firststrike: 'first strike' };
 
 /** bark shows a boss's line in a speech bubble beside her portrait for 4 seconds (U6). */
 function bark(card, line) {

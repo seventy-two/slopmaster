@@ -17,6 +17,12 @@ A Vorpal always hits both of your bosses at once. If you're knocked out, or the 
 - {{item megavorpal}}: {{mega vorpal odds}}, on its own separate roll. Very rare.
 - {{item vedge}}: an extra 2% a message for an hour. You don't need the power-up in your gun.
 
+**Echoes get a try too.** Every echo rolls for a Vorpal of its own, at a tenth of your message's chance: {{echo vorpal odds}} echoes with one Vorpal slotted. It's a full Vorpal, as strong as your dry streak makes it, and it resets the count.
+
+- You get one Vorpal a message at most, however many times it echoes.
+- An echo never repeats the Vorpal itself, only your gun's damage.
+- Echoes don't roll for Mega Vorpal.
+
 **Weaknesses change it.** If either boss is weak to Vorpal it's {{vorpal weak odds}}. If either resists it, {{vorpal resist odds}}. If one is weak and the other resists, they cancel out.
 
 ## Going dry

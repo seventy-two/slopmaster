@@ -177,7 +177,7 @@ function drawVorpals(sv) {
     }
     $('#vorpal-card').hidden = !box.children.length;
     // Season 3 was two days old when counting started.
-    nums($('#vorpal-note'), `A roll is a message sent with it slotted (or with Vorpal Edge running).${sv.season === 3 ? ' Rolls and hits are counted from 22 December 2026.' : ''}`);
+    nums($('#vorpal-note'), `A roll is a message sent with it slotted (or with Vorpal Edge running). A Vorpal from an echo counts as a hit, but echoes aren't counted as rolls.${sv.season === 3 ? ' Rolls and hits are counted from 22 December 2026.' : ''}`);
 }
 
 /** drawCastStrip lines up this season's bosses for How to play: the ones met lit, the rest silhouettes. */

@@ -316,7 +316,6 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	vr, vm := rng.Float64(), odds(raidChance > 0)
 	raidVorpal := raidChance > 0 && vr < raidChance*vm
 	ladderVorpal := vorpalChance > 0 && vr < vorpalChance*vm
-	vorpal := raidVorpal || ladderVorpal
 	// Mega Vorpal: six of your bosses (two past the wall) and half the raid
 	// boss.
 	mr := 2.0
@@ -326,6 +325,85 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 	mm := odds(lr.MegaVorpal)
 	raidMega := lr.MegaVorpal && mr < lr.MegaOdds()*mm
 	megaVorpal := mr < lo.MegaOdds()*mm
+	// Echo (the artefact and the power-ups): the message may echo for
+	// 1-100% of its damage, and each echo may echo again. One chain of
+	// rolls for both hits, each going on while its own chance holds.
+	echoOf := func(l game.Loadout) float64 {
+		c := l.EchoPct / 100
+		if fx[game.EffectEcho] > 0 {
+			c += game.EchoChance
+		}
+		return math.Min(game.EchoChanceMax, c)
+	}
+	// Each echo has a small chance of its own to be a Vorpal (23 Dec 2026, the
+	// user), hitting both bosses as the message's would. Only its chance is
+	// the echo's: a message is one Vorpal at most, so an echo's roll does
+	// nothing more once there is one, and there's none for Mega Vorpal.
+	echoVorpal := func() {
+		if raidChance <= 0 && vorpalChance <= 0 {
+			return
+		}
+		u := rng.Float64() / game.EchoVorpalShare
+		if raidVorpal || ladderVorpal {
+			return
+		}
+		raidVorpal = raidChance > 0 && u < raidChance*vm
+		ladderVorpal = vorpalChance > 0 && u < vorpalChance*vm
+		if raidVorpal || ladderVorpal {
+			special = append(special, "evorpal")
+		}
+	}
+	echoL, echoR := echoOf(lo), echoOf(lr)
+	var echoedR, echoedL int64 // what echoes added, for the ledger (M7)
+	if instagib {
+		echoR = 0
+	}
+	for i, onR, onL := 0, echoR > 0, echoL > 0; i < game.EchoMax && (onR || onL); i++ {
+		u := rng.Float64()
+		onR, onL = onR && u < echoR, onL && u < echoL
+		if !onR && !onL {
+			break
+		}
+		share := 0.01 + 0.99*rng.Float64()
+		boon := echoBoon(rng, lo)
+		if onR {
+			sr := share
+			if lr.MegaEcho {
+				sr = 1
+			}
+			e := int64(float64(lineRd) * sr * boon * rm(game.TraitEcho))
+			echoedR += e
+		}
+		if onL {
+			sl := share
+			if lo.MegaEcho {
+				sl = 1
+			}
+			e := int64(float64(lineLd) * sl * boon * lm(game.TraitEcho))
+			echoedL += e
+		}
+		special = append(special, "echo")
+		echoVorpal()
+	}
+
+	// Critical Echo: a crit echoes in full.
+	if lo.CritEcho && ((crit && !instagib) || lcrit) {
+		loud := 1.0
+		if grid.Has(game.LoudEcho) {
+			loud = game.LoudEchoMult
+		}
+		if crit && !instagib {
+			e := int64(float64(lineRd) * loud * rm(game.TraitEcho))
+			echoedR += e
+		}
+		if lcrit {
+			e := int64(float64(lineLd) * loud * lm(game.TraitEcho))
+			echoedL += e
+		}
+		special = append(special, "echo")
+		echoVorpal()
+	}
+	vorpal := raidVorpal || ladderVorpal
 	// A long dry streak makes them stronger (22 Dec 2026, the user).
 	power, megaPower := 1.0, 1.0
 	if vorpal || megaVorpal || raidMega {
@@ -378,68 +456,9 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 		special = append(special, "megavorpal")
 	}
 
-	// Echo (the artefact and the power-ups): the message may echo for
-	// 1-100% of its damage, and each echo may echo again. One chain of
-	// rolls for both hits, each going on while its own chance holds.
-	echoOf := func(l game.Loadout) float64 {
-		c := l.EchoPct / 100
-		if fx[game.EffectEcho] > 0 {
-			c += game.EchoChance
-		}
-		return math.Min(game.EchoChanceMax, c)
-	}
-	echoL, echoR := echoOf(lo), echoOf(lr)
-	var echoedR, echoedL int64 // what echoes added, for the ledger (M7)
-	if instagib {
-		echoR = 0
-	}
-	for i, onR, onL := 0, echoR > 0, echoL > 0; i < game.EchoMax && (onR || onL); i++ {
-		u := rng.Float64()
-		onR, onL = onR && u < echoR, onL && u < echoL
-		if !onR && !onL {
-			break
-		}
-		share := 0.01 + 0.99*rng.Float64()
-		boon := echoBoon(rng, lo)
-		if onR {
-			sr := share
-			if lr.MegaEcho {
-				sr = 1
-			}
-			e := int64(float64(lineRd) * sr * boon * rm(game.TraitEcho))
-			rd += e
-			echoedR += e
-		}
-		if onL {
-			sl := share
-			if lo.MegaEcho {
-				sl = 1
-			}
-			e := int64(float64(lineLd) * sl * boon * lm(game.TraitEcho))
-			ld += e
-			echoedL += e
-		}
-		special = append(special, "echo")
-	}
-
-	// Critical Echo: a crit echoes in full.
-	if lo.CritEcho && ((crit && !instagib) || lcrit) {
-		loud := 1.0
-		if grid.Has(game.LoudEcho) {
-			loud = game.LoudEchoMult
-		}
-		if crit && !instagib {
-			e := int64(float64(lineRd) * loud * rm(game.TraitEcho))
-			rd += e
-			echoedR += e
-		}
-		if lcrit {
-			e := int64(float64(lineLd) * loud * lm(game.TraitEcho))
-			ld += e
-			echoedL += e
-		}
-		special = append(special, "echo")
-	}
+	// The echoes land on top of whatever Vorpal did.
+	rd += echoedR
+	ld += echoedL
 	// Berserk: everyone does half as much again to the raid boss.
 	if mut == game.Berserk {
 		rd = int64(float64(rd) * game.BerserkMult)

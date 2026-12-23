@@ -265,6 +265,10 @@ const EchoChanceMax = 0.9
 // VorpalChance is each Vorpal power-up's chance a message.
 const VorpalChance = 0.005
 
+// EchoVorpalShare is an echo's chance of a Vorpal, as a share of the
+// message's own (23 Dec 2026, the user: a small one).
+const EchoVorpalShare = 0.1
+
 // Vorpal kills VorpalKills of your own bosses outright (the one you're on and
 // the next; past the wall VorpalKillsPastWall, 18 Dec 2026, the user) and
 // takes VorpalRaidPct of the raid boss wherever you are (the Season 2

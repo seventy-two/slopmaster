@@ -22,6 +22,8 @@ An echo repeats your hit for somewhere between 1% and 100% of its damage. An ech
 - {{item echo}} adds 50% for an hour.
 - {{item megaecho}} makes every echo a full 100%, which about doubles them.
 
+If your gun can Vorpal, each echo has a small chance of one too. See [[vorpals]].
+
 > Tip: Echo chance is worth more the more you have, because each echo gets a roll of its own. At 50% you average about one extra echo a message. At 90% it's more than five.
 
 ## Poison

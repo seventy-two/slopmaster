@@ -13,6 +13,10 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-23", "Echoes can Vorpal", []string{
+		"Each echo now has its own small chance of a Vorpal: a tenth of your message's chance, so 1 in 2,000 with one Vorpal slotted. More with Vorpal Edge, or against a boss that's weak to it.",
+		"It's a full Vorpal and gets stronger the longer you've been dry. A message can still only be one Vorpal, and echoes don't roll for Mega Vorpal.",
+	}},
 	{"2026-12-23", "Keep one back", []string{
 		"Putting a stack into the Melting Pot now has an \"All but 1\" choice.",
 	}},

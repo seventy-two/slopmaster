@@ -126,6 +126,7 @@ func values() map[string]string {
 		// Vorpals
 		"vorpal odds":        in(game.VorpalChance),
 		"mega vorpal odds":   in(game.MegaVorpalChance),
+		"echo vorpal odds":   in(game.VorpalChance * game.EchoVorpalShare),
 		"vorpal raid":        fmt.Sprintf("%d%%", game.VorpalRaidPct),
 		"mega vorpal raid":   fmt.Sprintf("%d%%", game.MegaVorpalRaidPct),
 		"vorpal dry":         n(game.VorpalDryFull),
