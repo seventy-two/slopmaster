@@ -13,6 +13,9 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-23", "Tidier slots", []string{
+		"The power-ups on your weapon each stay on one line now. The list goes to one column when there isn't room for two.",
+	}},
 	{"2026-12-23", "Echoes can Vorpal", []string{
 		"Each echo now has its own small chance of a Vorpal: a tenth of your message's chance, so 1 in 2,000 with one Vorpal slotted. More with Vorpal Edge, or against a boss that's weak to it.",
 		"It's a full Vorpal. If more than one lands in a message they all count, and your dry streak makes the first one stronger. Echoes don't roll for Mega Vorpal, but a Mega and a normal Vorpal in one message now both count too.",

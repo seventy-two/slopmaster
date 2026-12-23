@@ -65,6 +65,35 @@ function segments(pus, slots) {
     return seg;
 }
 
+const widths = new Map(); // text widths, forgotten once the fonts are in
+let pen = null;
+document.fonts?.addEventListener('loadingdone', () => {
+    widths.clear();
+    pen = null;
+    document.querySelectorAll('.pu-lines').forEach(fitLines);
+});
+/** lineWidth is how wide a power-up's line is on one row, in pixels. */
+function lineWidth(name, total) {
+    const key = `${name}|${total}`;
+    if (widths.has(key)) return widths.get(key);
+    if (!pen) {
+        const css = getComputedStyle(document.body);
+        pen = { ctx: document.createElement('canvas').getContext('2d'), name: `13px ${css.fontFamily}`, total: `600 14px ${css.getPropertyValue('--num-font')}` };
+    }
+    pen.ctx.font = pen.name;
+    let w = pen.ctx.measureText(name).width;
+    pen.ctx.font = pen.total;
+    w += pen.ctx.measureText(total).width;
+    w = Math.ceil(w) + 8 + 2 * 8 + 6; // its square, the gaps and a little over
+    widths.set(key, w);
+    return w;
+}
+
+/** fitLines says how wide its longest line is: two columns only where that fits in half (styles.css). */
+function fitLines(ul) {
+    ul.style.setProperty('--need', `${Math.max(...[...ul.children].map((li) => lineWidth(li.firstChild.textContent, li.lastChild.textContent)))}px`);
+}
+
 /**
  * slotList is a weapon's power-ups as a list (22 Dec 2026, the user's pick):
  * how full it is, a bar with a block per slot, then a line for each kind
@@ -92,6 +121,7 @@ function slotList(powerups, slots, foldId = 0) {
         li.append(name, el('span', 'pu-total', p.total));
         ul.append(li);
     }
+    fitLines(ul);
     box.append(ul);
     if (foldId) {
         const b = el('button', 'slot-fold');
