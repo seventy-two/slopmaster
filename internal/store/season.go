@@ -90,6 +90,16 @@ func NewSeason(from, to string, now time.Time) (int, error) {
 		return 0, err
 	}
 
+	// The wiki belongs to the players, not to a season.
+	if ok, err := hasTable(old, "wiki"); err != nil {
+		return 0, err
+	} else if ok {
+		if _, err := copyRows(old, tx, `SELECT id, slug, title, grp, icon, summary, body, user, note, gone, at FROM wiki`,
+			`INSERT INTO wiki (id, slug, title, grp, icon, summary, body, user, note, gone, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`); err != nil {
+			return 0, err
+		}
+	}
+
 	// The seasons before the last one, from the old database's own hall
 	// (Season 3, B1: until then each reset kept only the season just ended,
 	// and Season 1's table vanished from Help with Season 2's reset).

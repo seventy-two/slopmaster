@@ -95,6 +95,7 @@ Discord ──▶ evelyn (bot) ──▶ evelyn.messages.jsonl ──▶ slopmas
 | `game/` | The rules: damage, bosses, loot. Pure: no I/O, every roll from the caller's RNG |
 | `internal/ingest/` | Reading the bot's message log; what a message is worth in characters |
 | `internal/store/` | The game's state in SQLite and everything that changes it, file by subject |
+| `internal/wiki/` | The Wiki's ready-made pages (`pages/*.md`) and the live numbers they use |
 | `internal/help/` | The Help and Changes pages' text, built from the game's numbers |
 | `internal/web/` | The page's API, login links, live updates and the internal API |
 | `web/` | The page: `index.html`, `styles.css`, ES modules in `js/`, sprites, pixelfx |

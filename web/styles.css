@@ -1732,10 +1732,10 @@ body.has-hud { padding-bottom: 64px; }
     .top { flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px 4px; }
     h1 { flex: 0 1 170px; }
     .top .logo { width: 170px !important; max-width: 100%; height: auto !important; }
-    /* The pages are a row of their own, five across. */
+    /* The pages are a row of their own. */
     .who-row { display: contents; }
-    .views { order: 3; flex: 1 1 100%; gap: 3px; }
-    .views .help-link { flex: 1 1 auto; padding: 7px 4px; font-size: 10px; text-align: center; white-space: nowrap; }
+    .views { order: 3; flex: 1 1 100%; gap: 2px; }
+    .views .help-link { flex: 1 1 auto; padding: 7px 2px; font-size: 9.5px; letter-spacing: 0; text-align: center; white-space: nowrap; }
     .who { flex: 1 1 0; }
     .who { flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; row-gap: 4px; }
     .who strong { flex: 1 1 100%; text-align: right; font-size: 13px; }
@@ -1782,6 +1782,162 @@ body.has-hud { padding-bottom: 64px; }
 .pot-chest.now { color: var(--coin); }
 .pot-chest.now img { filter: drop-shadow(0 0 5px #f0b424); }
 #pot-help { cursor: help; }
+
+/* The Wiki (23 Dec 2026): the list of pages down the left, one page beside it. */
+.wiki { max-width: 1500px; margin: 0 auto; padding: 12px 16px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.wiki-index h2 a { color: inherit; text-decoration: none; }
+#wiki-search { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 7px 10px; }
+.wiki :is(input, textarea, select) {
+    color: var(--ink); background: var(--inset); border: 1px solid; border-radius: 0;
+    border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+}
+.wiki ::placeholder { color: var(--muted); opacity: 1; }
+#wiki-list { display: none; }
+.wiki-index.open #wiki-list { display: block; margin-top: 12px; }
+#wiki-list h3 { margin: 14px 0 4px; font-size: 11px; color: var(--muted); }
+#wiki-list h3:first-child { margin-top: 0; }
+#wiki-list ul { list-style: none; margin: 0; padding: 0; }
+#wiki-list li a { display: block; padding: 4px 8px; margin: 0 -8px; color: var(--ink); text-decoration: none; line-height: 1.35; }
+#wiki-list li a:hover { background: var(--inset); color: var(--accent); }
+#wiki-list li a[aria-current] { color: var(--accent); background: var(--inset); font-weight: 700; }
+.wk-hits li + li { margin-top: 8px; }
+.wk-sub { font-size: 13px; line-height: 1.45; color: var(--muted); }
+.wk-new, .wk-btn {
+    display: inline-block; padding: 5px 12px; font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--ink); text-decoration: none; background: var(--panel); border: 1px solid; border-color: var(--bevel-hi) var(--bevel-lo) var(--bevel-lo) var(--bevel-hi);
+}
+.wk-new { margin-top: 14px; }
+:is(.wk-new, .wk-btn):hover { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+@media (pointer: coarse) { .wk-new, .wk-btn { padding: 9px 14px; } #wiki-list li a { padding-block: 9px; } }
+
+.wiki-page { padding: 18px 20px 20px; min-width: 0; }
+.wk-title { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
+.wk-title > .icon { flex: none; image-rendering: pixelated; }
+.wk-title > div:not(.wk-tools) { flex: 1; min-width: 0; }
+.wk-title h1 { margin: 0; font: 700 clamp(24px, 3.2vw, 34px)/1.15 "Petrov Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink); overflow-wrap: anywhere; }
+.wk-sum { margin: 6px 0 0; font-size: 16px; line-height: 1.45; color: var(--muted); max-width: 65ch; }
+.wk-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.wk-group { margin: 22px 0 8px; font-size: 13px; color: var(--accent-2); }
+.wk-front { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+.wk-front a { display: flex; gap: 12px; align-items: flex-start; padding: 11px 12px; color: var(--ink); text-decoration: none; background: var(--inset); border: 1px solid var(--line); }
+.wk-front a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.wk-front .icon { flex: none; image-rendering: pixelated; }
+.wk-front .wk-words { min-width: 0; }
+.wk-front b { display: block; font-size: 16px; line-height: 1.25; }
+.wk-front .wk-words span { display: block; margin-top: 3px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+.wk-front .wk-add { border-style: dashed; background: none; }
+.wk-edits, .wk-versions { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.wk-edits li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.wk-note { margin-left: 8px; color: var(--muted); overflow-wrap: anywhere; }
+.wk-when { margin-left: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+
+/* A page's text: bigger and airier than the game's own, as there's more of it. */
+.wk-text { font-size: 16px; line-height: 1.6; min-width: 0; overflow-wrap: break-word; }
+.wk-text > :first-child { margin-top: 0; }
+.wk-text p { margin: 0 0 14px; max-width: 70ch; }
+.wk-text .wk-head { max-width: none; scroll-margin-top: 14px; font: 700 21px/1.25 "Petrov Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 30px 0 10px; }
+.wk-text h4.wk-head { font-size: 17px; margin: 22px 0 8px; }
+.wk-text .help-list { margin: 0 0 16px; padding-left: 24px; max-width: 70ch; }
+.wk-text .help-list li { margin-bottom: 6px; }
+.wk-text .help-list .help-list { margin: 6px 0 0; }
+.wk-text a, .wk-foot a, .wk-edits a, .wk-status a, .wk-cheats a { color: var(--accent-2); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.wk-text a:hover, .wk-foot a:hover, .wk-edits a:hover { color: var(--accent); }
+.wk-text a.wk-missing { color: var(--rage); text-decoration-style: dashed; }
+.wk-text code { padding: 1px 5px; font-size: 0.9em; background: var(--inset); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.wk-text pre { margin: 0 0 16px; padding: 10px 12px; font-size: 14px; line-height: 1.5; background: var(--inset); border: 1px solid var(--line); overflow-x: auto; }
+.wk-text hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+.wk-text .help-table { font-size: 14.5px; line-height: 1.4; }
+.wk-text .help-table td { padding-block: 6px; vertical-align: baseline; }
+.wk-text .help-table td.num { font-size: 16px; }
+.wk-text .help-table :is(th, td) { padding-right: 18px; }
+.wk-text .wk-table td { white-space: normal; }
+.wk-text .wk-table td:first-child { font-weight: 400; }
+.wk-text .help-table .icon { width: 24px; height: 24px; }
+.wk-bad { color: var(--rage); }
+.wk-item { display: inline-flex; align-items: center; gap: 4px; vertical-align: bottom; font-weight: 700; white-space: nowrap; cursor: help; }
+.wk-item .icon { width: 24px; height: 24px; image-rendering: pixelated; }
+/* The boxes: a wash of colour each, with its name in it. */
+.wk-box, .wk-quote { --box: var(--accent-2); margin: 0 0 18px; padding: 12px 16px; max-width: calc(70ch + 34px); border: 1px solid color-mix(in srgb, var(--box) 35%, var(--line));
+    background: linear-gradient(100deg, color-mix(in srgb, var(--box) 15%, var(--inset)), var(--inset) 75%); }
+.wk-quote { --box: var(--muted); }
+.wk-box.wk-short { --box: var(--accent); font-size: 17px; }
+.wk-box.wk-example { --box: var(--poison); }
+.wk-box.wk-warning { --box: var(--rage); }
+.wk-text :is(.wk-box, .wk-quote) p { margin: 0; }
+.wk-label { display: block; margin-bottom: 3px; font: 11px/1.3 "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.07em; color: color-mix(in srgb, var(--box) 80%, var(--ink)); }
+.wk-cards { display: grid; gap: 8px; margin: 0 0 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.wk-card { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; background: var(--inset); border: 1px solid var(--line); line-height: 1.4; }
+.wk-card .icon { flex: none; image-rendering: pixelated; }
+.wk-card b { display: block; }
+.wk-card span { font-size: 14px; color: var(--muted); }
+.wk-toc { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.wk-toc b { flex: 1 1 100%; font: 11px "Silkscreen", "Petrov Sans", monospace; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.wk-toc a { color: var(--accent-2); text-decoration: none; }
+.wk-toc a:hover { text-decoration: underline; }
+.wk-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.wk-by { color: var(--muted); }
+
+.wk-versions li { border-bottom: 1px solid var(--line); }
+.wk-versions li > button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; padding: 9px 6px; text-align: left; font: inherit; text-transform: none; letter-spacing: 0; background: none; border: 0; box-shadow: none; clip-path: none; color: var(--ink); }
+.wk-versions li > button:hover { background: var(--inset); }
+.wk-line { min-width: 0; }
+.wk-diff { padding: 4px 6px 14px; }
+.wk-diff .wk-tools:empty { display: none; }
+.wk-diff .wk-tools { margin-bottom: 10px; }
+.wk-lines { font-size: 13.5px; line-height: 1.5; border: 1px solid var(--line); background: var(--inset); }
+.wk-lines div { padding: 1px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wk-lines .add { background: color-mix(in srgb, var(--poison) 24%, transparent); }
+.wk-lines .del { background: color-mix(in srgb, var(--rage) 24%, transparent); }
+.wk-lines .gap { color: var(--muted); }
+
+.wk-editor { display: grid; gap: 12px; }
+.wk-fields { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.wk-fields > :last-child { grid-column: 1 / -1; }
+.wk-field { display: block; min-width: 0; }
+.wk-field > span { display: block; margin-bottom: 3px; font-size: 13px; color: var(--muted); }
+.wk-field :is(input, select) { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 7px 9px; }
+.wk-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.wk-bar button { padding: 4px 9px; font-size: 11px; }
+.wk-bar select { font: inherit; font-size: 13px; padding: 3px 5px; max-width: 140px; }
+.wk-write textarea { display: block; width: 100%; box-sizing: border-box; height: 60vh; min-height: 260px; resize: vertical; padding: 12px; font: 15px/1.6 "Petrov Sans", system-ui, sans-serif; }
+.wk-preview { padding: 14px 16px; border: 1px solid var(--line); overflow: auto; }
+.wk-tabs { display: flex; gap: 6px; }
+.wk-tabs [aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.wk-both[data-view="write"] .wk-preview, .wk-both[data-view="preview"] .wk-write { display: none; }
+.wk-last { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.wk-last .wk-field { flex: 1 1 260px; }
+.wk-editor .primary { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.wk-editor .wk-del { color: var(--rage); }
+.wk-tools .armed { color: #1d1b22; background: #e8b931; }
+.wk-status { margin: 0; font-size: 14px; color: var(--muted); }
+.wk-status:empty { display: none; }
+.wk-status.bad { color: var(--rage); }
+.wk-cheats summary { cursor: pointer; color: var(--accent-2); font-size: 14px; }
+.wk-values { display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); max-height: 300px; overflow-y: auto; }
+.wk-values button { display: flex; justify-content: space-between; gap: 10px; padding: 5px 8px; font: inherit; font-size: 13px; text-align: left; text-transform: none; letter-spacing: 0; clip-path: none; }
+@media (max-width: 699px) {
+    .wiki { padding: 8px; }
+    .wiki-page { padding: 14px 13px 16px; }
+    .wk-title { flex-wrap: wrap; gap: 10px 12px; }
+    .wk-title > .wk-tools { flex: 1 1 100%; }
+}
+@media (min-width: 900px) {
+    .wiki { grid-template-columns: 250px minmax(0, 1fr); }
+    .wiki-index { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; }
+    #wiki-fold { display: none; }
+    #wiki-list { display: block; margin-top: 14px; }
+    .wiki-page { padding: 24px 30px 26px; }
+}
+@media (min-width: 1200px) {
+    .wk-tabs { display: none; }
+    .wk-both { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+    .wk-both .wk-write, .wk-both[data-view] .wk-preview { display: block; }
+    .wk-both .wk-preview { height: 0; min-height: 100%; box-sizing: border-box; }
+    .wk-cols { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 34px; align-items: start; }
+    .wk-cols .wk-text { grid-column: 1; grid-row: 1; }
+    .wk-toc { grid-column: 2; grid-row: 1; position: sticky; top: 14px; flex-direction: column; gap: 7px; margin: 0; padding: 0; border: 0; line-height: 1.35; }
+    .wk-toc b { flex: none; }
+}
 
 /* The Changes view: one block a day, newest first. */
 .changes { max-width: 860px; margin: 0 auto; padding: 12px 16px; }

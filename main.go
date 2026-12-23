@@ -9,6 +9,7 @@
 //   - internal/ingest: reading evelyn's message log and counting characters
 //   - internal/store: the game's state in SQLite and every change to it
 //   - internal/help: the Help and Changes pages' text
+//   - internal/wiki: the Wiki's ready-made pages and their live numbers
 //   - internal/web: the public site, its API and the internal API for Evelyn
 //   - web: the page itself (HTML, CSS, ES modules, sprites), embedded here
 //

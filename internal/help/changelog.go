@@ -13,6 +13,10 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-23", "The Slopmaster Wiki", []string{
+		"There's a new Wiki tab. It explains how everything works in more detail than Help, with tips, examples and a glossary, and you can search it.",
+		"Anyone who's logged in can edit any page or write a new one. Every old version is kept, so nothing can be lost.",
+	}},
 	{"2026-12-22", "A smoother Grid", []string{
 		"The Slop Grid runs much smoother when you drag it, zoom and point at nodes, most of all on phones. It looks the same.",
 	}},

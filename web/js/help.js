@@ -4,6 +4,8 @@ import { state } from './state.js';
 import { TAB_OF, drawHud, setPhoneTab } from './page.js';
 import { loadSeason } from './season.js';
 import { hideGrid, loadGrid } from './grid.js';
+import { openWiki } from './wiki.js';
+import { helpBlock } from './wikitext.js';
 
 // The help page (#help, #help-<section>) replaces the game; the link in the
 // top-right corner goes there and back. The help is fetched once, the first
@@ -50,57 +52,18 @@ function renderHelp(sections) {
     showTab();
 }
 
-/** A help table cell that is just a number, a percentage, a range or a multiplier. */
-const NUM_CELL = /^[−–\-+×x<~]?\d[\d,.]*\s?[%×]?$|^\d+[–-]\d+$|^—$/;
-
 /** markScrolling gives help tables wider than their card a shadow on the right edge. */
 export function markScrolling() {
     for (const w of document.querySelectorAll('.help-table-wrap')) w.classList.toggle('scrolls', w.scrollWidth > w.clientWidth + 1);
 }
 addEventListener('resize', markScrolling);
 
-function helpBlock(b) {
-    if (b.kind === 'list') {
-        const ul = el('ul', 'help-list');
-        // "Term: what it means" puts the term in bold.
-        for (const i of b.items) {
-            const m = i.match(/^([^:]{2,24}): (.*)$/s);
-            const li = el('li', '', m ? null : i);
-            if (m) li.append(el('strong', '', m[1]), `: ${m[2]}`);
-            ul.append(li);
-        }
-        return ul;
-    }
-    if (b.kind === 'table') {
-        const wrap = el('div', 'help-table-wrap');
-        const t = el('table', 'help-table');
-        const hr = el('tr');
-        for (const c of b.cols) hr.append(el('th', '', c));
-        const thead = el('thead');
-        thead.append(hr);
-        const tbody = el('tbody');
-        b.rows.forEach((row, i) => {
-            const tr = el('tr');
-            row.forEach((cell, j) => {
-                // Long text wraps; numbers and names stay on one line.
-                const td = el('td', cell.length > 28 ? 'wrap' : NUM_CELL.test(cell) ? 'num' : '', cell);
-                if (j === 0 && b.colors?.[i]) td.style.color = b.colors[i];
-                tr.append(td);
-            });
-            tbody.append(tr);
-        });
-        t.append(thead, tbody);
-        wrap.append(t);
-        return wrap;
-    }
-    return el('p', '', b.text);
-}
-
 /** The page showing: the game, the Season tab (U14) or Help. */
 export function view() {
     if (location.hash.startsWith('#help')) return 'help';
     if (location.hash.startsWith('#season')) return 'season';
     if (location.hash.startsWith('#grid')) return 'grid';
+    if (/^#wiki(\/|$)/.test(location.hash)) return 'wiki';
     if (location.hash.startsWith('#changes')) return 'changes';
     return 'game';
 }
@@ -118,6 +81,7 @@ export function showTab() {
     $('#season').hidden = v !== 'season';
     $('#changes').hidden = v !== 'changes';
     $('#grid').hidden = v !== 'grid';
+    $('#wiki').hidden = v !== 'wiki';
     document.querySelectorAll('.views [data-view]').forEach((a) => {
         if (a.dataset.view === v) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
@@ -128,6 +92,7 @@ export function showTab() {
     if (v === 'grid') loadGrid();
     else hideGrid();
     if (v === 'changes') loadChanges();
+    if (v === 'wiki') openWiki();
     if (v !== 'help') return;
     if (!helpLoaded) {
         loadHelp();

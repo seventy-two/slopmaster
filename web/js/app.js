@@ -23,6 +23,7 @@
  *   feed.js     Recent: the News, Chat and You tabs
  *   page.js     phone tabs, the HUD strip, title, favicon, logo
  *   help.js     the Help and Changes views, and switching views
+ *   wiki.js     the Wiki: reading, history and the editor (wikitext.js draws its text)
  *   season.js   the Season tab and the bestiary
  *   grid.js     the Slop Grid: the class picker and the board
  */

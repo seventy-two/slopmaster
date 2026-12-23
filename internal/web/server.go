@@ -59,6 +59,11 @@ func NewServer(s *Server) *Server {
 	s.mux.HandleFunc("GET /api/help", s.help)
 	s.mux.HandleFunc("GET /api/changes", s.changes)
 	s.mux.HandleFunc("GET /api/season", s.season)
+	s.mux.HandleFunc("GET /api/wiki", s.wiki)
+	s.mux.HandleFunc("GET /api/wiki/history", s.wikiHistory)
+	s.mux.HandleFunc("GET /api/wiki/version", s.wikiVersion)
+	s.mux.HandleFunc("POST /api/wiki/save", s.wikiSave)
+	s.mux.HandleFunc("POST /api/wiki/delete", s.wikiDelete)
 	s.mux.HandleFunc("GET /api/cast", s.cast)
 	s.mux.HandleFunc("GET /api/grid", s.grid)
 	s.mux.HandleFunc("GET /api/grid/board", s.gridBoard)
@@ -109,6 +114,11 @@ func noCache(h http.Handler) http.Handler {
 
 // player checks a game action: same origin, logged in, a JSON body.
 func (s *Server) player(w http.ResponseWriter, r *http.Request, body any) (string, bool) {
+	return s.playerUpTo(w, r, body, 4096)
+}
+
+// playerUpTo is player for a body of at most limit bytes.
+func (s *Server) playerUpTo(w http.ResponseWriter, r *http.Request, body any, limit int64) (string, bool) {
 	if !sameOrigin(r) {
 		http.Error(w, "bad origin", http.StatusForbidden)
 		return "", false
@@ -122,7 +132,7 @@ func (s *Server) player(w http.ResponseWriter, r *http.Request, body any) (strin
 		http.Error(w, "not logged in", http.StatusUnauthorized)
 		return "", false
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(body); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return "", false
 	}

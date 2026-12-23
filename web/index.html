@@ -21,7 +21,7 @@
   <h1><img class="logo" id="logo" src="/title.png" alt="Slopmaster: Season Three" width="444" height="214"></h1>
   <div class="who-row">
     <nav class="views" aria-label="Pages">
-      <a class="help-link" href="#" data-view="game">Game</a><a class="help-link" href="#grid" data-view="grid">Grid<span class="badge" id="grid-badge" hidden></span></a><a class="help-link" href="#season" data-view="season">Season</a><a class="help-link" href="#changes" data-view="changes">Changes</a><button type="button" class="help-link" id="ed-mode" aria-pressed="false">Ed Mode</button><a class="help-link" id="help-link" href="#help" data-view="help">Help</a>
+      <a class="help-link" href="#" data-view="game">Game</a><a class="help-link" href="#grid" data-view="grid">Grid<span class="badge" id="grid-badge" hidden></span></a><a class="help-link" href="#season" data-view="season">Season</a><a class="help-link" href="#wiki" data-view="wiki">Wiki</a><a class="help-link" href="#changes" data-view="changes">Changes</a><button type="button" class="help-link" id="ed-mode" aria-pressed="false">Ed Mode</button><a class="help-link" id="help-link" href="#help" data-view="help">Help</a>
     </nav>
     <div id="who" class="who"></div>
   </div>
@@ -257,6 +257,15 @@
   </section>
 </div>
 
+<div id="wiki" class="wiki" hidden>
+  <nav class="card wiki-index" aria-label="Wiki pages">
+    <div class="card-head"><h2><a href="#wiki">Wiki</a></h2><button type="button" id="wiki-fold" aria-expanded="false" aria-controls="wiki-list">Pages</button></div>
+    <input type="search" id="wiki-search" placeholder="Search the wiki" aria-label="Search the wiki" autocomplete="off">
+    <div id="wiki-list"></div>
+  </nav>
+  <article class="card wiki-page" id="wiki-page" aria-live="off"></article>
+</div>
+
 <div id="changes" class="changes" hidden>
   <section class="card" aria-labelledby="changes-title">
     <div class="card-head"><h2 id="changes-title">Changes</h2><span class="tag">Newest first</span></div>
@@ -268,7 +277,7 @@
 
 <div id="help" class="help" hidden>
   <nav class="card help-index" aria-label="Help sections">
-    <div class="card-head"><h2>Help</h2><span class="tag">Numbers straight from the game</span></div>
+    <div class="card-head"><h2>Help</h2><span class="tag">The rules in short. <a href="#wiki">The wiki</a> has more.</span></div>
     <ul id="help-toc"></ul>
   </nav>
   <div id="help-body"></div>

@@ -407,6 +407,23 @@ var migrations = []string{
 		nodes TEXT NOT NULL DEFAULT '[]', keys INTEGER NOT NULL DEFAULT 0, resets INTEGER NOT NULL DEFAULT 0);
 	 ALTER TABLE raid_dmg ADD COLUMN unbroken INTEGER NOT NULL DEFAULT 0;
 	 ALTER TABLE users ADD COLUMN medic INTEGER NOT NULL DEFAULT 0;`,
+	// 44: the wiki (23 Dec 2026, the user): every version players saved of
+	// every page; the newest is the page. The ready-made pages are in
+	// internal/wiki until somebody edits them.
+	`CREATE TABLE wiki (
+		id INTEGER PRIMARY KEY,
+		slug TEXT NOT NULL,
+		title TEXT NOT NULL,
+		grp TEXT NOT NULL,
+		icon TEXT NOT NULL,
+		summary TEXT NOT NULL,
+		body TEXT NOT NULL,
+		user TEXT NOT NULL,
+		note TEXT NOT NULL DEFAULT '', -- what they said they changed
+		gone INTEGER NOT NULL DEFAULT 0, -- 1: this version deleted the page
+		at INTEGER NOT NULL
+	 );
+	 CREATE INDEX wiki_slug ON wiki (slug, id);`,
 }
 
 // gunRenamed is SQL for a text column with every gun renamed at once (via
