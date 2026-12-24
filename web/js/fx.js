@@ -217,7 +217,7 @@ function lootBanner(chest, got, y) {
  * logged in (like new loot), otherwise along the bottom of the page. */
 let toastTimer = 0;
 export function toast(text, bad = false) {
-    if (!$('#you').hidden) {
+    if ($('#you').offsetParent) { // on show: not logged out, nor on another of a phone's tabs
         youNote([text], bad);
         return;
     }

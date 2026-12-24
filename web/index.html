@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Rajdhani:wght@600&family=DotGothic16&display=swap">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/phone.css">
 <link rel="stylesheet" href="/xmas.css">
 <script type="module" src="/js/app.js"></script>
 </head>
@@ -27,6 +28,7 @@
     </nav>
     <div id="who" class="who"></div>
   </div>
+  <button type="button" class="menu" id="menu" aria-expanded="false">Menu</button>
 </header>
 
 <p id="notice" class="notice" hidden></p>
@@ -41,7 +43,7 @@
       <div class="boss">
         <div class="sprite" data-sprite></div>
         <div class="bb-head">
-          <div class="bb-top"><h2 id="raid-title">Raid</h2><span class="tag" id="everyone">Everyone in the channel</span></div>
+          <div class="bb-top"><h2 id="raid-title">Raid</h2><span class="tag" id="everyone">Everyone in the channel</span><button type="button" class="unfold" aria-controls="raid" aria-expanded="false" aria-label="More about the raid boss"></button></div>
           <div class="boss-name" data-name></div>
         </div>
         <div class="bb-rest">
@@ -76,7 +78,7 @@
       <div class="boss">
         <div class="sprite" data-sprite></div>
         <div class="bb-head">
-          <div class="bb-top"><h2 id="mine-title">Your boss</h2><span class="tag" id="mine-num"></span></div>
+          <div class="bb-top"><h2 id="mine-title">Your boss</h2><span class="tag" id="mine-num"></span><button type="button" class="unfold" aria-controls="mine" aria-expanded="false" aria-label="More about your boss"></button></div>
           <div class="boss-name" data-name></div>
         </div>
         <div class="bb-rest">
@@ -96,6 +98,7 @@
         <h2 id="you-title">You</h2>
         <span class="tag" id="you-level"></span>
         <span class="you-loot" id="you-loot" role="status" aria-live="polite" hidden></span>
+        <button type="button" class="unfold" aria-controls="you" aria-expanded="false" aria-label="More about you"></button>
       </div>
       <p class="next-step" id="next-step" role="status" hidden></p>
       <p class="ko" id="ko" hidden></p>
@@ -123,9 +126,18 @@
         <ul id="finds-list"></ul>
       </div>
       <div class="jobs" id="jobs" hidden>
-        <h3>Today's jobs <span class="sub">· new ones at midnight (UTC)</span></h3>
+        <h3>Today's jobs <span class="sub">· new ones at midnight (UTC)</span><span class="jobs-count" id="jobs-count"></span><button type="button" class="unfold" aria-controls="jobs" aria-expanded="false" aria-label="Today's jobs in full"></button></h3>
         <ul id="jobs-list"></ul>
       </div>
+    </section>
+
+    <section class="card" id="drops" aria-labelledby="drops-title" hidden>
+      <div class="card-head">
+        <h2 id="drops-title">New drops</h2>
+        <span class="tag" id="drops-tag"></span>
+        <button type="button" id="drops-all">See all</button>
+      </div>
+      <ul class="drops-list" id="drops-list"></ul>
     </section>
 
     <section class="card" id="gear" aria-labelledby="gear-title" hidden>

@@ -62,7 +62,8 @@ function weaponTools(these) {
 
 /** Whether the worn weapon's card is the compact one, kept between visits. */
 const COMPACT_KEY = 'slop:gear-compact';
-let compact = localStorage.getItem(COMPACT_KEY) === '1';
+// Compact on a phone unless you've picked.
+let compact = (localStorage.getItem(COMPACT_KEY) ?? (matchMedia('(max-width: 699px)').matches ? '1' : '0')) === '1';
 $('#gear-size').addEventListener('click', () => {
     compact = !compact;
     localStorage.setItem(COMPACT_KEY, compact ? '1' : '0');

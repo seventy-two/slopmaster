@@ -21,6 +21,7 @@
  *   you.js      the You card: life, adrenaline, pet, finds, jobs, tips
  *   market.js   the shop, the Melting Pot and the Slop Exchange
  *   feed.js     Recent: the News, Chat and You tabs
+ *   phone.js    phones: the menu, cards that open out, new drops
  *   page.js     phone tabs, the HUD strip, title, favicon, logo
  *   help.js     the Help and Changes views, and switching views
  *   wiki.js     the Wiki: reading, history and the editor (wikitext.js draws its text)
@@ -46,6 +47,7 @@ import { drawHud, drawTitle, fitLogo, markMore, markTabs } from './page.js';
 import { showTab } from './help.js';
 import { drawCastStrip, loadCast } from './season.js';
 import { gridNudge } from './grid.js';
+import { drawDrops } from './phone.js';
 import { startSnow } from './xmas.js';
 
 /** What each section was last drawn from, as JSON. */
@@ -132,6 +134,7 @@ export function draw(st) {
         setKo({ boss: prev.raid, finisher: k?.finisher || '', outcome: k?.outcome || '', until: Date.now() + KO_MS });
     }
     drawThreat(st, mult);
+    drawDrops(st);
     drawFeed(st);
 
     if (lastHit !== null) {

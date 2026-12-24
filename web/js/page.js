@@ -14,25 +14,23 @@ import { castOf } from './season.js';
 /** Phones (under 700 px) show one part of the game at a time. */
 const phoneMQ = matchMedia('(max-width: 699px)');
 export const phone = () => phoneMQ.matches;
-const PHONE_TAB_KEY = 'slop:phone-tab';
 /** The newest boss event you've seen on the Feed tab. */
 const FEED_KEY = 'slop:feed-seen';
 
-/** Which tab each part of the game is on (Gear's worn weapon is on Fight, its bag on Bag). */
+/** Which tab each part of the game is on (all of Gear is on Bag). */
 export const TAB_OF = {
-    raid: 'fight', mine: 'fight', you: 'fight', gear: 'fight', slots: 'fight',
-    'bag-title': 'bag', bag: 'bag',
+    raid: 'fight', mine: 'fight', you: 'fight', drops: 'fight',
+    gear: 'bag', slots: 'bag', 'bag-title': 'bag', bag: 'bag',
     shop: 'shop', exchange: 'shop',
     feed: 'feed', events: 'feed', kills: 'feed', hits: 'feed',
     'players-title': 'players', players: 'players',
 };
 
-/** setPhoneTab shows one tab on a phone; it's remembered, and the page goes back to its top. */
+/** setPhoneTab shows one tab on a phone, from its top. */
 export function setPhoneTab(tab, scroll = true) {
     if (state && !state.me && tab === 'bag') tab = 'fight';
     const was = document.body.dataset.tab;
     document.body.dataset.tab = tab;
-    localStorage.setItem(PHONE_TAB_KEY, tab);
     document.querySelectorAll('#tabbar [data-tab]').forEach((b) => {
         if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
         else b.removeAttribute('aria-current');
@@ -52,7 +50,7 @@ export function setPhoneTab(tab, scroll = true) {
 document.querySelectorAll('#tabbar [data-tab]').forEach((b) => {
     b.addEventListener('click', () => setPhoneTab(b.dataset.tab));
 });
-setPhoneTab(localStorage.getItem(PHONE_TAB_KEY) || 'fight', false);
+setPhoneTab('fight', false); // always: the glance is what a phone is for
 phoneMQ.addEventListener('change', () => {
     closePin();
     if (state) drawHud(state, null);

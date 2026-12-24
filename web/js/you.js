@@ -96,6 +96,10 @@ export function drawFinds(me) {
 export function drawJobs(me) {
     const jobs = me.jobs || [];
     $('#jobs').hidden = !jobs.length;
+    const isDone = (j) => ((j.group ? j.total : j.have) || 0) >= j.target;
+    const n = jobs.filter(isDone).length, count = $('#jobs-count'); // phones: all there is until it's opened
+    count.textContent = n === jobs.length ? 'All done' : `${n} of ${jobs.length} done`;
+    count.classList.toggle('done', n === jobs.length);
     const ul = $('#jobs-list');
     ul.replaceChildren();
     for (const j of jobs) {

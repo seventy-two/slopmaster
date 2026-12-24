@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/seventy-two/slopmaster/game"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -41,11 +42,31 @@ func TestTimeline(t *testing.T) {
 	assert.Equal(t, "a lucky find", tl.Entries[2].Source)
 	require.Len(t, tl.Entries[2].Drops, 1)
 	assert.Equal(t, 1, tl.Entries[2].Drops[0].N)
+	assert.Equal(t, "damage", tl.Entries[2].Drops[0].Thing)
 
 	tl, err = s.Timeline("a", 2)
 	require.NoError(t, err)
 	assert.Len(t, tl.Entries, 2)
 	assert.True(t, tl.More)
+}
+
+// TestDropPicture: a drop's name is enough to find its picture.
+func TestDropPicture(t *testing.T) {
+	for _, g := range game.Guns {
+		w := weapon(3, true)
+		w.Weapon.Gun = g
+		for _, known := range []bool{false, true} {
+			w.Weapon.Identified = known
+			d := DropCount{Kind: game.KindWeapon, Item: w.Name()}
+			d.picture()
+			assert.Equal(t, g, d.Gun, d.Item)
+		}
+	}
+	for id, th := range game.Things {
+		d := DropCount{Kind: th.Kind, Item: th.Name}
+		d.picture()
+		assert.Equal(t, th.Name, game.Things[d.Thing].Name, id)
+	}
 }
 
 // TestTimelineHours: raid damage adds up by the clock hour, every kind of

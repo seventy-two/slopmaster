@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/seventy-two/slopmaster/game"
 )
@@ -50,6 +51,33 @@ type DropCount struct {
 	Kind   game.Kind   `json:"kind"`
 	Rarity game.Rarity `json:"rarity"`
 	N      int         `json:"n"`
+	// Thing or Gun is what it is, for its picture; found from its name, as
+	// drops keep no more than that.
+	Thing string `json:"thing,omitempty"`
+	Gun   string `json:"gun,omitempty"`
+}
+
+// thingNamed is each thing's id by its name.
+var thingNamed = func() map[string]string {
+	m := map[string]string{}
+	for id, t := range game.Things {
+		m[t.Name] = id
+	}
+	return m
+}()
+
+// picture fills in what a drop is from its name.
+func (d *DropCount) picture() {
+	if d.Kind != game.KindWeapon {
+		d.Thing = thingNamed[d.Item]
+		return
+	}
+	for _, g := range game.Guns {
+		if strings.Contains(d.Item, g) {
+			d.Gun = g
+			return
+		}
+	}
 }
 
 // Timeline is the newest n things that happened to a player: their own
@@ -130,6 +158,7 @@ func (s *Store) timelineDrops(user string, entries []TimelineEntry) ([]TimelineE
 		if err := rows.Scan(&f.source, &f.at, &d.Item, &d.Kind, &d.Rarity, &d.N); err != nil {
 			return nil, err
 		}
+		d.picture()
 		i, ok := idx[f]
 		if !ok {
 			i = len(entries)

@@ -1,0 +1,192 @@
+/* Phones, under 700 px (24 Dec 2026, the user: "tap in, see everything at a
+   glance, then tap out"). The Fight tab fits both bosses, your health and your
+   new drops on one screen; each card's arrow opens the rest of it (js/phone.js).
+   Loaded after styles.css. Wider pages only need the first rule. */
+.menu, .unfold, #drops, .jobs-count { display: none; }
+
+@media (max-width: 699px) {
+    /* ---- Header: one line, the pages behind Menu ---- */
+    .top { padding: 6px 8px 2px; gap: 6px 10px; flex-wrap: wrap; align-items: center; }
+    .xmas .top { padding-top: 12px; }
+    h1 { flex: 0 0 auto; }
+    .top .logo { width: 92px !important; }
+    .who { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-end; gap: 8px; }
+    .who strong { flex: 0 1 auto; font-size: 13px; }
+    .who button { display: none; min-height: 32px; }
+    .menu { display: block; position: relative; min-height: 34px; padding: 4px 10px; font-size: 11px; }
+    .menu[aria-expanded="true"] { color: var(--accent); }
+    /* A Slop Grid step to take shows on Menu as well. */
+    .who-row:has(#grid-badge:not([hidden])) ~ .menu::after { content: ""; position: absolute; top: 5px; right: 4px; width: 6px; height: 6px; background: #ff4d6d; }
+    .views { display: none; order: 4; }
+    .menu-open .views, body:not([data-view="game"]) .views { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .menu-open .who button { display: block; }
+    .views .help-link { padding: 9px 2px; font-size: 10.5px; min-height: 0; }
+
+    /* ---- Every card tighter ---- */
+    .layout { padding: 6px 8px; gap: 7px; }
+    main { gap: 7px; }
+    .card { padding: 10px; }
+    .card-head { margin: 0 0 7px; padding-bottom: 4px; }
+    .card-head h2 { font-size: 12px; }
+    .card-head .tag { font-size: 10px; }
+    .item-actions { gap: 6px; }
+
+    /* ---- The arrow that opens a card out ---- */
+    .unfold {
+        display: grid; place-items: center; position: relative; flex: none; width: 26px; height: 18px; min-height: 0; padding: 0;
+        clip-path: none; background: none; border: 0; color: var(--muted); font-size: 0; letter-spacing: 0;
+    }
+    .unfold::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+    .unfold[aria-expanded="true"]::before { transform: translateY(2px) rotate(225deg); }
+    .unfold::after { content: ""; position: absolute; inset: -8px -10px -8px -60px; } /* a thumb's worth */
+
+    /* ---- The two bosses: her on the left, everything else beside her ---- */
+    .boss-card > .boss { grid-template-columns: 90px minmax(0, 1fr); grid-template-rows: auto 1fr; --traits: 46px; }
+    .boss-card > .boss > .sprite { grid-row: 1 / 3; min-height: 112px; }
+    .boss-card > .boss > .sprite::before { border-width: 0 2px 0 0; }
+    .boss-card .bb-head { padding: 9px 4px 0 9px; }
+    .bb-top { align-items: center; }
+    .bb-top h2 { font-size: 10px; }
+    #everyone { display: none; }
+    .bb-top .tag { margin-left: auto; font-size: 10px; }
+    .bb-top .unfold { margin-left: auto; }
+    .bb-top .tag:not(#everyone) + .unfold { margin-left: 0; }
+    .boss-card .boss-name { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+    .boss-card .bb-rest { grid-column: 2; padding: 4px 7px 7px 9px; gap: 5px; }
+    .boss-card .bar { height: 23px; }
+    .boss-card .bar .hp { font-size: 15px; }
+    /* As wide as each needs, not even quarters: they just fit at 360 px. */
+    .bb-facts, .bb-facts:not(:has(:nth-child(4))) { display: flex; gap: 0; justify-content: space-between; }
+    .bb-facts > div { flex: 1 0 auto; padding: 0 3px 0 5px; font-size: 10.5px; background: none; border-width: 0 0 0 1px; letter-spacing: -0.01em; }
+    .bb-facts > div:first-child { padding-left: 0; border-left: 0; }
+    .bb-facts b { font-size: 15px; }
+    /* Poison, crits, echoes and Vorpal: the same strip, each on one line. */
+    .bb-traits > div { grid-auto-flow: column; justify-content: center; align-items: center; gap: 3px; }
+    .bb-traits img { width: 18px; height: 18px; }
+    .bb-traits b { font-size: 14px; }
+    /* Special rules: just their names until the card is opened. */
+    .boss-card:not(.unfolded) .bb-rules:not(:empty) { display: flex; gap: 4px; }
+    .boss-card:not(.unfolded) .bb-rule { padding: 1px 6px; }
+    .boss-card:not(.unfolded) .bb-rule b { font-size: 12px; }
+    .boss-card:not(.unfolded) :is(.bb-rule span, .bb-dmg) { display: none; }
+    .bb-rule { font-size: 12.5px; padding: 4px 7px; flex-wrap: wrap; gap: 0 8px; }
+    .boss-card.unfolded .boss-name { white-space: normal; }
+    .boss-card.unfolded > .boss > .sprite:is(.scene, .v-mega, .v-mecha, .bg-2, .bg-3, .bg-4)::before { background-size: 480px 352px; }
+
+    /* ---- You ---- */
+    #you > .card-head { margin-bottom: 5px; padding: 0; border: 0; align-items: center; }
+    #you-level { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #you .stats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px 12px; }
+    #you .stats > div:first-child { grid-column: 1 / -1; position: relative; }
+    #you .stats h3 { display: none; }
+    #you .bar { margin: 0 0 2px; height: 9px; padding: 1px; }
+    #you .bar::after { inset: 1px; }
+    #you .bar.life { height: 23px; padding: 2px; margin: 0; }
+    #you .hp { font-size: 12.5px; }
+    #you .life-row { min-height: 0; }
+    #you #life-text {
+        position: absolute; left: 9px; top: 0; height: 23px; display: flex; align-items: center;
+        font-size: 15px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 2px #000; pointer-events: none;
+    }
+    #you .ko { margin: 0 0 6px; padding: 5px 8px; font-size: 13px; line-height: 1.3; }
+    #you .ko-medkit { margin-top: 6px; flex: 1; }
+    #you .next-step { margin-bottom: 7px; padding: 6px 8px; font-size: 13px; line-height: 1.3; }
+    #you:not(.unfolded) :is(.you-pet, .finds) { display: none; }
+    #you .you-pet { grid-column: 1 / -1; }
+    #you .you-pet .icon { width: 32px; height: 32px; }
+    /* Running artefacts get the card's full width, not half of it. */
+    #you .running { gap: 4px 5px; }
+    #you .running .boost { margin-top: 3px; }
+    #you .stats > div:has(> .running) { display: contents; }
+    #you .stats > div:has(> .running) > .bar { grid-column: 2; grid-row: 2; align-self: start; }
+    #you .stats > div:has(> .running) > .hp { grid-column: 2; grid-row: 2; align-self: start; padding-top: 11px; }
+    #you .running { grid-column: 1 / -1; }
+    #you .running:not(:has(> .boost:not([hidden]), .effects > *)) { display: none; }
+    .fx-stop { min-height: 0; }
+
+    /* Today's jobs: one line until opened. */
+    #jobs { margin-top: 7px; padding-top: 5px; }
+    #jobs h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 10px; }
+    #jobs h3 .sub { display: none; }
+    .jobs-count { display: inline; margin-left: auto; font: 600 14px/1 var(--num-font); letter-spacing: 0; color: var(--muted); }
+    .jobs-count.done { color: var(--helps); }
+    #jobs:not(.unfolded) ul { display: none; }
+    #jobs ul { margin-top: 7px; }
+
+    /* ---- New drops ---- */
+    body[data-tab="fight"] #drops:not([hidden]) { display: block; grid-column: 1 / -1; }
+    #drops .card-head { align-items: center; }
+    #drops-tag { flex: 1; text-align: left; }
+    #drops-all { min-height: 26px; padding: 2px 9px; font-size: 10px; position: relative; }
+    .drops-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+    .drops-list li {
+        display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 1px 7px 1px 2px; font-size: 13px; line-height: 1.25;
+        background: var(--inset); border: 1px solid var(--line);
+    }
+    .drops-list li:not(:has(.icon)) { padding-left: 7px; }
+    .drops-list li.gear { font-weight: 600; color: var(--rc); background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 24%, var(--inset)), var(--inset)); border-color: color-mix(in srgb, var(--rc) 45%, var(--line)); }
+    .drops-list .icon { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
+    .drops-list .icon.gun { width: 48px; object-fit: contain; }
+    .drops-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .drops-list .x { color: var(--accent); }
+    .drops-list li.empty { background: none; border: 0; padding: 0; }
+    .drops-list li.rest { padding: 0; border: 0; background: none; }
+    .drops-list li.rest button { min-height: 26px; padding: 2px 9px; font-size: 10px; }
+
+    /* ---- The strip over the tab bar: one row ---- */
+    .hud { grid-template-columns: 1.15fr 1.15fr 1fr 0.8fr; gap: 10px; padding: 4px 10px 6px; }
+    .hud .hc:not(.gun) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .hud .hl { display: none; }
+    .hud .hv { font-size: 15px; }
+    .hud .hv::before { font: 9px "Silkscreen", monospace; text-transform: uppercase; color: var(--muted); margin-right: 4px; vertical-align: 1px; }
+    .hud .raid .hv::before { content: "Raid"; }
+    .hud .mine .hv::before { content: "Boss"; }
+    .hud .hp .hv::before { content: "HP"; }
+    .hud .ad .hv::before { content: "Adr"; }
+    .hud .hb { height: 5px; width: 100%; }
+    .tabbar button { min-height: 46px !important; }
+    body[data-view="game"] { padding-bottom: calc(50px + env(safe-area-inset-bottom)) !important; }
+    body[data-view="game"].has-hud { padding-bottom: calc(50px + 38px + env(safe-area-inset-bottom)) !important; }
+    .hud { bottom: calc(47px + env(safe-area-inset-bottom)); }
+    .toast { bottom: calc(60px + env(safe-area-inset-bottom)); width: max-content; box-sizing: border-box; }
+    .has-hud .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
+
+    /* ---- Bag: the worn gun on top, then a line or two each ---- */
+    #gear > .card-head { align-items: center; }
+    #gear > .bag-head { margin-top: 12px; }
+    .gear-size { min-height: 28px; padding: 3px 8px; font-size: 10px; }
+    .rack-row.in-hand { display: none; } /* it's the card above */
+    .item.slim { padding: 4px 8px; }
+    .item.slim .icon.gun { width: 96px; height: 70px; margin: -6px 0; }
+    .item.slim .big-stat b { font-size: 19px; }
+    .bag-sec .bag-tools { margin: 5px 0; gap: 4px; justify-content: flex-start; }
+    .bag-tools button { padding: 4px 6px; font-size: 10px; letter-spacing: 0; min-height: 32px; }
+    .bag-tools select { min-height: 32px; font-size: 12.5px; padding: 0 2px; flex: 0 1 auto; min-width: 0; }
+    #bag .rack-row { gap: 3px 8px; padding: 4px 4px 5px 0; }
+    .rack-row .icon.gun { width: 48px; height: 33px; }
+    .rack-row .row-name { font-size: 14px; }
+    .row-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+    .row-sub { font-size: 11.5px; }
+    .rack-row .row-fig[data-label="DPC"] { display: none; } /* opening the row shows it */
+    .row-fig { font-size: 15px; }
+    .row-vs, .row-unknown { font-size: 12px; }
+    #bag .item-actions { gap: 4px; }
+    #bag .item-actions button { min-height: 32px; padding: 3px 8px; font-size: 10.5px; }
+    .bag-row { min-height: 38px; font-size: 13.5px; }
+    .bag-row .icon { width: 24px; height: 24px; }
+
+    /* ---- Feed and Players ---- */
+    .feed-tabs button { min-height: 30px; }
+    .feed { font-size: 13px; line-height: 1.35; }
+    .feed > li { padding-block: 5px; }
+}
+
+/* The narrowest phones: she and the strip give up a little room. */
+@media (max-width: 374px) {
+    .boss-card > .boss { grid-template-columns: 76px minmax(0, 1fr); --traits: 42px; }
+    .boss-card .bb-head { padding-left: 7px; }
+    .boss-card .bb-rest { padding-inline: 7px 5px; }
+    .bb-facts > div { font-size: 9.5px; padding: 0 2px 0 3px; }
+    .bb-facts b { font-size: 14px; }
+    .bb-traits img { width: 16px; height: 16px; }
+}

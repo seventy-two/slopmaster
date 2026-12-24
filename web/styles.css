@@ -1689,7 +1689,7 @@ body.has-hud { padding-bottom: 64px; }
 
 /* ---- Phones (under 700 px): one part of the game at a time, chosen from a
    tab bar along the bottom (U17): Fight (the raid, your boss, you and your
-   worn gun), Bag, Shop (and the Exchange), Feed (Recent) and Players. The
+   new drops), Bag (with your worn gun), Shop (and the Exchange), Feed (Recent) and Players. The
    jump strip goes; above 700 px nothing changes. ---- */
 .tabbar { display: none; }
 @media (max-width: 699px) {
@@ -1722,11 +1722,8 @@ body.has-hud { padding-bottom: 64px; }
 
     /* Each tab shows only its own part. */
     body[data-tab] .layout > .players, body[data-tab] main > section, body[data-tab] .side > section { display: none; }
-    body[data-tab="fight"] #raid, body[data-tab="fight"] #how:not([hidden]), body[data-tab="fight"] #mine:not([hidden]), body[data-tab="fight"] #you:not([hidden]), body[data-tab="fight"] #gear:not([hidden]) { display: block; }
-    body[data-tab="fight"] #gear > .bag-head, body[data-tab="fight"] #bag { display: none; }
+    body[data-tab="fight"] #raid, body[data-tab="fight"] #how:not([hidden]), body[data-tab="fight"] #mine:not([hidden]), body[data-tab="fight"] #you:not([hidden]) { display: block; }
     body[data-tab="bag"] #gear:not([hidden]) { display: block; }
-    body[data-tab="bag"] #gear > .card-head:first-child, body[data-tab="bag"] #slots { display: none; }
-    body[data-tab="bag"] #gear > .bag-head { margin-top: 0; }
     body[data-tab="shop"] #shop:not([hidden]), body[data-tab="shop"] #pot:not([hidden]), body[data-tab="shop"] #exchange { display: block; }
     body[data-tab="feed"] #feed { display: block; }
     body[data-tab="players"] .layout > .players { display: flex; }
