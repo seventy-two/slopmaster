@@ -134,25 +134,25 @@ func TestBotAutopilot(t *testing.T) {
 	for _, it := range me.Items {
 		assert.NotEqual(t, game.KindChest, it.Kind, "chest opened")
 	}
-	// The spare Ancient was sold.
+	// The spare Ancient went into the pot.
 	assert.False(t, ids[spareID])
 	var listed int
 	require.NoError(t, s.db.QueryRow(`SELECT count(*) FROM listings WHERE seller = 'bot'`).Scan(&listed))
 	assert.Zero(t, listed)
 
-	// A spare Legendary is sold too: weapons don't go on the Exchange.
+	// So does a spare Legendary: weapons don't go on the Exchange.
 	other := wop()
 	other.Rarity = game.Legendary
 	other.Weapon.Level = 0
 	other.Weapon.Identified = true
 	otherID := give(t, s, "bot", other)
-	// A second Mega Crit has no room (one per weapon): it's rare, so it goes
-	// on the Exchange at five times the game's price; a spare Super Damage
-	// isn't, so it's sold.
-	give(t, s, "bot", thing("megacrit"))
-	give(t, s, "bot", thing("megacrit"))
-	give(t, s, "bot", thing("damage5"))
-	give(t, s, "bot", thing("damage5"))
+	// Of three Mega Crits one is slotted and one kept for the next gun (one
+	// per weapon). The third is rare, so it goes on the Exchange at five times
+	// the game's price; a third Super Damage isn't, so it's sold.
+	for range 3 {
+		give(t, s, "bot", thing("megacrit"))
+		give(t, s, "bot", thing("damage5"))
+	}
 	for i := range 10 {
 		_, err = s.RunBots(t0.Add(time.Duration(i+1) * time.Second))
 		require.NoError(t, err)
@@ -164,9 +164,15 @@ func TestBotAutopilot(t *testing.T) {
 	require.NoError(t, s.db.QueryRow(`SELECT min_price, data FROM listings WHERE seller = 'bot'`).Scan(&price, &data))
 	assert.Contains(t, data, `"megacrit"`)
 	assert.Equal(t, 5*game.SellValue(thing("megacrit")), price)
+	left := map[string]int{}
 	for _, it := range mine(t, s, "bot").Items {
-		assert.NotEqual(t, "damage5", it.Thing, "a spare common power-up is sold")
+		left[it.Thing]++
 	}
+	assert.Equal(t, 1, left["damage5"], "one for the next gun, the other sold")
+	assert.Equal(t, 1, left["megacrit"])
+	pts, _, err := pot(s.db, "bot", game.KindWeapon)
+	require.NoError(t, err)
+	assert.Positive(t, pts, "the spare guns")
 
 	// Nothing left to do: a second run does nothing.
 	n, err = s.RunBots(t0.Add(2 * time.Minute))

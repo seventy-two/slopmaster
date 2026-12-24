@@ -13,6 +13,10 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-24", "Smarter bots", []string{
+		"Evelyn and Rosamund look after their gear better: they pick guns by what they'd do with their best power-ups in, melt spares, and spend their slopcoin on Medkits, kits, keys and crates.",
+		"They keep the rare power-ups their next gun could use, so expect fewer of theirs on the Slop Exchange.",
+	}},
 	{"2026-12-24", "Merry Christmas", []string{
 		"The bosses are wearing Santa hats and there's snow on the page until the end of New Year's Day. Ed Mode keeps the hats and stops the snow falling.",
 		"Arena raid bosses have a quarter of the hit points. Power-ups do nothing to them, but they were as big as the rest, so they kept getting away.",

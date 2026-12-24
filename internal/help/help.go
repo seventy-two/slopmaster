@@ -89,7 +89,7 @@ func helpBasics() Section {
 		List(
 			"Your first message: gets you a Welcome Pack. "+strings.TrimSuffix(game.Things["welcome"].Desc, " No key needed."),
 			"Autopilot: until you first open this page, your best gun is worn for you, as long as it can't be cursed. Nothing else is done for you.",
-			"Bots: Evelyn and Rosamund play too, and are marked BOT in the Players list. They look after their own gear, walk the Slop Grid and sell spare rare power-ups on the Slop Exchange. They never buy anything, do daily jobs, win raid awards or take a top-three bonus from a person.",
+			"Bots: Evelyn and Rosamund play too, and are marked BOT in the Players list. They look after their own gear, walk the Slop Grid and sell spare rare power-ups on the Slop Exchange. They buy from the shop, but never from the Exchange, and never do daily jobs, win raid awards or take a top-three bonus from a person.",
 			"Discord: bots and players on autopilot aren't named in posts, except for Mythic or better raid drops.",
 			"Ed Mode: the button at the top of the page. It turns off the animations and updates the page less often, to save battery.",
 		),

@@ -12,9 +12,10 @@ import (
 // Bots that play (Evelyn and Rosamund, 15 Dec 2026, the user's design) chat
 // like anyone else, but can't use the page, so their gear runs on autopilot:
 // RunBots plays each bot's bag through the same actions a player has, so
-// every rule still applies. They sell spare weapons to the game, put spare
-// rare power-ups (game.RarePowerUp) on the Exchange (19 Dec 2026, the user:
-// only rare ones, or it floods), sell the rest, and never buy.
+// every rule still applies. They melt spare weapons, keep the power-ups their
+// next gun could use, and put rare ones past that (game.RarePowerUp) on the
+// Exchange (19 Dec 2026, the user: only rare ones, or it floods). Choosing a
+// gun and spending coin are in bots_gear.go.
 
 // BotAutopilotEvery is how often the bots look at their bags.
 const BotAutopilotEvery = 2 * time.Minute
@@ -172,15 +173,14 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 				return use(it)
 			}
 		}
-		best := worn
-		for i, it := range weapons {
-			if it.Why == "" && it.DPC > 0 && (best == nil || it.AllIn > best.AllIn) {
-				best = &weapons[i]
-			}
-		}
-		if best != nil && best != worn {
-			return use(*best)
-		}
+	}
+	wear, slot, keep, err := s.botGear(id, me)
+	if err != nil {
+		return false, err
+	}
+	if wear != 0 {
+		_, err := s.Use(id, wear, now)
+		return err == nil, err
 	}
 	if pet == nil {
 		pets := loose(game.KindPet)
@@ -192,13 +192,11 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 		}
 	}
 
-	// Power-ups into the worn weapon, damage first.
+	// Power-ups into the worn weapon, the most use first.
 	pus := loose(game.KindPowerUp)
-	for _, want := range botPowerUps {
-		for _, it := range pus {
-			if it.Thing == want && it.Why == "" {
-				return use(it)
-			}
+	for _, it := range pus {
+		if it.Thing == slot && it.Why == "" {
+			return use(it)
 		}
 	}
 
@@ -241,29 +239,69 @@ func (s *Store) botStep(id string, st *State, now time.Time) (bool, error) {
 		}
 	}
 
-	// Spare weapons are sold.
+	// Spare weapons are melted, or sold if they came out of the pot. All but
+	// the one being saved up for.
 	for _, it := range weapons {
-		if it.DPC == 0 && it.Rarity <= game.Common && !repairKit && it.Sell > 0 {
-			_, err := s.Sell(id, it.ID) // cheap and maybe cursed: not worth the risk
-			return err == nil, err
+		if it.ID == keep {
+			continue
 		}
-		if it.DPC == 0 || it.Why != "" && !strings.HasPrefix(it.Why, "Your weapon is cursed") {
-			continue // unidentified (waiting for a Repair Kit), or not wearable for some other reason: keep
+		if it.DPC == 0 && it.Why != "" && !strings.HasPrefix(it.Why, "Your weapon is cursed") {
+			continue // not wearable for some other reason: keep
+		}
+		if worn != nil && worn.Cursed && it.DPC > 0 {
+			continue // something to wear once the curse lifts
+		}
+		if it.Pot > 0 {
+			_, err := s.PotWeapons(id, it.ID, 0)
+			return err == nil, err
 		}
 		if it.Sell > 0 {
 			_, err := s.Sell(id, it.ID)
 			return err == nil, err
 		}
 	}
+	if pts, _, err := pot(s.db, id, game.KindWeapon); err != nil {
+		return false, err
+	} else if pts >= botMeltAt {
+		_, err := s.PotMelt(id, game.KindWeapon, now)
+		return err == nil, err
+	}
+
+	// Something from the shop.
+	noMedkits, err := lastManUp(s.db)
+	if err != nil {
+		return false, err
+	}
+	boss, err := tierOf(s.db, id)
+	if err != nil {
+		return false, err
+	}
+	var gun *game.Weapon
+	if w, err := heldWeapon(s.db, id); err != nil {
+		return false, err
+	} else if w != nil {
+		gun = w.Weapon
+	}
+	if thing := botBuys(me, gun, boss, noMedkits); thing != "" {
+		_, err := s.Buy(id, thing, now)
+		return err == nil, err
+	}
+
 	// Power-ups the worn Weapon of Power has no room for (slots full, or at
 	// that power-up's cap). Without a Weapon of Power they're kept: a Gold
-	// Upgrade Kit may turn up. Rare ones go on the Exchange instead (when
-	// there's a free listing), the rest are sold.
+	// Upgrade Kit may turn up. Ones a next gun could use are kept, as many as
+	// it could take. Of the others, rare ones go on the Exchange (when there's a
+	// free listing) and the rest are sold.
 	open, err := s.openListings(id)
 	if err != nil {
 		return false, err
 	}
+	kept := map[string]int{}
 	for _, it := range pus {
+		if kept[it.Thing] < game.Things[it.Thing].Cap && slices.Contains(botKeeps, it.Thing) {
+			kept[it.Thing]++
+			continue
+		}
 		if !strings.Contains(it.Why, "slots are all full") && !strings.Contains(it.Why, "as many") {
 			continue
 		}
