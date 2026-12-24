@@ -12,13 +12,13 @@ Every message has a {{crit chance}} chance to crit for {{crit damage}} damage. Y
 You need both. More chance is wasted without the damage, and the other way round. The sums are on [[power-ups]].
 
 - {{item focus}} makes your chance four times as big for an hour. It's best if you already have some.
-- {{item deadeye}} makes every message crit for an hour, so it's best with lots of crit *damage*.
+- {{item deadeye}} makes every message crit for an hour and adds 100% crit damage. It's best if your crit *chance* is low, because Focus is much cheaper once your chance is high.
 
 ## Echoes
 
 An echo repeats your hit for somewhere between 1% and 100% of its damage. An echo can echo again, up to {{most echoes}} times. Your chance can't go above {{highest echo chance}}.
 
-- Echo adds 10% to the chance, and Super Echo 30%.
+- Echo adds 15% to the chance, and Super Echo 40%.
 - {{item echo}} adds 50% for an hour.
 - {{item megaecho}} makes every echo a full 100%, which about doubles them.
 
@@ -28,7 +28,7 @@ If your gun can Vorpal, each echo has a small chance of one too. See [[vorpals]]
 
 ## Poison
 
-Poison does a share of your hit again over the next two minutes. The shares add up, so Poison++ and Poison+ together are 300%.
+Poison does a share of your hit again over the next two minutes. The shares add up, so Poison++ (80%) and Poison+ (50%) together are 130%.
 
 - It includes your crits and echoes.
 - It doesn't include what a Vorpal or Thunderclap did.
@@ -42,6 +42,6 @@ Poison does a share of your hit again over the next two minutes. The shares add 
 | --- | --- | --- |
 | **Crits** | Work everywhere, and on Instagib raids | Need several slots before they pay off |
 | **Echoes** | Repeat everything else you have | The power-ups are rare |
-| **Poison** | Huge from only one or two slots | Slow, and nothing on Instagib raids |
+| **Poison** | Strong from only one or two slots | Slow, and nothing on Instagib raids |
 
 Whichever you choose, check [[boss-types|what the boss resists]].

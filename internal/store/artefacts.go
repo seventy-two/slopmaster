@@ -95,7 +95,7 @@ func activate(tx querier, user string, it StoredItem, now time.Time) (string, er
 	case game.EffectFocus:
 		msg = fmt.Sprintf("%d× your crit chance for the next %d minutes.", game.FocusMult, mins)
 	case game.EffectDeadeye:
-		msg = fmt.Sprintf("Every message crits for the next %d minutes.", mins)
+		msg = fmt.Sprintf("Every message crits, with +%d%% crit damage, for the next %d minutes.", game.DeadeyeCritDmg, mins)
 	case game.EffectAnalyse:
 		msg = fmt.Sprintf("Every boss is weak to poison, crits, echoes and Vorpal for the next %d minutes.", mins)
 	case game.EffectTaunt:

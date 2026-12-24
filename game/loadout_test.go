@@ -24,7 +24,7 @@ func TestLoadoutOf(t *testing.T) {
 	assert.Equal(t, 120, lo.DamagePct, "the level")
 	assert.Equal(t, 10+10+50, lo.PowerDamagePct, "Damage power-ups multiply on top (R11)")
 	assert.InDelta(t, 2.2*1.7, lo.GunMult(), 1e-9)
-	assert.Equal(t, 60, lo.PoisonPct)
+	assert.Equal(t, 40, lo.PoisonPct)
 	assert.Equal(t, 1, lo.Vorpal)
 	assert.InDelta(t, 4.0, lo.FindPct, 1e-9)
 	assert.True(t, lo.SuperLucky)
@@ -43,7 +43,9 @@ func TestTraitsForLoadouts(t *testing.T) {
 	assert.Equal(t, 1.0, tr.MultFor(TraitCrit, Loadout{Opportunist: true}))
 	assert.Equal(t, 2.0, tr.MultFor(TraitPoison, Loadout{Opportunist: true}))
 	assert.Equal(t, 2.0, tr.MultFor(TraitCrit, Loadout{Analyser: true}))
-	assert.Equal(t, 3.0, tr.MultFor(TraitEcho, Loadout{Analyser: true, Weakspot: true}))
+	assert.Equal(t, 2.0, tr.MultFor(TraitEcho, Loadout{Analyser: true, Weakspot: true}), "Weakspot adds nothing to Analyser")
+	assert.Equal(t, 2.0, tr.MultFor(TraitPoison, Loadout{Analyser: true, Weakspot: true}), "nor on her own weakness")
+	assert.Equal(t, 3.0, tr.MultFor(TraitPoison, Loadout{Weakspot: true}))
 }
 
 func TestVorpalMult(t *testing.T) {

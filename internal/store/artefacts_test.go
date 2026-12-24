@@ -292,3 +292,16 @@ func TestArtefacts(t *testing.T) {
 	assert.Equal(t, int64(100), st.Hits[0].Raid, "worn off")
 	assert.Equal(t, 1, st.Me.Boost)
 }
+
+// TestDeadeyeCritsHarder (24 Dec 2026): Deadeye makes every message crit and
+// adds to the crits' size, so x3 on a plain gun, not x2.
+func TestDeadeyeCritsHarder(t *testing.T) {
+	s := openTestStore(t)
+	wearNew(t, s, "a", weapon(0, true, "energy", "energy", "energy", "energy", "energy")) // a bar of 200
+	_, err := s.db.Exec(`UPDATE users SET adrenaline = 200 WHERE id = 'a'`)
+	require.NoError(t, err)
+	_, err = s.Use("a", give(t, s, "a", thing("deadeye")), t0)
+	require.NoError(t, err)
+	require.NoError(t, s.Apply([]ingest.Hit{hit(1, "a", 100)}, ingest.Cursor{}))
+	assert.Equal(t, int64(300), ledgerN(t, s, "a", "raid:direct")+ledgerN(t, s, "a", "raid:crit"))
+}

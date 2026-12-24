@@ -34,6 +34,6 @@ func TestRun(t *testing.T) {
 		assert.Equal(t, 40, n)
 		assert.Equal(t, a, b)
 		// Poison++ is a share of everything else it did.
-		assert.InDelta(t, 2, a["ladder:poison"]/(a["ladder:direct"]+a["ladder:crit"]), 0.01)
+		assert.InDelta(t, 0.8, a["ladder:poison"]/(a["ladder:direct"]+a["ladder:crit"]), 0.01)
 	}
 }

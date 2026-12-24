@@ -24,7 +24,7 @@ func TestPoisonTicksRollTheirOwnDice(t *testing.T) {
 		at := t0.Add(time.Duration(i) * time.Hour)
 		// Almost all of the boss with the message, the rest by poison.
 		boss := ladderBoss(t, s, "a")
-		h := hit(uint64(1000+i), "a", int(boss.HP)*2/5)
+		h := hit(uint64(1000+i), "a", int(boss.HP)*3/5)
 		h.At = at
 		require.NoError(t, s.Apply([]ingest.Hit{h}, ingest.Cursor{}))
 		var id, seed int64
@@ -71,7 +71,7 @@ func TestPoisonTicks(t *testing.T) {
 	id := give(t, s, "a", weapon(0, true, "poison5", "poison", "poison", "poison", "poison", "poison"))
 	_, err := s.Use("a", id, t0)
 	require.NoError(t, err)
-	// 100% poison: 100 more damage over 4 ticks.
+	// 80% poison (Super Poison 30, five Poisons 50): 80 more damage over 4 ticks.
 	require.NoError(t, s.Apply([]ingest.Hit{hit(3, "a", 100)}, ingest.Cursor{}))
 	n, err := s.ApplyPoison(t0)
 	require.NoError(t, err)
@@ -89,6 +89,6 @@ func TestPoisonTicks(t *testing.T) {
 			poison += h.Raid
 		}
 	}
-	assert.Equal(t, int64(100), poison)
-	assert.Equal(t, int64(200), st.Raid.Dmg)
+	assert.Equal(t, int64(80), poison)
+	assert.Equal(t, int64(180), st.Raid.Dmg)
 }

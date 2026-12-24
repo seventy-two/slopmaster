@@ -52,10 +52,11 @@ func (t Traits) Mult(x Trait, weakspot bool) float64 {
 }
 
 // MultFor is Mult for a loadout: the Analyser artefact makes every trait a
-// weakness, and Opportunist ignores resistances.
+// weakness (always the plain ×2: with Weakspot too it was worth ×10 on a top
+// gun, 24 Dec 2026), and Opportunist ignores resistances.
 func (t Traits) MultFor(x Trait, lo Loadout) float64 {
 	if lo.Analyser {
-		return Traits{Weak: []Trait{x}}.Mult(x, lo.Weakspot)
+		return WeakMult
 	}
 	m := t.Mult(x, lo.Weakspot)
 	if lo.Opportunist && m < 1 {

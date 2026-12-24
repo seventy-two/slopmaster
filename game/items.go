@@ -170,10 +170,10 @@ var Things = map[string]Thing{
 	"damage":  {Kind: KindPowerUp, Name: "Damage", Desc: "Adds 10% of your gun's damage. Up to 10 on a weapon.", Color: "#b03ad8", Cap: 10},
 	"damage5": {Kind: KindPowerUp, Name: "Super Damage", Desc: "Adds 50% of your gun's damage. One per weapon.", Color: "#d83a6a", Cap: 1},
 	"poison":  {Kind: KindPowerUp, Name: "Poison", Desc: "10% of each hit again as poison over 2 minutes. Up to 5.", Color: "#5fbf3a", Cap: 5},
-	"poison5": {Kind: KindPowerUp, Name: "Super Poison", Desc: "50% of each hit again as poison over 2 minutes. One per weapon.", Color: "#3a9f2a", Cap: 1},
+	"poison5": {Kind: KindPowerUp, Name: "Super Poison", Desc: "30% of each hit again as poison over 2 minutes. One per weapon.", Color: "#3a9f2a", Cap: 1},
 	// Added 11 Dec 2026 (the user's ask): rarer, stronger poison.
-	"poisonp":    {Kind: KindPowerUp, Name: "Poison+", Desc: "100% of each hit again as poison over 2 minutes. One per weapon.", Color: "#22b39a", Cap: 1},
-	"poisonpp":   {Kind: KindPowerUp, Name: "Poison++", Desc: "200% of each hit again as poison over 2 minutes. One per weapon.", Color: "#9b4ad8", Cap: 1},
+	"poisonp":    {Kind: KindPowerUp, Name: "Poison+", Desc: "50% of each hit again as poison over 2 minutes. One per weapon.", Color: "#22b39a", Cap: 1},
+	"poisonpp":   {Kind: KindPowerUp, Name: "Poison++", Desc: "80% of each hit again as poison over 2 minutes. One per weapon.", Color: "#9b4ad8", Cap: 1},
 	"vorpal":     {Kind: KindPowerUp, Name: "Vorpal", Desc: "1 message in 200 kills your boss and the next one (past the wall, just yours) and takes a quarter off the raid boss. After 200 messages without one it gets stronger: double at 400, and so on. One per weapon.", Color: "#9aa3b5", Cap: 1},
 	"lucky":      {Kind: KindPowerUp, Name: "Lucky", Desc: "+1% chance a message finds something. Up to 3.", Color: "#f08a24", Cap: 3},
 	"superlucky": {Kind: KindPowerUp, Name: "Super Lucky", Desc: "+3% chance a message finds something, and it can be a chest. One per weapon.", Color: "#ffb347", Cap: 1},
@@ -181,17 +181,17 @@ var Things = map[string]Thing{
 	"trophy":     {Kind: KindPowerUp, Name: "Trophy", Desc: "+25% drop luck on boss kills and Weapons Crates. One per weapon.", Color: "#e8c547", Cap: 1},
 	"vampire":    {Kind: KindPowerUp, Name: "Vampire", Desc: "Heals 20% of your level's HP for each tenth of the raid boss you take off. Up to 4.", Color: "#c8283c", Cap: 4},
 	// Very rare, added 14 Dec 2026 (the user's designs).
-	"echop":     {Kind: KindPowerUp, Name: "Echo", Desc: "+10% chance a message echoes for 1-100% of its damage. An echo can echo again. Up to 3.", Color: "#5fd3ff", Cap: 3},
-	"superecho": {Kind: KindPowerUp, Name: "Super Echo", Desc: "+30% chance a message echoes for 1-100% of its damage. An echo can echo again. One per weapon.", Color: "#7c5cff", Cap: 1},
+	"echop":     {Kind: KindPowerUp, Name: "Echo", Desc: "+15% chance a message echoes for 1-100% of its damage. An echo can echo again. Up to 3.", Color: "#5fd3ff", Cap: 3},
+	"superecho": {Kind: KindPowerUp, Name: "Super Echo", Desc: "+40% chance a message echoes for 1-100% of its damage. An echo can echo again. One per weapon.", Color: "#7c5cff", Cap: 1},
 	"padding":   {Kind: KindPowerUp, Name: "Padding", Desc: "Every message counts as at least 20 characters. One per weapon.", Color: "#e88fc0", Cap: 1},
 	// Crits, added 15 Dec 2026 (the user's ask; the Megas are the user's).
 	"crit":      {Kind: KindPowerUp, Name: "Crit", Desc: "+4% crit chance. Up to 5.", Color: "#ff5a3c", Cap: 5},
 	"critdmg":   {Kind: KindPowerUp, Name: "Crit Damage", Desc: "+50% crit damage. Up to 4.", Color: "#ff8f3c", Cap: 4},
-	"supercrit": {Kind: KindPowerUp, Name: "Super Crit", Desc: "+10% crit chance and +100% crit damage. One per weapon.", Color: "#ff3c8f", Cap: 1},
-	"megacrit":  {Kind: KindPowerUp, Name: "Mega Crit", Desc: "+20% crit chance. One per weapon.", Color: "#ff2a2a", Cap: 1},
+	"supercrit": {Kind: KindPowerUp, Name: "Super Crit", Desc: "+15% crit chance and +100% crit damage. One per weapon.", Color: "#ff3c8f", Cap: 1},
+	"megacrit":  {Kind: KindPowerUp, Name: "Mega Crit", Desc: "+30% crit chance and +50% crit damage. One per weapon.", Color: "#ff2a2a", Cap: 1},
 	// Mega Vorpal (15 Dec 2026, the user's design): extremely rare.
 	"megavorpal":  {Kind: KindPowerUp, Name: "Mega Vorpal", Desc: "1 message in 300 kills 6 of your bosses (2 past the wall) and takes half off the raid boss. After 300 messages without one it gets stronger: double at 600, and so on. One per weapon.", Color: "#e0d0ff", Cap: 1},
-	"megacritdmg": {Kind: KindPowerUp, Name: "Mega Crit Damage", Desc: "+200% crit damage. One per weapon.", Color: "#ffd23c", Cap: 1},
+	"megacritdmg": {Kind: KindPowerUp, Name: "Mega Crit Damage", Desc: "+300% crit damage. One per weapon.", Color: "#ffd23c", Cap: 1},
 	// 16 Dec 2026, from review 3 (the user's picks).
 	"megaecho":   {Kind: KindPowerUp, Name: "Mega Echo", Desc: "Your echoes always do the full hit, not 1-100% of it. One per weapon.", Color: "#9fe8ff", Cap: 1},
 	"secondwind": {Kind: KindPowerUp, Name: "Second Wind", Desc: "If a raid attack or rage would knock you out, you stay up on 1 HP. Works once, until you kill one of your own bosses. One per weapon.", Color: "#7fe0a0", Cap: 1},
@@ -246,9 +246,9 @@ var Things = map[string]Thing{
 	"echo":    {Kind: KindArtefact, Name: "Echo", Desc: "Holds 60 adrenaline while it runs: for an hour, each message has a 50% chance to echo for 1-100% of its damage. An echo can echo again.", Cost: 60, Effect: EffectEcho},
 	// Crit artefacts, 15 Dec 2026.
 	"focus":   {Kind: KindArtefact, Name: "Focus", Desc: "Holds 50 adrenaline while it runs: four times your crit chance for an hour.", Cost: 50, Effect: EffectFocus},
-	"deadeye": {Kind: KindArtefact, Name: "Deadeye", Desc: "Holds 150 adrenaline while it runs: every message crits for an hour.", Cost: 150, Effect: EffectDeadeye},
+	"deadeye": {Kind: KindArtefact, Name: "Deadeye", Desc: "Holds 150 adrenaline while it runs: for an hour, every message crits, with +100% crit damage.", Cost: 150, Effect: EffectDeadeye},
 	// 16 Dec 2026, from review 3 (the user's picks).
-	"analyser":  {Kind: KindArtefact, Name: "Analyser", Desc: "Holds 100 adrenaline while it runs: for an hour, every boss is weak to poison, crits, echoes and Vorpal, and resists nothing.", Cost: 100, Effect: EffectAnalyse},
+	"analyser":  {Kind: KindArtefact, Name: "Analyser", Desc: "Holds 100 adrenaline while it runs: for an hour, every boss is weak to poison, crits, echoes and Vorpal, and resists nothing. Always double, even with Weakspot.", Cost: 100, Effect: EffectAnalyse},
 	"taunt":     {Kind: KindArtefact, Name: "Taunt", Desc: "Holds 40 adrenaline while it runs: for an hour, you take every raid attack and rage for everyone. Attacks hit you half as hard.", Cost: 40, Effect: EffectTaunt},
 	"hourglass": {Kind: KindArtefact, Name: "Hourglass", Desc: "Holds 80 adrenaline while it runs: everything you have running lasts 30 more minutes.", Cost: 80, Effect: EffectHourglass},
 	"scavenger": {Kind: KindArtefact, Name: "Scavenger", Desc: "Holds 40 adrenaline while it runs: for an hour, each of your own boss kills drops one more extra.", Cost: 40, Effect: EffectScavenge},

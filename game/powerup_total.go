@@ -37,11 +37,11 @@ func PowerUpTotal(id string, n int) string {
 		return "full echoes"
 	case "padding":
 		return fmt.Sprintf("%d chars min", lo.MinChars)
-	case "crit", "megacrit":
+	case "crit":
 		return fmt.Sprintf("+%d%% chance", lo.CritPct)
 	case "critdmg", "megacritdmg":
 		return fmt.Sprintf("+%d%%", lo.CritDmgPct)
-	case "supercrit":
+	case "supercrit", "megacrit":
 		return fmt.Sprintf("+%d%%, +%d%% dmg", lo.CritPct, lo.CritDmgPct)
 	case "secondwind":
 		return "saves you once"

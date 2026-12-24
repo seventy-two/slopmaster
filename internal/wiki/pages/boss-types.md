@@ -22,7 +22,7 @@ Three things change this:
 
 - **Weakspot** (a special effect) makes weaknesses {{weakspot}} instead.
 - **Opportunist** (a special effect) ignores resistances.
-- **{{item analyser}}** makes every boss weak to all four for an hour.
+- **{{item analyser}}** makes every boss weak to all four for an hour. It always doubles, even with Weakspot.
 
 > Tip: Poison, crits and echoes are all things a gun can be built around. If you keep two good guns with different builds, you can switch to suit the boss.
 

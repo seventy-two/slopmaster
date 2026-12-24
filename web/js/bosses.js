@@ -14,9 +14,11 @@ export const CROWN = '<svg class="crown" viewBox="0 0 12 6" aria-hidden="true">'
 
 /**
  * weakMult is how much a weakness multiplies your hits: triple with the
- * Weakspot unique on your worn weapon, otherwise double.
+ * Weakspot unique on your worn weapon, otherwise double (always double while
+ * Analyser runs).
  */
 export function weakMult(me) {
+    if (me?.effects?.some((e) => e.effect === 'analyse')) return 2;
     const w = me?.items.find((i) => i.equipped && i.kind === 'weapon');
     return w?.lines.some((l) => l.startsWith('★ Weakspot')) ? 3 : 2;
 }

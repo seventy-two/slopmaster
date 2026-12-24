@@ -13,6 +13,13 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-24", "Poison down, echoes and crits up", []string{
+		"Poison was doing over half the damage on some of the best guns. Super Poison is now 30% (was 50%), Poison+ is 50% (was 100%) and Poison++ is 80% (was 200%). Plain Poison hasn't changed.",
+		"Echo is +15% chance (was +10%) and Super Echo is +40% (was +30%).",
+		"Super Crit is +15% crit chance (was +10%), Mega Crit is +30% (was +20%) and now adds 50% crit damage, and Mega Crit Damage is +300% (was +200%).",
+		"Deadeye now adds 100% crit damage as well as making every message crit.",
+		"Analyser always doubles your poison, crits, echoes and Vorpal chance now. With Weakspot it used to triple them.",
+	}},
 	{"2026-12-23", "Tidier slots", []string{
 		"The power-ups on your weapon each stay on one line now. The list goes to one column when there isn't room for two.",
 	}},

@@ -188,7 +188,10 @@ func applyHit(tx *sql.Tx, h ingest.Hit) error {
 		if fx[game.EffectFocus] > 0 {
 			l.CritChanceMult = game.FocusMult
 		}
-		l.AlwaysCrit = fx[game.EffectDeadeye] > 0
+		if fx[game.EffectDeadeye] > 0 {
+			l.AlwaysCrit = true
+			l.CritDmgPct += game.DeadeyeCritDmg
+		}
 		l.Analyser = fx[game.EffectAnalyse] > 0
 	}
 	// Instagib: every message crits, and poison and echoes do nothing.

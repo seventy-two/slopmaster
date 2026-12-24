@@ -106,7 +106,7 @@ func TestRaidXP(t *testing.T) {
 
 func TestStrongerPoison(t *testing.T) {
 	lo := LoadoutOf(&Weapon{Power: true, Slots: 10, PowerUps: []string{"poison", "poison5", "poisonp", "poisonpp"}})
-	assert.Equal(t, 10+50+100+200, lo.PoisonPct)
+	assert.Equal(t, 10+30+50+80, lo.PoisonPct)
 
 	w := &Weapon{Power: true, Slots: 10, PowerUps: []string{"poisonp", "poisonpp"}}
 	for _, id := range []string{"poisonp", "poisonpp"} {
@@ -145,8 +145,8 @@ func TestCrits(t *testing.T) {
 		PowerUps: []string{"crit", "crit", "critdmg", "supercrit", "megacrit", "megacritdmg"},
 		Uniques:  []string{"overkill"}}
 	lo := LoadoutOf(w)
-	assert.Equal(t, 5+10+8+10+20, int(CritChance(lo)), "base + Keen +5 + 2 Crit (+4% each, R11) + Super + Mega")
-	assert.Equal(t, 50+100+200+OverkillPct, lo.CritDmgPct)
+	assert.Equal(t, 5+10+8+15+30, int(CritChance(lo)), "base + Keen +5 + 2 Crit (+4% each, R11) + Super + Mega")
+	assert.Equal(t, 50+100+50+300+OverkillPct, lo.CritDmgPct)
 	lo.CritChanceMult = FocusMult
 	assert.Equal(t, 100.0, CritChance(lo), "Focus caps at every message")
 

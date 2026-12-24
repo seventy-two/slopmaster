@@ -177,11 +177,11 @@ func LoadoutOf(w *Weapon) Loadout {
 		case "poison":
 			lo.PoisonPct += 10
 		case "poison5":
-			lo.PoisonPct += 50
+			lo.PoisonPct += 30
 		case "poisonp":
-			lo.PoisonPct += 100
+			lo.PoisonPct += 50
 		case "poisonpp":
-			lo.PoisonPct += 200
+			lo.PoisonPct += 80
 		case "vorpal":
 			lo.Vorpal++
 		case "megavorpal":
@@ -199,9 +199,9 @@ func LoadoutOf(w *Weapon) Loadout {
 		case "vampire":
 			lo.LifestealPct += VampirePowerUp
 		case "echop":
-			lo.EchoPct += 10
+			lo.EchoPct += 15
 		case "superecho":
-			lo.EchoPct += 30
+			lo.EchoPct += 40
 		case "padding":
 			lo.MinChars = PaddingChars
 		case "crit":
@@ -209,12 +209,13 @@ func LoadoutOf(w *Weapon) Loadout {
 		case "critdmg":
 			lo.CritDmgPct += 50
 		case "supercrit":
-			lo.CritPct += 10
+			lo.CritPct += 15
 			lo.CritDmgPct += 100
 		case "megacrit":
-			lo.CritPct += 20
+			lo.CritPct += 30
+			lo.CritDmgPct += 50
 		case "megacritdmg":
-			lo.CritDmgPct += 200
+			lo.CritDmgPct += 300
 		case "megaecho":
 			lo.MegaEcho = true
 		case "secondwind":
@@ -244,7 +245,10 @@ const (
 	ChainCritOdds = 0.5 // Chain Crit: chance a crit crits again (×2)
 	ChainCritMax  = 3   // Chain Crit: most extra crits a message (×16 at most)
 	FocusMult     = 4   // Focus: × crit chance
-	KeenPerLevel  = 2   // Keen: +% crit chance a level
+	// DeadeyeCritDmg is Deadeye's +% crit damage (24 Dec 2026: on a crit gun
+	// it did exactly what Focus does, for three times the adrenaline).
+	DeadeyeCritDmg = 100
+	KeenPerLevel   = 2 // Keen: +% crit chance a level
 )
 
 // PaddingChars is what Padding makes a shorter message count as.
