@@ -14,6 +14,7 @@ type ChangeEntry struct {
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
 	{"2026-12-24", "A smaller page for phones", []string{
+		"Health is easier to read on phones: bigger numbers on solid, darker bars.",
 		"On a phone, the Fight tab fits on one screen: both bosses, your health, and the drops you've had since you last looked.",
 		"The arrow on a card opens the rest of it: special rules, damage, your pet, today's jobs. Menu has the other pages, Ed Mode and Log out.",
 		"Your gun is on the Bag tab, above the bag. Messages like \"You got a Medkit\" now show on every tab, not just Fight.",
