@@ -78,8 +78,8 @@ func main() {
 		log.Printf("roster from %s", rosterPath)
 	}
 	if bossDir != "" {
-		store.BossSprite = bossSprites(bossDir)
-		store.BossAnim = bossAnims(bossDir)
+		store.BossSprite = festive(bossSprites(bossDir), bossSprites(filepath.Join(bossDir, "xmas")), time.Now)
+		store.BossAnim = festive(bossAnims(bossDir), bossAnims(filepath.Join(bossDir, "xmas")), time.Now)
 		store.BossScene = bossScenes(bossDir)
 		store.PetSprite = func(id string) string { return store.BossSprite(id, game.Normal) }
 	}
@@ -188,6 +188,24 @@ func loadRoster(path string) error {
 		return err
 	}
 	return game.SetRoster(r)
+}
+
+// hatsOff is when Christmas 2026 ends: the end of New Year's Day. The page's
+// own end is in web/index.html and web/js/xmas.js.
+var hatsOff = time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+
+// festive gives a boss's Christmas picture (the same file in the sprite
+// folder's xmas folder, in a Santa hat) until hatsOff, and her usual one after
+// it or where there's none.
+func festive(usual, xmas func(string, game.Variant) string, now func() time.Time) func(string, game.Variant) string {
+	return func(id string, v game.Variant) string {
+		if now().Before(hatsOff) {
+			if u := xmas(id, v); u != "" {
+				return strings.Replace(u, "/bosses/", "/bosses/xmas/", 1)
+			}
+		}
+		return usual(id, v)
+	}
 }
 
 // bossSprites finds the boss pictures in dir: <id>.png, and <id>-<variant>.png

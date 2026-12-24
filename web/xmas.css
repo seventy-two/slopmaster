@@ -1,0 +1,73 @@
+/* Christmas (24 Dec 2026 to the end of New Year's Day 2027, the user's ask):
+   html.xmas, set in index.html before the page draws and taken off by
+   js/xmas.js. All of it is here, so it can go in one piece. */
+html.xmas {
+    --season-bg: #e4ecf4;
+    --season-bg-grid: rgb(20 60 110 / 0.045);
+    --season-panel: linear-gradient(180deg, #fbfdff, #e6eef6);
+    --season-panel-solid: #eef4fa;
+    --season-inset: #d6e2ec;
+    --season-ink: #14202b;
+    --season-muted: #4c5e6d;
+    --season-line: #a9bccb;
+    --season-bevel-lo: #7d93a5;
+    --season-accent: #b01e2e;
+    --season-accent-2: #17653c;
+    --season-strip-2: #2a8a52;
+    --season-glow: rgb(176 30 46 / 0);
+    --season-logo-glow: rgb(60 120 180 / 0.3);
+    --season-bar-bg: #1d2b38;
+    --season-well: #12212e;
+}
+@media (prefers-color-scheme: dark) {
+    html.xmas {
+        --season-bg: #071019;
+        --season-bg-grid: rgb(170 220 255 / 0.028);
+        --season-panel: linear-gradient(180deg, #1c2c3a, #111d29);
+        --season-panel-solid: #172531;
+        --season-inset: #0b151f;
+        --season-ink: #e9f2f8;
+        --season-muted: #8fa5b6;
+        --season-line: #2c4255;
+        --season-bevel-hi: #43607a;
+        --season-bevel-lo: #03080d;
+        --season-accent: #ff7a78;
+        --season-accent-2: #8fe6b0;
+        --season-strip-2: #3fbf72;
+        --season-glow: rgb(255 96 96 / 0.4);
+        --season-logo-glow: rgb(150 210 255 / 0.45);
+        --season-bar-bg: #060d14;
+        --season-well: #0b151f;
+    }
+}
+
+/* Snow lying along the top of every card (the notched corner cuts it too). */
+.xmas .card::before {
+    height: 18px; clip-path: none; background: url("/sprites/xmas-snow.png") 0 0 / 384px 18px repeat-x;
+    image-rendering: pixelated; filter: drop-shadow(0 2px 1px rgb(0 10 30 / 0.35)); z-index: 2;
+}
+.xmas .card:nth-of-type(2n)::before { background-position-x: -150px; }
+.xmas .card:nth-of-type(3n)::before { background-position-x: -260px; }
+
+/* Fairy lights across the top of the page: two strings, lit in turn. */
+.xmas body::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 28px; pointer-events: none;
+    background: url("/sprites/xmas-lights-1.png") 50% 0 / 240px 28px repeat-x;
+    image-rendering: pixelated; animation: xmas-lights 1.8s steps(1) infinite;
+}
+@keyframes xmas-lights {
+    0%, 100% { background-image: url("/sprites/xmas-lights-1.png"); }
+    50% { background-image: url("/sprites/xmas-lights-2.png"); }
+}
+html.xmas.still body::before { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .xmas body::before { animation: none; } }
+.xmas body { position: relative; }
+.xmas .top { padding-top: 30px; }
+
+/* The logo's hat, sized by the logo so it stays put when that shrinks. */
+.logo-box { display: block; position: relative; }
+.logo-box .hat { display: none; }
+.xmas .logo-box .hat { display: block; position: absolute; left: 45.5%; top: 17%; width: 24.8%; image-rendering: pixelated; pointer-events: none; }
+
+/* The falling snow (js/xmas.js): over the page, under its dialogs, never in a click's way. */
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }

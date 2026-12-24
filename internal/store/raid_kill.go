@@ -212,6 +212,9 @@ func killRaid(tx *sql.Tx, idx int, boss game.Boss, finisher string, rng *rand.Ra
 	// slices (R3: luck shouldn't make the next boss bigger) and
 	// the minimum hit (it grows with the boss, so they doubled for ever).
 	plain := game.Raid(idx).Scaled(size).HP
+	if wasMut == game.Arena { // guns without power-ups: a plain Arena boss is the measure
+		plain = game.Raid(idx).Scaled(size).Mutated(game.Arena).HP
+	}
 	power := max(1, size*game.NextRaidSize(age, float64(max(0, total-slices))/float64(plain)))
 	if resize, err := takeRaidResize(tx); err != nil {
 		return game.Boss{}, err

@@ -9,16 +9,18 @@
 <meta name="theme-color" content="#e9e1ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0b16" media="(prefers-color-scheme: dark)">
 <script>try { if (localStorage.getItem('slop:ed') === '1') document.documentElement.classList.add('ed'); } catch { /* no storage: off */ }</script>
+<script>if (Date.now() < Date.UTC(2027, 0, 2)) document.documentElement.classList.add('xmas'); // Christmas: xmas.css, js/xmas.js</script>
 <link rel="stylesheet" href="/fonts/petrov-sans.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Rajdhani:wght@600&family=DotGothic16&display=swap">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/xmas.css">
 <script type="module" src="/js/app.js"></script>
 </head>
 <body>
 <header class="top">
-  <h1><img class="logo" id="logo" src="/title.png" alt="Slopmaster: Season Three" width="444" height="214"></h1>
+  <h1><span class="logo-box"><img class="logo" id="logo" src="/title.png" alt="Slopmaster: Season Three" width="444" height="214"><img class="hat" src="/sprites/xmas-hat.png" alt=""></span></h1>
   <div class="who-row">
     <nav class="views" aria-label="Pages">
       <a class="help-link" href="#" data-view="game">Game</a><a class="help-link" href="#grid" data-view="grid">Grid<span class="badge" id="grid-badge" hidden></span></a><a class="help-link" href="#season" data-view="season">Season</a><a class="help-link" href="#wiki" data-view="wiki">Wiki</a><a class="help-link" href="#changes" data-view="changes">Changes</a><button type="button" class="help-link" id="ed-mode" aria-pressed="false">Ed Mode</button><a class="help-link" id="help-link" href="#help" data-view="help">Help</a>

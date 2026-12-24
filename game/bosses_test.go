@@ -103,3 +103,9 @@ func TestRaidOutcomes(t *testing.T) {
 	assert.Equal(t, 1, Wounded.WallMove())
 	assert.Equal(t, 0, Escaped.WallMove())
 }
+
+func TestArenaIsAQuarter(t *testing.T) {
+	b := Boss{HP: 1_000_000}
+	assert.EqualValues(t, 250_000, b.Mutated(Arena).HP)
+	assert.EqualValues(t, 1_000_000, b.Mutated(Instagib).HP)
+}

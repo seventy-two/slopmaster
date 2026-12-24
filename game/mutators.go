@@ -29,7 +29,7 @@ type MutatorInfo struct {
 // Mutators, each as likely as the others.
 var Mutators = []MutatorInfo{
 	{Instagib, "Instagib", "Every message crits. Poison and echoes do nothing."},
-	{Arena, "Arena", "Power-ups add no damage or healing. The gun itself, your level, artefacts and the Slop Grid still count."},
+	{Arena, "Arena", "Power-ups add no damage or healing: only the gun itself, your level, artefacts and the Slop Grid count. She has a quarter of the hit points to match."},
 	{Berserk, "Berserk", "You all do 50% more raid damage, and its attacks hit 50% harder."},
 	{LastMan, "Last Man Standing", "No Medkits until it's dead. Everyone still standing then gets an extra drop."},
 	{SuddenDeath, "Sudden Death", "50% more hit points, but it starts to tire after 2 hours, not 3."},
@@ -40,8 +40,12 @@ const MutatorChance = 1.0 / 3
 
 // Mutator sizes.
 const (
-	BerserkMult     = 1.5         // Berserk: x raid damage, and x its attacks
-	SuddenDeathHP   = 1.5         // Sudden Death: x hit points
+	BerserkMult   = 1.5 // Berserk: x raid damage, and x its attacks
+	SuddenDeathHP = 1.5 // Sudden Death: x hit points
+	// ArenaHP: Arena, x hit points (24 Dec 2026, the user). A raid boss is
+	// sized by what guns do with their power-ups, so with those off the first
+	// two got away with 12% and 21% done.
+	ArenaHP         = 0.25
 	SuddenDeathTire = 2 * 60 * 60 // Sudden Death: tires from this old
 )
 
@@ -63,11 +67,14 @@ func RollMutator(r RNG) Mutator {
 	return Mutators[r.IntN(len(Mutators))].ID
 }
 
-// Mutated is the boss with a mutator (Sudden Death: more hit points).
+// Mutated is the boss with a mutator (Sudden Death has more hit points, Arena fewer).
 func (b Boss) Mutated(m Mutator) Boss {
 	b.Mutator = m
-	if m == SuddenDeath {
+	switch m {
+	case SuddenDeath:
 		b.HP = roundHP(float64(b.HP) * SuddenDeathHP)
+	case Arena:
+		b.HP = roundHP(float64(b.HP) * ArenaHP)
 	}
 	return b
 }

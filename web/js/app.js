@@ -26,6 +26,7 @@
  *   wiki.js     the Wiki: reading, history and the editor (wikitext.js draws its text)
  *   season.js   the Season tab and the bestiary
  *   grid.js     the Slop Grid: the class picker and the board
+ *   xmas.js     Christmas: the falling snow, and when it all comes down
  */
 import { ed } from './pfx.js';
 import { previewVorpal } from './vorpalcut.js';
@@ -45,6 +46,7 @@ import { drawHud, drawTitle, fitLogo, markMore, markTabs } from './page.js';
 import { showTab } from './help.js';
 import { drawCastStrip, loadCast } from './season.js';
 import { gridNudge } from './grid.js';
+import { startSnow } from './xmas.js';
 
 /** What each section was last drawn from, as JSON. */
 const drawn = new Map();
@@ -229,3 +231,4 @@ for (const e of ['pointerdown', 'keydown', 'focus', 'blur']) {
     window.addEventListener(e, settle, { passive: true });
 }
 settle();
+startSnow();

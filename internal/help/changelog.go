@@ -13,6 +13,10 @@ type ChangeEntry struct {
 
 // Changelog is every entry, newest first.
 var Changelog = []ChangeEntry{
+	{"2026-12-24", "Merry Christmas", []string{
+		"The bosses are wearing Santa hats and there's snow on the page until the end of New Year's Day. Ed Mode keeps the hats and stops the snow falling.",
+		"Arena raid bosses have a quarter of the hit points. Power-ups do nothing to them, but they were as big as the rest, so they kept getting away.",
+	}},
 	{"2026-12-24", "Poison down, echoes and crits up", []string{
 		"Poison was doing over half the damage on some of the best guns. Super Poison is now 30% (was 50%), Poison+ is 50% (was 100%) and Poison++ is 80% (was 200%). Plain Poison hasn't changed.",
 		"Echo is +15% chance (was +10%) and Super Echo is +40% (was +30%).",

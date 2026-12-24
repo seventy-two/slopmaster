@@ -552,3 +552,22 @@ func TestRaidKillXP(t *testing.T) {
 	assert.Equal(t, int64(game.RaidKillXP), xp("b"))
 	assert.Equal(t, int64(game.RaidKillXP), xp("a"))
 }
+
+// TestArenaSizesTheNext: an Arena boss has a quarter of the hit points, and one
+// killed on time leaves the next as big as any other kill would.
+func TestArenaSizesTheNext(t *testing.T) {
+	s := openTestStore(t)
+	_, err := s.db.Exec(`UPDATE raids SET power = 40, mutator = ? WHERE idx = 0`, game.Arena)
+	require.NoError(t, err)
+	_, _, boss, err := currentRaid(s.db)
+	require.NoError(t, err)
+	assert.EqualValues(t, 40*game.RaidBaseHP/4, boss.HP)
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	require.NoError(t, touchUser(tx, "a", "Name a"))
+	_, err = dealRaidSplit(tx, []credit{{id: "a", dmg: boss.HP}}, false, rand.New(rand.NewPCG(1, 2)), t0.Add(3*time.Hour))
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+	power, _ := raidRow(t, s, 1)
+	assert.InDelta(t, 40*game.NextRaidSize(3*3600, 1), power, 1e-9)
+}

@@ -37,7 +37,7 @@ About {{mutator chance}} of raid bosses come with a special rule, shown on the r
 {{table mutators}}
 
 - **Instagib** makes crit *chance* pointless and crit *damage* excellent. Leave the poison gun in the bag.
-- **Arena** ignores your power-ups, so your gun's level and tier matter most.
+- **Arena** ignores your power-ups, so your gun's level and tier matter most. She has a quarter of the hit points to make up for it.
 - **Last Man Standing** has no Medkits. A Shield is worth having.
 
 ## How big is the next one?

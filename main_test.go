@@ -84,6 +84,23 @@ func TestBossAnims(t *testing.T) {
 	assert.Empty(t, bossAnims(t.TempDir())("rho", game.Normal), "no folder")
 }
 
+func TestFestive(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "xmas"), 0o755))
+	for _, f := range []string{"rho.png", "pet-rho.png", "xmas/rho.png"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, f), []byte("png"), 0o644))
+	}
+	now := hatsOff.Add(-time.Second)
+	f := festive(bossSprites(dir), bossSprites(filepath.Join(dir, "xmas")), func() time.Time { return now })
+	assert.Contains(t, f("rho", game.Normal), "/bosses/xmas/rho.png?v=")
+	assert.Contains(t, f("pet-rho", game.Normal), "/bosses/pet-rho.png?v=", "no hat: as usual")
+	now = hatsOff
+	assert.Contains(t, f("rho", game.Normal), "/bosses/rho.png?v=", "Christmas is over")
+	page, err := os.ReadFile("web/index.html")
+	require.NoError(t, err)
+	assert.Contains(t, string(page), "Date.UTC(2027, 0, 2)", "the page stops with the hats")
+}
+
 func TestLoadRoster(t *testing.T) {
 	defer game.SetRoster(game.DefaultRoster)
 	path := filepath.Join(t.TempDir(), "roster.json")
