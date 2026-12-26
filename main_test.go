@@ -98,7 +98,7 @@ func TestFestive(t *testing.T) {
 	assert.Contains(t, f("rho", game.Normal), "/bosses/rho.png?v=", "Christmas is over")
 	page, err := os.ReadFile("web/index.html")
 	require.NoError(t, err)
-	assert.Contains(t, string(page), "Date.UTC(2027, 0, 2)", "the page stops with the hats")
+	assert.Contains(t, string(page), "Date.UTC(2027, 0, 1)", "the page stops with the hats")
 }
 
 func TestLoadRoster(t *testing.T) {

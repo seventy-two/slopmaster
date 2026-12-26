@@ -1,13 +1,13 @@
 /**
  * Christmas: falling snow, while html.xmas is on (index.html sets it, xmas.css
- * is the rest of the look). It comes off by itself at the end of New Year's
- * Day, in a page left open too. The server puts the bosses' hats away then.
+ * is the rest of the look). It comes off by itself at the start of New
+ * Year's Day, in a page left open too. The server puts the bosses' hats away then.
  * No snow falls in Ed Mode or with reduced motion.
  */
 import { reduced } from './pfx.js';
 import { live } from './util.js';
 
-const END = Date.UTC(2027, 0, 2);
+const END = Date.UTC(2027, 0, 1);
 const root = document.documentElement;
 const TICK = 50, PIXEL = 2; // 20 frames a second, in the page's pixel size
 

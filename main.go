@@ -190,9 +190,9 @@ func loadRoster(path string) error {
 	return game.SetRoster(r)
 }
 
-// hatsOff is when Christmas 2026 ends: the end of New Year's Day. The page's
+// hatsOff is when Christmas 2026 ends: the start of New Year's Day. The page's
 // own end is in web/index.html and web/js/xmas.js.
-var hatsOff = time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+var hatsOff = time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // festive gives a boss's Christmas picture (the same file in the sprite
 // folder's xmas folder, in a Santa hat) until hatsOff, and her usual one after
